@@ -1,0 +1,26 @@
+{
+  "code": "q-x7xo",
+  "item": "0209/A",
+  "kind": "decision",
+  "text": "The phone gets a new layout, the computer keeps its own. Is the new one right for you?",
+  "context": "**Your question:** will the phone layout be completely different? **On the phone, yes. On the computer, nothing changes.**\n\n**Where:** braid itself, programme \"Autonomous dev machine\", braid 0209/A (Try it on the phone: the mockups installed as an app). The pictures are mockups on made-up data; nothing is built yet.\n\n**What changes on the phone**\n- It opens on what needs you, one question on the whole screen, with the answers at the bottom: [picture](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/01-start-a-one-at-a-time.png).\n- Three buttons at the bottom lead everywhere: For you, Happening, Board.\n- \"Happening\" is a new page, with what runs, waits and is done: [picture](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/12-happening-a-by-state.png).\n- The same layout shows in the phone's browser and in the installed app.\n\n**What stays**\n- The whole board, with lanes as tabs like today: [picture](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/13-board-a-lane-tabs.png). Programmes, inbox and metrics are there too.\n- Everything you can do on the phone today, you still can.\n- The board on a computer keeps its layout.\n\n**What I need:** is this new phone layout right for you? \"Yes, as proposed\" takes the first choice in all eight details below. To change some, write for example \"2 and 7 the other way\".\n\n**The eight details: proposed, or the other way**\n1. **When you open it:** one question at a time, or [a list, as today](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/01-start-b-list.png)\n2. **The answers:** always at the bottom, or [under the question](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/03-long-b-answers-under-the-question.png)\n3. **Getting around:** three buttons at the bottom, or [a switch at the top](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/11-way-b-switch-at-the-top.png)\n4. **Happening:** by running, waiting, done, or [by programme](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/12-happening-b-by-programme.png)\n5. **The board:** lanes as tabs, or [folded lanes on one page](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/13-board-b-folded-lanes.png)\n6. **A push's buttons:** [the answer in short](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/20-push-locked-a-words.png), or only letters\n7. **Several questions waiting:** [one push each](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/26-push-several-a-each.png), or one push for all\n8. **The icon:** [dark, or light](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/28-icon-a-dark-b-light.png)\n\n**You can also wait:** the trial on your phone lets you switch details 1 to 5.\n\n**What your answer unblocks:** the design the app is built from.",
+  "options": [
+    "Yes, as proposed",
+    "Yes, but some details differ",
+    "Stay closer to today's phone board",
+    "I'll decide in the trial"
+  ],
+  "words": "warm garden",
+  "by": "coordinator",
+  "thread": "mcp:launch:89e65ba04b6014d25e5c60ad8dc28882983b868d733a9fdf6ffbbd6b3041c7b4",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-27T12:24:04.629Z",
+      "by": "coordinator"
+    }
+  ]
+}
