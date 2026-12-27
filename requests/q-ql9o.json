@@ -1,0 +1,25 @@
+{
+  "code": "q-ql9o",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Correct the usage recorded before today, so that each past conversation counts for its own programme?",
+  "context": "**Programme:** Autonomous dev machine, in the braid project.\n\n**What it is about:** 0201 (The usage figures can be trusted) is merged and installed. New usage is counted for the right programme from now on. The usage recorded before still carries the old mistakes: some work of the other projects is counted for the wrong programme or for none it belongs to.\n\n**What the repair does:** it moves about 700 past conversations to the programme they belong to, or to no programme when none is known. The largest groups: 295 conversations of another project are taken away from this programme, and 199 of a third project get their own programme. It changes no usage amount, only whose it is.\n\n**Checked:** the list was printed today without changing anything. It agrees with the list of the independent live check before the merge. Two groups grew by one conversation since.\n\n**Can it be undone:** yes. The repair makes a backup first, and a copy from before the install is kept too.\n\n**What your answer unblocks:** the history on the Metrics page. The figures per programme before and after the repair can't be compared with each other.",
+  "options": [
+    "Correct it: a backup is made first (recommended)",
+    "Leave the old figures as they are"
+  ],
+  "words": "windy bucket",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-27T12:07:05.244Z",
+      "by": "pm",
+      "about": "0201"
+    }
+  ]
+}
