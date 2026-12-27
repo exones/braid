@@ -1,0 +1,25 @@
+{
+  "code": "q-5bj9",
+  "item": "0209/A",
+  "kind": "action",
+  "text": "Start the trial on your phone? About 1 hour, plus 4 hours and a night lying still",
+  "context": "**Where:** braid itself, programme \"Autonomous dev machine\", braid 0209/A (Try it on the phone: the mockups installed as an app).\n\n**What this is about:** a trial app for your phone is ready, with made-up questions and real test pushes. It shows whether pushes reach your phone in time while it lies still. If they don't, the app's own pushes make no sense, so this comes before anything is built.\n\n**What you do:** about 1 hour in all.\n1. Set up and a short check: 15 minutes.\n2. The phone lies still for 2 hours.\n3. Try the pushes and the design: 25 minutes.\n4. The phone lies still for another 2 hours, with another battery setting for Chrome.\n5. It lies still for one night, then 10 minutes in the morning.\n\n**Good to know:** while it lies still, the phone is on Do Not Disturb and off the charger. **Calls and messages are silent then**; alarms still ring.\n\n**The steps:** [each one, with what you should see](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/run/steps.md).\n\n**What was checked:** the trial works on the computer, over https, and only you can open it. Nothing was tried on a phone yet.\n\n**What happens on \"Start\":** I switch the trial on and give you its address in the T3 chat of this braid, not here, because this page is public.\n\n**What your answer unblocks:** the trial, and after it the building of the app.",
+  "options": [
+    "Start, I have 15 minutes now",
+    "Later: I'll say when",
+    "Change the steps"
+  ],
+  "words": "ancient wagon",
+  "by": "coordinator",
+  "thread": "mcp:launch:89e65ba04b6014d25e5c60ad8dc28882983b868d733a9fdf6ffbbd6b3041c7b4",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-27T02:43:43.668Z",
+      "by": "coordinator"
+    }
+  ]
+}
