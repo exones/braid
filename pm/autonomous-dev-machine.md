@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0204/A merges into its braid. You: the security gap, the look and phone trial of 0209/A, two small fixes"
+next: "15:05: Go for 0204/B, the git check. You: the security gap, the look and phone trial of 0209/A, two small fixes"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1560,3 +1560,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-27 13:11: the user answered windy-bucket-ql9o with A: old usage figures corrected (braid trace repair --write, 5 s). 704 threads and 196 events moved; row counts and token sums the same before and after; a second dry run finds nothing. Backup: trace.before-repair-2026-12-27-121135.sqlite. This programme, 7 days: usage 56.5 to 44.6 points of the week, messages per merged strand 7.22 to 6.39. Figures per programme from before today can't be compared with those after.
 - 2026-12-27 13:28: the user asked again whether heavy tests run here: none do. About 24 git processes start a second, also 20 minutes after the board's start; about two thirds came from the board, most others from T3 (sample of 100). The user chose A: keep the board, and after 15:03 an agent measures braid's git and T3 calls, finds the cause and proposes a fix (with 2026-12-25-ii1z, 2026-12-23-93kv, 2026-12-27-n4py); no change before the user saw it. A timed wake is set for 15:05.
 - 2026-12-27 13:48: the user answered soft-bridge-cell with A: the exception in 0204/A (Clicks are saved first) is allowed; its coordinator changes the box and merges #843 into the braid branch on green. 0204/B waits for my Go after the quiet time (15:03), when the places are checked.
+- 2026-12-27 13:54: 0204/A (Clicks are saved first, #843) merged into the braid branch at 5e04c936. At the 15:05 wake, if a place allows: answer golden-potato-saiw with A and send 0204's coordinator (mode queue, freshContext true): 'Go: continue 0204, launch 0204/B. Fresh session for braid 0204. Reread your skills (braid), run braid view 0204 and braid handoff 0204 (prints the newest hand-off, 2026-12-27T125329Z-wait.md; only that one, not the older ones); continue from its next step; don't redo finished work; ask the PM if anything is unclear.'
