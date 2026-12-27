@@ -1,0 +1,11 @@
+{
+  "id": "0209/A",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-27T02:12:44.857Z",
+      "thread": "mcp:launch:89e65ba04b6014d25e5c60ad8dc28882983b868d733a9fdf6ffbbd6b3041c7b4",
+      "branch": "braid/0209/A-try-it-on-the-phone-the-mockups"
+    }
+  ]
+}
