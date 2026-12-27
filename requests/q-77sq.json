@@ -1,0 +1,23 @@
+{
+  "code": "q-77sq",
+  "item": "0201",
+  "kind": "review",
+  "text": "review PR #840 at 7513f25",
+  "context": "**Where:** project braid, programme \"Autonomous dev machine\". Braid 0201 (The usage figures can be trusted), its final pull request #840 into `main`.\n\n**What this is about:** the board's Metrics page and `braid stats` show what the agents' work costs. A study found eight faults: for example a week shown as 176% of the allowance where 147 points were used, and one project's usage counted under another's programme. Seven are corrected. For the eighth, work done on a second computer, the page now says how many runs are missing.\n\n**What was checked:**\n- An independent review of the whole and a re-check: nothing blocking. Both required checks are green on the same commit.\n- On copies of the real database the study's week agrees with its hand count. One ratio is 0.753 where the band ends at 0.75; the cause is known: small fixes that stand in no plan.\n- The page and `braid stats` give the same number for every figure compared, from two projects.\n\n**To know before merging:**\n- **Stored data:** the usage database moves to format 5, and an older braid can't read it afterwards. The first reading after the install also fills in project and programme names without a backup of its own, so a copy is made before the install.\n- **Tests:** three tests went with the old weekly factor they covered.\n- **Commands:** `braid trace repair` and `stats --metric paperwork` are new, `stats --metric reacting` is gone, and `stats --window --json` has other fields.\n- **Older notes:** figures written down before 2026-12-26 don't compare with new ones.\n\n**What your answer unblocks:** the install, and after it the look at the corrected page. Correcting the stored programme names is not part of this merge; it stays a separate go.",
+  "words": "green spoon",
+  "by": "coordinator",
+  "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:840",
+  "pr": 840,
+  "head": "7513f257f9459decadde72361b2d34da1c7baf1f",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-27T00:54:36.337Z",
+      "by": "coordinator"
+    }
+  ]
+}
