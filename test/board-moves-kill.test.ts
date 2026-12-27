@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { git, scratch } from "./support/done-fixtures.ts";
-import { clickId, fileOf, hook, saved, until, type World } from "./support/outgoing.ts";
+import { clickId, fileOf, saved, until, type World } from "./support/outgoing.ts";
 import { CO, CO3, heldHere, heldThere, lastEvent, lineOf, lock, moves, planOf, PM, programmeHeldHere, stepsOnOrigin, waiting, waits } from "./support/moves.ts";
 
 const running = new Set<ChildProcess>();
