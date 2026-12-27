@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "Live check of 0201 (#840), then your merge; 0204/A is being built"
+next: "Your merge of #840 (0201), then the install with a database copy first; 0204/A is being built"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1550,3 +1550,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-27 00:34: the performance programme passed (0160 starts after 0133's merge, about 06:30Z, and gets the next free place), so Go for 0204 (Board clicks are instant and never lost), with both trial texts, 0208's Take back, 4n63 and the plan check against 0d6460a2. In use by hand: 0201, 0204, 0036. The line was reordered on the board: 0205 now stands before 0209. 0205 still waits for 0204 in main, so 0209 goes first when a place frees.
 - 2026-12-27 00:41: pace tick 'a place stayed free' (40% used, forecast 94%, 83 to 105, 3 places). Not given out: 0204/A and 0036/C are at work, 0201 is at its last step, 0052 of the release programme goes on at about 01:45Z and 0160 of the performance programme at about 06:30Z, both before us in the order. Starting 0209 now would put five in use of three by morning.
 - 2026-12-27 01:57: 0201 (The usage figures can be trusted) handed over its final PR #840 at 7513f257 (green-spoon-77sq): both required checks green, mergeable, the decisions read. A clean live checker runs (own trace.json naming a copy, the real database read-only). After a pass it goes to the user, who merges. After the merge: copy the real database, install, repair without --write, its table to the user; --write only on their separate go.
+- 2026-12-27 02:26: Live check of #840 (0201, The usage figures can be trusted) passed: all eight points and five boxes, the real database untouched (schema 4). Forwarded to the user (green-spoon-77sq). For the install: copy the database before ANY command of the new build (even `trace status` upgrades it); compare repair tables only at schema 5; expected there: this programme to X 175 threads, to Z 43, X to none 146. Small findings noted as a leftover. The free place stays kept for 0052, then 0160.
