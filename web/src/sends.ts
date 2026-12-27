@@ -8,15 +8,6 @@ import { answerRequest, clickId, closeRequest, reload, snoozeAction, type From }
 
 const KEY = "braid-sends";
 
-function load(): Send[] {
-  try {
-    return parseSends(localStorage.getItem(KEY));
-  } catch {
-    return [];
-  }
-}
-
-let list: readonly Send[] = load();
 /** The ids this page still waits a reply for. */
 const alive = new Set<string>();
 /** The sends another tab started while this one was open, by the time this one first saw them: that tab waits for their reply. */
@@ -26,38 +17,70 @@ let unrecorded: ReadonlySet<string> = new Set();
 function noteRows(rows: readonly TaggedOutgoing[]): void {
   unrecorded = new Set(rows.flatMap((o) => (o.back && o.state !== "refused" && typeof o.body["handle"] === "string" ? [sendKey(o.project, o.body["handle"])] : [])));
 }
+/** A send with the time of its latest try, so that another tab sees a resend as a change. */
+type Tried = Send & { readonly tried?: number };
 /** How long another tab's send is taken to be under way, before this tab takes it for unconfirmed. */
 const ELSEWHERE_MS = 30_000;
 const listeners = new Set<() => void>();
 const changed = (): void => listeners.forEach((l) => l());
 
 /**
- * The list is shared with the board's other tabs: the browser's store says which unconfirmed clicks there are, so a click another tab
- * added is taken in and one it withdrew, or had confirmed, is gone. What the board confirmed to this tab isn't stored; it is kept here.
+ * The list is shared with the board's other tabs through the browser's store, which may also refuse writes (full) or reads. A click
+ * missing from the store counts as withdrawn or confirmed elsewhere only when this tab has seen it there; what this tab couldn't write
+ * stays here (`unwritten`), is laid over what is read, and goes into the store with the next write that works.
  */
-function merged(mine: readonly Send[]): Send[] {
-  const sent = mine.filter((m) => m.phase === "sent");
-  return [...load().filter((s) => !sent.some((m) => m.id === s.id)), ...sent];
-}
+const known = new Set<string>();
+/** By id, what the store should hold and doesn't: an entry, or null for one to take out; `base` is what it held then. */
+const unwritten = new Map<string, { readonly next: Send | null; readonly base: string | null }>();
 
-function readable(): boolean {
+/** The stored entries by id; null when the store can't be read. */
+function stored(): Map<string, Send> | null {
   try {
-    localStorage.getItem(KEY);
-    return true;
+    const found = new Map(parseSends(localStorage.getItem(KEY)).map((s) => [s.id, s]));
+    for (const id of found.keys()) {
+      known.add(id);
+    }
+    return found;
   } catch {
-    return false;
+    return null;
   }
 }
+
+/** The unconfirmed clicks as this tab knows them: what is stored, with what it couldn't write. */
+function view(found: ReadonlyMap<string, Send>): Map<string, Send> {
+  const seen = new Map(found);
+  for (const [id, { next, base }] of unwritten) {
+    const theirs = found.get(id);
+    if (next === null) {
+      // Taken out here: it stays out, whatever the store still holds.
+      seen.delete(id);
+      if (theirs === undefined) {
+        unwritten.delete(id);
+      }
+    } else if (theirs === undefined ? known.has(id) : base !== null && JSON.stringify(theirs) !== base) {
+      // Another tab has since taken it out, or changed it: theirs is the newer word.
+      unwritten.delete(id);
+    } else {
+      seen.set(id, next);
+    }
+  }
+  return seen;
+}
+
+let list: readonly Send[] = [...(stored() ?? new Map<string, Send>()).values()];
 
 /** Takes in what the other tabs wrote. */
 function sync(): void {
-  if (!readable()) {
+  const found = stored();
+  if (found === null) {
     return;
   }
-  const next = merged(list);
-  const known = new Set(list.map((s) => s.id));
+  const sent = list.filter((s) => s.phase === "sent");
+  const next = [...[...view(found).values()].filter((s) => !sent.some((m) => m.id === s.id)), ...sent];
   for (const s of next) {
-    if (!known.has(s.id) && s.phase === "sending") {
+    const was = list.find((m) => m.id === s.id) as Tried | undefined;
+    // Another tab sends it now, whether it is new here or one this tab took for unconfirmed.
+    if (s.phase === "sending" && !alive.has(s.id) && (was === undefined || was.phase !== "sending" || was.tried !== (s as Tried).tried)) {
       elsewhere.set(s.id, Date.now());
     }
   }
@@ -67,36 +90,60 @@ function sync(): void {
   }
 }
 
+/** A full store still takes what makes it smaller: what was withdrawn or confirmed here leaves it, so no other tab sends it. */
+function takeOut(found: ReadonlyMap<string, Send> | null, target: ReadonlyMap<string, Send>): void {
+  const rest = [...(found?.values() ?? [])].filter((s) => target.has(s.id));
+  if (found !== null && rest.length < found.size) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(rest));
+    } catch {
+      // It stays stored; this tab remembers that it is out.
+    }
+  }
+}
+
 /** This tab's change, put into what is stored: only what it removes here is removed there, and nothing another tab removed comes back. */
 function write(next: readonly Send[]): void {
   const before = new Map(list.map((s) => [s.id, s]));
-  if (readable()) {
-    const stored = new Map(load().map((s) => [s.id, s]));
-    for (const id of before.keys()) {
-      if (!next.some((s) => s.id === id)) {
-        stored.delete(id);
-      }
+  const found = stored();
+  const target = found === null ? new Map(list.filter((s) => s.phase !== "sent").map((s) => [s.id, s])) : view(found);
+  const ops = new Map<string, Send | null>();
+  for (const id of before.keys()) {
+    if (!next.some((s) => s.id === id)) {
+      ops.set(id, null);
     }
-    for (const s of next) {
-      const was = before.get(s.id);
-      if (was === s) {
-        continue;
-      }
-      if (s.phase === "sent") {
-        stored.delete(s.id);
-      } else if (was === undefined || was.phase === "sent" || stored.has(s.id)) {
-        stored.set(s.id, s);
-      }
-    }
-    try {
-      localStorage.setItem(KEY, JSON.stringify([...stored.values()]));
-    } catch {
-      // not remembered: still shown on this page
-    }
-    list = [...stored.values(), ...next.filter((s) => s.phase === "sent")];
-  } else {
-    list = next;
   }
+  for (const s of next) {
+    const was = before.get(s.id);
+    if (was !== s && (s.phase === "sent" || was === undefined || was.phase === "sent" || target.has(s.id))) {
+      ops.set(s.id, s.phase === "sent" ? null : s);
+    }
+  }
+  for (const [id, op] of ops) {
+    if (op === null) {
+      target.delete(id);
+    } else {
+      target.set(id, op);
+    }
+  }
+  try {
+    if (found === null) {
+      throw new Error("the store can't be read");
+    }
+    localStorage.setItem(KEY, JSON.stringify([...target.values()]));
+    unwritten.clear();
+    for (const id of target.keys()) {
+      known.add(id);
+    }
+  } catch {
+    takeOut(found, target);
+    // Not remembered: kept here, and written with the next change that can be.
+    for (const [id, op] of ops) {
+      const theirs = found?.get(id);
+      unwritten.set(id, { next: op, base: theirs === undefined ? null : JSON.stringify(theirs) });
+    }
+  }
+  list = [...target.values(), ...next.filter((s) => s.phase === "sent")];
   changed();
 }
 
@@ -156,7 +203,7 @@ async function deliver(send: Send, refresh: () => void, from?: From): Promise<bo
   }
   alive.add(send.id);
   const { lost: _lost, ...rest } = send;
-  const base: Send = { ...rest, phase: "sending", note: null, gone: null };
+  const base: Tried = { ...rest, phase: "sending", note: null, gone: null, tried: Date.now() };
   // Before the request leaves: a page being hidden may get no reply.
   write(putIn(list, base));
   try {

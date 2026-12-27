@@ -6,7 +6,7 @@
 - **The Outgoing line** (bottom left, a bar on a phone) counts what is on its way, turns red when one fails, and opens the list: what was clicked, when, the steps, what went wrong in plain words with the next try, Retry now and Take back. It is hidden while a tapped button waits on a phone.
 - **What comes back** puts its card back with the reason, the answer marked, and Send again; a request somebody else answered first says who and what, with Keep theirs and Change it to mine (the facts first). A snooze that didn't save comes back on the question.
 - **A click the board didn't confirm** stays in the browser under its id and is sent again when the board answers, for ten minutes; after that the page asks.
-- **Tabs share the kept clicks**: a tab's write changes only what it did itself, so no tab loses, resends after a withdrawal, or brings back another's click.
+- **Tabs share the kept clicks**: a tab's write changes only what it did itself, so no tab loses, resends after a withdrawal, or brings back another's click. A store that is full keeps the click on the page and takes it with the next write that works.
 - **One push** after ten minutes with the project and how many, no text, taken off the phone when the list is empty.
 - A click the board refuses as it is made is counted on the Outgoing line (OK closes it), and a click kept for ten minutes asks outside the list.
 - **Fixed on the way:** the panel looked up waiting taps (0208) and came-back clicks by the request's code, though both are kept by its name. A real request has a name, so its Take back card (and its came-back note) didn't show on the panel; the demo's samples hid it.
@@ -48,6 +48,8 @@ Needs the user: none
 
 - Type check passes: `npm run typecheck`, exit 0, no errors.
 - New page, view, notifier and Take back tests: `braid gate -- npm run test -- test/board-outgoing-page.test.ts`, 10 pass, 0 fail. Among them: a pressed option with a record write that never ends (answered question gone, next one open, gone in a second read); the snooze menu's press closes it, then the failed save shows on the question's own card; two tabs.
+- Full store and resend elsewhere: `test/board-outgoing-page.test.ts`, 16 pass, 0 fail. With `web/src/sends.ts` of `ad3440ee` the same file fails five: the click is not kept, the refused click loses its refusal and text, the next write takes only one of two, the confirmed and withdrawn are not held back, and the second tab sends beside the first. `board-tap` 16, `board-answer-refused` 7, `board-question-first` 9, `board-sends` 6, `board-answer-reply` 5 pass; type check and build pass.
+- The states of the store by what happened elsewhere: the table in the log (`Found:`, 2026-12-27).
 - CI's verify jobs at `d6091a3e` failed one test, `git-pin` "every test file imports the pin first", on the new test file; with the import added `braid gate -- npm run test -- test/git-pin.test.ts` passes, 5 pass, 0 fail.
 - 0208's tests still pass: `test/board-tap.test.ts`, 16 pass, 0 fail.
 - Other files the change reaches pass, one at a time: `board-sends` 6, `board-answer-refused` 7, `board-question-first` 9, `board-answer-reply` 5, `board-acknowledge-dismiss` 7, `board-questions` 17.
@@ -59,6 +61,7 @@ Needs the user: none
 - assumed: both new page checks fail on `main` as on the base; only the base was run (`main` lacks 0204/A).
 - inferred: the base's panel didn't show 0208's card for a named request either (by reading its `Questions.tsx`); the new assertion covers the fix.
 - assumed: the page tests press the recorded button handlers on a server-rendered page; no DOM or browser runs them, and the snooze test draws the sheet's menu, not the dialog around it.
+- assumed: a full or unreadable store is a `setItem` that throws; no browser was filled. While the store can't be read at all, this tab doesn't see what others do (the log's table).
 - assumed: two tabs are two copies of the page's modules over one store; the browser's `storage` event is not exercised.
 - assumed: the push reaches a real phone as other board pushes do; only the notifier's calls are tested.
 - assumed: a real phone browser keeps the click when the page is hidden; not tried on a device.

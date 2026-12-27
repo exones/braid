@@ -288,6 +288,160 @@ test("two tabs keep one list: neither loses the other's kept click, sends a with
   assert.deepEqual(stored(), ["three"]);
 });
 
+/** The board as these tests need it: away, refusing, or saving; what it saved is counted. */
+function fake(): { board: "away" | "refuses" | "saves" | "hangs"; readonly sent: string[] } {
+  const f = { board: "away" as "away" | "refuses" | "saves" | "hangs", sent: [] as string[] };
+  globalThis.fetch = ((_path: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if (f.board === "away") {
+      return Promise.reject(new TypeError("Failed to fetch"));
+    }
+    if (f.board === "hangs") {
+      f.sent.push(body.handle);
+      return new Promise<never>(() => {});
+    }
+    if (f.board === "saves") {
+      f.sent.push(body.handle);
+    }
+    const reply = f.board === "saves" ? { status: 200, body: { ok: true, saved: body.id } } : { status: 400, body: { error: "Answer: it names a local path" } };
+    return Promise.resolve(new Response(JSON.stringify(reply.body), { status: reply.status, headers: { "content-type": "application/json" } }));
+  }) as typeof fetch;
+  return f;
+}
+/** A store that is full: it reads, and takes no write until `room` is called. */
+function full(): () => void {
+  const real = local.setItem;
+  local.setItem = () => {
+    throw new Error("QuotaExceededError");
+  };
+  return () => void (local.setItem = real);
+}
+const inStore = (): string[] => (JSON.parse(local.getItem("braid-sends") ?? "[]") as { handle: string }[]).map((s) => s.handle).sort();
+
+test("with a full store a click the board didn't confirm is still sent, once", async () => {
+  local.clear();
+  const f = fake();
+  const room = full();
+  try {
+    const page = await openPage();
+    await page.submit(NOW, "one", "A", "A · Now", () => {});
+    assert.match(bar(page), /Outgoing: 1, not saved yet/, "kept on the page");
+    f.board = "saves";
+    await page.resendKept([]);
+    await page.resendKept([]);
+    assert.deepEqual(f.sent, ["one"]);
+  } finally {
+    room();
+  }
+});
+
+test("with a full store a refused click keeps its card and text", async () => {
+  local.clear();
+  const f = fake();
+  const room = full();
+  try {
+    const page = await openPage();
+    f.board = "refuses";
+    const q = { code: "q-7f3k", handle: "calm-otter-7k2m" };
+    await page.submit(NOW, q.handle, "text", "ask the PC", () => {});
+    await page.resendKept([]);
+    page.openCard(`${NOW}/${q.code}`);
+    const html = panel(page, [question(q, "First question?")]);
+    assert.match(html, /Not sent: it names a local path/);
+    assert.match(html, /value="ask the PC"/);
+    assert.match(bar(page), /Outgoing: 1, 1 failing/);
+  } finally {
+    room();
+  }
+});
+
+test("a store that takes writes again loses nothing and sends nothing twice", async () => {
+  local.clear();
+  const f = fake();
+  const room = full();
+  const page = await openPage();
+  await page.submit(NOW, "one", "A", "A · Now", () => {});
+  room();
+  assert.deepEqual(inStore(), []);
+  await page.submit(NOW, "two", "A", "A · Now", () => {});
+  assert.deepEqual(inStore(), ["one", "two"], "the next write that works takes both");
+  f.board = "saves";
+  await page.resendKept([]);
+  await page.resendKept([]);
+  assert.deepEqual([f.sent.sort(), inStore()], [["one", "two"], []]);
+});
+
+test("what a full store couldn't take is not undone by what it still holds: a confirmed click, a withdrawn one, a refusal", async () => {
+  local.clear();
+  const f = fake();
+  const page = await openPage();
+  for (const handle of ["one", "two", "three"]) {
+    await page.submit(NOW, handle, "A", "A · Now", () => {});
+  }
+  const id = (handle: string): string => (JSON.parse(local.getItem("braid-sends") ?? "[]") as { handle: string; id: string }[]).find((s) => s.handle === handle)?.id ?? "";
+  const [two, three] = [id("two"), id("three")];
+  const room = full();
+  try {
+    f.board = "saves";
+    await page.submit(NOW, "one", "A", "A · Now", () => {});
+    page.dropSend(two);
+    f.board = "refuses";
+    await page.submit(NOW, "three", "A", "A · Now", () => {});
+    assert.deepEqual(inStore(), ["one", "three", "two"], "the store is as it was");
+    f.board = "saves";
+    await page.resendKept([]);
+    assert.deepEqual(f.sent, ["one"], "neither the confirmed one again, nor the withdrawn, nor the refused");
+    assert.match(bar(page), /1 failing/);
+    assert.ok(three !== "");
+  } finally {
+    room();
+  }
+  page.dropSend(three);
+  assert.deepEqual(inStore(), [], "written as soon as it can be");
+  await page.resendKept([]);
+  assert.deepEqual(f.sent, ["one"]);
+});
+
+test("a store too full to grow still loses what was confirmed or withdrawn, so no other tab sends it", async () => {
+  local.clear();
+  const f = fake();
+  const page = await openPage();
+  await page.submit(NOW, "one", "A", "A · Now", () => {});
+  await page.submit(NOW, "two", "A", "A · Now", () => {});
+  const real = local.setItem;
+  local.setItem = (k: string, v: string) => {
+    if (v.length > (local.getItem(k) ?? "").length) {
+      throw new Error("QuotaExceededError");
+    }
+    real(k, v);
+  };
+  try {
+    f.board = "saves";
+    await page.submit(NOW, "one", "A", "A · Now", () => {});
+    page.dropSend((JSON.parse(local.getItem("braid-sends") ?? "[]") as { id: string }[])[0]?.id);
+    assert.deepEqual(inStore(), []);
+  } finally {
+    local.setItem = real;
+  }
+});
+
+test("a click another tab sends again is neither sent beside it nor offered to be withdrawn", async () => {
+  local.clear();
+  const f = fake();
+  const first = await openPage();
+  await first.submit(NOW, "one", "A", "A · Now", () => {});
+  const second = await openPage();
+  assert.match(bar(second), /not saved yet/);
+  f.board = "hangs";
+  void first.resendKept([]);
+  // The first tab's try hangs; the second takes its read meanwhile.
+  void second.resendKept([]);
+  await until("the try is out", () => f.sent.length > 0);
+  await new Promise((done) => setTimeout(done, 200));
+  assert.deepEqual(f.sent, ["one"], "one try at a time");
+  assert.doesNotMatch(bar(second), /not saved yet|doesn&#x27;t answer/);
+});
+
 test("a second answer to one whose first failed stays on screen until its reply, also from a card", async () => {
   local.clear();
   globalThis.fetch = (() => new Promise<never>(() => {})) as typeof fetch;
