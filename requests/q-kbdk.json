@@ -1,0 +1,25 @@
+{
+  "code": "q-kbdk",
+  "item": "0209/A",
+  "kind": "decision",
+  "text": "Which look do you want for the phone app? Eight choices with pictures",
+  "context": "**Where:** braid itself, programme \"Autonomous dev machine\", braid 0209/A (Try it on the phone: the mockups installed as an app). These are the mockups of the phone app, on made-up data. Nothing is built yet.\n\n**What I need:** which look you want. A is proposed each time. \"All A\" is enough, or for example \"1 A, 2 B, rest A\".\n\n**The eight choices**\n1. **When you open it:** [A, one question at a time](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/01-start-a-one-at-a-time.png), or [B, the list as today](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/01-start-b-list.png).\n2. **The answers:** [A, always at the bottom](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/03-long-a-answers-at-the-bottom.png), or [B, under the question](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/03-long-b-answers-under-the-question.png).\n3. **Getting around:** [A, three buttons at the bottom](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/12-happening-a-by-state.png), or [B, a switch at the top](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/11-way-b-switch-at-the-top.png).\n4. **What's happening:** [A, by running, waiting, done](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/12-happening-a-by-state.png), or [B, by programme](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/12-happening-b-by-programme.png).\n5. **The board:** [A, lanes as tabs](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/13-board-a-lane-tabs.png), or [B, folded lanes on one page](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/13-board-b-folded-lanes.png).\n6. **A push's buttons:** [A, the answer in short](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/20-push-locked-a-words.png), or [B, only letters](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/20-push-locked-b-letters.png).\n7. **Several questions waiting:** [A, one push each](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/26-push-several-a-each.png), or [B, one push for all](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/26-push-several-b-one.png).\n8. **The icon:** [A dark, B light](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures/28-icon-a-dark-b-light.png).\n\n**The other screens** have one version. Say what you'd change: [all pictures](https://github.com/exones/braid/blob/e0dd55dfed/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/mockups/pictures).\n\n**You can also wait:** the trial on your phone lets you switch choices 1 to 5 between A and B.\n\n**What your answer unblocks:** the design the app is built from.",
+  "options": [
+    "All A, as proposed",
+    "Some differ: I'll say which",
+    "I'll decide on the phone, in the trial"
+  ],
+  "words": "lucky planet",
+  "by": "coordinator",
+  "thread": "mcp:launch:89e65ba04b6014d25e5c60ad8dc28882983b868d733a9fdf6ffbbd6b3041c7b4",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-27T02:43:35.377Z",
+      "by": "coordinator"
+    }
+  ]
+}
