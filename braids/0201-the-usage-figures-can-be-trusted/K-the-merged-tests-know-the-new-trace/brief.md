@@ -33,15 +33,21 @@ Expected size: about 5 lines in 2 files.
 
 - Anything else in `src/` and the docs.
 
+## Plan
+
+1. `test/pace-tick.test.ts`: the last assertion expects `String(SCHEMA_VERSION)`; it failed before the change and must pass after it.
+2. `src/trace/compare.ts`: take the merged strands from `mergedInRange`.
+3. Type check, report.md, PR into the braid branch.
+
 ## Completion
 
-- [ ] The test holds at the present schema
+- [x] The test holds at the present schema
   Proof: `test/pace-tick.test.ts` fails before the change with actual 5, expected 4, and passes after it.
 - [ ] The comparison takes its merged strands from `mergedInRange`
   Proof: the diff; the existing comparison tests pass in CI.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md says so.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

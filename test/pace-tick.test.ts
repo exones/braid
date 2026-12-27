@@ -601,7 +601,7 @@ test("returning items over the number are noted until none is over, a new item n
   const now = new Date(at(100 + 5 / 15));
   assert.match(paceCommand(root, [], { home, caches, now }).stdout, /Overbooked by returning items: once in the last 7 days, by up to 1, 12 min in all\./);
   const base = new DatabaseSync(db);
-  assert.equal((base.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string }).value, "4", "no migration");
+  assert.equal((base.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string }).value, String(SCHEMA_VERSION), "no migration");
   base.close();
 });
 
