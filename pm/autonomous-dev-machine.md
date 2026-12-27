@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "You: merge #840 (0201), one slow case in 0204/A, the security gap; 0209/A makes its mockups"
+next: "You: merge #840, one slow case in 0204/A, the security gap, the look and the phone trial of 0209/A"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1552,3 +1552,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-27 02:26: Live check of #840 (0201, The usage figures can be trusted) passed: all eight points and five boxes, the real database untouched (schema 4). Forwarded to the user (green-spoon-77sq). For the install: copy the database before ANY command of the new build (even `trace status` upgrades it); compare repair tables only at schema 5; expected there: this programme to X 175 threads, to Z 43, X to none 146. Small findings noted as a leftover. The free place stays kept for 0052, then 0160.
 - 2026-12-27 02:29: 0204/A (Clicks are saved first, #843) asks to loosen a Completion box: a second answer, sent after the first has already failed a try, may wait up to 10 s for git (soft-bridge-cell). Forwarded to the user, because a changed box is theirs; recommended: allow, because the click is saved or refused in words, instead of a third redesign for a rare case.
 - 2026-12-27 03:11: pace tick 'a place stayed free' (41% used, forecast 91%, 83 to 99). Go for 0209 (braid on the phone as an app), 0209/A only (Try it on the phone), because 0036 has no worker any more and 0201 only waits for its merge, so by hand 0204/A, 0209/A and the coming 0052 make 3; 0205, first in the line, waits for 0204 in main, and the user was told this order and didn't object. This replaces the 00:41 decision to hold the place. 0160 at about 06:30Z may make it 4 for a while; no new strand of ours then until one ends. Leftover 2026-12-27-n860 noted: launch --role review refuses a braid's extra PR even by URL (third report, with 8tt4 and jyz5); propose as a small fix in the digest.
+- 2026-12-27 03:44: 0209/A (Try it on the phone) at its first stop: mockups, trial server and phone steps ready (#844, draft). Two requests went straight to the user: lucky-planet-kbdk (the look, eight choices) and ancient-wagon-5bj9 (start the phone trial). Its coordinator got a fresh session from 2026-12-27T024407Z-wait.md.
