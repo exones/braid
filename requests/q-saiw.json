@@ -1,0 +1,21 @@
+{
+  "code": "q-saiw",
+  "item": "0204",
+  "kind": "action",
+  "text": "Go for 0204/B (The page: the Outgoing line), as a fresh session from the hand-off",
+  "context": "**Where:** braid, programme autonomous-dev-machine, braid 0204 (Board clicks are instant and never lost).\n\n**What this is about:** 0204/A (Clicks are saved first) is merged into the braid branch. 0204/B (The page: the Outgoing line, its list, and what comes back) is next and waits for your Go after 15:03. The wait is longer than an hour, so the hand-off is written and a fresh session should do 0204/B.\n\n**What was checked:** 0204/A's review has nothing blocking and its 13 checks passed. main is merged in without conflicts; CI on that is running.\n\n**What your answer unblocks:** the launch of 0204/B.",
+  "words": "golden potato",
+  "by": "coordinator",
+  "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-27T12:53:34.855Z",
+      "by": "coordinator"
+    }
+  ]
+}
