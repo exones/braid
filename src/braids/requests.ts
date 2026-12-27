@@ -8,6 +8,7 @@ import { FYI, kindWord, withoutOwnLetter } from "../board/question-list.js";
 import { catBatch } from "./gitio.js";
 import { compareIds } from "./letters.js";
 import { currentFiles, currentFilesAsync, readBlobs, lockedBranch, lockedBranchAsync, tips, tipsAsync, tipsKey, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
+import { gitAsync } from "./gitio.js";
 import { mergeHoldFile } from "./holdrecord.js";
 import { mergeLifecycle } from "./lifecycle.js";
 import { mergeSnoozeFile, SNOOZES_FOLDER } from "./snooze.js";
@@ -712,6 +713,13 @@ export function closedAs(r: Request, end: Ending | ((r: Request) => Ending), ove
   const closed = withEvent(r, endEvent(e, new Date().toISOString()));
   const marked = [...(e.woken === true && !(e.tell !== undefined && closed.thread === null) ? [boardMark(e.at, ANSWER_WOKEN)] : []), ...(e.tell === undefined ? [] : owedEvents(closed, e, e.tell))];
   return parseRecord(pathOf(r.code), serialise(marked.reduce(withEvent, closed))) as Request;
+}
+
+/** A request as a commit of the record has it; null when it isn't there or can't be read. */
+export async function requestAt(root: string, commit: string, code: string): Promise<Request | null> {
+  const out = await gitAsync(root, ["show", `${commit}:${pathOf(code)}`]);
+  const r = out.status === 0 ? parseRecord(pathOf(code), out.stdout) : null;
+  return r === null || isRecordProblem(r) ? null : r;
 }
 
 type Change = (view: BranchView) => { files: Map<string, string>; message: string };

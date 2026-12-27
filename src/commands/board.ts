@@ -40,7 +40,7 @@ import { swampMark, worklistStore, type WorklistStore } from "../board/worklist.
 import { queuesWhile, t3QueueSource, t3RunsSource, waitingIn, type QueueSource, type RunsSource } from "../usage/t3queue.js";
 import { snoozeTeller } from "../board/snoozetell.js";
 import { snoozeAction } from "./snooze.js";
-import { answerAsk, answerKind, listAction, savedAction, snoozeKind } from "./clicks.js";
+import { answerAsk, answerKind, listAction, savedAction, snoozeKind, withAnswers } from "./clicks.js";
 import { outgoing, type Outgoing, type OutgoingOptions } from "../board/outgoing.js";
 import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
@@ -130,6 +130,8 @@ export function defaultWebDir(): string {
 interface Reply {
   readonly status: number;
   readonly body: string | Buffer;
+  /** A refusal's words for the log, when the page's quote what somebody wrote. */
+  readonly logged?: string | undefined;
 }
 
 function json(status: number, body: unknown): Reply {
@@ -774,8 +776,8 @@ function refuseKnownClosed(good: Good | undefined, handle: string): void {
     return;
   }
   const state = done.outcome === "dismissed" ? "withdrawn" : "answered";
-  const what = done.outcome === null ? `: ${done.answer}` : "";
-  throw new UsageError(`Answer: ${done.handle} (${done.id}) is already ${state} by ${done.by === "pm" ? "the PM" : "the user"} at ${done.at.slice(0, 10)} ${done.at.slice(11, 16)}Z${what}; nothing changed`);
+  const words = (what: string): string => `Answer: ${done.handle} (${done.id}) is already ${state} by ${done.by === "pm" ? "the PM" : "the user"} at ${done.at.slice(0, 10)} ${done.at.slice(11, 16)}Z${what}; nothing changed`;
+  throw new UsageError(words(done.outcome === null ? `: ${done.answer}` : ""), words(""));
 }
 
 /** The pace of this refresh, shared by the projects' reads: it is the machine's. Cleared at each refresh, the timed one and one somebody asked for, and once T3 read the usage again. */
@@ -844,7 +846,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
   };
   // The actions that write run in a thread of their own: no `git`, `gh` or lock wait of theirs holds the board (0097/E).
   const threaded = (names: readonly ThreadedName[]): Record<string, Action> => Object.fromEntries(names.map((name) => [name, threadedAction(root, name, t3, () => lastT3)]));
-  const answerNow = answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3, { github: () => readPrStatesAsync(root, gh), braid: async (number) => (lastBraids ?? (await src.braids())).find((x) => x.number === number) });
+  const answerNow = answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3, { github: () => readPrStatesAsync(root, gh), braid: async (number) => (lastBraids ?? (await src.braids())).find((x) => x.number === number), outgoing: (r) => withAnswers(root, r, list.going("answer"), true) });
   const snoozeNow = snoozeAction(root);
   // The page's answers and snoozes are saved on this computer first and recorded, pushed and told behind the reply (0204/A).
   const list = outgoing(root, {
@@ -1059,7 +1061,7 @@ async function loggedAction(req: IncomingMessage, res: ServerResponse, url: URL,
   });
   try {
     const out = await postAction(req, url, listener, pick, written);
-    const why = out.status === 200 ? "" : `: ${String((JSON.parse(String(out.body)) as { error?: unknown }).error ?? "")}`;
+    const why = out.status === 200 ? "" : `: ${out.logged ?? String((JSON.parse(String(out.body)) as { error?: unknown }).error ?? "")}`;
     if (out.status === 200) {
       log(`done ${after()}`);
     } else {
@@ -1116,7 +1118,7 @@ async function postAction(req: IncomingMessage, url: URL, listener: Listener, pi
     return json(200, await action(body, target.board, target.known));
   } catch (error) {
     if (error instanceof UsageError || error instanceof PublicTextError) {
-      return json(400, { error: error.message });
+      return { ...json(400, { error: error.message }), logged: error instanceof PublicTextError ? "the text names a private detail; nothing was recorded" : error.logged };
     }
     throw error;
   }

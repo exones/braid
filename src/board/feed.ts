@@ -162,7 +162,8 @@ export function feed(src: Sources, options: FeedOptions): Feed {
           // Notifications never stop the board.
         }
         try {
-          src.act?.(clicked(good));
+          // The plain read: no agent is woken, reminded or paused for a click the record doesn't have yet.
+          src.act?.(good);
         } catch {
           // The limits pause never stops the board.
         }

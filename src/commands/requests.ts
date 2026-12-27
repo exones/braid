@@ -840,8 +840,8 @@ function end(root: string, found: { code: string; id: string }, command: string,
 
 /** The refusal of an answer to a closed request, with the request: `answerOrChange` adds what a change would mean. */
 class ClosedError extends UsageError {
-  constructor(message: string, readonly request: Request) {
-    super(message);
+  constructor(message: string, readonly request: Request, logged?: string) {
+    super(message, logged);
   }
 }
 
@@ -852,7 +852,8 @@ function ended(done: ReturnType<typeof endRequest>, code: string, command: strin
   }
   if (!done.ended) {
     const last = closing(done.request);
-    throw new ClosedError(`${command}: ${handleOf(done.request)} (${done.request.id}) is already ${done.request.state}${last === null ? "" : ` by ${WHO[last.by] ?? last.by} at ${stamp(last.at)}${what && last.text !== undefined ? `: ${oneLine(last.text)}` : ""}`}; nothing changed`, done.request);
+    const words = (text: string): string => `${command}: ${handleOf(done.request)} (${done.request.id}) is already ${done.request.state}${last === null ? "" : ` by ${WHO[last.by] ?? last.by} at ${stamp(last.at)}${text}`}; nothing changed`;
+    throw new ClosedError(words(what && last?.text !== undefined ? `: ${oneLine(last.text)}` : ""), done.request, words(""));
   }
   return done;
 }
@@ -1035,13 +1036,14 @@ const changeEnding =
 function changedOver(done: ReturnType<typeof endRequest>, code: string, command: string): { request: Request; warning: string | null } {
   if (done !== null && !done.ended) {
     const last = closing(done.request);
-    throw new UsageError(`${command}: ${handleOf(done.request)} (${done.request.id}) was closed again meanwhile${last === null ? "" : `: ${last.event} by ${WHO[last.by]} at ${stamp(last.at)}${last.text === undefined ? "" : `: ${oneLine(last.text)}`}`}. Look at that first, then change it if you still want to; nothing changed`);
+    const words = (text: string): string => `${command}: ${handleOf(done.request)} (${done.request.id}) was closed again meanwhile${last === null ? "" : `: ${last.event} by ${WHO[last.by]} at ${stamp(last.at)}${text}`}. Look at that first, then change it if you still want to; nothing changed`;
+    throw new UsageError(words(last?.text === undefined ? "" : `: ${oneLine(last.text)}`), words(""));
   }
   return ended(done, code, command);
 }
 
 /** An ending that also records who is still to hear it. */
-const telling =
+export const telling =
   (ending: Ending | ((r: Request) => Ending), tell: Tell) =>
   (r: Request): Ending => ({ ...(typeof ending === "function" ? ending(r) : ending), tell });
 
@@ -1208,7 +1210,8 @@ export function refuseReply(r: Request, reply: BoardReply, over?: string): void 
 export async function boardFacts(root: string, handle: string, reads: FactReads): Promise<{ readonly request: Request; readonly facts: AnswerFacts }> {
   // Another machine's board may have told the agent a moment ago; offline, the local record is what there is.
   await fetchBranchAsync(root, REQUESTS);
-  const request = await boardRequest(root, handle, "Answer");
+  const found = await boardRequest(root, handle, "Answer");
+  const request = reads.outgoing?.(found) ?? found;
   const why = unchangeable(request);
   const facts = why === null ? await answerFacts(request, reads) : null;
   return facts === null ? fail(`Answer: ${handleOf(request)} (${request.id}) ${why ?? "is still open"}; nothing changed`) : { request, facts };

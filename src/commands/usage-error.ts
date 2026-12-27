@@ -3,6 +3,10 @@
 
 export class UsageError extends Error {
   override name = "UsageError";
+  /** `logged`: the words the board's log gets instead, for a message that quotes an answer, which only the page may show (0204/A). */
+  constructor(message?: string, readonly logged?: string) {
+    super(message);
+  }
 }
 
 /** Accepts `2`, `0002`, `0002/A` and `2/a`; returns `0002` or `0002/A`. */

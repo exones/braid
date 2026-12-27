@@ -6,10 +6,10 @@ import { withClosed, type ReadSignals } from "../board/signals.js";
 import { tellSnoozes } from "../board/snoozetell.js";
 import type { T3Runner } from "../board/t3.js";
 import { checkPublicText } from "../braids/private-text.js";
-import { cause, closedAs, closing, endings, handleOf, heard, loadRecordAsync, owed, READERS, REASONS, REQUESTS_BRANCH, type Request } from "../braids/requests.js";
+import { cause, closedAs, closing, endings, handleOf, heard, loadRecordAsync, owed, READERS, REASONS, requestAt, REQUESTS_BRANCH, type Request } from "../braids/requests.js";
 import { untilWords } from "../braids/snooze.js";
 import { UsageError } from "./usage-error.js";
-import { boardEnding, refuseReply, type BoardReply, type ClickRef } from "./requests.js";
+import { boardEnding, refuseReply, telling, type BoardReply, type ClickRef } from "./requests.js";
 import { refuseSnooze, snoozeAsk } from "./snooze.js";
 
 /** What the page's `answer` asks: of which request, what, and for a change the time of the answer it changes. */
@@ -74,10 +74,11 @@ export function answerKind(root: string, now: (body: unknown, click: ClickRef) =
     }
   };
   return {
-    checked: (body, _at, good) => {
+    checked: (body, _at, known) => {
       const a = ask(body);
       boardEnding(a.reply, a.change);
-      const r = inSignals(good?.sig, a.handle);
+      // A change follows an answer that may itself be on its way; a first answer takes its place or is refused by the list (`again`).
+      const r = inSignals(known(a.change !== undefined), a.handle);
       if (r !== undefined) {
         refuseReply(r, a.reply, a.change);
       }
@@ -92,12 +93,14 @@ export function answerKind(root: string, now: (body: unknown, click: ClickRef) =
     key: (body) => codeOf(String(body["handle"])),
     name: (body) => String(body["handle"]),
     after: (body) => (typeof body["change"] === "string" ? body["change"] : null),
-    again: (first) => `Answer: your answer of ${minute(first.at)} ("${first.label}") is still being recorded; wait for it, then change it; nothing changed`,
+    again: (first) => `Answer: your answer of ${minute(first.at)} is still going out; change that one instead of answering again; nothing changed`,
     record: async (c) => (await now(c.body, c)).warning ?? null,
-    beaten: async (c, own) => {
+    beaten: async (c, commit) => {
       const r = await onRecord(root, String(c.body["handle"]));
-      const last = r === undefined ? null : closing(r);
-      if (r === undefined || last === null || last.at <= c.at || own.has(last.at) || !endings(r).some((e) => e.event.at === c.at)) {
+      const then = r === undefined ? null : await requestAt(root, commit, r.code);
+      const last = then === null ? null : closing(then);
+      // Only what was there before the click: an answer given after it knew of it. One answered again since needs no word either.
+      if (r === undefined || last === null || last.at <= c.at || closing(r)?.at !== last.at) {
         return null;
       }
       return `${handleOf(r)} (${r.id}) was ${last.event} by ${WHO[last.by]} at ${minute(last.at)}${last.text === undefined ? "" : `: ${last.text}`}, after your answer, so that one counts`;
@@ -112,16 +115,9 @@ export function answerKind(root: string, now: (body: unknown, click: ClickRef) =
       return then === undefined ? null : untold(then);
     },
     apply: (sig, c) => {
-      const { handle, reply, change } = ask(c.body);
-      const r = inSignals(sig, handle);
-      if (r === undefined || (change === undefined ? r.state !== "open" : closing(r)?.at !== change)) {
-        return null;
-      }
-      try {
-        return withClosed(sig, closedAs(r, boardEnding(reply, change, c.at), change));
-      } catch {
-        return null; // the record refuses it, and says why
-      }
+      const r = inSignals(sig, String(c.body["handle"]));
+      const then = r === undefined ? undefined : withAnswers(root, r, [c]);
+      return then === undefined || then === r ? null : withClosed(sig, then);
     },
     recorded: (sig, c) => {
       const r = inSignals(sig, String(c.body["handle"]));
@@ -130,6 +126,21 @@ export function answerKind(root: string, now: (body: unknown, click: ClickRef) =
   };
 }
 
+/** A request with the answers of `going` that the record doesn't have yet, each as it will be recorded. `owing`: with the mark that its asker isn't told yet, for the facts of a change. */
+export const withAnswers = (root: string, r: Request, going: readonly Click[], owing = false): Request =>
+  going.reduce((now, c) => {
+    const { handle, reply, change } = answerAsk(root, c.body);
+    if (codeOf(handle) !== now.code || (change === undefined ? now.state !== "open" : closing(now)?.at !== change)) {
+      return now;
+    }
+    try {
+      const ending = boardEnding(reply, change, c.at);
+      return closedAs(now, owing ? telling(ending, { recorder: null, follower: () => null }) : ending, change);
+    } catch {
+      return now; // the record refuses it, and says why
+    }
+  }, r);
+
 /** What a snooze is of, as the record names it: a request's code or `pm/<slug>`. */
 const snoozeOf = (body: Click["body"]): string => (typeof body["programme"] === "string" ? `pm/${body["programme"]}` : codeOf(String(body["handle"])));
 
@@ -137,13 +148,14 @@ const snoozeOf = (body: Click["body"]): string => (typeof body["programme"] === 
 export function snoozeKind(root: string, now: (body: unknown, click: ClickRef) => Promise<{ readonly warning: string | null }>, t3: T3Runner): ClickKind {
   const name = (body: Click["body"]): string => (typeof body["programme"] === "string" ? `pm/${body["programme"]}` : String(body["handle"]));
   return {
-    checked: (body, at, good) => {
+    checked: (body, at, known) => {
+      const sig = known(true);
       const { handle, slug, until } = snoozeAsk(body, at);
-      const r = handle === null ? undefined : inSignals(good?.sig, handle);
+      const r = handle === null ? undefined : inSignals(sig, handle);
       if (r !== undefined && handle !== null) {
         refuseSnooze(r, handle);
       }
-      if (slug !== null && good !== undefined && !(good.sig.plans ?? []).some((p) => p.slug === slug)) {
+      if (slug !== null && sig !== undefined && !(sig.plans ?? []).some((p) => p.slug === slug)) {
         throw new UsageError(`Snooze: pm/${slug} is not a programme of this project; nothing changed`);
       }
       return { ...(slug === null ? { handle: handle?.trim() } : { programme: slug }), ...(until === null ? { lift: true } : { until }) };

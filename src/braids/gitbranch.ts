@@ -1013,14 +1013,14 @@ const ownMessage = (message: string, click?: string): string => `${message}\n\nB
 /** The line that names the board's click in the commit that records it; a replay keeps it, as it keeps the message. */
 const CLICK_LINE = "Braid-Click: ";
 
-/** Where the commit that records a click is: on the local branch or origin's as last fetched, and on origin's. */
-export async function clickOn(root: string, b: BranchSpec, click: string): Promise<{ readonly recorded: boolean; readonly pushed: boolean }> {
-  const on = async (ref: string): Promise<boolean> => {
+/** The commit that records a click, on the local branch or origin's as last fetched, and whether it is on origin's; null: on neither. */
+export async function clickOn(root: string, b: BranchSpec, click: string): Promise<{ readonly commit: string | null; readonly pushed: boolean }> {
+  const on = async (ref: string): Promise<string | null> => {
     const r = await gitAsync(root, ["log", "-1", "--format=%H", "--fixed-strings", `--grep=${CLICK_LINE}${click}`, ref, "--"]);
-    return r.status === 0 && r.stdout.trim() !== "";
+    return r.status === 0 && r.stdout.trim() !== "" ? r.stdout.trim() : null;
   };
-  const pushed = await on(tracking(b));
-  return { recorded: pushed || (await on(local(b))), pushed };
+  const there = await on(tracking(b));
+  return { commit: there ?? (await on(local(b))), pushed: there !== null };
 }
 
 /** Without a `change` nothing new is committed: what the local branch has and origin lacks is pushed (`pushBranchUnlockedAsync`). */
