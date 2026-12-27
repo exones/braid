@@ -48,6 +48,7 @@ Needs the user: none
 
 - Type check passes: `npm run typecheck`, exit 0, no errors.
 - New page, view, notifier and Take back tests: `braid gate -- npm run test -- test/board-outgoing-page.test.ts`, 10 pass, 0 fail. Among them: a pressed option with a record write that never ends (answered question gone, next one open, gone in a second read); the snooze menu's press closes it, then the failed save shows on the question's own card; two tabs.
+- CI's verify jobs at `d6091a3e` failed one test, `git-pin` "every test file imports the pin first", on the new test file; with the import added `braid gate -- npm run test -- test/git-pin.test.ts` passes, 5 pass, 0 fail.
 - 0208's tests still pass: `test/board-tap.test.ts`, 16 pass, 0 fail.
 - Other files the change reaches pass, one at a time: `board-sends` 6, `board-answer-refused` 7, `board-question-first` 9, `board-answer-reply` 5, `board-acknowledge-dismiss` 7, `board-questions` 17.
 - The base branch's page (`a1f0a3c3`) fails both page checks: a temporary variant (its snooze menu exported, its first card open from the start) pressed the same buttons. After the press it had sent the answer and settled, and the answered question was still shown and the next not open; at the snooze press the menu did not close, and after the save failed the question showed nothing.

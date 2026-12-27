@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 // The page's side of the outgoing list (0204/B): a click leaves its question at once, nothing covers the phone's Take back, a click the
 // board didn't confirm arrives once, a failed save comes back on its question, and the phone hears once of a list that stays unsent. The
 // page's own modules against a real board server.
