@@ -189,8 +189,9 @@ Requests (D45, D89, D96) live on the branch `braid-records`, kept like [the inbo
   "tries": 0, "lastTry": null, "error": null, "state": "waiting" }
 ```
 
-- `action` is `answer` or `snooze`, `body` what the page asked, `label` what the page shows. `state` is `waiting`, `failing` (still tried, over a minute old) or `refused` (came back; it waits for the user). How far a click is isn't stored: the record, `origin` and the marks of who was told say it.
+- `action` is `answer`, `snooze` or a card move (`queue`, `unqueue`, `requeue`, `order`, `backlog`, `undrop`, `hold`, `go`; 0204/C), `body` what the page asked, `label` what the page shows. `state` is `waiting`, `failing` (still tried, over a minute old) or `refused` (came back; it waits for the user). How far a click is isn't stored: the record, `origin` and the marks of who was told say it.
 - A file is written whole: to a temporary file, flushed to the disk, then renamed. It is deleted once the click is out, or when the user takes it back or closes it.
+- The commit that records a click carries `Braid-Click: <id>`; each commit of a move carries `Braid-Click: <id> <step>` (which write it was: `line`, `hold`, `release`, `records`, `backlog`), on `pm/<slug>` and on `braid-records`, so a second try goes on after the last step made.
 - Locks: `outgoing.lock` (one board works the list) and `outgoing-edit.lock` (one change of a file at a time).
 - A file that can't be parsed, or has another `version`, is never changed or deleted.
 

@@ -77,17 +77,17 @@ An agent that can't be told: the hold's click stays, "Holding: 1 of 3 agents tol
 
 ## Completion
 
-- [ ] Each of these actions replies without `git`, `gh` or `t3`, and the page's data shows the card where it goes
+- [x] Each of these actions replies without `git`, `gh` or `t3`, and the page's data shows the card where it goes
   Proof: a test per action with runners that never answer; they fail on `main`.
-- [ ] Every case under Failure modes ends in the state the clicks asked for, once, or comes back with its reason
+- [x] Every case under Failure modes ends in the state the clicks asked for, once, or comes back with its reason
   Proof: one test per case with a real local git repository. Known bad case: without the click's id on the second write, the kill test of the Release must fail.
-- [ ] "Held" shows only once the hold is on the record, and "Holding" until every agent was told
+- [x] "Held" shows only once the hold is on the record, and "Holding" until every agent was told
   Proof: tests with an agent that can't be reached and with one that is told late.
-- [ ] The page matches frame 5 for these cards, on a desktop and on a phone
+- [x] The page matches frame 5 for these cards, on a desktop and on a phone
   Proof: screenshots from the demo beside the mockups.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

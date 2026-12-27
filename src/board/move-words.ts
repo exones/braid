@@ -1,4 +1,4 @@
-// What a move, a Hold or a Release is called and how its card says how far it is (0204/C, docs/board.md "The Outgoing line"). Pure: the
+// What a move, a Hold or a Release is called and how its card says how far it is (0204/C, docs/board.md "Moves on their way"). Pure: the
 // board's list and the page use the same words.
 import type { TaggedOutgoing } from "./combined.js";
 import { stageOf, type Send } from "./sends.js";
