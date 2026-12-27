@@ -6,6 +6,13 @@
       "at": "2026-12-25T13:55:24.331Z",
       "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
       "folder": "0201-the-usage-figures-can-be-trusted"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-27T00:54:24.196Z",
+      "head": "7513f257f9459decadde72361b2d34da1c7baf1f",
+      "review": "https://github.com/exones/braid/pull/840#issuecomment-8107599529",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
     }
   ]
 }
