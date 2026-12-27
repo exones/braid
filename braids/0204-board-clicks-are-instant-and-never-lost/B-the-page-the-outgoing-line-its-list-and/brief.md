@@ -69,3 +69,12 @@ Expected size: about 600 lines in 10 files.
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- `src/board/sends.ts`: the browser's list also holds clicks the board hasn't confirmed (answers, snoozes); which questions leave; when a kept click is sent again (ten minutes, then it asks).
+- `src/board/outgoing-view.ts` (new, pure): what the line and the list say: counts, red, steps, error words, next try.
+- `web/src/Outgoing.tsx` (new): the line, the list, the sheet; it replaces `SendNotices`. `web/src/Questions.tsx`: leave at the click, came-back cards. `web/src/Snooze.tsx`: the sheet closes at the click.
+- Server: `takeBack` says "already sent"; one push after ten minutes (`src/notify/`); demo rows.
+- Shared: `web/src/sends.ts` (panel and lane cards), `src/notify/notifier.ts` (every push).
+- Proof: page tests on a server-rendered panel against a real board; notifier tests; screenshots from a scratch board on the mockups' data.

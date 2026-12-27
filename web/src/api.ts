@@ -167,6 +167,9 @@ export interface Saved {
 /** A new click's id; `getRandomValues` also works on the plain-http Tailscale address, where `randomUUID` doesn't. */
 export const clickId = (): string => `c-${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 
+/** Tries a click of the board's list again now, a refused one too; takes one back that nothing has begun. */
+export const retryOutgoing = (project: string, id: string): Promise<unknown> => postAction("outgoing-retry", { project, id });
+export const takeBackOutgoing = (project: string, id: string): Promise<unknown> => postAction("outgoing-take-back", { project, id });
 /** Closes a click that came back, on the board's list. */
 export const closeOutgoing = (project: string, id: string): Promise<unknown> => postAction("outgoing-close", { project, id });
 
@@ -178,13 +181,20 @@ export const ANSWER_MAX = 500;
  * once with no confirmation (D118). A request the board knows as answered, withdrawn or met is refused: the promise rejects with the
  * board's reason, which the page shows; what the record refuses later comes back on the board's list. Text that isn't one line, or is longer than `ANSWER_MAX`, is refused here without a call.
  */
-export async function answerRequest(project: string, handle: string, text: string, id: string, { tap, closing }: From = {}): Promise<Saved> {
+export async function answerRequest(project: string, handle: string, text: string, id: string, { tap, closing }: From = {}, change?: string): Promise<Saved> {
   const answer = text.trim();
   if (answer === "" || /[\r\n]/.test(answer) || answer.length > ANSWER_MAX) {
     throw new Error(`An answer is an option letter or one line of text, at most ${ANSWER_MAX} characters`);
   }
-  return postAction<Saved>("answer", { project, id, handle, text: answer, ...(tap === undefined ? {} : { tap }) }, closing);
+  return postAction<Saved>("answer", { project, id, handle, text: answer, ...(change === undefined ? {} : { change }), ...(tap === undefined ? {} : { tap }) }, closing);
 }
+
+/** What is known of a closed request's answer before it is changed (0194): `closed` and the lines in words. */
+export interface Facts {
+  readonly closed: { readonly at: string };
+  readonly lines: readonly string[];
+}
+export const answerFactsOf = (project: string, handle: string): Promise<{ readonly facts: Facts }> => postAction("answer", { project, handle, facts: true });
 
 /** Snoozes a question (`handle`) or a programme (`programme`, its slug) until an ISO time, or brings it back (`until: null`) (0183/C). */
 export function snoozeAction(project: string, target: { readonly handle: string } | { readonly programme: string }, until: string | null, id: string): Promise<Saved> {

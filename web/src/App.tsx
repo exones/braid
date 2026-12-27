@@ -22,14 +22,16 @@ import { CLOSED_PAGE, requestCount, type RequestRow, type RequestsView } from ".
 import { QuestionsPanel, StaleReadsContext, closedOf } from "./Questions.tsx";
 import { SEARCH_EVENT, useQuestionView } from "./QuestionControls.tsx";
 import { QuestionsContext, RequestChip, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
-import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
+import { CardActions, RefreshContext, Undelivered } from "./Close.tsx";
+import { Outgoing } from "./Outgoing.tsx";
 import { nothingRead, readingLine, stillLoading } from "./reading.ts";
 import { BringBack, SnoozeButton } from "./Snooze.tsx";
 import { untilWords } from "../../src/braids/snooze.ts";
-import { useSettle } from "./sends.ts";
+import { useSends, useSettle } from "./sends.ts";
 import { useSettleWaits } from "./waits.ts";
 import type { TaggedOutgoing } from "../../src/board/combined.ts";
 import { sendKey } from "../../src/board/sends.ts";
+import { afterClicks, cameBack } from "../../src/board/outgoing-view.ts";
 import { DragScope, Face, HeldDrag, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
 import { PlanIcon, UnqueueIcon } from "./Icons.tsx";
 import { Hinted } from "./Hint.tsx";
@@ -3238,7 +3240,11 @@ export function App() {
   const shown = infos.filter((i) => selected.includes(i.name));
   const programmes = all.state === "ready" ? all.data.programmes.filter((p) => selected.includes(p.project)) : [];
   const only = programmes.find((p) => p.key === programme) ?? null;
-  const questions = all.state === "ready" ? all.data.questions.filter((q) => selected.includes(q.project)) : [];
+  const readQuestions = all.state === "ready" ? all.data.questions.filter((q) => selected.includes(q.project)) : [];
+  // What this page answered or snoozed counts at once, before the board's read says so (0204/B).
+  const { sends } = useSends();
+  const rows = all.state === "ready" ? (all.data.outgoing ?? NO_OUTGOING) : NO_OUTGOING;
+  const questions = afterClicks(readQuestions, sends, cameBack(rows, sends));
   const decided = all.state === "ready" ? all.data.decided.filter((d) => selected.includes(d.project)) : [];
   const queueRows = all.state === "ready" ? all.data.queueRows.filter((r) => selected.includes(r.project) && (only === null || r.project === only.project && r.programme === only.slug)) : [];
   const board = all.state === "ready" ? { queueRows, lanes: all.data.lanes, braids: all.data.braids.filter((b) => selected.includes(b.project) && (only === null || (b.project === only.project && only.braids.includes(b.id)))) } : null;
@@ -3253,8 +3259,13 @@ export function App() {
   const left = !panel ? 0 : sides.open.programmes ? PROGRAMMES_WIDTH : RAIL_WIDTH;
   const width = { now: questionsWidth(storedWidth, windowWidth, left, minLanes), max: questionsMax(windowWidth, left, minLanes), set: (w: number) => storeWidth(String(w)) };
   // Every project's open requests, whatever the filter shows: what a send is checked against.
-  const openList = all.state === "ready" ? all.data.questions : null;
-  useSettle(useMemo(() => (openList === null ? null : new Set(openList.map((q) => sendKey(q.project, q.handle)))), [openList]), all.state === "ready" ? (all.data.outgoing ?? NO_OUTGOING) : NO_OUTGOING);
+  const readAt = all.state === "ready" ? all.at : 0;
+  useSettle(
+    useMemo(
+      () => (all.state !== "ready" ? null : { at: readAt, open: new Set(all.data.questions.map((q) => sendKey(q.project, q.handle))), rows: all.data.outgoing ?? NO_OUTGOING, closed: closedOf(all.data.decided) }),
+      [all, readAt],
+    ),
+  );
   // A tap that waits is not sent once its request is answered or withdrawn elsewhere.
   useSettleWaits(all.state === "ready" ? all.data : null);
   const staleReads = new Map(infos.flatMap((i) => {
@@ -3402,7 +3413,7 @@ export function App() {
                 <div className="flex items-stretch max-md:flex-col">
                   {panel && <ProgrammesPanel list={programmes} open={sides.open.programmes} setOpen={(on) => sides.set("programmes", on)} />}
                   {/* Between the programmes and the lanes (0183/B), with its edge to drag; on a phone the Requests tab. */}
-                  <QuestionsPanel questions={questions} decided={decided} open={sides.open.questions} setOpen={(on) => sides.set("questions", on)} refresh={refresh} phone={view === "requests"} width={width} projects={selected} />
+                  <QuestionsPanel questions={readQuestions} outgoing={rows} decided={decided} open={sides.open.questions} setOpen={(on) => sides.set("questions", on)} refresh={refresh} phone={view === "requests"} width={width} projects={selected} />
                   <div className={`min-w-0 flex-1 ${view === "board" ? "" : "max-md:hidden"}`}>
                     {panel && <PhoneProgrammes list={programmes} needsYou={needsYouCount(board.braids)} />}
                     {only !== null && <FilterBar p={only} count={board.braids.length} />}
@@ -3413,7 +3424,7 @@ export function App() {
             }
           </Status>
         )}
-        {all.state === "ready" && <SendNotices closed={closedOf(all.data.decided)} back={(all.data.outgoing ?? NO_OUTGOING).filter((o) => o.back)} />}
+        {all.state === "ready" && <Outgoing rows={rows} refresh={refresh} />}
         {route.programme !== null && all.state === "ready" && <ProgrammeDetails name={route.programme} list={all.data.programmes} />}
         {route.id !== null && resolved !== null && all.state === "ready" && <DetailsPanel id={route.id} tab={route.tab} project={"name" in resolved ? resolved.name : ""} unknown={"unknown" in resolved ? resolved.unknown : null} tick={tick} />}
       </div>
