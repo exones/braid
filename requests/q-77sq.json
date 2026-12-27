@@ -31,6 +31,25 @@
       "at": "2026-12-27T01:26:40.200Z",
       "by": "pm",
       "text": "live check passed, merge PR #840 at 7513f25. Recommended: merge. After it I copy the usage database, install, and show you what a correction of the stored programme names would change; nothing is rewritten without your separate go."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-27T11:38:16.409Z",
+      "by": "user",
+      "text": "Merge #840 at 7513f257f9459decadde72361b2d34da1c7baf1f, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-27T11:38:16.411Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-27T11:38:16.411Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
