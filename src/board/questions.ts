@@ -69,6 +69,8 @@ export interface Decided {
   readonly handle: string;
   readonly id: string;
   readonly programme: string | null;
+  /** What was asked of the user, for the chip of a card that came back. */
+  readonly act: Act;
   readonly text: string;
   readonly who: string;
   readonly answer: string;
@@ -290,6 +292,7 @@ export function decidedOf(cards: readonly BraidCard[], programmes: readonly Prog
         handle: handleOf(r),
         id: r.id,
         programme: slug,
+        act: actOf(r.kind),
         text: questionText(r, slug ?? titleOf(byId, r.id)),
         who: whoOf(r, byId, tags, false),
         answer: outcome === null ? (end.text ?? "") : "",

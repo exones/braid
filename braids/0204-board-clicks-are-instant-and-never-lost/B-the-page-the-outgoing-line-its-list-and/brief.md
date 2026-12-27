@@ -51,21 +51,30 @@ Expected size: about 600 lines in 10 files.
 
 ## Completion
 
-- [ ] The page matches frames 1 to 4, on a desktop and on a phone
+- [x] The page matches frames 1 to 4, on a desktop and on a phone
   Proof: screenshots from the demo beside the mockups, in the PR.
-- [ ] After a click the question is gone and the next one open before the record is written, also in a second tab
+- [x] After a click the question is gone and the next one open before the record is written, also in a second tab
   Proof: a page test with a record write that never ends; it fails on `main`.
-- [ ] On the phone nothing covers or shortens 0208's Take back, and a click sent by a hidden page is not lost
+- [x] On the phone nothing covers or shortens 0208's Take back, and a click sent by a hidden page is not lost
   Proof: 0208's tests (`test/board-tap.test.ts`) still pass, with new ones for the hidden bar and for a page hidden while the board is away: the click is sent once when the page is open again.
-- [ ] A failed save shows on the question after the snooze sheet was closed
+- [x] A failed save shows on the question after the snooze sheet was closed
   Proof: a test that closes the sheet, then lets the save fail; it fails on `main` (leftover 2026-12-26-4n63).
-- [ ] A click made while the board is away arrives once
+- [x] A click made while the board is away arrives once
   Proof: a test with the board stopped, then started with the same list: one entry. The same after a reply that got lost.
-- [ ] A list that stays unsent pushes once, without the answer's text
+- [x] A list that stays unsent pushes once, without the answer's text
   Proof: notifier tests at 9 and 11 minutes, after a restart, and after the list was empty and filled again.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- `src/board/sends.ts`: the browser's list also holds clicks the board hasn't confirmed (answers, snoozes); which questions leave; when a kept click is sent again (ten minutes, then it asks).
+- `src/board/outgoing-view.ts` (new, pure): what the line and the list say: counts, red, steps, error words, next try.
+- `web/src/Outgoing.tsx` (new): the line, the list, the sheet; it replaces `SendNotices`. `web/src/Questions.tsx`: leave at the click, came-back cards. `web/src/Snooze.tsx`: the sheet closes at the click.
+- Server: `takeBack` says "already sent"; one push after ten minutes (`src/notify/`); demo rows.
+- Shared: `web/src/sends.ts` (panel and lane cards), `src/notify/notifier.ts` (every push).
+- Proof: page tests on a server-rendered panel against a real board; notifier tests; screenshots from a scratch board on the mockups' data.

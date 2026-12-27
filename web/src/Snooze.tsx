@@ -1,12 +1,12 @@
 // Snooze on the page (0183/C, frames 4, 5, 7 and 8 of 0183/A's mockups): the ⏰ menu of a question or a programme, its phone
 // sheet, the Snoozed group with "Bring back", and the lines a snoozed or returned question shows. The times are computed here, in
 // the user's local time, and sent as ISO times; the server refuses a past one or one over a year away.
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Dialog, Popover } from "radix-ui";
 import { CHOICE_LABEL, SNOOZE_CHOICES, choiceUntil, untilProblem, untilWords, type SnoozeChoice } from "../../src/braids/snooze.ts";
 import { snoozedGroups } from "../../src/board/question-list.ts";
 import type { TaggedQuestion } from "../../src/board/combined.ts";
-import { clickId, reload, snoozeAction } from "./api.ts";
+import { snooze, useSends } from "./sends.ts";
 
 /** What a snooze is of: a question by its handle, or a programme by its slug. */
 export type SnoozeTarget = { readonly handle: string } | { readonly programme: string };
@@ -35,59 +35,43 @@ const dayValue = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() 
 /** A quoted label cut to about 30 characters, as the menu's heading has it. */
 const cut = (text: string): string => (text.length > 30 ? `${text.slice(0, 28).trimEnd()}…` : text);
 
-/** Sends a snooze or a bring-back; the error shown under it when refused. */
-function useSnooze(project: string, target: SnoozeTarget, refresh: () => void, done: () => void) {
-  // The choice being saved, shown at once.
-  const [sending, setSending] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  /** The click whose reply never came: the same choice again is the same click (0204/A). */
-  const lost = useRef<{ readonly what: string; readonly id: string } | null>(null);
-  const send = async (until: string | null, what = "bring-back") => {
-    setSending(what);
-    setError(null);
-    const id = lost.current?.what === `${what} ${until ?? ""}` ? lost.current.id : clickId();
-    lost.current = null;
-    try {
-      await snoozeAction(project, target, until, id);
-      done();
-      reload();
-    } catch (e) {
-      if (e instanceof TypeError) {
-        lost.current = { what: `${what} ${until ?? ""}`, id };
-      }
-      setError(e instanceof Error ? e.message : String(e));
-      refresh();
-    } finally {
-      setSending(null);
-    }
+/** What a snooze says it is, in the list and on the question. */
+const snoozeLabel = (until: string | null): string => (until === null ? "Bring back" : `Snooze until ${untilWords(until)}`);
+
+/** Sends a snooze or a bring-back: the menu closes at once, and what fails comes back on the question (src/board/outgoing-view.ts). */
+function useSnooze(project: string, target: SnoozeTarget, refresh: () => void, done: () => void, of?: string) {
+  const handle = "handle" in target ? target.handle : `pm/${target.programme}`;
+  const send = (until: string | null) => {
+    done();
+    void snooze(project, handle, until, snoozeLabel(until), refresh, of);
   };
-  return { sending, error, send };
+  return { handle, send };
 }
 
-function Menu({ project, target, label, kind, refresh, close, phone }: { project: string; target: SnoozeTarget; label: string; kind: SnoozeKind; refresh: () => void; close: () => void; phone: boolean }) {
-  return <MenuBody {...useSnooze(project, target, refresh, close)} label={label} kind={kind} close={close} phone={phone} />;
+/** The menu as the button opens it: a choice closes it at once, then sends. */
+export function Menu({ project, target, of, label, kind, refresh, close, phone }: { project: string; target: SnoozeTarget; of?: string | undefined; label: string; kind: SnoozeKind; refresh: () => void; close: () => void; phone: boolean }) {
+  return <MenuBody send={useSnooze(project, target, refresh, close, of).send} label={label} kind={kind} close={close} phone={phone} />;
 }
 
-/** The menu's body: the three choices with their days, Pick a date, and what the asker is told (frame 5). `sending`: the choice being saved (`date` for a picked one). */
-export function MenuBody({ sending, error, send, label, kind, close, phone }: ReturnType<typeof useSnooze> & { label: string; kind: SnoozeKind; close: () => void; phone: boolean }) {
+/** The menu's body: the three choices with their days, Pick a date, and what the asker is told (frame 5). */
+export function MenuBody({ send, label, kind, close, phone }: { send: (until: string) => void; label: string; kind: SnoozeKind; close: () => void; phone: boolean }) {
   const now = new Date();
-  const busy = sending !== null;
   const [picking, setPicking] = useState(false);
   const [day, setDay] = useState(dayValue(choiceUntil("next-week", now)));
   const [time, setTime] = useState("09:00");
   const picked = new Date(`${day}T${time}`);
   const problem = untilProblem(picked, now);
-  const row = `flex w-full cursor-pointer justify-between gap-3 rounded-md border-0 bg-transparent px-2 text-left hover:bg-blue-50 active:bg-blue-100 disabled:cursor-wait ${phone ? "min-h-[52px] items-center border-b border-slate-200 text-[15px]" : "items-baseline py-1.5 text-[13px]"}`;
+  const row = `flex w-full cursor-pointer justify-between gap-3 rounded-md border-0 bg-transparent px-2 text-left hover:bg-blue-50 active:bg-blue-100 ${phone ? "min-h-[52px] items-center border-b border-slate-200 text-[15px]" : "items-baseline py-1.5 text-[13px]"}`;
   return (
     <div data-snooze-menu className="text-slate-800">
       <div className="mb-1.5 px-2 text-xs text-slate-500">Snooze “{cut(label)}” until…</div>
       {SNOOZE_CHOICES.map((c: SnoozeChoice) => (
-        <button key={c} type="button" disabled={busy} className={`${row} ${sending === c ? "bg-blue-100 font-semibold" : "disabled:opacity-50"}`} onClick={() => void send(choiceUntil(c, now).toISOString(), c)}>
+        <button key={c} type="button" className={row} onClick={() => send(choiceUntil(c, now).toISOString())}>
           <span>{CHOICE_LABEL[c]}</span>
-          <span className="text-xs text-slate-500">{sending === c ? "Snoozing…" : untilWords(choiceUntil(c, now).toISOString())}</span>
+          <span className="text-xs text-slate-500">{untilWords(choiceUntil(c, now).toISOString())}</span>
         </button>
       ))}
-      <button type="button" disabled={busy} aria-expanded={picking} className={`${row} disabled:opacity-50`} onClick={() => setPicking(!picking)}>
+      <button type="button" aria-expanded={picking} className={row} onClick={() => setPicking(!picking)}>
         <span>Pick a date…</span>
         <span className="text-xs text-slate-500">date and time</span>
       </button>
@@ -97,19 +81,18 @@ export function MenuBody({ sending, error, send, label, kind, close, phone }: Re
           onSubmit={(e) => {
             e.preventDefault();
             if (problem === null) {
-              void send(picked.toISOString(), "date");
+              send(picked.toISOString());
             }
           }}
         >
           <input aria-label="Day" type="date" value={day} min={dayValue(now)} onChange={(e) => setDay(e.target.value)} className="rounded border border-slate-300 px-1.5 py-0.5 text-xs max-md:min-h-11" />
           <input aria-label="Time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="rounded border border-slate-300 px-1.5 py-0.5 text-xs max-md:min-h-11" />
-          <button type="submit" disabled={busy || problem !== null} className="cursor-pointer rounded border border-blue-600 bg-white px-2 py-0.5 text-xs font-semibold text-blue-700 disabled:cursor-not-allowed disabled:opacity-50 max-md:min-h-11 active:bg-blue-100">{sending === "date" ? "Snoozing…" : "Snooze"}</button>
+          <button type="submit" disabled={problem !== null} className="cursor-pointer rounded border border-blue-600 bg-white px-2 py-0.5 text-xs font-semibold text-blue-700 disabled:cursor-not-allowed disabled:opacity-50 max-md:min-h-11 active:bg-blue-100">Snooze</button>
           {problem !== null && <span className="text-[11.5px] text-red-700">Not a snooze's end: {problem}</span>}
         </form>
       )}
       <p className="mt-2 rounded bg-slate-100 px-2 py-1 text-[11.5px] text-slate-600">{NOTE[kind]}</p>
       {WARN[kind] !== undefined && <p className="mt-1 rounded bg-amber-50 px-2 py-1 text-[11.5px] font-semibold text-amber-900">{WARN[kind]}</p>}
-      {error !== null && <p role="alert" className="mt-1 text-[11.5px] text-red-700">{error}</p>}
       {phone && (
         <button type="button" onClick={close} className="mt-3 min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-white text-[15px]">Cancel</button>
       )}
@@ -121,7 +104,7 @@ export function MenuBody({ sending, error, send, label, kind, close, phone }: Re
  * The ⏰ button and its menu (frame 5). On the desktop a popover beside the button; on a phone (`phone`) a full-width "Snooze…"
  * button that opens a bottom sheet with the same choices (frame 8).
  */
-export function SnoozeButton({ project, target, label, kind, refresh, phone = false }: { project: string; target: SnoozeTarget; label: string; kind: SnoozeKind; refresh: () => void; phone?: boolean }) {
+export function SnoozeButton({ project, target, of, label, kind, refresh, phone = false }: { project: string; target: SnoozeTarget; of?: string; label: string; kind: SnoozeKind; refresh: () => void; phone?: boolean }) {
   const [open, setOpen] = useState(false);
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
   if (phone) {
@@ -136,7 +119,7 @@ export function SnoozeButton({ project, target, label, kind, refresh, phone = fa
           <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/40" />
           <Dialog.Content aria-describedby={undefined} onClick={stop} className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-white p-4 shadow-xl">
             <Dialog.Title className="sr-only">Snooze</Dialog.Title>
-            <Menu project={project} target={target} label={label} kind={kind} refresh={refresh} close={() => setOpen(false)} phone />
+            <Menu project={project} target={target} of={of} label={label} kind={kind} refresh={refresh} close={() => setOpen(false)} phone />
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -151,7 +134,7 @@ export function SnoozeButton({ project, target, label, kind, refresh, phone = fa
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content side="bottom" align="end" sideOffset={4} collisionPadding={8} onClick={stop} className="z-50 w-[300px] rounded-lg border border-slate-300 bg-white p-2 shadow-xl">
-          <Menu project={project} target={target} label={label} kind={kind} refresh={refresh} close={() => setOpen(false)} phone={false} />
+          <Menu project={project} target={target} of={of} label={label} kind={kind} refresh={refresh} close={() => setOpen(false)} phone={false} />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -160,16 +143,18 @@ export function SnoozeButton({ project, target, label, kind, refresh, phone = fa
 
 /** "Bring back": lifts a question's snooze, or a programme's (decision 13: on a question covered by its programme's, that question alone). */
 export function BringBack({ project, target, refresh }: { project: string; target: SnoozeTarget; refresh: () => void }) {
-  return <BringBackButton {...useSnooze(project, target, refresh, () => undefined)} />;
+  const { handle, send } = useSnooze(project, target, refresh, () => undefined);
+  const { sends } = useSends();
+  const going = sends.some((s) => s.press === "snooze" && s.project === project && s.handle === handle && s.until == null && (s.phase === "sending" || s.phase === "kept"));
+  return <BringBackButton going={going} send={send} />;
 }
 
-export function BringBackButton({ sending, error, send }: ReturnType<typeof useSnooze>) {
+export function BringBackButton({ going, send }: { going: boolean; send: (until: null) => void }) {
   return (
     <span className="inline-flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-      <button type="button" data-bring-back disabled={sending !== null} onClick={() => void send(null)} className="cursor-pointer rounded border border-violet-600 bg-white px-2 py-0.5 text-xs font-semibold text-violet-700 hover:bg-violet-50 active:bg-violet-100 disabled:cursor-wait disabled:opacity-60 max-md:min-h-11">
-        {sending === null ? "Bring back" : "Bringing back…"}
+      <button type="button" data-bring-back disabled={going} onClick={() => send(null)} className="cursor-pointer rounded border border-violet-600 bg-white px-2 py-0.5 text-xs font-semibold text-violet-700 hover:bg-violet-50 active:bg-violet-100 disabled:cursor-default disabled:opacity-60 max-md:min-h-11">
+        Bring back
       </button>
-      {error !== null && <span role="alert" className="text-[11.5px] text-red-700">{error}</span>}
     </span>
   );
 }

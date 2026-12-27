@@ -199,16 +199,10 @@ test("braid ask --about a braid that isn't running says the question is folded, 
   assert.doesNotMatch(ask("--about", "0002", "--before-start"), /folded/);
 });
 
-test("a snooze being saved says so on the pressed choice, the other rows are disabled, and a refusal gives the choices back", () => {
-  const menu = (sending: string | null, error: string | null = null): string => renderToStaticMarkup(h(app.MenuBody, { sending, error, send: () => {}, label: "Which rule?", kind: "question", close: () => {}, phone: true }));
-  const buttons = (html: string): string[] => html.match(/<button[^>]*>.*?<\/button>/g)?.filter((b) => !b.endsWith(">Cancel</button>")) ?? [];
-  const idle = buttons(menu(null));
-  assert.ok(idle.length === 4 && idle.every((b) => !b.includes("disabled=") && b.includes("active:bg-blue-100")), idle.join());
-  const under = buttons(menu("tomorrow"));
-  assert.deepEqual([under.filter((b) => b.includes("Snoozing…")).length, under.filter((b) => b.includes('disabled=""')).length], [1, 4]);
-  assert.ok(under[0]?.includes("Snoozing…") === true && !under[0].includes("disabled:opacity-50") && under[1]?.includes("disabled:opacity-50") === true, under.join());
-  const refused = menu(null, "not saved");
-  assert.ok(refused.includes("not saved") && !refused.includes('disabled=""'), refused);
-  const back = (sending: string | null): string => renderToStaticMarkup(h(app.BringBackButton, { sending, error: null, send: () => {} }));
-  assert.ok(back(null).includes(">Bring back<") && back("bring-back").includes("Bringing back…") && back("bring-back").includes('disabled=""'));
+test("the snooze choices are all live: the menu closes at the press, and a bring-back that is out can't be pressed again", () => {
+  const menu = renderToStaticMarkup(h(app.MenuBody, { send: () => {}, label: "Which rule?", kind: "question", close: () => {}, phone: true }));
+  const buttons = menu.match(/<button[^>]*>.*?<\/button>/g)?.filter((b: string) => !b.endsWith(">Cancel</button>")) ?? [];
+  assert.ok(buttons.length === 4 && buttons.every((b: string) => !b.includes("disabled=") && b.includes("active:bg-blue-100")), buttons.join());
+  const back = (going: boolean): string => renderToStaticMarkup(h(app.BringBackButton, { going, send: () => {} }));
+  assert.ok(back(false).includes(">Bring back<") && !back(false).includes('disabled=""') && back(true).includes('disabled=""'));
 });
