@@ -158,30 +158,42 @@ export interface Answered {
   readonly warning: string | null;
 }
 
+/** What a click that is saved first replies (0204/A): it is on the board's computer, under the id the page gave it. */
+export interface Saved {
+  readonly ok: true;
+  readonly saved: string;
+}
+
+/** A new click's id; `getRandomValues` also works on the plain-http Tailscale address, where `randomUUID` doesn't. */
+export const clickId = (): string => `c-${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+
+/** Closes a click that came back, on the board's list. */
+export const closeOutgoing = (project: string, id: string): Promise<unknown> => postAction("outgoing-close", { project, id });
+
 /** The longest answer the board takes: one line (src/commands/requests.ts `BOARD_ANSWER_MAX`). */
 export const ANSWER_MAX = 500;
 
 /**
  * Answers an open request of `project` from the board (0082/D): `text` is an option letter (`A`) or one line of free text, sent at
- * once with no confirmation (D118). A request answered, withdrawn or met meanwhile is refused: the promise rejects with the
- * board's reason, which the page shows. Text that isn't one line, or is longer than `ANSWER_MAX`, is refused here without a call.
+ * once with no confirmation (D118). A request the board knows as answered, withdrawn or met is refused: the promise rejects with the
+ * board's reason, which the page shows; what the record refuses later comes back on the board's list. Text that isn't one line, or is longer than `ANSWER_MAX`, is refused here without a call.
  */
-export async function answerRequest(project: string, handle: string, text: string, { tap, closing }: From = {}): Promise<Answered> {
+export async function answerRequest(project: string, handle: string, text: string, id: string, { tap, closing }: From = {}): Promise<Saved> {
   const answer = text.trim();
   if (answer === "" || /[\r\n]/.test(answer) || answer.length > ANSWER_MAX) {
     throw new Error(`An answer is an option letter or one line of text, at most ${ANSWER_MAX} characters`);
   }
-  return postAction<Answered>("answer", { project, handle, text: answer, ...(tap === undefined ? {} : { tap }) }, closing);
+  return postAction<Saved>("answer", { project, id, handle, text: answer, ...(tap === undefined ? {} : { tap }) }, closing);
 }
 
 /** Snoozes a question (`handle`) or a programme (`programme`, its slug) until an ISO time, or brings it back (`until: null`) (0183/C). */
-export function snoozeAction(project: string, target: { readonly handle: string } | { readonly programme: string }, until: string | null): Promise<{ readonly ok: true; readonly until: string | null; readonly warning: string | null }> {
-  return postAction("snooze", { project, ...target, ...(until === null ? { lift: true } : { until }) });
+export function snoozeAction(project: string, target: { readonly handle: string } | { readonly programme: string }, until: string | null, id: string): Promise<Saved> {
+  return postAction("snooze", { project, id, ...target, ...(until === null ? { lift: true } : { until }) });
 }
 
 /** Closes an open request without an answer (0084/C): `ack` (an FYI, seen) or `dismiss`. */
-export function closeRequest(project: string, handle: string, close: "ack" | "dismiss", { tap, closing }: From = {}): Promise<Answered> {
-  return postAction<Answered>("answer", { project, handle, close, ...(tap === undefined ? {} : { tap }) }, closing);
+export function closeRequest(project: string, handle: string, close: "ack" | "dismiss", id: string, { tap, closing }: From = {}): Promise<Saved> {
+  return postAction<Saved>("answer", { project, id, handle, close, ...(tap === undefined ? {} : { tap }) }, closing);
 }
 
 /** A send from the phone: the tap's numbers for the board's log, and whether the page is being closed. */
@@ -274,9 +286,18 @@ const browser: LiveEnv = {
   clearTimeout: (timer) => window.clearTimeout(timer as number | undefined),
 };
 
+const reloads = new Set<() => void>();
+/** Reads the board's snapshot again at once, without a new read of GitHub and T3: after a click was saved. */
+export const reload = (): void => reloads.forEach((run) => run());
+
 /** The reload requests: the server pushes one every 30 s and when a braid file changes, and the page asks one itself when it resumes or polls (src/board/live.ts); `refresh` is the button. */
 export function useTick(): { tick: Tick; refresh: () => void } {
   const [tick, setTick] = useState<Tick>({ n: 0, fresh: false });
   useEffect(() => keepLive(browser, (fresh) => setTick((t) => ({ n: t.n + 1, fresh }))), []);
+  useEffect(() => {
+    const run = () => setTick((t) => ({ n: t.n + 1, fresh: false }));
+    reloads.add(run);
+    return () => void reloads.delete(run);
+  }, []);
   return { tick, refresh: () => setTick((t) => ({ n: t.n + 1, fresh: true })) };
 }

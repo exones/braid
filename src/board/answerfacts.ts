@@ -16,6 +16,8 @@ export interface FactReads {
   /** The braid with this number, its stored statuses; undefined when it isn't known here. */
   braid(number: string): Promise<Braid | undefined> | Braid | undefined;
   lifecycle(): Promise<ReadonlyMap<string, Lifecycle>> | ReadonlyMap<string, Lifecycle>;
+  /** The request with the board's answers that are still on their way to the record (0204/A). */
+  outgoing?(r: Request): Request;
 }
 
 export interface AnswerFacts {

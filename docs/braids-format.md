@@ -177,7 +177,22 @@ Recovery. Every clone that wrote or fetched the inbox keeps a copy (`braid-inbox
 
 ## The request record
 
-Requests (D45, D89, D96) live on the branch `braid-records`, kept like [the inbox](#the-inbox) by the same code (`src/braids/gitbranch.ts`): an orphan branch never merged into `main`, written only by braid commands and the running board, without a checkout, pushed at once as a fast-forward on the last seen tip, a refused push fetched and redone on top, offline kept on the local branch until the next write, the lock `requests.lock` in the main checkout's `.braid/`, and a write refused while a worktree has the branch checked out. Commit messages read `docs(requests): <item> <kind> <code>`.
+Requests (D45, D89, D96) live on the branch `braid-records`, kept like [the inbox](#the-inbox) by the same code (`src/braids/gitbranch.ts`): an orphan branch never merged into `main`, written only by braid commands and the running board, without a checkout, pushed at once as a fast-forward on the last seen tip, a refused push fetched and redone on top, offline kept on the local branch until the next write (the running board pushes the commit of a click on its page by itself, [Outgoing clicks](#outgoing-clicks)), the lock `requests.lock` in the main checkout's `.braid/`, and a write refused while a worktree has the branch checked out. Commit messages read `docs(requests): <item> <kind> <code>`. Each ends with a line `Braid-Write: <id>`, by which a write finds its own commit on `origin`; the commit of a click on the board's page also has `Braid-Click: <the click's id>`.
+
+### Outgoing clicks
+
+`.braid/outgoing/` of the main checkout holds the board's clicks that aren't recorded, pushed and told yet (0204/A, [the board](board.md#outgoing-clicks)): one JSON file per click, `<time of the click, with - for :>-<id>.json`, on this machine only and never committed.
+
+```json
+{ "version": 1, "id": "c-4f19a2c07be1", "at": "2026-12-26T14:02:11.120Z", "action": "answer",
+  "body": { "handle": "yellow-bear-7f3k", "text": "A" }, "label": "Answer to 0412: A. Keep both",
+  "tries": 0, "lastTry": null, "error": null, "state": "waiting" }
+```
+
+- `action` is `answer` or `snooze`, `body` what the page asked, `label` what the page shows. `state` is `waiting`, `failing` (still tried, over a minute old) or `refused` (came back; it waits for the user). How far a click is isn't stored: the record, `origin` and the marks of who was told say it.
+- A file is written whole: to a temporary file, flushed to the disk, then renamed. It is deleted once the click is out, or when the user takes it back or closes it.
+- Locks: `outgoing.lock` (one board works the list) and `outgoing-edit.lock` (one change of a file at a time).
+- A file that can't be parsed, or has another `version`, is never changed or deleted.
 
 Files. One JSON file per request, `requests/<code>.json`. The code is `q-` and four lowercase letters or digits, at least one of them a letter, so it never reads as a braid number; it is random and unique on the branch. A record written before 0078/P may have four digits. The fields are set when the request opens and never change:
 

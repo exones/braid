@@ -3,8 +3,9 @@
 // every send shows while it goes (docs/board.md, "While it sends"): the pressed button, then the line under it.
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { goneLine, mayPress, sendKey, sentWord, type Closed, type Send } from "../../src/board/sends.ts";
-import { retryWake } from "./api.ts";
-import { dropSend, submit, useSends } from "./sends.ts";
+import type { TaggedOutgoing } from "../../src/board/combined.ts";
+import { closeOutgoing, retryWake } from "./api.ts";
+import { backWords, dropSend, submit, useSends } from "./sends.ts";
 import { isPhone, scrollSelf, takeBack, tapOf, useGuard, useSecondsLeft, useWait, useWaits, waits } from "./waits.ts";
 import type { Wait } from "../../src/board/tap.ts";
 
@@ -69,13 +70,13 @@ export function SendLine({ send, at }: { send: Send | null; at: ReturnType<typeo
  * `project/handle`). Pinned to the bottom of the window, so they show wherever the page is scrolled and in either phone
  * view; they go by themselves after a while, or with ✕.
  */
-export function SendNotices({ closed }: { closed: ReadonlyMap<string, Closed> }) {
+export function SendNotices({ closed, back = [] }: { closed: ReadonlyMap<string, Closed>; back?: readonly TaggedOutgoing[] }) {
   const { sends } = useSends();
   const taps = useWaits();
   const stopped = taps.filter((w) => w.state === "closed");
   const gone = sends.filter((s) => s.gone !== null);
   // A line at the bottom must not cover a Take back.
-  if ((gone.length === 0 && stopped.length === 0) || taps.some((w) => w.state === "waiting")) {
+  if ((gone.length === 0 && stopped.length === 0 && back.length === 0) || taps.some((w) => w.state === "waiting")) {
     return null;
   }
   return (
@@ -86,6 +87,14 @@ export function SendNotices({ closed }: { closed: ReadonlyMap<string, Closed> })
             <b className="font-mono text-[11.5px]">{w.handle}</b> Nothing was sent: {w.why}
           </span>
           <button type="button" aria-label={`Hide the line of ${w.handle}`} onClick={() => waits.dismiss(w.key)} className="cursor-pointer text-slate-500 max-md:min-h-11 max-md:px-2">✕</button>
+        </div>
+      ))}
+      {back.map((o) => (
+        <div key={`${o.project} ${o.id}`} role="status" data-back-click className="mt-2 flex items-start gap-2 break-words rounded-lg border border-red-600 bg-red-50 px-2.5 py-1.5 text-[12.5px] text-slate-900 shadow-lg">
+          <span className="min-w-0 flex-1">
+            <b>{o.label}</b>: {o.unread === true ? o.error : backWords(o)}
+          </span>
+          {o.state === "refused" && <button type="button" aria-label={`Close the line of ${o.label}`} onClick={() => void closeOutgoing(o.project, o.id).catch(() => undefined)} className="cursor-pointer text-slate-500 max-md:min-h-11 max-md:px-2">✕</button>}
         </div>
       ))}
       {gone.map((s) => (

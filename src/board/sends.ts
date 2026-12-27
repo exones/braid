@@ -23,9 +23,17 @@ export interface Send {
   readonly note: string | null;
   /** Recorded, and the asking thread was still being told when the reply came (0097/E). */
   readonly telling?: true;
+  /** The click's id (0204/A): the board saves one id once. */
+  readonly id?: string;
+  /** No reply came: the same press again is the same click. */
+  readonly lost?: true;
   /** When the request was first seen gone from the open list; null while it is still listed. */
   readonly gone: number | null;
 }
+
+/** The id a press is sent with: the one before when that press of this request may have arrived without its reply, else `fresh`. */
+export const clickIdOf = (before: Send | undefined, press: string, label: string, fresh: string): string =>
+  before?.id !== undefined && before.press === press && before.label === label && (before.lost === true || before.phase === "sending") ? before.id : fresh;
 
 export const sendKey = (project: string, handle: string): string => `${project}/${handle}`;
 
@@ -55,9 +63,15 @@ export const refusedText = (s: Send | null | undefined): string => (s?.phase ===
 /** What an answer's box shows: what the user typed since the card opened (`draft`, null: nothing yet, "" once cleared), else the text of a refused send, also when the refusal comes after the card opened. */
 export const boxText = (draft: string | null, s: Send | null | undefined): string => draft ?? refusedText(s);
 
-/** The list as the record shows it now (`open`: the keys of the open requests): a send whose request left is marked, and dropped `KEPT_MS` later. */
-export function settle(sends: readonly Send[], open: ReadonlySet<string>, now: number): Send[] {
-  return sends.flatMap((s) => {
+/**
+ * The list as the record shows it now (`open`: the keys of the open requests): a send whose request left is marked, and dropped `KEPT_MS`
+ * later. `back`: the saved clicks that came back, by id, with why (0204/A): their send wasn't recorded after all.
+ */
+export function settle(sends: readonly Send[], open: ReadonlySet<string>, now: number, back: ReadonlyMap<string, string> = new Map()): Send[] {
+  return sends.flatMap((sent) => {
+    const why = sent.id === undefined || sent.phase !== "sent" ? undefined : back.get(sent.id);
+    const { telling: _telling, ...rest } = sent;
+    const s: Send = why === undefined ? sent : { ...rest, phase: "failed", note: why };
     if (open.has(sendKey(s.project, s.handle))) {
       return [s.gone === null ? s : { ...s, gone: null }];
     }

@@ -222,6 +222,20 @@ interface Loaded {
   readonly lifecycle: ReadonlyMap<string, Lifecycle>;
 }
 
+/** The open requests by who asks what, as the readers of the signals want them. */
+const openParts = (requests: readonly Request[]): Pick<ReadSignals, "requests" | "asks" | "programmes" | "open"> => ({
+  requests: new Map(requests.filter((r) => askerOf(r) === "coordinator" && programmeOf(r.id) === null).map((r) => [r.id, r])),
+  asks: new Map(requests.filter((r) => askerOf(r) === "pm" && programmeOf(r.id) === null).map((r) => [r.id, r])),
+  programmes: requests.filter((r) => programmeOf(r.id) !== null),
+  open: requests.filter((r) => programmeOf(r.id) === null),
+});
+
+/** The signals with `r` closed, as a read that finds it closed on the record gives them (0204/A). */
+export function withClosed(sig: ReadSignals, r: Request): ReadSignals {
+  const open = [...(sig.open ?? []), ...(sig.programmes ?? [])].filter((x) => x.code !== r.code);
+  return { ...sig, ...openParts(open), closed: [...(sig.closed ?? []).filter((x) => x.code !== r.code), r] };
+}
+
 function assemble(root: string, github: Github, now: Date, loaded: Loaded | null): ReadSignals {
   let requests: Request[] = [];
   let waits: Request[] = [];
@@ -254,10 +268,7 @@ function assemble(root: string, github: Github, now: Date, loaded: Loaded | null
   const clock = brokeClock(file === null ? {} : readBroke(file), now);
   return {
     now,
-    requests: new Map(requests.filter((r) => askerOf(r) === "coordinator" && programmeOf(r.id) === null).map((r) => [r.id, r])),
-    asks: new Map(requests.filter((r) => askerOf(r) === "pm" && programmeOf(r.id) === null).map((r) => [r.id, r])),
-    programmes: requests.filter((r) => programmeOf(r.id) !== null),
-    open: requests.filter((r) => programmeOf(r.id) === null),
+    ...openParts(requests),
     waits,
     closed,
     pauses: new Map(pauses.map((p) => [p.braid, p])),

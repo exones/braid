@@ -2,7 +2,7 @@
 id: '0204/A'
 title: "Clicks are saved first: the outgoing list behind answers and snoozes"
 status: Planned
-labels: ["kind:story", "tier:L", "ask:data"]
+labels: ["kind:story", "tier:L", "ask:data", "ask:quality"]
 dependencies: []
 order: 10
 ---
@@ -74,17 +74,26 @@ Each has a regression test:
 
 ## Completion
 
-- [ ] `answer` and `snooze` reply once the click is on disk, without `git`, `gh` or `t3`
+- [x] `answer` and `snooze` reply once the click is on disk, without `git`, `gh` or `t3`
   Proof: a test with runners that never answer gets the reply within 1 s and finds the file; it fails on `main`. A test that makes the save fail gets a refusal, never "saved".
-- [ ] Every case under Failure modes ends with the click once on the record, or back with its reason
+- [x] Every case under Failure modes ends with the click once on the record, or back with its reason
   Proof: one test per case against a real local git repository with a second clone as the other computer. The kill tests stop a real board process, not a mock. Known bad case: with the `Braid-Click:` lookup switched off, the test of a kill after the local commit must fail.
-- [ ] A failed push is tried again without anybody writing
+- [x] A failed push is tried again without anybody writing
   Proof: a test with an `origin` that refuses, then accepts: the commit arrives with no further write; on `main` it stays local.
-- [ ] A saved click counts everywhere as done, on every open page, and its question isn't pushed to the phone
+- [x] A saved click counts everywhere as done, on every open page, and its question isn't pushed to the phone
   Proof: tests of `/api/all`, the counts and the notifier with an entry on the list, and with one that came back.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. `gitbranch.ts`: the `Braid-Click:` line, `clickOn` (where a click's commit is) and a write with no change that only pushes. `requests.ts`, `snoozes.ts`: pass the click's id and time through.
+2. `src/board/outgoing.ts`: the files, the runner, the overlay (`over`) and the page's rows. `src/commands/clicks.ts`: what an answer and a snooze check, write, tell and show.
+3. `board.ts`: `answer` and `snooze` save and reply; the three `outgoing-*` actions; `/api/all`; stop waits for the running step.
+4. The page: an id per press, reused when its reply was lost; the reply read as recorded; a line for what came back.
+5. Tests: `board-outgoing.test.ts` (network, second computer, second board, files, counts and pushes) and `board-outgoing-kill.test.ts` (a real board process killed at seven points).
+6. Docs: `board.md`, `decisions.md`, `braids-format.md`, and the other files of `docs` checked.

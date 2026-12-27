@@ -38,6 +38,23 @@ test("the list survives a reload; a send stays while its request is listed and l
   assert.equal(sends.goneLine(gone, { by: "user", answer: "", outcome: "dismissed" }), "dismissed by you");
 });
 
+test("a press whose reply never came is the same click when it is pressed again; anything else is a new one", () => {
+  const lost = send({ id: "c-1", phase: "failed", lost: true });
+  assert.equal(sends.clickIdOf(lost, "A", "A · Half-up", "c-2"), "c-1");
+  assert.equal(sends.clickIdOf(send({ id: "c-1" }), "A", "A · Half-up", "c-2"), "c-1", "reloaded while it was sending");
+  assert.equal(sends.clickIdOf(lost, "B", "B · Even", "c-2"), "c-2", "another option");
+  assert.equal(sends.clickIdOf(send({ id: "c-1", phase: "failed" }), "A", "A · Half-up", "c-2"), "c-2", "one the board refused");
+  assert.equal(sends.clickIdOf(undefined, "A", "A · Half-up", "c-2"), "c-2");
+});
+
+test("a saved answer that comes back gives its card its buttons again, with the reason", () => {
+  const key = new Set([sends.sendKey("p", "calm-otter-7k2m")]);
+  const sent = send({ id: "c-1", phase: "sent", telling: true, gone: 4000 });
+  const [back] = sends.settle([sent], key, 5000, new Map([["c-1", "answered by the PM: B"]]));
+  assert.deepEqual([back.phase, back.note, back.gone, sends.mayPress(sends.stageOf(back, 5000, false))], ["failed", "answered by the PM: B", null, true]);
+  assert.equal(sends.settle([sent], key, 5000, new Map([["c-2", "x"]]))[0].phase, "sent", "another click");
+});
+
 test("a sent request keeps its card until a read drops it, then the one under it opens", () => {
   const after = { key: "p/calm-otter-7k2m", next: "p/amber-lynx-4qpm" };
   const listed = new Set(["p/calm-otter-7k2m", "p/amber-lynx-4qpm"]);
