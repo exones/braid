@@ -118,7 +118,7 @@ rows:
   - P105 | 0213 | The installer never leaves braid half removed | done
   - P106 | 0214 | A review can be launched for a braid's extra pull request | running
   - P107 | 0215 | On the phone one tap never sends an answer | running
-  - P108 | - | T3 behind one small interface, then a trial of Paseo | backlog
+  - P108 | 0216 | braid reaches its agents through one small interface, with T3 as the first host | backlog
 queue:
   - 0205 2026-12-26T13:27:18.460Z
   - 0101 2026-12-24T15:20:50.521Z
@@ -1602,3 +1602,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-28 20:04: the user merged #847 (0213, The installer never leaves braid half removed) at 95c5232 from the board, merge commit d79db55b. Done; main's own checks run on it.
 - 2026-12-28 20:09: polite-carrot-63xm is A, corrected by the user in chat (the board had B, a slipped tap): gather the T3 code behind one small interface, try Paseo before building a second connection. Added as P108, backlog; reports hosts-and-engines and t3-and-acp are its background; ask the user before installing Paseo.
 - 2026-12-28 20:09: the user on the slip: 'again this bug with buttons, it really kills me. We have to do something with it.' Read the 25 recorded phone taps: the slip has the numbers of a normal tap (7 px inside B's upper edge, usual difference 39), so the page can't detect it, and 0208's 5 seconds help only when it is noticed in time. PM decision: on the phone a tap only picks, a large Send button sends (no time limit), instead of a longer countdown or a place check, because it works without knowing the cause; easy to undo. P107 · 0215 (On the phone one tap never sends an answer) launched, fast lane, over the places as the user asked for it. It merges before 0204 (Board clicks are instant and never lost); tell 0204's coordinator to merge main once 0215 is in.
+- 2026-12-28 20:12: P108 has its outline, 0216 (braid reaches its agents through one small interface, with T3 as the first host), on its own branch; after 0204 and 0212, its place in the line is the user's.
