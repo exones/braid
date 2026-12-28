@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0204/C's last fix round and the small fixes 0214, 0215, 0217 run. You: flight mode check (0209/A), 0088"
+next: "You: merge #848 (0214), flight mode check (0209/A), clean-up question (0088). Running: 0204/C, 0215, 0217"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1608,3 +1608,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-28 20:16: the user: 'since one of the latest updates, when I click on the button, there is a considerable lack of like several seconds until I see that it starts sending and the interface freezes.' Measured in the board's log: an answer takes the server a median of 6.3 s today (20 of them, the slowest 20 s), 5.8 s on 12-27; on the phone 0208's 5 seconds come before that. 0204 (Board clicks are instant and never lost) is built for the server part. The freeze of the page isn't explained: a read-only diagnosis runs (artifacts folder click-freeze), which also measures what is left after 0204.
 - 2026-12-28 20:27: the user never sees 0208's countdown card on the phone. Cause found by the diagnosis and checked in the code by the PM: the wait is stored under the request's handle, the Questions panel looks it up under its code (web/src/Questions.tsx, two lookups), so no real request ever showed the card; tests, review and live check used samples where both are the same. So 0208's protection never worked in the panel, and each phone answer had 5 silent seconds plus about 6 s of saving. 0204/B had found and fixed it on its branch without telling the PM (idea noted). 0215 (On the phone one tap never sends an answer) carries the fix. PM decision: 0215 is now recommended for the merge together with 0217, no longer only a fallback, as it removes the silent wait and gives the first working protection.
 - 2026-12-28 20:30: pacing: the user let sfil-v5 start a fourth braid today ('we have usage to spare'). Its cap is 4 until Thursday 2026-12-31 07:00, then 2 again; its PM asks the user then whether the fourth counts. It goes over the 4 places by the user's word, like the others asked for by name. Its PM's forecast before the start: 76% at the reset. Look at the forecast at the 09:00 check.
+- 2026-12-28 20:33: 0214 (A review can be launched for a braid's extra pull request) is ready to merge: #848 at d060383, review not blocking after one fix round, both required checks green, the optional macOS first-run check cancelled, not checked live (fast lane). lucky-table-16jr forwarded to the user. 208 changed lines against 100 expected, mostly tests: accepted.
