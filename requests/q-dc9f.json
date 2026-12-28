@@ -19,6 +19,18 @@
       "event": "opened",
       "at": "2026-12-27T15:56:06.988Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-28T17:36:56.979Z",
+      "by": "user",
+      "text": "A. Do both now (recommended)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-28T17:36:56.979Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
