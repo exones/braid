@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-28T18:56:15.474Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-28T18:57:26.475Z",
+      "by": "pm",
+      "text": "Merge it: small, reviewed, both checks green at 95c5232. Not checked live, as it is a small fix: the next real update of braid shows it."
     }
   ]
 }
