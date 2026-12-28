@@ -1,0 +1,25 @@
+{
+  "code": "q-tbod",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Free the drive: remove the other project's finished helper folders whose work is saved on GitHub?",
+  "context": "**Where:** the computer that all programmes work on; most of the space is in the other project's work folders.\n\n**What this is about:** its main drive has 22 GB free. Under 30 GB no agent gets a new work folder (your rule), so new work can't start, whatever else you answer.\n\n**What takes the space:** folders of finished helper agents that `braid clean` never removes. The other project's programme manager counted 38 whose work is saved on GitHub and that hold no unsaved changes, and estimates over 100 GB in all.\n\n**What was not checked:** each folder one by one. That is part of the job: a folder goes only if its agent has finished, it holds no unsaved change and its last commit is on GitHub. Why the drive lost about 23 GB since this afternoon isn't known yet.\n\n**What can be lost:** files git ignores (build output, local settings) in those folders. The finished agents could no longer continue there.\n\n**What your answer unblocks:** new work in all three programmes.",
+  "options": [
+    "Yes, after checking each folder (recommended)",
+    "Show me the list first",
+    "No, I'll free space myself"
+  ],
+  "words": "quick rabbit",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-28T17:28:39.744Z",
+      "by": "pm"
+    }
+  ]
+}
