@@ -27,6 +27,24 @@
       "at": "2026-12-28T20:12:23.874Z",
       "by": "pm",
       "text": "I recommend A. The half second was the PM's own number, meant to make sure the card is seen at once. On a copy of real data it took about 0.6 s on a slowed computer. The slow drawing is looked at separately."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-28T21:15:01.162Z",
+      "by": "user",
+      "text": "A. Narrow the box to demo data"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-28T21:15:01.162Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-28T21:15:01.162Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
