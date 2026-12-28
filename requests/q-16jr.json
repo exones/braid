@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-28T19:32:44.592Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-28T19:33:30.907Z",
+      "by": "pm",
+      "text": "Merge PR #848 at d060383. Review not blocking, both required checks green, not checked live (a small fix). The optional first-run check on macOS was cancelled; it doesn't count for the merge."
     }
   ]
 }
