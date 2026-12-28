@@ -282,7 +282,7 @@ test("braid facts: a PR URL in another repository is refused, and --item refuses
     const out = w.gh(r, args);
     return { ...out, stdout: JSON.stringify({ ...JSON.parse(out.stdout), headRefName: "braid/0002-other" }) };
   };
-  await assert.rejects(factsCommand(w.root, ["7", "--item", "0001"], { gh: moved }), /PR #7 in .* is not 0001's \(head braid\/0002-other\); pass the PR's URL/);
+  await assert.rejects(factsCommand(w.root, ["7", "--item", "0001"], { gh: moved }), /PR #7 in .* is not 0001's \(head braid\/0002-other is 0002's own branch\)/);
   assert.match(await factsCommand(w.root, ["7", "--item", "0001"], { gh: w.gh }), /^PR #7: main <- braid\/0001-alpha/);
   await assert.rejects(factsCommand(w.root, ["x"], { gh: w.gh }), /usage: braid facts <pr number or PR URL>/);
 });
@@ -300,7 +300,7 @@ test("bzvy: a PR URL of this repository is checked against --item; another repos
     const out = w.gh(r, args);
     return { ...out, stdout: JSON.stringify({ ...JSON.parse(out.stdout), headRefName: "braid/0002-other" }) };
   };
-  await assert.rejects(factsCommand(w.root, ["https://github.com/o/r/pull/7", "--item", "0001"], { gh: moved }), /PR #7 in .* is not 0001's \(head braid\/0002-other\)/);
+  await assert.rejects(factsCommand(w.root, ["https://github.com/o/r/pull/7", "--item", "0001"], { gh: moved }), /PR #7 in .* is not 0001's \(head braid\/0002-other is 0002's own branch\)/);
   // Another repository's PR: the item check doesn't apply (the existing refusal about the checkout does).
   await assert.rejects(factsCommand(w.root, ["https://github.com/o/data/pull/7", "--item", "0001"], { gh: moved }), /PR #7 is in o\/data, not in this repository/);
 });
