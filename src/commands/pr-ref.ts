@@ -1,8 +1,11 @@
 // A PR named on the command line: a bare number (the current repository's) or a PR URL (any repository, used as given).
 // An item's PR can live in a second repository (a data repository), where a bare number would find an unrelated PR of the
 // same number here (leftover 2026-12-14-4tc2); so a bare number is checked against the item's branch, and the URL form is the way out.
+// A URL of this repository also takes an item's extra PR (an early part, a follow-up) on a branch of its own (0214); another
+// item's own branch is refused in both forms.
 import { loadLiveBraids } from "../braids/branches.js";
 import { assertReadable } from "../braids/store.js";
+import { keyOfBranch } from "../board/github.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import { git } from "./done.js";
 
@@ -62,23 +65,44 @@ export function braidIdHint(raw: string): string | null {
   return /^#?0\d+$/.test(raw.trim()) ? `"${raw.trim()}" looks like a braid id, not a PR number; pass the PR's number without a leading zero, or its URL, and name the item with --item ${raw.trim().replace(/^#/, "")}` : null;
 }
 
-/**
- * The refusal when the PR's head is not the item's branch; null when it is. A bare number is always checked; a URL only when it names
- * this repository (`own`): a URL of another repository (a data repository) is the way out and is used as given.
- */
-export function wrongItem(ref: PrRef, pr: { readonly number: number; readonly url: string; readonly headRefName: string }, id: string, branch: string, own: string | null = null): string | null {
-  if (pr.headRefName === branch) {
-    return null;
-  }
-  if (ref.repo !== null && (own === null || own.toLowerCase() !== ref.repo.toLowerCase())) {
-    return null;
-  }
-  return `PR #${pr.number} in ${repoOfPrUrl(pr.url) ?? "this repository"} is not ${id}'s (head ${pr.headRefName}); pass the PR's URL`;
+interface Head {
+  readonly number: number;
+  readonly url: string;
+  readonly headRefName: string;
 }
 
-export function requireItemPr(ref: PrRef, pr: { readonly number: number; readonly url: string; readonly headRefName: string }, id: string, branch: string, root: string | null = null): void {
-  const why = wrongItem(ref, pr, id, branch, ref.repo === null || root === null ? null : ownRepo(root));
-  if (why !== null) {
-    throw new UsageError(`${why}; nothing was changed`);
+/** What the item check says of a PR: `refusal` stops the command; `note` is the line for a PR taken by its URL alone. */
+export interface ItemPr {
+  readonly refusal: string | null;
+  readonly note: string | null;
+}
+
+/**
+ * Whether the PR is the item's. Its own branch is; another braid's or strand's own branch is not, in either form. On any other
+ * branch a URL of this repository (`own`) is taken for the item and a bare number is refused. A URL of another repository (a data
+ * repository) is used as given.
+ */
+export function itemPr(ref: PrRef, pr: Head, id: string, branch: string, own: string | null = null): ItemPr {
+  const ok = { refusal: null, note: null };
+  if (pr.headRefName === branch || (ref.repo !== null && (own === null || own.toLowerCase() !== ref.repo.toLowerCase()))) {
+    return ok;
   }
+  const not = `PR #${pr.number} in ${repoOfPrUrl(pr.url) ?? "this repository"} is not ${id}'s`;
+  const key = keyOfBranch(pr.headRefName);
+  if (key !== null && key !== id) {
+    return { refusal: `${not} (head ${pr.headRefName} is ${key}'s own branch)`, note: null };
+  }
+  if (ref.repo === null) {
+    return { refusal: `${not} (head ${pr.headRefName}); if this is the PR you mean, pass its full URL, ${pr.url}; for a PR of another repository, pass that PR's URL`, note: null };
+  }
+  return { refusal: null, note: `PR #${pr.number}'s head ${pr.headRefName} is not ${id}'s own branch (${branch}): taken for ${id} by its URL` };
+}
+
+/** `itemPr`, throwing its refusal; the note to print, or null. */
+export function requireItemPr(ref: PrRef, pr: Head, id: string, branch: string, root: string | null = null): string | null {
+  const { refusal, note } = itemPr(ref, pr, id, branch, ref.repo === null || root === null ? null : ownRepo(root));
+  if (refusal !== null) {
+    throw new UsageError(`${refusal}; nothing was changed`);
+  }
+  return note;
 }

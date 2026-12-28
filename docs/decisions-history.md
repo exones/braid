@@ -103,6 +103,7 @@ Decisions that still hold in part, as their rows read before the current text re
 
 ## Decision log
 
+- 2026-12-28, user (0214, A review can be launched for a braid's extra pull request; bumpy-lemon-dc9f): adopted D0214.1: a full URL of this repository takes an extra PR for the item. Reason: such a review was refused and started by hand, off the record.
 - 2026-12-24, the braid's plan (0193, An accepted change stays accepted; built in 0193/A): adopted D0193.1: hand-offs, and checkpoints of an item whose PR waits for its merge, go to the record branch. D0106.1 and D0120.1 changed; their former rows are under former wording.
 - 2026-12-23, user (0192/C, Local test runs give way to other work): adopted D0192.3: outside CI a test run here has a low priority, runs at most 6 files at once and stops on a file name that doesn't exist. D-gate-slots' half-the-cores sentence changed; its former row is under former wording. Reason: agents share the computer.
 - 2026-12-23, the PM in the user's free mode (0191, golden-wagon-eaxf, A; built in 0191/B): adopted D0191.2, the record branch is `braid-records` and a project moves to it with its next write. The current rows that name the branch (D45, D96, D105, D0162.2 and others) now say `braid-records`; the history below keeps the old name. D0180.5's reason now says what an older version sees of a Hold all; its former row is under former wording. Reason: the branch holds more than requests, and machines update at different times.

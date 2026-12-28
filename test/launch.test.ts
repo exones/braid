@@ -1,7 +1,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -185,7 +185,7 @@ test("a review launch with a PR URL names that repository's PR; a bare number wh
   assert.deepEqual(calls[0]?.slice(0, 5), ["pr", "view", "16", "--repo", "o/data"]);
   // The same number here is another item's PR in this repository: refused, nothing started.
   const here = { ...other, url: "https://github.com/x/y/pull/16", headRefName: "braid/0002-other" };
-  await assert.rejects(run(root, ["0001/B", "--role", "review", "--pr", "16"], { ...opts, gh: () => ok(here) }), /PR #16 in x\/y is not 0001\/B's \(head braid\/0002-other\); pass the PR's URL/);
+  await assert.rejects(run(root, ["0001/B", "--role", "review", "--pr", "16"], { ...opts, gh: () => ok(here) }), /PR #16 in x\/y is not 0001\/B's \(head braid\/0002-other is 0002's own branch\)/);
   await assert.rejects(run(root, ["0001/B", "--role", "review", "--pr", "nope"], opts), /PR number or a PR URL/);
 });
 
@@ -402,7 +402,7 @@ test("braid pr wait: a PR URL names its repository; --item refuses a bare number
   const gh = (head: string) => (_r: string, a: readonly string[]) => (calls.push([...a]), ok(view(head)));
   const bad = await prWaitCommand(root, ["3", "--item", "0001/B"], { gh: gh("braid/0002-other") });
   assert.equal(bad.code, 2);
-  assert.match(bad.stdout, /PR #3 in x\/y is not 0001\/B's \(head braid\/0002-other\); pass the PR's URL/);
+  assert.match(bad.stdout, /PR #3 in x\/y is not 0001\/B's \(head braid\/0002-other is 0002's own branch\)/);
   const url = await prWaitCommand(root, ["https://github.com/o/data/pull/3", "--item", "0001/B", "--timeout", "0.001"], { gh: gh("braid/0002-other"), sleep: async (ms: number) => void (clock += ms), now: () => clock });
   assert.notEqual(url.code, 2, url.stdout);
   assert.deepEqual(calls.at(-1)?.slice(0, 5), ["pr", "view", "3", "--repo", "o/data"]);
@@ -832,4 +832,88 @@ test("an item whose start is on the record, with no worker recorded, relaunches 
   git(root, "push", "-q", "origin", `braid/0001-alpha:refs/heads/${BRANCH_B}`);
   const out = await run(root, WORKER, { ...opts, home: pacedHome() });
   assert.equal(out.code, 0, out.stderr);
+});
+
+// 0214: an item's extra PR (an early part, a follow-up) on a branch that isn't its own.
+/** `project()` with a Done story 0002 and an origin that reads as github.com/x/y. */
+function extraProject() {
+  const r = project();
+  mkdirSync(join(r.root, "braids/0002-done"), { recursive: true });
+  writeFileSync(join(r.root, "braids/0002-done/brief.md"), "---\nid: '0002'\ntitle: \"Done one\"\nstatus: Done\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n");
+  git(r.root, "add", "braids/0002-done");
+  git(r.root, "commit", "-q", "-m", "a done story");
+  const bare = join(r.root, "..", "github.com", "x", "y.git");
+  mkdirSync(join(bare, ".."), { recursive: true });
+  renameSync(join(r.root, "..", "remote.git"), bare);
+  git(r.root, "remote", "set-url", "origin", bare.replaceAll("\\", "/"));
+  git(r.root, "push", "-q", "origin", "main", "main:early/0002-part");
+  return r;
+}
+const EXTRA_URL = "https://github.com/x/y/pull/9";
+const extraPr = (headRefName: string, headRefOid = "b".repeat(40)) => ({ number: 9, url: EXTRA_URL, state: "OPEN", baseRefName: "main", headRefName, headRefOid, statusCheckRollup: [] });
+
+test("0214: a review launches for an extra PR by its URL, also of a Done braid, and goes on its record", async () => {
+  for (const head of ["early/0002-part", "docs/0002-notes"]) {
+    const { root, opts } = extraProject();
+    const out = await run(root, ["0002", "--role", "review", "--pr", EXTRA_URL], { ...opts, gh: () => ok(extraPr(head)) });
+    assert.ok((out.json?.["task"] as string).includes(`PR: ${EXTRA_URL}`));
+    assert.ok(out.stderr.includes(`PR #9's head ${head} is not 0002's own branch (braid/0002-done): taken for 0002 by its URL\n`), out.stderr);
+    const t3 = () => Promise.resolve(ok({ thread: { branch: "t3/x", worktreePath: "C:/t3/x", pendingRequestCount: 0 } }));
+    await launchCommand(root, ["0002", "--role", "review", "--child", "mcp:child:review0214"], { ...opts, t3 });
+    assert.deepEqual(loadReviews(root).map((r) => [r.id, r.thread]), [["0002", "mcp:child:review0214"]]);
+  }
+});
+
+test("0214: a bare number on a branch that isn't the item's is refused, and the URL it gives works", async () => {
+  const { root, opts } = extraProject();
+  const gh = () => ok(extraPr("early/0002-part"));
+  let hint = "";
+  await assert.rejects(run(root, ["0002", "--role", "review", "--pr", "9"], { ...opts, gh }), (e: Error) => {
+    hint = /pass its full URL, (\S+?);/.exec(e.message)?.[1] ?? "";
+    return /is not 0002's \(head early\/0002-part\)/.test(e.message);
+  });
+  assert.equal(hint, EXTRA_URL);
+  assert.equal((await run(root, ["0002", "--role", "review", "--pr", hint], { ...opts, gh })).code, 0);
+});
+
+test("0214: another braid's or strand's own branch is refused by number and by URL, with no URL advised", async () => {
+  const { root, opts } = extraProject();
+  for (const [id, head, owner] of [["0002", "braid/0001-alpha", "0001"], ["0001/B", "braid/0001/A-first-one", "0001/A"], ["0001/B", "braid/0001-alpha", "0001"]] as const) {
+    for (const raw of ["9", EXTRA_URL]) {
+      await assert.rejects(run(root, [id, "--role", "review", "--pr", raw], { ...opts, gh: () => ok(extraPr(head)) }), (e: Error) => e.message.includes(`head ${head} is ${owner}'s own branch`) && !e.message.includes("URL"));
+    }
+  }
+});
+
+test("0214: braid facts takes an extra PR by its URL and refuses its bare number", async () => {
+  const { factsCommand } = (await load("../../dist/commands/facts.js")) as { factsCommand: (root: string, args: string[], opts: object) => Promise<string> };
+  const { root } = extraProject();
+  const gh = () => ok(extraPr("early/0002-part", git(root, "rev-parse", "main").trim()));
+  await assert.rejects(factsCommand(root, ["9", "--item", "0002"], { gh }), /pass its full URL, https:\/\/github\.com\/x\/y\/pull\/9;/);
+  assert.match(await factsCommand(root, [EXTRA_URL, "--item", "0002"], { gh }), /\nPR #9's head early\/0002-part is not 0002's own branch \(braid\/0002-done\): taken for 0002 by its URL\n/);
+  await assert.rejects(factsCommand(root, [EXTRA_URL, "--item", "0002"], { gh: () => ok(extraPr("braid/0001-alpha")) }), /is 0001's own branch/);
+});
+
+test("0214: braid pr wait takes an extra PR by its URL and refuses its bare number", async () => {
+  const { prWaitCommand } = (await load("../../dist/commands/pr-wait.js")) as { prWaitCommand: (root: string, args: string[], opts: object) => Promise<{ code: number; stdout: string }> };
+  const { root } = extraProject();
+  let clock = 0;
+  const wait = (raw: string, head: string) => prWaitCommand(root, [raw, "--item", "0002", "--timeout", "0.001"], { gh: () => ok(extraPr(head)), sleep: async (ms: number) => void (clock += ms), now: () => clock });
+  const bare = await wait("9", "early/0002-part");
+  assert.equal(bare.code, 2);
+  assert.match(bare.stdout, /pass its full URL, https:\/\/github\.com\/x\/y\/pull\/9;/);
+  const url = await wait(EXTRA_URL, "early/0002-part");
+  assert.notEqual(url.code, 2, url.stdout);
+  assert.match(url.stdout, /taken for 0002 by its URL\n$/);
+  assert.equal((await wait(EXTRA_URL, "braid/0001-alpha")).code, 2);
+});
+
+test("0214: braid launch takes reviewer for review, and braid limits takes review for reviewer", async () => {
+  const { limitsCommand } = (await load("../../dist/commands/limits.js")) as { limitsCommand: (root: string, args: string[], opts: object) => { stdout: string; code: number } };
+  const { root, opts } = project();
+  const gh = () => ok(extraPr("braid/0001/B-second-one"));
+  const { json } = await run(root, ["0001/B", "--role", "reviewer", "--pr", "9"], { ...opts, gh });
+  assert.equal(json?.["role"], "review");
+  const at = { caches, now: NOW, home: opts.home };
+  assert.equal(limitsCommand(root, ["--role", "review"], at).stdout, limitsCommand(root, ["--role", "reviewer"], at).stdout);
 });

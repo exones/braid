@@ -23,6 +23,13 @@ Line numbers are from `main` at ef578c0d8. Check them against today's `main` fir
 - `src/commands/limits.ts:99-111`: `--role review` is refused; `launch` says `review`, `BRAID.md` says `reviewer`.
 - `docs/cli.md:114`: "A PR number or a PR URL".
 
+## Plan
+
+1. `pr-ref.ts`: `requireItemPr` refuses a head that is another item's own branch (`keyOfBranch`) in both forms; a bare number on any other wrong branch is refused with the full URL in the hint; a URL of this repository on such a branch is accepted and returns one line naming the branch.
+2. `launch` (stderr), `facts` (a line of output) and `pr wait` (end of stdout) print that line.
+3. `launch --role` takes `reviewer`; `limits --role` takes `review`.
+4. Tests (failing first), `docs/cli.md`, help text, decisions D0214.1.
+
 ## Change
 
 - `src/commands/pr-ref.ts`: a PR's full URL in this repository is accepted for the named item, also when its branch isn't the item's own, and the command prints one line that names the branch. A bare number is refused as today.
