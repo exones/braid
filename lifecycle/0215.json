@@ -6,6 +6,12 @@
       "at": "2026-12-28T19:08:48.152Z",
       "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
       "folder": "0215-phone-tap-never-sends"
+    },
+    {
+      "kind": "started",
+      "at": "2026-12-28T19:11:03.316Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A60c35829-5776-44c9-b0eb-d7ec6fbf9b4a%3Adelegate-task%3Aab160ed8-ab39-42ae-aedb-83d841e13e2d",
+      "branch": "braid/0215-phone-tap-never-sends"
     }
   ]
 }
