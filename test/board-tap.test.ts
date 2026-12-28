@@ -319,6 +319,21 @@ test("a click no pointer made (Enter, the keyboard's Go) records no position", (
   }
 });
 
+test("on the phone the scroll place is the inner area's, so a tap records the same numbers as when the document scrolled", () => {
+  // The document stays at 0 and `.board-page` is scrolled by 500 (0217): pageY minus scrollY is still the place in the window.
+  const event: any = { detail: 1, pageX: 10, pageY: 320, screenX: 10, screenY: 360, currentTarget: { getBoundingClientRect: () => ({ top: 300, height: 44 }) } };
+  const document = { querySelector: (selector: string) => (selector === ".board-page" ? { scrollTop: 500 } : null) };
+  Object.assign(globalThis, { document, matchMedia: () => ({ matches: true }), window: { innerHeight: 720, scrollY: 0, visualViewport: null } });
+  try {
+    const tap = page.tapOf(event, "A");
+    assert.deepEqual([tap?.pageY, tap?.scrollY, tap?.top], [820, 500, 300]);
+  } finally {
+    delete (globalThis as any).document;
+    delete (globalThis as any).matchMedia;
+    delete (globalThis as any).window;
+  }
+});
+
 test("the board writes one line for a phone tap, and a missing or broken recording leaves the answer as it is", async () => {
   const Rec: any = await load("../../dist/braids/requests.js");
   const Board: any = await load("../../dist/commands/board.js");
