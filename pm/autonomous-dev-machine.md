@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0204/C's last fix round, then 0204/D. You: free the drive, two small fixes, 0209/A's flight mode check"
+next: "0204/C's last fix round; 0213 and 0214 start once 30 GB are free. You: free the drive, the flight mode check"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -115,6 +115,8 @@ rows:
   - P102 | 0206 | A braid's plan is checked against today before it starts | backlog
   - P103 | 0209 | braid on the phone as an app: a notification opens its question | running
   - P104 | 0212 | The board asks git only when something moved | planned
+  - P105 | 0213 | The installer never leaves braid half removed | planned
+  - P106 | 0214 | A review can be launched for a braid's extra pull request | planned
 queue:
   - 0205 2026-12-26T13:27:18.460Z
   - 0101 2026-12-24T15:20:50.521Z
@@ -1582,3 +1584,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-28 16:35: the other project's PM reports that braid clean keeps the checkouts of finished delegated threads (about 130 GB there, as they estimate; its drive fell to 17 GB free, 45 GB now). Written to the inbox with the figures, beside 2026-12-24-dbnf: remove such checkouts, count the submodule copies in --sizes, warn on the board when the disk is low. No braid planned yet.
 - 2026-12-28 18:28: the user is back after a day away and asked for a recap. The drive has 22 GB free, under the user's limit of 30 GB, so no new worktree in any programme until space is freed; asked the user whether the other project's finished, pushed helper folders may go, each checked first. Pace: 54% used, 72% expected (0.28% an hour), one agent at work most of the day with 4 places.
 - 2026-12-28 18:34: the user answered early-mitten-e8w9 with A: one more round for 0204/C (Moves, Hold and Release go out the same way), with the table of every kept click against every later Hold; the coordinator has it. If the next review still blocks there, the simple rule goes to the user instead of a fourth patch. No new checkout for its reviewer while the drive is under 30 GB free.
+- 2026-12-28 18:39: the user answered bumpy-lemon-dc9f with A: both small fixes now. Briefs written and pushed as P105 · 0213 (The installer never leaves braid half removed; leftover imkg) and P106 · 0214 (A review can be launched for a braid's extra pull request; leftovers 8tt4, jyz5, n860), fast lane. Not launched yet: each needs a new worktree and the drive has 25 GB free, under the limit of 30 GB. Start them once it is over 30 GB; next look at 20:30.
