@@ -1,0 +1,26 @@
+{
+  "code": "q-4t8c",
+  "item": "0215",
+  "kind": "decision",
+  "text": "Decide the 0.5 s box of PR #850: narrow it to demo data, or keep it as it is?",
+  "context": "**Where:** project braid, the fast-lane fix 0215 (On the phone one tap never sends an answer), PR #850 into main.\n\n**What this is about:** on the phone a tap on an answer now only picks it, and a confirm card with a Send button sends it. The PM added a Completion box: card and Send fully visible within 0.5 s of the tap, far down a long list, CPU slowed 4x. The worker left that box unticked, and `braid accept` refuses a PR with an open box.\n\n**What was checked:**\n- Demo data, 43 requests, scrolled about 1200 to 2650 px, both phone sizes, CPU 4x: visible after 245 to 460 ms, fully inside the window.\n- Real data: not measured on this PR. An earlier check with only the lookup fixed saw 0.6 s at 4x and 1.5 s at 6x.\n- The slow drawing of the page is diagnosed apart, outside this fix.\n\n**What your answer unblocks:** accepting PR #850. Either change of the box is a new commit, so CI (20 to 35 minutes) runs again; an answer now saves a second round.",
+  "options": [
+    "Narrow the box to demo data",
+    "Keep it; measure real data first"
+  ],
+  "words": "fresh violin",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A60c35829-5776-44c9-b0eb-d7ec6fbf9b4a%3Adelegate-task%3Aab160ed8-ab39-42ae-aedb-83d841e13e2d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-28T20:11:42.129Z",
+      "by": "coordinator"
+    }
+  ]
+}
