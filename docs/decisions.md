@@ -356,8 +356,16 @@ The user, 2026-12-25: the question stands above its context, because an opened c
 
 ## A slipped tap on the phone (0208)
 
-The user, 2026-12-26: "Both: net and recording", with 5 seconds and one large Take back. A phone's browser sometimes counted taps about one option too low and the cause isn't known, so a slip is made harmless and recorded, not claimed cured ([the board](board.md#on-a-phone-taking-a-tap-back)).
+The user, 2026-12-26: "Both: net and recording", with 5 seconds and one large Take back. A phone's browser sometimes counted taps about one option too low and the cause isn't known, so a slip is made harmless and recorded, not claimed cured. The 5 seconds and the send of a hidden page are replaced by [0215](#one-tap-never-sends-on-the-phone-0215).
 
 - Only on the phone layout, because the slips happen only there and each answer waits 5 seconds longer (the PM).
 - A hidden page sends at once instead of dropping the answer, because the user who puts the phone away believes they answered (the PM).
 - Dismiss and Acknowledge wait too: they stand below the options, where a low tap lands (the PM).
+
+## One tap never sends on the phone (0215)
+
+The user, 2026-12-28, after a slip the 5 seconds didn't catch: "again this bug with buttons, it really kills me. We have to do something with it." So on the phone a tap picks, and only a tap on Send sends ([the board](board.md#on-a-phone-one-tap-never-sends)). The PM decided the rest; it replaces 0208's countdown and is easy to undo.
+
+- A second tap rather than a longer countdown, wider rows or a check of the tap's place, because only it works without knowing where the phone counts the tap. The recording shows the slipped tap with the numbers of a normal one, so the page can't tell them apart.
+- No time limit, and a hidden or closed page sends nothing: a lost pick costs one tap, a wrong answer can't be taken back.
+- Send stands above Change, because a slip goes too low.

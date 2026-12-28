@@ -1,7 +1,7 @@
-// The phone's taps that may still be taken back (src/board/tap.ts): one list, kept outside the cards, so a refresh or
-// another card doesn't end a wait; a page that is hidden or closed sends them at once. Also what a tap records, and whether
-// a tap counts (the buttons must not have just moved).
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+// The phone's picked answers that wait for Send (src/board/tap.ts): one list, kept outside the cards, so a refresh or
+// another card doesn't end a wait; it is only in memory, so a page that is closed or reloaded loses it and sends nothing.
+// Also what a tap records, and whether a tap counts (the buttons must not have just moved).
+import { useCallback, useEffect, useRef, useSyncExternalStore, type MouseEvent } from "react";
 import { closedWords, createGuard, createWaits, sendKey, type Tap, type Wait } from "../../src/board/tap.ts";
 import type { AllBoard } from "../../src/board/combined.ts";
 import { tapBack } from "./api.ts";
@@ -10,7 +10,6 @@ import { tapBack } from "./api.ts";
 export const isPhone = (): boolean => globalThis.matchMedia?.("(max-width: 767px)").matches === true;
 
 export const waits = createWaits({
-  now: () => Date.now(),
   later: (ms, run) => {
     const timer = setTimeout(run, ms);
     return () => clearTimeout(timer);
@@ -38,25 +37,12 @@ export function useSettleWaits(data: AllBoard | null): void {
   }, [data, taps]);
 }
 
-/** The whole seconds left of a wait, at least 1. */
-export function useSecondsLeft(due: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(timer);
-  }, []);
-  return Math.max(1, Math.ceil((due - now) / 1000));
-}
-
 let shownAt: number | null = null;
 globalThis.document?.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") {
-    waits.flush();
-  } else {
+  if (document.visibilityState !== "hidden") {
     shownAt = performance.now();
   }
 });
-globalThis.addEventListener?.("pagehide", () => waits.flush());
 globalThis.addEventListener?.("pageshow", (event) => {
   if ((event as PageTransitionEvent).persisted) {
     shownAt = performance.now();
@@ -93,7 +79,7 @@ export function tapOf(event: MouseEvent<HTMLElement>, button: string, of?: strin
   }
 }
 
-/** A Take back: the wait ends, and the board's log gets the tap's numbers. */
+/** Change: the wait ends with nothing sent, and the board's log gets the tap's numbers. */
 export function takeBack(wait: Wait, event: MouseEvent<HTMLElement>): void {
   waits.takeBack(wait.key);
   const tap = tapOf(event, "take-back", wait.press);
