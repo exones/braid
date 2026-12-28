@@ -24,7 +24,7 @@ import { SEARCH_EVENT, useQuestionView } from "./QuestionControls.tsx";
 import { QuestionsContext, RequestChip, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
 import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
 import { nothingRead, readingLine, stillLoading } from "./reading.ts";
-import { useKeptPlace } from "./pageScroll.ts";
+import { areaTop, setAreaTop, useKeptPlace } from "./pageScroll.ts";
 import { BringBack, SnoozeButton } from "./Snooze.tsx";
 import { untilWords } from "../../src/braids/snooze.ts";
 import { useSettle } from "./sends.ts";
@@ -3265,7 +3265,7 @@ export function App() {
   const places = useRef<Partial<Record<PhoneView, number>>>({});
   const setView = (next: PhoneView) => {
     if (next !== view) {
-      places.current[view] = window.scrollY;
+      places.current[view] = areaTop();
     }
     chooseView(next);
   };
@@ -3273,7 +3273,7 @@ export function App() {
   useEffect(() => {
     const place = places.current[view];
     if (phone && place !== undefined) {
-      window.scrollTo(0, place);
+      setAreaTop(place);
     }
   }, [view]);
   const showQuestions = !phone || view === "requests";
