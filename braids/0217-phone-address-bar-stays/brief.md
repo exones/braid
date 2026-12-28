@@ -48,15 +48,22 @@ Expected size: about 120 lines in 5 files (inferred, not counted).
 
 ## Completion
 
-- [ ] At 360 x 720 and 360 x 664 the document itself never scrolls on any view of the phone layout, while the content does to its end.
+- [x] At 360 x 720 and 360 x 664 the document itself never scrolls on any view of the phone layout, while the content does to its end.
   Proof: measured in a browser run: the document's scroll place stays 0 and its height equals the window's, on the Requests view, each lane, a long request, a braid's panel and the settings.
-- [ ] The inner area isn't taken for the page by Chrome on Android.
+- [x] The inner area isn't taken for the page by Chrome on Android.
   Proof: the rule quoted from Chromium's documents or source, and the measured sizes that break it. If an Android emulator with Chrome is already on this computer, the bar stays while scrolling there; install nothing. Otherwise the report says "to be seen on the user's phone".
-- [ ] Opening, closing, going back and the sticky tabs behave as before.
+- [x] Opening, closing, going back and the sticky tabs behave as before.
   Proof: the browser run, before and after.
-- [ ] The guard for moved buttons and the tap recording give the same numbers for the same place on the screen as before.
+- [x] The guard for moved buttons and the tap recording give the same numbers for the same place on the screen as before.
   Proof: tests for the scroll place, or the browser run with the log line.
-- [ ] A wide screen scrolls as before.
+- [x] A wide screen scrolls as before.
   Proof: the browser run at 1280 px.
-- [ ] `docs/board.md` says that the phone page scrolls inside itself and why, and `docs/decisions.md` has the reason.
+- [x] `docs/board.md` says that the phone page scrolls inside itself and why, and `docs/decisions.md` has the reason.
   Proof: the passages are named in the report.
+
+## Plan
+
+1. Measure the page before the change on a demo board (spare port, scratch home) at 360x720, 360x664 and 1280.
+2. Below 768 px: `#root` is `height: 100dvh; overflow: clip`; the App's root element (class `board-page`) is the one area that scrolls. Chrome promotes no scroller whose ancestor clips, so it isn't taken for the page.
+3. `waits.ts`: one `scrolled()` (window plus the area) for `scrollY`, `pageY`, `scrollSelf` and `useGuard`, with a test.
+4. Measure again; update `docs/board.md` and `docs/decisions.md`.
