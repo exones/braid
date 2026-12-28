@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-28T23:48:32.851Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-28T23:49:14.838Z",
+      "by": "coordinator",
+      "text": "asked twice: rainy-tomato-8t50 is the open merge request for PR #850"
     }
   ]
 }
