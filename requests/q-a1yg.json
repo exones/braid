@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-28T20:10:01.082Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-28T20:10:38.223Z",
+      "by": "pm",
+      "text": "Merge PR #849 at 82ecaf9: it should stop the shifted buttons on the phone. Review not blocking, both required checks green. The proof is your phone after the install."
     }
   ]
 }
