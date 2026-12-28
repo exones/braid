@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "You: merge #848 (0214), flight mode check (0209/A), clean-up question (0088). Running: 0204/C, 0215, 0217"
+next: "The phone first: 0217 (PR 849), then 0215, merge and install. 0204/C runs. You: 0209/A flight mode check, 0088"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -116,7 +116,7 @@ rows:
   - P103 | 0209 | braid on the phone as an app: a notification opens its question | running
   - P104 | 0212 | The board asks git only when something moved | planned
   - P105 | 0213 | The installer never leaves braid half removed | done
-  - P106 | 0214 | A review can be launched for a braid's extra pull request | running
+  - P106 | 0214 | A review can be launched for a braid's extra pull request | done
   - P107 | 0215 | On the phone one tap never sends an answer | running
   - P108 | 0216 | braid reaches its agents through one small interface, with T3 as the first host | backlog
   - P109 | 0217 | On the phone the page scrolls inside itself, so the address bar stays put | running
@@ -1609,3 +1609,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-28 20:27: the user never sees 0208's countdown card on the phone. Cause found by the diagnosis and checked in the code by the PM: the wait is stored under the request's handle, the Questions panel looks it up under its code (web/src/Questions.tsx, two lookups), so no real request ever showed the card; tests, review and live check used samples where both are the same. So 0208's protection never worked in the panel, and each phone answer had 5 silent seconds plus about 6 s of saving. 0204/B had found and fixed it on its branch without telling the PM (idea noted). 0215 (On the phone one tap never sends an answer) carries the fix. PM decision: 0215 is now recommended for the merge together with 0217, no longer only a fallback, as it removes the silent wait and gives the first working protection.
 - 2026-12-28 20:30: pacing: the user let sfil-v5 start a fourth braid today ('we have usage to spare'). Its cap is 4 until Thursday 2026-12-31 07:00, then 2 again; its PM asks the user then whether the fourth counts. It goes over the 4 places by the user's word, like the others asked for by name. Its PM's forecast before the start: 76% at the reset. Look at the forecast at the 09:00 check.
 - 2026-12-28 20:33: 0214 (A review can be launched for a braid's extra pull request) is ready to merge: #848 at d060383, review not blocking after one fix round, both required checks green, the optional macOS first-run check cancelled, not checked live (fast lane). lucky-table-16jr forwarded to the user. 208 changed lines against 100 expected, mostly tests: accepted.
+- 2026-12-28 20:42: the user on lucky-table-16jr: A. #848 (0214, A review can be launched for a braid's extra pull request) merged by the PM on that word at d060383, merge commit c87931f0. Done. The user again on the phone: 'so please do fix this UI shifted vertically on the phone and me missing buttons. really became unusable'. The two phone fixes come before everything else here: 0217 as soon as its review and checks pass, then 0215, each installed right after its merge.
