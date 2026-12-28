@@ -122,6 +122,7 @@ rows:
   - P109 | 0217 | On the phone the page scrolls inside itself, so the address bar stays put | done
   - P110 | 0218 | On the phone only the view you look at is drawn | done
 queue:
+  - 0088 2026-12-24T08:13:09.833Z
   - 0205 2026-12-26T13:27:18.460Z
   - 0101 2026-12-24T15:20:50.521Z
   - 0193 2026-12-24T07:37:37.710Z
@@ -129,7 +130,6 @@ queue:
   - 0089 2026-12-24T06:00:44.211Z
   - 0196 2026-12-24T06:44:17.875Z
   - 0194 2026-12-24T06:01:03.697Z
-  - 0088 2026-12-24T08:13:09.833Z
 autonomy: free until 2026-12-24T07:00:00+01:00 then steady
 ---
 # PM plan: Autonomous dev machine
