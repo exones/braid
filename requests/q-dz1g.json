@@ -17,6 +17,19 @@
       "event": "opened",
       "at": "2026-12-28T23:49:41.959Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-28T23:51:49.409Z",
+      "by": "user",
+      "text": "A. Merge PR #850 at 71df0fd and install it; the 0.7 second limit is confirmed (the user in chat)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-28T23:51:49.411Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
