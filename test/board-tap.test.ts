@@ -203,6 +203,36 @@ test("a tap just after the buttons moved by themselves is ignored; after the use
   assert.equal(guard.allows(200, 5_800), false, "the page scrolled itself a moment ago");
 });
 
+test("the 400 ms are counted to where the finger went down, not to the click", () => {
+  let at = 0;
+  const guard = Tap.createGuard(() => at);
+  guard.see(300);
+  for (const down of [342, 390]) {
+    at = down;
+    guard.down(300);
+    at = down + 70;
+    assert.equal(guard.allows(300), false, `down at ${down}, click after 400`);
+  }
+  // A busy page hears the finger late: the time it went down counts.
+  at = 700;
+  guard.down(300, 390);
+  assert.equal(guard.allows(300), false, "heard late");
+  at = 800;
+  guard.down(300);
+  at = 870;
+  assert.equal(guard.allows(300), true);
+});
+
+test("a click no finger made (the keyboard) is counted from the click", () => {
+  let at = 0;
+  const guard = Tap.createGuard(() => at);
+  guard.see(300);
+  at = 399;
+  assert.equal(guard.allows(300), false);
+  at = 400;
+  assert.equal(guard.allows(300), true);
+});
+
 test("buttons that just appeared don't take a tap at once", () => {
   let at = 0;
   const guard = Tap.createGuard(() => at);

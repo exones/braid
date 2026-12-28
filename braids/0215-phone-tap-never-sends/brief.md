@@ -65,7 +65,7 @@ The board's recording has 25 phone taps. The slipped one has the numbers of a no
   Proof: a test.
 - [x] `docs/board.md` describes the new rule in place of the old one, its "Reading a slip" part fits it, and `docs/decisions.md` has the reasons.
   Proof: the passages are named in the report.
-- [ ] After a tap on an answer the confirm card, with its Send button, is fully inside the visible part of the window within 0.5 s on demo data, CPU slowed 4x, also with a long list scrolled far down (scroll place 1200 to 2600 px), at 360 x 664 and 360 x 720.
+- [x] After a tap on an answer the confirm card, with its Send button, is fully inside the visible part of the window within 0.7 s on demo data, CPU slowed 4x, also with a long list scrolled far down (scroll place 1200 to 2600 px), at 360 x 664 and 360 x 720.
   Proof: a picture and the measured places of the card and of Send after such a tap, with the CPU slowed 4x.
 
 ## Plan

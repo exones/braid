@@ -121,9 +121,9 @@ function watch(look: () => void): () => void {
 
 /**
  * For a group of buttons that send: put `ref` and `onPointerDown` on it, and ask `allows()` in a click. On the phone a
- * tap is ignored when the buttons moved within the last 400 ms without the user scrolling, or while the finger was down.
+ * tap is ignored when the finger went down within 400 ms of the buttons moving without the user scrolling, or before a move.
  */
-export function useGuard(): { ref: (element: HTMLElement | null) => (() => void) | undefined; onPointerDown: () => void; allows: () => boolean } {
+export function useGuard(): { ref: (element: HTMLElement | null) => (() => void) | undefined; onPointerDown: (event?: { readonly timeStamp: number }) => void; allows: () => boolean } {
   const held = useRef<{ guard: ReturnType<typeof createGuard>; place: () => number } | null>(null);
   const ref = useCallback((element: HTMLElement | null) => {
     if (element === null || !isPhone()) {
@@ -142,7 +142,8 @@ export function useGuard(): { ref: (element: HTMLElement | null) => (() => void)
   }, []);
   return {
     ref,
-    onPointerDown: () => held.current?.guard.down(held.current.place()),
+    // The event's own time: on a busy page this runs long after the finger went down.
+    onPointerDown: (event) => held.current?.guard.down(held.current.place(), Date.now() - (event === undefined ? 0 : Math.max(0, performance.now() - event.timeStamp))),
     allows: () => held.current === null || held.current.guard.allows(held.current.place(), scrolledItself),
   };
 }

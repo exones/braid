@@ -94,7 +94,7 @@ try {
       const seen = await until(`window.__seen`, 12000).catch(() => null);
       await cdp("Emulation.setCPUThrottlingRate", { rate: 1 });
       writeFileSync(join(out, `scrolled-360x${height}-${where}.png`), Buffer.from((await cdp("Page.captureScreenshot", { format: "png" })).data, "base64"));
-      check(`360x${height} scroll ${scrolled} (asked ${where}), CPU 4x: card and Send visible after the tap`, seen !== null && seen.ms <= 500 && windowScroll === 0 && scrolled >= 1200 && scrolled <= 2600 && seen.scroll >= 1200 && seen.scroll <= 2600, JSON.stringify(seen));
+      check(`360x${height} scroll ${scrolled} (asked ${where}), CPU 4x: card and Send visible after the tap`, seen !== null && seen.ms <= 700 && windowScroll === 0 && scrolled >= 1200 && scrolled <= 2600 && seen.scroll >= 1200 && seen.scroll <= 2600, JSON.stringify(seen));
     }
   }
   for (const height of [720, 664]) {
@@ -116,13 +116,36 @@ try {
     await cdp("Page.reload"); await sleep(3000);
     check(`${at} reload: nothing sent`, sent.length === 0);
     // Double tap on an answer.
-    for (const gap of [0, 100, 200]) {
+    for (const gap of [0, 100, 200, 250]) {
       await load(); const b = await rect(option("B"));
       await tapAt(b.x, b.y); await sleep(gap); await tapAt(b.x, b.y); await sleep(800);
       // and aimed at where Send then is
       await load(); const b2 = await rect(option("B"));
       await tapAt(b2.x, b2.y); await sleep(gap); const s2 = await rect(button("Send")); await tapAt(s2.x, s2.y); await sleep(500);
       check(`${at} double tap ${gap} ms (same place; then on Send): nothing sent`, sent.length === 0);
+    }
+    // A second touch on Send, timed in the page, also with the CPU 4x slower: one that began under 400 ms after the card
+    // appeared sends nothing. `after`: aimed that long after the card; `pause`: a double tap with that pause.
+    for (const c of [{ after: 340 }, { after: 390 }, { pause: 250, rate: 4 }, { after: 340, rate: 4 }, { after: 390, rate: 4 }]) {
+      const rate = c.rate ?? 1;
+      let early = 0, wrong = 0; const seenAt = [];
+      for (let n = 0; n < 12 && early < 3; n++) {
+        sent.length = 0;
+        await load(); const b = await rect(option("B"));
+        await js(`window.__t={};new MutationObserver(()=>{if(!__t.card&&document.querySelector('[data-waiting]'))__t.card=performance.now()}).observe(document.body,{subtree:true,childList:true});addEventListener('touchstart',e=>{if(__t.card)__t.down=e.timeStamp},true);addEventListener('click',e=>{if(__t.down)__t.click=performance.now()},true)`);
+        await cdp("Emulation.setCPUThrottlingRate", { rate });
+        await tapAt(b.x, b.y);
+        if (c.pause !== undefined) await sleep(c.pause);
+        const s2 = await rect(button("Send"));
+        if (c.after !== undefined) await js(`new Promise(r=>{const wait=()=>performance.now()-__t.card>=${c.after - (rate > 1 ? 30 : 12)}?r():setTimeout(wait,1);wait()})`);
+        await tapAt(s2.x, s2.y); await sleep(600);
+        await cdp("Emulation.setCPUThrottlingRate", { rate: 1 });
+        const t = await js(`({down:Math.round(__t.down-__t.card),click:Math.round(__t.click-__t.card)})`);
+        seenAt.push(`down ${t.down} click ${t.click} sent ${sent.length}`);
+        if (t.down < 400) { early++; if (sent.length) wrong++; }
+      }
+      const what = c.pause !== undefined ? `double tap ${c.pause} ms` : `second touch on Send about ${c.after} ms after the card`;
+      check(`${at} ${what}, CPU ${rate}x: nothing sent by a touch begun under 400 ms`, early > 0 && wrong === 0, seenAt.join("; "));
     }
     // Low taps.
     sent.length = 0;

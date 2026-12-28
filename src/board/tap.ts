@@ -8,7 +8,7 @@ export { sendKey };
 export const closedWords = (closed: Closed | undefined): string =>
   closed === undefined ? "it was withdrawn or is no longer open" : closed.outcome !== null ? `${closed.outcome} by you` : `answered by ${closed.by === "pm" ? "the PM" : "you"}: ${closed.answer}`;
 
-/** A tap is ignored when its buttons moved this recently without the user scrolling. */
+/** A tap is ignored when the finger went down this soon after its buttons moved without the user scrolling. */
 export const STILL_MS = 400;
 /** How long "nothing was sent" stays on a card. */
 export const NOTE_MS = 30_000;
@@ -141,8 +141,9 @@ export function createWaits(clock: Clock): Waits {
 /** Whether a tap on a group of buttons counts: `top` is their place in the page (scrolling doesn't change it). */
 export interface Guard {
   readonly see: (top: number) => void;
-  readonly down: (top: number) => void;
-  /** `scrolledItself`: when the page last scrolled by itself. */
+  /** `at`: when the finger went down, which a busy page hears later. */
+  readonly down: (top: number, at?: number) => void;
+  /** Counted from when the finger went down; from now for a click no finger made. `scrolledItself`: when the page last scrolled by itself. */
   readonly allows: (top: number, scrolledItself?: number) => boolean;
 }
 
@@ -159,16 +160,17 @@ export function createGuard(now: () => number): Guard {
   };
   return {
     see,
-    down: (at) => {
+    down: (at, when = now()) => {
       see(at);
-      downAt = now();
+      downAt = when;
     },
     allows: (at, scrolledItself = -Infinity) => {
       see(at);
       const moved = Math.max(movedAt, scrolledItself);
-      const whileDown = downAt !== null && moved >= downAt;
+      // A move while the finger was down makes this negative.
+      const began = downAt ?? now();
       downAt = null;
-      return now() - moved >= STILL_MS && !whileDown;
+      return began - moved >= STILL_MS;
     },
   };
 }
