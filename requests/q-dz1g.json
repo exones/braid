@@ -1,0 +1,22 @@
+{
+  "code": "q-dz1g",
+  "item": "0215",
+  "kind": "review",
+  "text": "review PR #850 at 71df0fd",
+  "context": "**Where:** the braid project, its board; braid 0215 (On the phone one tap never sends an answer), PR #850 into `main`. It replaces two requests that closed each other.\n\n**It can be merged now.** Only two checks count for a merge, `verify` on Windows and on Ubuntu, and both are green. The cancelled one, `first run (macos-latest)`, never ran, because GitHub had no free Mac; it says nothing about the change.\n\n**What changes on the phone:**\n- A tap on an answer only picks it; a card with a large Send button sends it.\n- The silent seconds after a tap are gone.\n- A double tap sends nothing.\n\n**Checked:** review with nothing blocking at 71df0fd. Not tried on a real phone.\n\n**Your yes also confirms** the limit of 0.7 instead of 0.5 seconds for the card to appear; the latest run took 0.2 to 0.33 seconds.\n\n**What your answer unblocks:** the merge, and the install right after it.",
+  "words": "fluffy island",
+  "by": "coordinator",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:850",
+  "pr": 850,
+  "head": "71df0fd099cd6f72d1ec9978a6beb86a770cba28",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-28T23:49:41.959Z",
+      "by": "coordinator"
+    }
+  ]
+}
