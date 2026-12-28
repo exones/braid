@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-28T21:16:21.653Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-28T21:17:17.885Z",
+      "by": "pm",
+      "text": "Say yes to #849 (0217, the shifted buttons) first; then the PM has #851 fitted to its new way of scrolling, checked again, and merges it. Please don't merge #851 from the board before #849. I recommend yes to both. It is larger than planned mainly because the review's two faults are fixed; opening the Board gets slower, and a follow-up for that is noted."
     }
   ]
 }
