@@ -10,6 +10,7 @@ import { CLOSED_PAGE } from "../../src/board/record.ts";
 import type { TaggedDecided, TaggedQuestion } from "../../src/board/combined.ts";
 import { ANSWER_MAX, type From } from "./api.ts";
 import { CloseButton, SendLine, Sending, TakenBack, Undelivered, WaitCard, useRequestSend } from "./Close.tsx";
+import { useKept } from "./kept.ts";
 import { isPhone, scrollSelf, tapOf, useGuard, useWait, useWaits, waits } from "./waits.ts";
 import type { Tap, Wait } from "../../src/board/tap.ts";
 import { submit } from "./sends.ts";
@@ -244,7 +245,7 @@ function ItemLink({ q }: { q: TaggedQuestion }) {
  */
 export function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuestion; onSend: (text: string, tap?: Tap) => void; onClose: () => void; onDone: Close; refresh: () => void }) {
   const { send: pending, at, disabled: busy, done, sending } = useRequestSend(q.project, q.handle);
-  const [context, setContext] = useState(true);
+  const [context, setContext] = useKept(`context:${q.project}/${q.handle}`, true);
   const wait = useWait(q.project, q.handle);
   // A tap that sends is ignored on the phone when its buttons have just moved.
   const answers = useGuard();
@@ -252,8 +253,8 @@ export function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuest
   const sendTap = useRef<Tap | undefined>(undefined);
   // A refused answer stays in its box, also when the card opens again (before the refusal came, too) or the page was reloaded (0093/B).
   // Both are null until the user acts on this card: what they typed or pressed since is never replaced.
-  const [draft, setDraft] = useState<string | null>(null);
-  const [pressed, setPressed] = useState<boolean | null>(null);
+  const [draft, setDraft] = useKept<string | null>(`draft:${q.project}/${q.handle}`, null);
+  const [pressed, setPressed] = useKept<boolean | null>(`custom:${q.project}/${q.handle}`, null);
   const typed = boxText(draft, pending);
   const custom = pressed ?? refusedText(pending) !== "";
   const box = useRef<HTMLDivElement>(null);
@@ -407,9 +408,9 @@ function DecidedRow({ d }: { d: TaggedDecided }) {
 
 /** The panel's content and the answering: what is open; what each send does is kept by request (web/src/sends.ts). `order` is the keys as shown. */
 function useAnswering(questions: readonly TaggedQuestion[], order: readonly string[], refresh: () => void) {
-  const [opened, setOpened] = useState<string | null>(null);
+  const [opened, setOpened] = useKept<string | null>("opened", null);
   const open = (key: string | null) => setOpened(key);
-  const [after, setAfter] = useState<After | null>(null);
+  const [after, setAfter] = useKept<After | null>("after", null);
   const listed = new Set(questions.map(keyOf));
   const waiting = useWaits().some((w) => w.state === "waiting");
   if (after !== null && !listed.has(after.key)) {
@@ -493,8 +494,8 @@ function NotActive({ list, open, onToggle, item }: { list: readonly TaggedQuesti
 }
 
 function List({ a, grouped, notActive, notActiveOpen, toggleNotActive, snoozed, snoozedOpen, toggleSnoozed, refresh, shut, toggle, twoLines, decided, filtered, idle, clear }: { a: Answering; grouped: ReturnType<typeof groupQuestions<TaggedQuestion>>; notActive: readonly TaggedQuestion[]; notActiveOpen: boolean; toggleNotActive: () => void; snoozed: readonly TaggedQuestion[]; snoozedOpen: boolean; toggleSnoozed: () => void; refresh: () => void; shut: ReadonlySet<string>; toggle: (key: string) => void; twoLines: boolean; decided: readonly TaggedDecided[]; filtered: boolean; idle: boolean; clear: () => void }) {
-  const [decidedOpen, setDecidedOpen] = useState(false);
-  const [shown, setShown] = useState(CLOSED_PAGE);
+  const [decidedOpen, setDecidedOpen] = useKept("decided-open", false);
+  const [shown, setShown] = useKept("decided-shown", CLOSED_PAGE);
   const taps = useWaits();
   // Each question acts in its own project (Merge reads it from the context).
   const item = (q: TaggedQuestion, pinned: boolean) => (
@@ -647,13 +648,13 @@ export function QuestionsPanel({ questions, decided, open, setOpen, refresh, pho
   const snoozedOpen = snoozedKept === "1";
   const grouped = groupQuestions(shown, control.by);
   // The folded groups (0183/B, leftover d1u8): kept here, so the next question after an answer is taken only from what shows.
-  const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
-  const toggle = (key: string) => setShut((now) => (now.has(key) ? new Set([...now].filter((k) => k !== key)) : new Set([...now, key])));
+  const [shut, setShut] = useKept<ReadonlySet<string>>("shut", new Set());
+  const toggle = (key: string) => setShut(shut.has(key) ? new Set([...shut].filter((k) => k !== key)) : new Set([...shut, key]));
   // Not active unfolds by itself when a braid's chip filters the panel to braids with such questions (decision 9), or a programme's
   // chip to one that has nothing else, until folded again.
   const [kept, keep] = useRemembered(NOT_ACTIVE_KEY, "0");
   const braids = f.braids.join(",");
-  const [foldedFor, setFoldedFor] = useState<string | null>(null);
+  const [foldedFor, setFoldedFor] = useKept<string | null>("folded-for", null);
   const filtered = braids === "" ? f.programmes.join(",") : braids;
   const auto = filtered !== "" && foldedFor !== filtered && shownNotActive.length > 0 && (braids !== "" || shown.length === 0);
   const notActiveOpen = kept === "1" || auto;

@@ -24,7 +24,7 @@ import { SEARCH_EVENT, useQuestionView } from "./QuestionControls.tsx";
 import { QuestionsContext, RequestChip, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
 import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
 import { nothingRead, readingLine, stillLoading } from "./reading.ts";
-import { useKeptPlace } from "./pageScroll.ts";
+import { areaTop, setAreaTop, useKeptPlace } from "./pageScroll.ts";
 import { BringBack, SnoozeButton } from "./Snooze.tsx";
 import { untilWords } from "../../src/braids/snooze.ts";
 import { useSettle } from "./sends.ts";
@@ -35,7 +35,9 @@ import { PlanIcon, UnqueueIcon } from "./Icons.tsx";
 import { Hinted } from "./Hint.tsx";
 import { isActive, kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL, onceLettered, outcomeText, shownCount, splitQuestions, staleReadNote } from "../../src/board/question-list.ts";
 import { bothFit, LANE_MIN, LANE_STRIP, lanesMin, PROGRAMMES_WIDTH, questionsMax, questionsWidth, RAIL_WIDTH } from "../../src/board/widths.ts";
-import { AutonomyChip, AutonomySection } from "./Autonomy.tsx";
+import { AutonomyChip, AutonomySection, usePhone } from "./Autonomy.tsx";
+import { KeptBack, useDrawnAgain, useKept } from "./kept.ts";
+import { dismiss, fly, land, useFlight } from "./flight.ts";
 import { chipRest } from "../../src/board/autonomy-words.ts";
 import { postAction, useSignInNote, useAll, useItem, useTick, type MergeInfo, type StartInfo, type Tick, type InboxEntry, type BraidCard, type ItemDetail, type Lane, type Loaded, type Need, type PullRequest, type ThreadRole, type StrandCard, type ProjectInfo, type TaggedCard, type TaggedProgramme, type TaggedQueueRow } from "./api.ts";
 import { SignInLine } from "./SignInLine.ts";
@@ -652,27 +654,22 @@ export function MergeButton({ id, merge }: { id: string; merge: MergeInfo | null
   const project = useContext(ProjectContext);
   const key = `${project}/${id}`;
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [asked, setAsked] = useState(readAsked);
+  const flightKey = `merge:${key}:${merge?.head ?? ""}`;
+  const { busy, error } = useFlight(flightKey);
+  const asked = readAsked();
   const sent = merge?.head == null ? undefined : asked[key]?.head === merge.head ? asked[key] : undefined;
   const reason = merge === null ? "no open review request" : sent !== undefined ? `asked the coordinator at ${sent.at}; waiting for it to merge` : merge.reason;
   const confirm = async () => {
     if (merge?.head == null) {
       return;
     }
-    setBusy(true);
-    setError(null);
-    try {
-      await postAction("merge", { project, id, head: merge.head });
-      const next = { ...readAsked(), [key]: { head: merge.head, at: clock(new Date().toISOString(), new Date()) } };
-      sessionStorage.setItem(ASKED_KEY, JSON.stringify(next));
-      setAsked(next);
+    const head = merge.head;
+    const sentNow = await fly(flightKey, async () => {
+      await postAction("merge", { project, id, head });
+      sessionStorage.setItem(ASKED_KEY, JSON.stringify({ ...readAsked(), [key]: { head, at: clock(new Date().toISOString(), new Date()) } }));
+    });
+    if (sentNow) {
       setOpen(false);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
     }
   };
   if (merge === null || reason !== null) {
@@ -695,7 +692,7 @@ export function MergeButton({ id, merge }: { id: string; merge: MergeInfo | null
     );
   }
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); setError(null); }}>
+    <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) dismiss(flightKey); }}>
       <Tooltip.Root>
         <Tooltip.Trigger asChild>
           <Dialog.Trigger asChild>
@@ -765,27 +762,26 @@ interface Launched {
  * Start: opens the confirmation; on confirm the server launches a new coordinator thread for the braid.
  * Off, with `Start: <reason>` in the tooltip, when T3 isn't reachable, the braid isn't To Do or a coordinator runs.
  */
+/** How long "Coordinator started" stays at most when no read of the board says it. */
+const STARTED_MS = 15 * 60_000;
+
 /** A button with words (Plan it) instead of the 24 px icon. */
 const WORDS = "!size-auto px-2 py-0.5 text-xs max-md:min-h-11 max-md:min-w-11";
 
-function StartButton({ id, start, onLaunched, label = "Start" }: { id: string; start: StartInfo; onLaunched?: (l: Launched) => void; label?: string }) {
+function StartButton({ id, start, label = "Start" }: { id: string; start: StartInfo; label?: string }) {
   const project = useContext(ProjectContext);
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [launched, setLaunched] = useState<Launched | null>(null);
+  const flightKey = `start:${project}/${id}`;
+  const { busy, error, done, at } = useFlight<Launched>(flightKey);
+  const launched = Date.now() - at < STARTED_MS ? done : null;
+  useEffect(() => {
+    if (start.reason !== null) {
+      land(flightKey);
+    }
+  }, [start.reason, flightKey]);
   const confirm = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const l = await postAction<Launched>("start", { project, id });
-      setLaunched(l);
-      onLaunched?.(l);
+    if (await fly(flightKey, () => postAction<Launched>("start", { project, id }))) {
       setOpen(false);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
     }
   };
   const reason = start.reason ?? (launched === null ? null : "a coordinator for this braid was just started");
@@ -805,7 +801,7 @@ function StartButton({ id, start, onLaunched, label = "Start" }: { id: string; s
     );
   }
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); setError(null); }}>
+    <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) dismiss(flightKey); }}>
       <Hinted tip={`${label}: launch a coordinator`}>
         <Dialog.Trigger asChild>
           <button type="button" aria-label={label} onClick={(e) => e.stopPropagation()} className={`${BUTTON} ${label === "Start" ? "" : WORDS} cursor-pointer border-blue-600 bg-blue-600 text-white hover:bg-blue-700`}>
@@ -1013,12 +1009,12 @@ function ProgrammeResumeButton({ slug, resume }: { slug: string; resume: Program
 }
 
 /** Open thread where the item has a thread, Coordinator on a braid with a coordinator thread; Start on a To Do braid; Merge where a handed-over PR waits for one. */
-function Actions({ id, lane, thread, threadRole = null, coordinator = null, merge, start = null, startLabel, onLaunched }: { id: string; lane: Lane; thread: string | null; threadRole?: ThreadRole | null; coordinator?: string | null; merge: MergeInfo | null; start?: StartInfo | null; startLabel?: string; onLaunched?: (l: Launched) => void }) {
+function Actions({ id, lane, thread, threadRole = null, coordinator = null, merge, start = null, startLabel }: { id: string; lane: Lane; thread: string | null; threadRole?: ThreadRole | null; coordinator?: string | null; merge: MergeInfo | null; start?: StartInfo | null; startLabel?: string }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 max-md:gap-2">
       <OpenThread id={id} link={thread} role={threadRole} />
       <OpenThread id={id} link={coordinator} coordinator />
-      {start !== null && <StartButton id={id} start={start} {...(startLabel === undefined ? {} : { label: startLabel })} {...(onLaunched === undefined ? {} : { onLaunched })} />}
+      {start !== null && <StartButton id={id} start={start} {...(startLabel === undefined ? {} : { label: startLabel })} />}
       {((lane === "Waiting" || lane === "Held") && merge !== null) && <MergeButton id={id} merge={merge} />}
     </span>
   );
@@ -1133,8 +1129,8 @@ function RowCard({ item, braid, extra }: { item: RowItem; braid: TaggedCard | un
 
 export function Card({ braid, details, extra = null, working = null }: { braid: TaggedCard; details: boolean; extra?: ReactNode; /** In the Working lane (0135/N). */ working?: WorkingInfo | null }) {
   const scope = useContext(ScopeContext);
-  const [open, setOpen] = useState(false);
-  const [launched, setLaunched] = useState<Launched | null>(null);
+  const [open, setOpen] = useKept(`strands:${braid.project}/${braid.id}`, false);
+  const launched = useFlight<Launched>(`start:${braid.project}/${braid.id}`).done;
   const tier = braid.labels.filter((l) => l.startsWith("tier:"));
   const stale = scope.projects.get(braid.project)?.info.failure != null;
   const sent = goSentOf(`${braid.project}/${braid.id}`, braid.lane !== "Held" && cardMarks(braid, true).activities.some((a) => a.kind === "agent"));
@@ -1248,7 +1244,7 @@ export function Card({ braid, details, extra = null, working = null }: { braid: 
         {extra}
         <span onClick={(e) => e.stopPropagation()} className="contents"><BraidHoldGo braid={braid} /></span>
         {resumeOnCard(braid.pause, braid.lane) && <span onClick={(e) => e.stopPropagation()}><BraidResume id={braid.id} pause={braid.pause} /></span>}
-        <Actions id={braid.id} lane={braid.lane} thread={braid.total === 0 ? braid.thread : null} threadRole={braid.threadRole} coordinator={braid.coordinator?.link ?? null} merge={null} start={braid.lane === "To Do" && braid.section === "Backlog" ? braid.start : null} startLabel="Plan it" onLaunched={setLaunched} />
+        <Actions id={braid.id} lane={braid.lane} thread={braid.total === 0 ? braid.thread : null} threadRole={braid.threadRole} coordinator={braid.coordinator?.link ?? null} merge={null} start={braid.lane === "To Do" && braid.section === "Backlog" ? braid.start : null} startLabel="Plan it" />
       </div>
     </div>
     </ProjectContext>
@@ -1489,7 +1485,7 @@ const dayOf = (iso: string | null): string => (iso === null ? "" : new Date(iso)
  */
 function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open: boolean; setOpen: (open: boolean) => void }) {
   const tagged = useContext(ScopeContext).tagged;
-  const [shown, setShown] = useState(DONE_PAGE);
+  const [shown, setShown] = useKept("done-shown", DONE_PAGE);
   const [filter, setFilter] = useRemembered("braid-done-filter", "all");
   const which = filter === "merged" || filter === "dropped" ? filter : "all";
   const droppedCount = cards.filter((c) => c.dropped !== null).length;
@@ -1618,7 +1614,7 @@ export function HeldLane({ cards, details }: { cards: readonly TaggedCard[]; det
  * counts shows one lane at a time (Needs You first), and swiping left or right moves to the next or previous lane.
  */
 function Board({ data, details, lanes, notes = [], pace = null, onSort = () => {} }: { /** Why nothing new starts, over the Queued lane. */ notes?: readonly string[]; /** The pace, whose rule sorts Working and whose marks it shows. */ pace?: PaceBoard | null; /** Opens the rule's setting. */ onSort?: () => void; data: { readonly lanes: readonly Lane[]; readonly braids: readonly TaggedCard[]; readonly queueRows?: readonly TaggedQueueRow[] }; details: boolean; lanes: ReturnType<typeof useOpenLanes> }) {
-  const [active, setActive] = useState<Lane>(data.lanes[0] ?? "Waiting");
+  const [active, setActive] = useKept<Lane>("lane", data.lanes[0] ?? "Waiting");
   const [isOpen, setOpen] = lanes;
   // Each open lane keeps its minimum (0183/B): narrower than that, the lanes scroll sideways.
   const columns = data.lanes.map((lane) => (isOpen(lane) ? `minmax(${LANE_MIN}px,1fr)` : `${LANE_STRIP}px`)).join(" ");
@@ -2917,7 +2913,7 @@ function FilterBar({ p, count }: { p: TaggedProgramme; count: number }) {
 export function PhoneProgrammes({ list, needsYou, initiallyOpen = false }: { list: readonly TaggedProgramme[]; needsYou: number; initiallyOpen?: boolean }) {
   const scope = useContext(ScopeContext);
   const filter = useContext(FilterContext);
-  const [open, setOpen] = useState(initiallyOpen);
+  const [open, setOpen] = useKept("programmes-strip", initiallyOpen);
   const order = new Map([...scope.projects].map(([name, { index }]) => [name, index]));
   const ordered = programmeOrder(list, order);
   const needs = ordered.needs;
@@ -3263,7 +3259,26 @@ export function App() {
   const waiting = splitQuestions(questions.filter(isActive)).ranked;
   // The panel's filter, read here too: the Requests tab counts what the panel's header counts.
   const panelView = useQuestionView(questions, selected);
-  const [view, setView] = usePhoneView(all.state === "ready", waiting.length);
+  const [view, chooseView] = usePhoneView(all.state === "ready", waiting.length);
+  // On the phone only the chosen view is in the page (0218); each view's scroll place is noted on leaving and restored.
+  const phone = usePhone();
+  const places = useRef<Partial<Record<PhoneView, number>>>({});
+  const setView = (next: PhoneView) => {
+    if (next !== view) {
+      places.current[view] = areaTop();
+    }
+    chooseView(next);
+  };
+  // An effect of the page runs after its children's, so their own scrolls don't override the place.
+  useEffect(() => {
+    const place = places.current[view];
+    if (phone && place !== undefined) {
+      setAreaTop(place);
+    }
+  }, [view]);
+  const showQuestions = !phone || view === "requests";
+  const showBoard = !phone || view === "board";
+  const again = useDrawnAgain(showQuestions, showBoard);
   const showRequests = useRef(() => {});
   showRequests.current = () => {
     setView("requests");
@@ -3399,14 +3414,14 @@ export function App() {
             {() =>
               board === null ? null : (
                 <div className="flex items-stretch max-md:flex-col">
-                  {panel && <ProgrammesPanel list={programmes} open={sides.open.programmes} setOpen={(on) => sides.set("programmes", on)} />}
+                  {panel && !phone && <ProgrammesPanel list={programmes} open={sides.open.programmes} setOpen={(on) => sides.set("programmes", on)} />}
                   {/* Between the programmes and the lanes (0183/B), with its edge to drag; on a phone the Requests tab. */}
-                  <QuestionsPanel questions={questions} decided={decided} open={sides.open.questions} setOpen={(on) => sides.set("questions", on)} refresh={refresh} phone={view === "requests"} width={width} projects={selected} />
-                  <div className={`min-w-0 flex-1 ${view === "board" ? "" : "max-md:hidden"}`}>
+                  {showQuestions && <KeptBack value={again.questions}><QuestionsPanel questions={questions} decided={decided} open={sides.open.questions} setOpen={(on) => sides.set("questions", on)} refresh={refresh} phone={view === "requests"} width={width} projects={selected} /></KeptBack>}
+                  {showBoard && <KeptBack value={again.board}><div className={`min-w-0 flex-1 ${view === "board" ? "" : "max-md:hidden"}`}>
                     {panel && <PhoneProgrammes list={programmes} needsYou={needsYouCount(board.braids)} />}
                     {only !== null && <FilterBar p={only} count={board.braids.length} />}
                     <DragScope><Board data={board} details={details} lanes={lanesOpen} notes={queuedNotes(limits?.pace ?? null, infos.length > 1)} pace={limits?.pace ?? null} onSort={() => setLimitsOpen(true)} /></DragScope>
-                  </div>
+                  </div></KeptBack>}
                 </div>
               )
             }
