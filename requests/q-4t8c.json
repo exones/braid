@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-28T20:11:42.129Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-28T20:12:23.874Z",
+      "by": "pm",
+      "text": "I recommend A. The half second was the PM's own number, meant to make sure the card is seen at once. On a copy of real data it took about 0.6 s on a slowed computer. The slow drawing is looked at separately."
     }
   ]
 }
