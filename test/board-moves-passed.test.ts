@@ -7,12 +7,14 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { git, load } from "./support/done-fixtures.ts";
 import { clickId, fileOf, offline, until, type World } from "./support/outgoing.ts";
-import { board, CO, done, fakeT3, heldHere, heldThere, lastEvent, lineOf, lock, moves, planOf, PM, programmeHeldHere, stepsOnOrigin } from "./support/moves.ts";
+import { board, CO, done, fakeT3, heldHere, heldThere, lastEvent, lineOf, lock, moves, planOf, PM, pmGo, pmHold, programmeHeldHere, stepsOnOrigin, waiting, waits } from "./support/moves.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const Holds: any = await load("../../dist/braids/holds.js");
 const Requests: any = await load("../../dist/braids/requests.js");
 const HoldRecord: any = await load("../../dist/braids/holdrecord.js");
+const { holdAction }: any = await load("../../dist/board/holding.js");
+const { workOnClick }: any = await load("../../dist/braids/gitbranch.js");
 const Switch: any = await load("../../dist/board/switch.js");
 
 /** Origin refuses every push, or those whose commits name `click`. */
@@ -319,4 +321,143 @@ test("a click that a page kept, and that would end a hold made after it, is refu
   await done(w, b);
   await b.stop();
   assert.deepEqual([await heldThere(w), lineOf(w).includes("0004"), planOf(w).hold?.words.slice(0, 8)], [[], true, "stop now"]);
+});
+
+/** `body` as a page sends it that kept it since `then`. */
+const kept = (body: object, then: number): object => ({ ...body, age: Date.now() - then });
+const moment = async (): Promise<number> => {
+  await new Promise((end) => setTimeout(end, 20));
+  const at = Date.now();
+  await new Promise((end) => setTimeout(end, 20));
+  return at;
+};
+const AGAIN = /was held again after this click/;
+
+for (const [name, target, terminal, isHeld] of [
+  ["a braid", { braid: "0003" }, (w: World) => heldHere(w, "0003"), async (w: World) => (await heldThere(w)).includes("0003")],
+  ["a programme", { programme: "demo" }, (w: World) => programmeHeldHere(w, "demo"), async (w: World) => planOf(w).hold !== null],
+  ["everything", { all: true }, allHere, async (w: World) => Holds.factsIn(w.root, []).all !== null],
+] as const) {
+  test(`a kept Release of ${name} doesn't end a newer hold made without a click, though the board knows an older Hold click; one pressed after a kept Hold does`, async () => {
+    const w = moves(["0003"]);
+    const b = board(w, fakeT3());
+    b.run();
+    await b.read();
+    await b.click("hold", { ...target, words: "older" }, clickId(1));
+    await done(w, b);
+    await b.read();
+    await b.click("go", target, clickId(2));
+    await done(w, b);
+    const pressed = await moment();
+    await terminal(w);
+    await b.read();
+    await assert.rejects(b.click("go", kept(target, pressed), clickId(3)), AGAIN);
+    await b.click("go", target, clickId(4));
+    await done(w, b);
+    await b.read();
+    assert.equal(await isHeld(w), false, "a press of now ends it");
+    // The page kept both, and the Hold gets there first: its hold is younger on the record than the Release's press.
+    const [first, second] = [await moment(), await moment()];
+    await b.click("hold", { ...kept(target, first), words: "kept" }, clickId(5));
+    await done(w, b);
+    await b.read();
+    assert.equal(await isHeld(w), true);
+    await b.click("go", kept(target, second), clickId(6));
+    await done(w, b);
+    assert.deepEqual([b.rows(), await isHeld(w)], [[], false]);
+    await b.stop();
+  });
+}
+
+test("a kept Only is refused for a later Hold of its own programme, not for one of another programme", async () => {
+  const w = moves(["0003"]);
+  await allHere(w);
+  const b = board(w, fakeT3());
+  b.run();
+  await b.read();
+  const pressed = await moment();
+  await b.click("hold", { programme: "side", words: "stop now" }, clickId(1));
+  await b.click("go", kept({ braid: "0003", only: true }, pressed), clickId(2));
+  await done(w, b);
+  await b.read();
+  assert.deepEqual([b.rows(), b.card("0003").heldWith], [[], undefined], "it runs");
+  await b.click("hold", holds.demo, clickId(3));
+  await assert.rejects(b.click("go", kept({ braid: "0004", only: true }, pressed), clickId(4)), AGAIN);
+  await done(w, b);
+  await b.read();
+  await assert.rejects(b.click("go", kept({ braid: "0004", only: true }, pressed), clickId(4)), AGAIN);
+  await b.stop();
+});
+
+test("a kept click that comes before the board's first read, or after a hold that read doesn't have, is checked when it goes out", async () => {
+  const w = moves(["0003"]);
+  for (const id of ["0001", "0003", "0005"]) {
+    await heldHere(w, id);
+  }
+  const early = await moment();
+  await programmeHeldHere(w, "side");
+  const late = await moment();
+  const b = board(w, fakeT3());
+  await b.click("go", kept({ programme: "side" }, early), clickId(1));
+  await b.click("go", kept({ braid: "0005" }, late), clickId(2));
+  b.run();
+  await b.read();
+  await done(w, b);
+  assert.deepEqual(b.rows().map((r) => [r.id, r.state, AGAIN.test(r.error)]), [[clickId(1), "refused", true]]);
+  assert.deepEqual([planOf(w, "side").hold !== null, await heldThere(w)], [true, ["0001", "0003"]]);
+  await b.src.outgoing.close(clickId(1));
+  await b.read();
+  // The PM's hold from the other computer: this board still shows the older one.
+  const between = await moment();
+  await pmGo(w, "0003");
+  await pmHold(w, "0003");
+  await b.click("go", kept({ braid: "0003" }, between), clickId(3));
+  await done(w, b);
+  await b.stop();
+  assert.deepEqual([b.rows().map((r) => [r.id, AGAIN.test(r.error)]), await heldThere(w)], [[[clickId(3), true]], ["0001", "0003"]]);
+});
+
+test("a kept Release that waits still knows after a restart that the Hold on the record was pressed before it", async () => {
+  const w = moves(["0003"]);
+  let b = board(w, fakeT3());
+  b.run();
+  await b.read();
+  const [first, second] = [await moment(), await moment()];
+  const back = refused(w, clickId(2));
+  await b.click("hold", kept(holds.braid("0001"), first), clickId(1));
+  await b.click("go", kept({ braid: "0001" }, second), clickId(2));
+  await until("the Release was tried", () => b.rows()[0]?.id === clickId(2) && b.rows()[0].error !== null);
+  assert.deepEqual(fileOf(w).holds.map((h: any) => h.card), ["0001"]);
+  await b.stop();
+  b = board(w, fakeT3());
+  b.run();
+  await b.read();
+  back();
+  await done(w, b);
+  await b.stop();
+  assert.deepEqual([b.rows(), await heldThere(w)], [[], []]);
+});
+
+test("a programme's Hold over a passed Release that also lifts a wait of its braid: another try finds the hold's own commit", async () => {
+  const w = moves(["0003"]);
+  await programmeHeldHere(w, "demo");
+  waits(w, "0001");
+  const b = board(w, fakeT3());
+  b.run();
+  await b.read();
+  const back = refused(w, clickId(1));
+  await b.click("go", { programme: "demo" }, clickId(1));
+  await until("the first was tried", () => b.rows()[0]?.error != null);
+  await b.click("hold", holds.demo, clickId(2));
+  await until("the hold is out", () => b.rows().every((r) => r.id !== clickId(2)));
+  back();
+  await done(w, b);
+  await b.stop();
+  assert.deepEqual([waiting(w), stepsOnOrigin(w)], [[], [`${clickId(2)} hold`, `${clickId(2)} records`]]);
+  workOnClick(clickId(2));
+  try {
+    assert.deepEqual(await holdAction(w.root)({ ...holds.demo, over: {} }), { ok: true });
+  } finally {
+    workOnClick(null);
+  }
 });

@@ -120,6 +120,9 @@ function silentReply(braids: readonly string[]): { readonly unanswered?: readonl
   return text === null ? {} : { unanswered: [...braids].sort(), text, say: text };
 }
 
+/** The time of the hold on the record, for the board's list: by it a click that waited knows which press made it. */
+const madeAt = (made: string | undefined): { readonly made?: string } => (made === undefined || !onClick() ? {} : { made });
+
 /** What a Hold all or a Go all has to say has no card: an FYI on the first of its braids, by number (0204/C). Only for a click, whose reply nobody reads. */
 function sayAll(root: string, what: string, braids: readonly string[], say: string | undefined): void {
   const id = [...braids].sort()[0];
@@ -184,7 +187,7 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
       const out = clickStep("hold", () => holdAll(root, open, h, over !== undefined));
       const { say, ...said } = silentReply([...out.held, ...out.joined].filter((b) => silent.has(b)));
       sayAll(root, "Hold all took braids as open", said.unanswered ?? [], say);
-      return { ok: true, braids: out.held, kept: out.joined, limit: null, ...said };
+      return { ok: true, braids: out.held, kept: out.joined, limit: null, ...said, ...madeAt(factsIn(root, []).all?.hold.at) };
     }
     if ("braid" in target) {
       const data = board === undefined ? null : await board();
@@ -208,7 +211,7 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
       if (how === "held") {
         throw new UsageError(`Hold: ${target.braid} is already held by ${holderOf(record)}; Go releases it`);
       }
-      return { ok: true, braids: [target.braid], kept: [], limit: record.limit?.provider ?? null, ...silentReply([...silent]) };
+      return { ok: true, braids: [target.braid], kept: [], limit: record.limit?.provider ?? null, ...silentReply([...silent]), ...madeAt(record.at) };
     }
     const slug = target.programme;
     // A sprinter braid the board shows Done (its PR merged) is not held with its programme.
@@ -228,7 +231,7 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
     if (out.done === "already") {
       throw new UsageError(`Hold: programme ${slug} is already held; Go releases it`);
     }
-    return { ok: true, braids: out.braids, kept: out.own.map((p) => p.braid), limit: null, ...silentReply([...new Set([...out.unanswered, ...out.braids.filter((b) => silent.has(b))])]) };
+    return { ok: true, braids: out.braids, kept: out.own.map((p) => p.braid), limit: null, ...silentReply([...new Set([...out.unanswered, ...out.braids.filter((b) => silent.has(b))])]), ...madeAt(out.hold.since) };
   };
 }
 

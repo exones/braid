@@ -1,9 +1,9 @@
 // The moves, Hold and Go as clicks of the outgoing list (0204/C, docs/board.md "Outgoing clicks"): what each is checked for before it is
 // saved, with which clicks it goes in order, whom it still has to tell, and what the board shows until the record has it. The action itself
 // is today's (src/board/lane-moves.ts, holding.ts), run by the list's runner in its own thread; its commits name the click and their step.
-import { fetchBranchAsync, type BranchSpec, type FetchResult } from "../braids/gitbranch.js";
+import { clickAnywhere, fetchBranchAsync, type BranchSpec, type FetchResult } from "../braids/gitbranch.js";
 import { HOLD_ALL, primeHolds } from "../braids/holdrecord.js";
-import { checkHoldText, factsIn, holdsOf, release } from "../braids/holds.js";
+import { checkHoldText, factsIn, holdsOf, NO_FACTS, programmeHold, release, type HoldFacts } from "../braids/holds.js";
 import type { LifeEvent } from "../braids/lifecycle.js";
 import { knownPauses, owedGoes, type Pause } from "../braids/pauses.js";
 import { isEntry, type QueueEntry } from "../braids/plan.js";
@@ -17,7 +17,7 @@ import { targetOf, WORDS_MAX } from "./holding.js";
 import { idOf } from "./lane-moves.js";
 import type { BoardData, BraidCard } from "./model.js";
 import { braidOf, cardOf, moveLabel, MOVES, VERB, type MoveName } from "./move-words.js";
-import { laterHolds, LINE, LINE_ALL, type Click, type ClickKind, type Over, type Shown } from "./outgoing.js";
+import { laterHolds, LINE, LINE_ALL, pressedAt, type Click, type ClickKind, type KnownHold, type Over, type Shown } from "./outgoing.js";
 import { holderOf } from "./pause.js";
 import { readPlans, type PlanRead } from "./plans.js";
 import { sendOwed } from "./released.js";
@@ -109,39 +109,89 @@ export function passes(hold: Made, earlier: Made): Over | "wait" | "later" | nul
   return go && b["all"] === true ? {} : (go && of !== null) || lifts ? "later" : null;
 }
 
-/** Whether a click ends the hold that `hold` makes, were it made after it. */
+/** Whether a click ends the hold that `hold` makes, were it made after it. Not known, so no, for an "Only" whose programme isn't. */
 const ends = (x: Made, hold: Made): boolean => {
   const how = passes(hold, x);
-  return typeof how === "object" ? how !== null : how === "later" && x.body["only"] === true;
+  return typeof how === "object" ? how !== null : how === "later" && x.body["only"] === true && (slugOf(hold.body) === null || x.body["line"] !== undefined);
 };
 
+/** What the holds are read from: the board's last read, or this computer's files and branches now. */
+interface HoldsFrom {
+  readonly pauses: readonly Pause[];
+  readonly plans: readonly PlanRead[];
+  readonly facts: HoldFacts;
+}
+
+/** The holds on the record that a click would end, each with its card and its time there. */
+function wouldEnd(name: MoveName, b: Body, { pauses, plans, facts }: HoldsFrom): readonly { readonly card: string; readonly at: string }[] {
+  const [id, only] = [braidOf(b), b["only"] === true];
+  const slug = slugOf(b) ?? (only && typeof b["line"] === "string" && b["line"] !== "" ? b["line"] : null);
+  const all = b["all"] === true || only ? facts.all?.hold.at : undefined;
+  const plan = slug === null ? undefined : programmeHold(slug, pauses, plans, facts)?.since;
+  const own = id !== null && (name === "go" || b["release"] === true) ? pauses.find((p) => p.reason === "hold" && itsOwn(id)(p))?.at : undefined;
+  return [{ card: "all", at: all }, { card: `pm/${slug ?? ""}`, at: plan }, { card: id ?? "", at: own }].flatMap(({ card, at }) => (at === undefined ? [] : [{ card, at }]));
+}
+
 /**
- * A click that waited in a browser is as old as the user's press (`clicked`), not as its arrival: a Release that comes after a later Hold of
- * the same thing is refused. That Hold is known by its own press, or, once this board has forgotten its click, by the hold's time.
+ * Why a click that waited in a browser comes too late: a hold it would end was made after the user pressed it (`clicked`). Every hold on
+ * the record counts by its time there, but one that a click this board knows made (`holds`) by that click's press: it may have waited too,
+ * and an earlier press loses to a later one whichever came first.
  */
-function overtaken(name: MoveName, b: Body, { good, going, out }: Shown): string | null {
-  const pressed = typeof b["clicked"] === "string" ? Date.parse(b["clicked"]) : null;
-  const me: Made = { action: name, body: b };
-  if (pressed === null || name === "hold") {
+function overtaken(name: MoveName, b: Body, on: HoldsFrom, holds: readonly KnownHold[], pressed: number): string | null {
+  const late = wouldEnd(name, b, on).some(({ card, at }) => Date.parse(holds.find((h) => h.card === card && Date.parse(h.made) === Date.parse(at))?.pressed ?? at) > pressed);
+  return late ? heldAgain(b) : null;
+}
+const heldAgain = (b: Body): string => `${b["all"] === true ? "everything" : (slugOf(b) ?? braidOf(b) ?? "it")} was held again after this click`;
+const pressOf = (name: MoveName, b: Body): number | null => (name !== "hold" && typeof b["clicked"] === "string" ? Date.parse(b["clicked"]) : null);
+
+/** `overtaken` when it arrives: by the board's last read, if there is one, and by the Holds on the list or out, which that may not have yet. */
+function comesLate(name: MoveName, b: Body, { good, going, out }: Shown): string | null {
+  const pressed = pressOf(name, b);
+  if (pressed === null) {
     return null;
   }
-  const [id, slug] = [braidOf(b), slugOf(b)];
-  const what = b["all"] === true ? "everything" : (slug ?? id ?? "it");
-  const clicks = [...out, ...going].filter((c) => c.action === "hold" && ends(me, c)).map((c) => Date.parse(typeof c.body["clicked"] === "string" ? c.body["clicked"] : c.at));
-  const card = good?.board.braids.find((c) => c.id === id);
-  const only = b["only"] === true;
-  const lifts = name === "go" || b["release"] === true;
-  const all = b["all"] === true || only ? good?.sig.holdFacts?.all?.hold.at : undefined;
-  const plan = slug !== null || only ? good?.board.programmes.find((p) => p.slug === (slug ?? card?.programme))?.held?.since : undefined;
-  const own = lifts && card?.pause?.hold !== undefined && card.pause.record.via === undefined ? card.pause.record.at : undefined;
-  const times = clicks.length > 0 ? clicks : [all, plan, own].flatMap((at) => (at == null ? [] : [Date.parse(at)]));
-  return times.some((at) => at > pressed) ? `${what} was held again after this click` : null;
+  const clicks = [...out, ...going].filter((c) => c.action === "hold");
+  if (clicks.some((c) => ends({ action: name, body: b }, c) && Date.parse(pressedAt(c)) > pressed)) {
+    return heldAgain(b);
+  }
+  const holds = clicks.flatMap((c) => (c.made === undefined ? [] : [{ card: cardOf(c.body), made: c.made, pressed: pressedAt(c) }]));
+  const sig = (good?.read ?? good)?.sig;
+  return sig === undefined ? null : overtaken(name, b, { pauses: [...(sig.pauses?.values() ?? [])], plans: sig.plans ?? [], facts: sig.holdFacts ?? NO_FACTS }, holds, pressed);
+}
+
+/**
+ * `overtaken` again when it goes out, on the branches as just fetched: it may have come before the board's first read, or a hold since that
+ * read. A later Hold that passed it stays without this. One whose release is made already is only finished.
+ */
+async function goesLate(root: string, name: MoveName, c: Click, good: Good): Promise<void> {
+  const pressed = pressOf(name, c.body);
+  if (pressed === null) {
+    return;
+  }
+  await primeHolds(root);
+  const { pauses } = knownPauses(root);
+  if (pauses === null) {
+    return; // its action says so
+  }
+  const body = { ...c.body, line: lineOf(c.body, good.board) };
+  const [id, passed] = [braidOf(body), laterHolds(c)];
+  const holds = [...(c.holds ?? [])];
+  const on: HoldsFrom = { pauses, plans: await readPlans(root), facts: factsIn(root, id === null ? [] : [id]) };
+  for (const h of wouldEnd(name, body, on)) {
+    if (passed.has(h.card)) {
+      holds.push({ card: h.card, made: h.at, pressed: c.body["clicked"] as string });
+    }
+  }
+  const late = overtaken(name, body, on, holds, pressed);
+  if (late !== null && (await clickAnywhere(root, `${c.id} release`)).commit === null) {
+    throw new UsageError(`${VERB[name]}: ${late}${(await clickAnywhere(root, c.id)).commit === null ? "; nothing changed" : ""}`);
+  }
 }
 
 /** What the board already knows against a click, in the words of its action. */
 function refuse(name: MoveName, b: Body, shown: Shown): void {
   const { good, going } = shown;
-  const late = overtaken(name, b, shown);
+  const late = comesLate(name, b, shown);
   if (late !== null) {
     throw new UsageError(`${VERB[name]}: ${late}; nothing changed`);
   }
@@ -408,10 +458,11 @@ export function moveKinds(root: string, runs: MoveRuns): Readonly<Record<MoveNam
       checked: (raw, at, _known, shown) => {
         // How long the page kept it: a time of this board's clock, whatever the page's says.
         const age = isObj(raw) && typeof raw["age"] === "number" && raw["age"] > 0 ? raw["age"] : 0;
-        const body = { ...shaped(root, name, raw), ...(age === 0 ? {} : { clicked: new Date(at.getTime() - age).toISOString() }) };
+        const asked = { ...shaped(root, name, raw), ...(age === 0 ? {} : { clicked: new Date(at.getTime() - age).toISOString() }) };
+        const line = lineOf(asked, shown.good?.board);
+        const body = { ...asked, ...(line === undefined ? {} : { line }) };
         refuse(name, body, shown);
-        const line = lineOf(body, shown.good?.board);
-        return { ...body, ...(line === undefined ? {} : { line }) };
+        return body;
       },
       label: (body, good) => labelOf(name, body, good),
       key: (body) => {
@@ -441,13 +492,17 @@ export function moveKinds(root: string, runs: MoveRuns): Readonly<Record<MoveNam
         ...(name === "hold" ? { passes } : {}),
       },
       record: async (c, good) => {
+        if (good !== undefined) {
+          await goesLate(root, name, c, good);
+        }
         const { line: _line, moved: _moved, clicked: _clicked, ...body } = c.body;
         const later = [...laterHolds(c)];
         const made = await runs.act(name)({ ...body, ...(later.length === 0 ? {} : { later }), ...(c.over === undefined ? {} : { over: c.over }) }, () => Promise.resolve(good?.board ?? null), undefined, c.id);
         if (name === "hold") {
           runs.steer()?.();
         }
-        return isObj(made) && typeof made["say"] === "string" ? made["say"] : null;
+        const [say, at] = isObj(made) ? [made["say"], made["made"]] : [];
+        return { note: typeof say === "string" ? say : null, made: typeof at === "string" ? at : undefined };
       },
       tell: async (c, good) => {
         if (name === "hold" && runs.steer() !== null) {

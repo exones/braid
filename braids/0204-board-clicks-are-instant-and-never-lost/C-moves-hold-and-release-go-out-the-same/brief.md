@@ -2,7 +2,7 @@
 id: '0204/C'
 title: "Moves, Hold and Release go out the same way"
 status: Planned
-labels: ["kind:story", "tier:L", "ui"]
+labels: ["kind:story", "tier:L", "ui", "ask:quality"]
 dependencies: ['0204/B']
 order: 30
 ---
@@ -75,7 +75,7 @@ Files: `gitbranch.ts` (the step line, `clickMade`), `planqueue.ts`, `queue.ts`, 
 
 A Hold after a click that can't go out (P, `test/board-moves-passed.test.ts`, each offline and with a refused push): after a Queue, a Release, Go all, or a Queue or To backlog off Held, a Hold of the braid and Hold all are told at once and the end is held, the move at its place. A programme's Hold passes a Queue whose push is refused; offline it waits and goes first. A Release cut off between its line and its release stops there. A Hold taken back gives the release back. A hold and a release on their own offline (P).
 
-**Pairs.** An earlier click that ends a hold and can't go out, against a later Hold that passes it. The end must be the one the same clicks give when each goes out before the next is made. T = `test/board-moves-pairs.test.ts`: it plays both and compares each braid's lane and holds with their words, what is left under its own hold, the line, and the last text its agents got. P = `test/board-moves-passed.test.ts`.
+**Pairs.** An earlier click that ends a hold and can't go out, against a later Hold that passes it. The end must be the one the same clicks give when each goes out before the next is made. T = `test/board-moves-pairs.test.ts`: it plays both, checks that no earlier click is made when the Hold goes and that the Hold's mark is on those it matters to, that the end is held in the Hold's words and that the agents heard the Hold last, and compares each braid's lane and holds with their words, what is left under its own hold, the line, and the last text its agents got. P = `test/board-moves-passed.test.ts`.
 
 | Earlier click | Hold of the braid | Its programme's Hold | Hold all |
 |---|---|---|---|
@@ -87,10 +87,12 @@ A Hold after a click that can't go out (P, `test/board-moves-passed.test.ts`, ea
 | To backlog off Held | as Queue (T, P) | as Queue (T) | as Queue (T) |
 
 - A hold already on underneath: Release and Hold of a braid under its programme's hold (T); Hold all over a braid's own hold (T). A second Hold of a programme, or a second Hold all, after only an "Only" is refused as "already held", as when all goes out at once: the switch never went off.
+- How T keeps the earlier clicks back: no network before a Hold of a braid and Hold all; pushes with their commits refused before a programme's Hold, which has to reach `origin`. Every row is in that state.
+- One end differs, in the line only: "Only" and Go all, then Hold all. The passed "Only" leaves no mark that the braid ran despite the older Hold all, so Go all gives the braid, still held, a place. T checks exactly that difference; it isn't counted as the same end.
 - With an earlier "Only": under the programme's Release (T), under Go all (T; P, offline too), under a braid's Release (T); an "Only" that waits too, before a programme's Release and before Go all (T).
 - The Hold taken back: the earlier click does all of its work again. T: a programme's Release, Go all, "Only"; P: a programme's Release. The other rows use the same mark and are not tested.
-- What may differ, and is left so: agents that a hold held all along don't get a Go and a Hold in between; they hear a Hold made anew, not one that joins or outlives the hold they know. Among braids that work, the order at the front of the line can differ where a braid's Release or its "Only" is passed by its programme's Hold (one with a place keeps it). After Go all and Hold all, a braid once let run despite an earlier Hold all gets its place at the next Go. Not tested.
-- A click older than the Hold that reaches the board after it (kept in a browser): refused, "0412 was held again after this click" (P, V).
+- What may differ, and is left so: agents that a hold held all along don't get a Go and a Hold in between; they hear a Hold made anew, not one that joins or outlives the hold they know. Among braids that work, the order at the front of the line can differ where a braid's Release or its "Only" is passed by its programme's Hold (one with a place keeps it). After Go all and Hold all, a braid once let run despite an earlier Hold all gets its place at the next Go. Only the last is tested, in the row above.
+- A click older than the Hold that reaches the board after it (kept in a browser): refused, "0412 was held again after this click" (P, V). Every hold on the record counts by its own time, one that a known Hold click made by its press; checked on arrival and when it goes out (P). An "Only" counts its own programme's hold, not another's (P).
 
 An agent that can't be told: the hold's click stays, "Holding: 1 of 3 agents told", tried on; one told late ends it (M). A go the agent can't get ends as today: an FYI names it. With `--no-pause` no board sends hold texts, so a recorded Hold is out at once. Offline order: Queue at a place, a drag, Unqueue leave one line on origin (M). An order that names a taken braid: refused with why, the card back (M).
 

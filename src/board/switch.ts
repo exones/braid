@@ -115,7 +115,8 @@ export function holdProgramme(root: string, slug: string, h: HoldInput, o: { rea
     throw saidAs(error, `programme ${slug}: nothing was held: ${firstLine(error)}`);
   }
   if (placed.length > 0) {
-    liftInLine(root, slug, placed, h.who);
+    // A step of its own: another try looks for the hold's commit on the plan's branch by the step `hold`.
+    clickStep("records", () => liftInLine(root, slug, placed, h.who));
   }
   if (old !== null && held === null) {
     // What a release of the old one ends: no copy of the plan that still has it holds, and no record of it is left.
