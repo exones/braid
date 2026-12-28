@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "You: merge #849 (0217) and 0215's box, both about the phone. 0204/C, 0215, 0218 run. Also: 0209/A, 0088"
+next: "You: merge #849 (0217) first, then #851 (0218), both for the phone. 0215 and 0204/C run. Also: 0209/A, 0088"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1615,3 +1615,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-28 21:12: 0215 (On the phone one tap never sends an answer) has its PR, #850 at 5f158c6a, in review. Its confirm card is on screen after 245 to 460 ms on demo data (CPU slowed 4x) and about 0.6 s on a copy of real data, against the 0.5 s box the PM added. A changed Completion box is the user's under steady: fresh-violin-4t8c forwarded with A (narrow the box to demo data) recommended.
 - 2026-12-28 21:18: the freeze check is in (artifacts folder click-freeze). The pause: 0208's unseen 5 second wait, first visible change after 6 to 7 s on a slowed page, 0.9 s before #824. The freezing: the page redraws everything once a second while sending and at each refresh, the hidden Board included (4,367 elements against 358); older than all merges checked. 0204 (Board clicks are instant and never lost) removes the waits but not the redrawing. PM decision: P110 · 0218 (On the phone only the view you look at is drawn) launched at once, fast lane, on the user's 'please do fix this UI'; the clock and hooks go to 0204's coordinator as one more thing for 0204/D or 0204/E, because it rewrites those files anyway. Its coordinator also has the order of the small fixes, and the wish to hear at once of faults that are live in main.
 - 2026-12-28 22:15: the user answered fresh-violin-4t8c with A: 0215's half second box holds for demo data only. Its sprinter has the answer; one more round with two tests the reviewer asked for, a re-check and CI. The merge of #849 (0217) still waits for the user.
+- 2026-12-28 22:17: 0218 (On the phone only the view you look at is drawn) is reviewed and green: #851 at ffa6b25. A refresh in Requests blocks the page 0 instead of 836 ms at 4x; opening the Board gets slower (874 instead of 481 ms; leftover 8h3y would win it back). 248 changed lines against 60 expected, so the scope case is the user's: early-kettle-02in forwarded, yes recommended. Order: #849 (0217) first, then #851 takes main, keeps the new scroll place, gets a re-check and CI, then the merge. #849 still waits for the user.
