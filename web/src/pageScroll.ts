@@ -7,6 +7,14 @@ const area = (): Element | null => globalThis.document?.querySelector?.(".board-
 /** How far the area is scrolled. The window's own `scrollY` is added by whoever asks for the page's place. */
 export const areaTop = (): number => area()?.scrollTop ?? 0;
 
+/** Puts the area at a place kept before; from `md` up there is nothing to move. */
+export function setAreaTop(top: number): void {
+  const element = area();
+  if (element !== null) {
+    element.scrollTop = top;
+  }
+}
+
 /** The Navigation API, as far as it is used; absent in an older browser, where no place is put back. */
 interface Navigation {
   readonly currentEntry: { readonly key: string } | null;

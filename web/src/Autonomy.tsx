@@ -11,7 +11,7 @@ const TONE: Readonly<Record<string, string>> = { careful: "border-slate-300 bg-s
 const PLAIN_TONE = TONE["careful"] as string;
 
 const PHONE = "(max-width: 767px)";
-const usePhone = (): boolean =>
+export const usePhone = (): boolean =>
   useSyncExternalStore(
     (change) => {
       const query = matchMedia(PHONE);
