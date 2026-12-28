@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0215 takes main in, then your merge. You: say how the phone behaves now. 0204/C runs. Also: 0209/A, 0088"
+next: "You: merge #850 (0215) and say how the phone behaves. 0204/D starts. Also: 0209/A flight mode check, 0088"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1622,3 +1622,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-28 23:16: the user merged from the board: #851 (0218, On the phone only the view you look at is drawn) at bf69dd9, merge commit d30a985c, merged by the PM. Done, and braid is installed from it; the board is back. 0215 (On the phone one tap never sends an answer) was ready at 76156f4 but now conflicts with it in web/src/Close.tsx: its sprinter merges main, checks a picked answer across a view switch, re-check, CI, new handover (with the 0.7 s limit for the user to confirm).
 - 2026-12-28 23:51: 0204/C (Moves, Hold and Release go out the same way) is merged into its braid branch (#846). Its coordinator wrote its hand-off (2026-12-28T223439Z-after-C.md); fresh session started, with the go to start 0204/D (Merge and Start show under way until they have happened) now and take main again when 0215 is in, instead of waiting for the user's merge overnight. 0204/D also takes the redraw fix.
 - 2026-12-28 23:51: drive C: fell from 162 to 49 GB free in about three hours; 21 new checkouts of the sfil-v5 project since 18:50. Its PM is asked to remove finished reviewers' folders as this evening, and from now on at once after each report. Limit for new checkouts stays 30 GB.
+- 2026-12-28 23:58: 0215 (On the phone one tap never sends an answer) is ready to merge: #850 at 71df0fd with 0218 merged in, review not blocking, both required checks green (the optional macOS one waits for a machine), not tried on a real phone. The card is on screen after 0.21 to 0.33 s over 30 taps. muddy-puppy-6a3n forwarded to the user, with the 0.7 s limit to confirm. 474 changed lines against 150 expected.
