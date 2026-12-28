@@ -6,6 +6,20 @@
       "at": "2026-12-27T19:31:55.002Z",
       "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
       "branch": "braid/0204/C-moves-hold-and-release-go-out-the-same"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-28T22:31:20.081Z",
+      "head": "bc8a43007858b408a1b064007d912cf17f2b2a5d",
+      "review": "https://github.com/exones/braid/pull/846#issuecomment-8166398258",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-28T22:31:20.982Z",
+      "pr": 846,
+      "merge": "38810efd5d15eaa7c10a9701029a9c29ed2ad00f",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282"
     }
   ]
 }
