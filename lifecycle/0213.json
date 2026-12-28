@@ -6,6 +6,12 @@
       "at": "2026-12-28T17:38:25.955Z",
       "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
       "folder": "0213-the-installer-never-leaves-braid-half"
+    },
+    {
+      "kind": "started",
+      "at": "2026-12-28T18:02:59.678Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A6049107f-cba3-4cbf-a7ab-5a43f8461aa1%3Adelegate-task%3A8cd0e60b-b234-4255-8a44-afac22ff1335",
+      "branch": "braid/0213-the-installer-never-leaves-braid-half"
     }
   ]
 }
