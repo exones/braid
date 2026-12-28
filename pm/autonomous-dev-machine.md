@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The phone first: 0217 (PR 849), then 0215, merge and install. 0204/C runs. You: 0209/A flight mode check, 0088"
+next: "You: merge #849 (0217, the shifted buttons). Then install. 0215 and 0204/C run. Also: 0209/A flight mode check, 0088"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1610,3 +1610,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-28 20:30: pacing: the user let sfil-v5 start a fourth braid today ('we have usage to spare'). Its cap is 4 until Thursday 2026-12-31 07:00, then 2 again; its PM asks the user then whether the fourth counts. It goes over the 4 places by the user's word, like the others asked for by name. Its PM's forecast before the start: 76% at the reset. Look at the forecast at the 09:00 check.
 - 2026-12-28 20:33: 0214 (A review can be launched for a braid's extra pull request) is ready to merge: #848 at d060383, review not blocking after one fix round, both required checks green, the optional macOS first-run check cancelled, not checked live (fast lane). lucky-table-16jr forwarded to the user. 208 changed lines against 100 expected, mostly tests: accepted.
 - 2026-12-28 20:42: the user on lucky-table-16jr: A. #848 (0214, A review can be launched for a braid's extra pull request) merged by the PM on that word at d060383, merge commit c87931f0. Done. The user again on the phone: 'so please do fix this UI shifted vertically on the phone and me missing buttons. really became unusable'. The two phone fixes come before everything else here: 0217 as soon as its review and checks pass, then 0215, each installed right after its merge.
+- 2026-12-28 21:10: 0217 (On the phone the page scrolls inside itself, so the address bar stays put) is ready to merge: #849 at 82ecaf9, review not blocking after one round (the limits panel), both required checks green, not checked live. spicy-button-a1yg forwarded to the user; asked in chat whether both phone fixes may be merged and installed when ready. After the merge: install from main, and the user looks on the phone.
