@@ -15,12 +15,13 @@ import { CloseButton, SendLine, TakenBack, Undelivered, WaitCard, useRequestSend
 import { useKept } from "./kept.ts";
 import { isPhone, scrollSelf, tapOf, useGuard, useWait, useWaits, waits } from "./waits.ts";
 import type { Tap, Wait } from "../../src/board/tap.ts";
-import { openCard, openedCard, submit, useOpened, useSends } from "./sends.ts";
+import { openCard, openedCard, submit, useOpened, useSendList } from "./sends.ts";
 import { openedAfter, refusedText, sendKey, type Closed } from "../../src/board/sends.ts";
 import { ContextMd } from "./Md.tsx";
 import { t3codeUrl } from "../../src/board/marks.ts";
 import { clock } from "../../src/board/time.ts";
 import { OPEN_IN_T3 } from "../../src/board/question-list.ts";
+import { MarkLine, useMark } from "./CardMark.tsx";
 import { AskingLink, BlockLine, CodeChip, MergeButton, ProjectContext, ProjectTag, go, goProgramme, useRemembered } from "./App.tsx";
 import { BackMark, SnoozeButton, SnoozedGroup, SnoozedLine, kindOf } from "./Snooze.tsx";
 
@@ -122,13 +123,17 @@ export function aboutLine(q: Pick<TaggedQuestion, "programme" | "about">): strin
 
 /** A review request's PR link and the card's Merge button, with its confirmation. */
 function MergeLine({ q }: { q: TaggedQuestion }) {
+  const mark = useMark(q.project, q.id);
   if (q.pr === null) {
     return null;
   }
   return (
-    <div className="mt-1.5 flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-      {q.pr.url === null ? <span className="text-xs">PR #{q.pr.number}</span> : <a href={q.pr.url} target="_blank" rel="noreferrer" className="text-xs text-blue-700 hover:underline">PR #{q.pr.number} ↗</a>}
-      <MergeButton id={q.id} merge={q.merge} />
+    <div onClick={(e) => e.stopPropagation()}>
+      <div className="mt-1.5 flex items-center gap-2">
+        {q.pr.url === null ? <span className="text-xs">PR #{q.pr.number}</span> : <a href={q.pr.url} target="_blank" rel="noreferrer" className="text-xs text-blue-700 hover:underline">PR #{q.pr.number} ↗</a>}
+        <MergeButton id={q.id} merge={q.merge} />
+      </div>
+      {mark?.of === "merge" && <MarkLine mark={mark} />}
     </div>
   );
 }
@@ -646,7 +651,7 @@ const SNOOZED_KEY = "braid-questions-snoozed";
  * (`phone`), with no rail, no edge and no collapsing. `projects`: the projects the board shows, for the filters.
  */
 export function QuestionsPanel({ questions: read, outgoing = [], decided, open, setOpen, refresh, phone, width, projects }: { outgoing?: readonly TaggedOutgoing[]; questions: readonly TaggedQuestion[]; decided: readonly TaggedDecided[]; open: boolean; setOpen: (open: boolean) => void; refresh: () => void; phone: boolean; width: PanelWidth; projects: readonly string[] }) {
-  const { sends } = useSends();
+  const sends = useSendList();
   const cameList = cameBack(outgoing, sends);
   const came = new Map(cameList.map((c) => [c.key, c]));
   const questions = afterClicks(read, sends, cameList);

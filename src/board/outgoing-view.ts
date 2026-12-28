@@ -91,6 +91,9 @@ const STEPS = [
   { key: "told", done: "agent told", short: "agent told", now: "telling the agent…", failed: "agent not told", later: "agent told" },
 ] as const;
 
+/** A Start or a Merge (0204/D): T3 is asked once; nothing of it goes on the record. */
+const isOnce = (o: TaggedOutgoing): boolean => o.action === "start" || o.action === "merge";
+
 /** The steps of a row: saved here first; `waiting` another click before it, `behind` one before it failing. */
 function stepsOf(o: TaggedOutgoing, waiting: boolean, behind: boolean, phone: boolean): Step[] {
   if (o.state === "noted") {
@@ -104,6 +107,10 @@ function stepsOf(o: TaggedOutgoing, waiting: boolean, behind: boolean, phone: bo
     return [...out, { text: "waits for the one above", state: "later" }];
   }
   let at = false;
+  if (isOnce(o)) {
+    const what = o.action === "start" ? { now: "launching the coordinator…", failed: "not started" } : { now: "asking the coordinator…", failed: "not asked" };
+    return [...out, o.unsure === true ? { text: "? no answer", state: "failed" } : o.error !== null ? { text: `✕ ${what.failed}`, state: "failed" } : { text: what.now, state: o.tries > 0 || o.ask !== undefined ? "now" : "later" }];
+  }
   for (const s of STEPS) {
     if (o.steps[s.key]) {
       const here = s.key === "recorded" && !o.steps.pushed && !phone ? " here" : "";
@@ -124,25 +131,28 @@ function stepsOf(o: TaggedOutgoing, waiting: boolean, behind: boolean, phone: bo
   return out;
 }
 
-const rowFails = (o: TaggedOutgoing): boolean => o.state !== "noted" && (o.back || o.state !== "waiting");
+const rowFails = (o: TaggedOutgoing): boolean => o.state !== "noted" && (o.back || o.state !== "waiting" || o.unsure === true);
 
 function rowEntry(o: TaggedOutgoing, before: readonly TaggedOutgoing[], now: number, phone: boolean): Entry {
-  const active = before.filter((x) => x.project === o.project && x.state !== "refused" && x.state !== "noted" && x.unread !== true);
+  const active = before.filter((x) => x.project === o.project && x.state !== "refused" && x.state !== "noted" && x.unread !== true && !isOnce(x));
   const refused = o.state === "refused";
   const noted = o.state === "noted";
-  const waiting = !refused && !noted && o.tries === 0 && active.some((x) => !x.steps.recorded || !x.steps.told);
+  const unsure = o.unsure === true && !refused && !noted;
+  const waiting = !refused && !noted && !isOnce(o) && o.tries === 0 && active.some((x) => !x.steps.recorded || !x.steps.told);
   const next = refused ? null : nextTry(o, now);
   const again = o.tries > 1 ? `Tried ${o.tries} times${next === null ? "" : `, ${next}`}. ` : next === null ? "" : `${next.charAt(0).toUpperCase()}${next.slice(1)}. `;
-  const failed = noted ? (o.note ?? null) : o.error === null ? null : refused || o.unread === true ? ago(o.error, now) : `${plainError(o.error)} ${again}${safe(o)}`;
+  const failed = unsure ? "T3 didn't answer, so it may have happened. Look in T3 before you press Retry." : noted ? (o.note ?? null) : o.error === null ? null : refused || o.unread === true ? ago(o.error, now) : `${plainError(o.error)} ${again}${safe(o)}`;
   const acts: Act[] = [];
   if (o.unread !== true) {
-    if (refused || noted) {
+    if (unsure) {
+      acts.push("retry", "close");
+    } else if (refused || noted) {
       acts.push("close");
     } else {
       if (o.error !== null) {
         acts.push("retry");
       }
-      if (!o.steps.recorded && (o.tries === 0 || o.error !== null)) {
+      if (!o.steps.recorded && o.ask === undefined && (o.tries === 0 || o.error !== null)) {
         acts.push("take-back");
       }
     }
@@ -216,7 +226,9 @@ export function entries(rows: readonly TaggedOutgoing[], sends: readonly Send[],
   const sorted = [...rows].sort((a, b) => a.at.localeCompare(b.at));
   const have = new Set(rows.map((o) => o.id));
   const mine = sends.filter((s) => s.phase !== "sent" && !have.has(s.id)).sort((a, b) => a.started - b.started);
-  return [...sorted.map((o, i) => rowEntry(o, sorted.slice(0, i), now, phone)), ...mine.map((s) => (s.phase === "failed" || s.phase === "closed" ? refusedEntry(s, now, phone) : keptEntry(s, now, alive(s), phone)))];
+  // A Start or a Merge T3 has taken is out: its card says what is left.
+  const going = sorted.filter((o) => !(isOnce(o) && o.ask?.sent === true && o.state === "waiting"));
+  return [...going.map((o, i) => rowEntry(o, going.slice(0, i), now, phone)), ...mine.map((s) => (s.phase === "failed" || s.phase === "closed" ? refusedEntry(s, now, phone) : keptEntry(s, now, alive(s), phone)))];
 }
 
 export interface Line {

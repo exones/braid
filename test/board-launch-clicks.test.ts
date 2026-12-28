@@ -188,3 +188,24 @@ test("a board killed after T3 took the launch finds the thread and launches no s
   assert.equal(row(r).ask.thread, "new-1");
   assert.equal(t3.calls("start").length, 1, "no second launch");
 });
+
+test("what the card of a Start or a Merge says, from the click to an hour after T3 took it", async () => {
+  const Words: any = await load("../../dist/board/move-words.js");
+  const at = "2026-12-28T14:02:00.000Z";
+  const row = (action: string, more: object = {}): object => ({ project: "p", id: "c-1", action, body: action === "merge" ? { id: "0001/B", pr: 88 } : { id: "0002" }, label: "", at, tries: 1, lastTry: at, error: null, state: "waiting", steps: {}, back: false, ...more });
+  const mark = (o: object, card: string, minutes = 1): any => Words.cardMarks([o], [], () => false, (e: string) => e, Date.parse(at) + minutes * 60_000).get(`p/${card}`);
+  const asked = { ask: { sent: true, at, link: "http://127.0.0.1:1/env/thread" }, note: "It runs on another model" };
+
+  assert.match(mark(row("merge"), "0001/B").text, /asking the coordinator/);
+  const merging = mark(row("merge", asked), "0001"); // the braid's card too
+  assert.match(merging.text, /^Merging PR #88: asked at \d\d:\d\d, not merged yet$/);
+  assert.deepEqual([merging.busy, merging.act, merging.open, merging.warning], [true, null, undefined, "It runs on another model"]);
+  const late = mark(row("merge", asked), "0001/B", 61);
+  assert.match(late.text, /not merged an hour later$/);
+  assert.deepEqual([late.act, late.open], ["ok", asked.ask.link]);
+  assert.equal(mark(row("start", asked), "0002").text, "Starting: its agent isn't running yet");
+  const unsure = mark(row("start", { unsure: true }), "0002");
+  assert.match(unsure.text, /may have started/);
+  assert.deepEqual([unsure.act, unsure.busy, unsure.open], ["retry", true, "t3code://"]);
+  assert.match(mark(row("start", { state: "refused", error: "no branch" }), "0002").text, /^Not started: no branch\.$/);
+});

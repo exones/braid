@@ -2,6 +2,7 @@
 // out in src/board/move-words.ts.
 import { createContext, useContext, type ReactNode } from "react";
 import type { CardMark } from "../../src/board/move-words.ts";
+import { t3codeUrl } from "../../src/board/marks.ts";
 import { closeOutgoing, reload, retryOutgoing } from "./api.ts";
 import { dropSend } from "./sends.ts";
 
@@ -9,8 +10,11 @@ import { dropSend } from "./sends.ts";
 export const MarksContext = createContext<ReadonlyMap<string, CardMark>>(new Map());
 export const useMark = (project: string, card: string): CardMark | undefined => useContext(MarksContext).get(`${project}/${card}`);
 
+/** T3's thread link as the app's address; `t3code://` alone opens the app. */
+const openUrl = (link: string): string | null => (link === "t3code://" ? link : t3codeUrl(link));
+
 /** The card's edge: dashed blue while its click is on its way, red when it came back; null: as it is. */
-export const markEdge = (mark: CardMark | undefined): string | null => (mark?.kind === "going" ? "border-dashed border-blue-600" : mark?.kind === "back" ? "border-red-300" : null);
+export const markEdge = (mark: CardMark | undefined): string | null => (mark?.kind === "going" && mark.out !== true ? "border-dashed border-blue-600" : mark?.kind === "back" ? "border-red-300" : null);
 
 const TONE: Readonly<Record<CardMark["kind"], string>> = {
   going: "text-blue-700",
@@ -35,6 +39,12 @@ export function MarkLine({ mark, children }: { mark: CardMark | undefined; child
       {mark.kind === "going" && <span aria-hidden className="mr-1.5 inline-block size-2.5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent align-[-1px]" />}
       {mark.kind === "holding" && <b>Holding: </b>}
       {mark.text}
+      {mark.warning !== undefined && mark.kind !== "note" && <div className="mt-1 border-l-[3px] border-amber-500 bg-amber-50 px-1.5 py-0.5 text-amber-900">{mark.warning}</div>}
+      {mark.open !== undefined && openUrl(mark.open) !== null && (
+        <div className="mt-1.5">
+          <a href={openUrl(mark.open) ?? undefined} onClick={(e) => e.stopPropagation()} className="inline-block rounded-md border border-blue-600 bg-white px-2.5 py-0.5 text-xs font-semibold text-blue-700 no-underline max-md:min-h-11 max-md:px-4 max-md:py-2.5 max-md:text-sm">{mark.open === "t3code://" ? "Open T3" : "Open thread"}</a>
+        </div>
+      )}
       {children}
       {mark.act !== null && (
         <div className="mt-1.5">

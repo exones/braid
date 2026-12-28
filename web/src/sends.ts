@@ -4,7 +4,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { TaggedOutgoing } from "../../src/board/combined.ts";
 import { bodyOf, clickIdOf, isSnooze, noToken, parseSends, put as putIn, refusal, resendable, sendKey, settle, stageOf, type Closed, type Send } from "../../src/board/sends.ts";
-import { cardOf, moveLabel, type MoveName } from "../../src/board/move-words.ts";
+import { cardOf, moveLabel, type LaunchName, type MoveName } from "../../src/board/move-words.ts";
 import { answerRequest, clickId, closeRequest, postAction, reload, snoozeAction, type From } from "./api.ts";
 
 const KEY = "braid-sends";
@@ -168,9 +168,12 @@ const update = (next: Send): void => {
 
 export const isAlive = (s: Send): boolean => alive.has(s.id) || (s.phase === "sending" && Date.now() - (elsewhere.get(s.id) ?? 0) < ELSEWHERE_MS);
 
+/** Every send, without a clock: it draws again only when a click changes. */
+export const useSendList = (): readonly Send[] => useSyncExternalStore(subscribe, () => list, () => list);
+
 /** Every send, and a clock that runs while one is on its way. */
 export function useSends(): { sends: readonly Send[]; now: number } {
-  const sends = useSyncExternalStore(subscribe, () => list, () => list);
+  const sends = useSendList();
   const [now, setNow] = useState(() => Date.now());
   const ticking = sends.some((s) => s.phase !== "failed" && s.phase !== "closed");
   useEffect(() => {
@@ -324,7 +327,7 @@ const keptMoves = (project: string): readonly Send[] =>
  * Sends a move, a Hold or a Release and keeps it until the board has saved it (0204/C). A refusal is thrown with `dialog`, which shows it;
  * else it stays on its card. A board that doesn't answer isn't a refusal: the click is kept and goes when it is back.
  */
-export async function act(project: string, action: MoveName, body: Readonly<Record<string, unknown>>, refresh: () => void, dialog = false): Promise<void> {
+export async function act(project: string, action: MoveName | LaunchName, body: Readonly<Record<string, unknown>>, refresh: () => void, dialog = false): Promise<void> {
   sync();
   const handle = `card ${cardOf(body)}`;
   const label = moveLabel(action, body);
