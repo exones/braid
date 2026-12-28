@@ -21,6 +21,24 @@
       "event": "opened",
       "at": "2026-12-28T18:27:27.025Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-28T23:50:20.487Z",
+      "by": "user",
+      "text": "A. All three parts, and 0088 moves to the front of the line (recommended)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-28T23:50:20.487Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-28T23:50:20.487Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
