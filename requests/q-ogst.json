@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-28T08:13:32.559Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-28T17:40:05.665Z",
+      "by": "user",
+      "text": "A. Yes, 3 until Thursday 07:00 (the user in chat, 2026-12-28)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-28T17:40:05.666Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
