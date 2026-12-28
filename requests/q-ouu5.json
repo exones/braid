@@ -1,0 +1,26 @@
+{
+  "code": "q-ouu5",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "question",
+  "text": "Practice on the phone: tap B, then Send",
+  "context": "**A practice question, nothing depends on it.** It lets you try the new way to answer on the phone.\n\n1. Reload the board page once first.\n2. Scroll up and down for a while.\n3. Tap **B**. A card with your pick and a large Send button should appear at once.\n4. Press **Change** once, tap **B** again, then **Send B**.\n\nIf another letter shows on the card than the one you tapped, send that letter: then we know the taps still land too low.",
+  "options": [
+    "The button above",
+    "The one to tap",
+    "The button below",
+    "The lowest button"
+  ],
+  "words": "brown cloud",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-28T23:55:24.316Z",
+      "by": "pm"
+    }
+  ]
+}
