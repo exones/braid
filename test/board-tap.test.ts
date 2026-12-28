@@ -328,6 +328,41 @@ test("Send takes no tap just after the card appeared, so a double tap on an answ
   }
 });
 
+test("Send counts its 400 ms from when the card is painted, not from when it is added to the page", async () => {
+  let sent = 0;
+  page.waits.start({ project: "demo", handle: "calm-otter-7k2m", press: "A", label: "A · Build it now", send: () => void sent++ }, true);
+  let drawn: any;
+  page.renderToStaticMarkup(page.createElement(() => (drawn = page.WaitCard({ wait: page.waits.list()[0] }))));
+  const send = [drawn.props.children].flat().find((c: any) => c?.type === "button" && c.props.children === "Send A");
+  let frame: (() => void) | undefined;
+  Object.assign(globalThis, { matchMedia: () => ({ matches: true }), window: { scrollY: 0 }, requestAnimationFrame: (run: () => void) => ((frame = run), 1), cancelAnimationFrame: () => {} });
+  const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+  let gone: (() => void) | undefined;
+  try {
+    gone = send.props.ref?.({ getBoundingClientRect: () => ({ top: 300 }) });
+    const tap = (): void => {
+      send.props.onPointerDown?.();
+      send.props.onClick({ stopPropagation: () => {} });
+    };
+    // A slow page: the first frame comes long after the button was added.
+    await wait(Tap.STILL_MS + 50);
+    frame?.();
+    await wait(20);
+    tap();
+    assert.equal(sent, 0, "just painted");
+    await wait(Tap.STILL_MS);
+    tap();
+    assert.equal(sent, 1);
+  } finally {
+    gone?.();
+    for (const name of ["matchMedia", "window", "requestAnimationFrame", "cancelAnimationFrame"]) {
+      delete (globalThis as any)[name];
+    }
+    page.waits.takeBack("demo/calm-otter-7k2m");
+    page.waits.dismiss("demo/calm-otter-7k2m");
+  }
+});
+
 test("a request closed elsewhere while its pick waits stays in the panel and says nothing was sent", () => {
   const q = question("calm-otter-7k2m");
   page.waits.start({ project: "demo", handle: q.handle, press: "A", label: "A · Build it now", data: q, send: () => {} }, true);

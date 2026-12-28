@@ -135,7 +135,14 @@ export function useGuard(): { ref: (element: HTMLElement | null) => (() => void)
     held.current = { guard, place };
     guard.see(place());
     const stop = watch(() => guard.see(place()));
+    // The element is in the page before it is on the screen, by much when a whole view is drawn anew: after the next frame.
+    let painted: ReturnType<typeof setTimeout> | undefined;
+    const frame = globalThis.requestAnimationFrame?.(() => (painted = setTimeout(() => guard.shown(), 0)));
     return () => {
+      if (frame !== undefined) {
+        globalThis.cancelAnimationFrame?.(frame);
+      }
+      clearTimeout(painted);
       stop();
       held.current = null;
     };

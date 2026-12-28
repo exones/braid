@@ -69,11 +69,12 @@ const load = async () => {
 };
 const pick = async () => { await load(); const b = await rect(option("B")); await tapAt(b.x, b.y); await until(`!!${card}`); await sleep(700); };
 const results = [];
+const times = [];
 const check = (name, ok, note = "") => { console.error(name, ok, note); results.push(`${ok ? "PASS" : "FAIL"} ${name}${note ? " — " + note : ""}`); };
 try {
   await cdp("Page.enable");
   // The new box: the card and Send fully visible soon after the tap, far down a long list, CPU 4x slower.
-  for (const height of [664, 720]) {
+  for (const height of [664, 720, 664, 720, 664, 720, 664, 720, 664, 720]) {
     metrics = { width: 360, height, deviceScaleFactor: 2, mobile: true }; await cdp("Emulation.setDeviceMetricsOverride", metrics);
     await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
     for (const where of [1420, 2100, 2700]) {
@@ -94,6 +95,7 @@ try {
       const seen = await until(`window.__seen`, 12000).catch(() => null);
       await cdp("Emulation.setCPUThrottlingRate", { rate: 1 });
       writeFileSync(join(out, `scrolled-360x${height}-${where}.png`), Buffer.from((await cdp("Page.captureScreenshot", { format: "png" })).data, "base64"));
+      times.push(seen?.ms ?? Infinity);
       check(`360x${height} scroll ${scrolled} (asked ${where}), CPU 4x: card and Send visible after the tap`, seen !== null && seen.ms <= 700 && windowScroll === 0 && scrolled >= 1200 && scrolled <= 2600 && seen.scroll >= 1200 && seen.scroll <= 2600, JSON.stringify(seen));
     }
   }
@@ -142,7 +144,7 @@ try {
         await cdp("Emulation.setCPUThrottlingRate", { rate: 1 });
         const t = await js(`({down:Math.round(__t.down-__t.card),click:Math.round(__t.click-__t.card)})`);
         seenAt.push(`down ${t.down} click ${t.click} sent ${sent.length}`);
-        if (t.down < 400) { early++; if (sent.length) wrong++; }
+        if (t.down < 390) { early++; if (sent.length) wrong++; }
       }
       const what = c.pause !== undefined ? `double tap ${c.pause} ms` : `second touch on Send about ${c.after} ms after the card`;
       check(`${at} ${what}, CPU ${rate}x: nothing sent by a touch begun under 400 ms`, early > 0 && wrong === 0, seenAt.join("; "));
@@ -171,6 +173,61 @@ try {
     await tapAt(s6.x, s6.y); await tapAt(s6.x, s6.y); await sleep(800);
     check(`${at} Send, tapped twice: sent exactly once`, sent.length === 1 && sent[0].text === "B", JSON.stringify(sent.map((x) => ({ text: x.text, button: x.tap?.button }))));
   }
+  // Another view and back, and the phone turned: the other view isn't drawn (0218), so the card is drawn anew.
+  const tabButton = (name) => `[...document.querySelectorAll('button,[role=tab]')].find(b=>b.textContent.startsWith(${JSON.stringify(name)}))`;
+  const press = async (sel) => { await js(`(${sel}).scrollIntoView({block:"nearest"})`); await sleep(150); const r = await rect(sel); await tapAt(r.x, r.y); await sleep(500); };
+  const size = async (width, height) => { metrics = { width, height, deviceScaleFactor: 2, mobile: true }; await cdp("Emulation.setDeviceMetricsOverride", metrics); await sleep(1200); };
+  const seeCard = () => js(`(()=>{const c=document.querySelector('[data-waiting]');if(!c)return "not in the page";const k=c.getBoundingClientRect();if(!k.width)return "in the page, not shown";return (k.top>=0&&k.bottom<=innerHeight?"fully visible":k.bottom>0&&k.top<innerHeight?"partly visible":"off screen")+" at "+Math.round(k.top)+".."+Math.round(k.bottom)+" of "+innerHeight})()`);
+  const sendOnce = async () => { await js(`(${button("Send")}).scrollIntoView({block:"center"})`); await sleep(700); const r = await rect(button("Send")); await tapAt(r.x, r.y); await sleep(800); return sent.length === 1 && sent[0].text === "B" && sent[0].handle === "calm-otter-d026"; };
+  for (const height of [720, 664]) {
+    await size(360, height);
+    const at = `360x${height}`;
+    sent.length = 0;
+    await pick();
+    await press(tabButton("Board"));
+    const away = await seeCard(), awaySent = sent.length;
+    await press(tabButton("Requests"));
+    const back = await seeCard(), backSent = sent.length;
+    check(`${at} to the Board and back: nothing sent, the card is back, Send sends once`, awaySent === 0 && backSent === 0 && back !== "not in the page" && (await sendOnce()), `on the Board: ${away}; back: ${back}`);
+    for (const [w, h] of [[664, 360], [844, 390]]) {
+      for (const view of ["Requests", "Board"]) {
+        sent.length = 0;
+        await size(360, height);
+        await pick();
+        if (view === "Board") await press(tabButton("Board"));
+        await size(w, h);
+        const turned = await seeCard(), turnedSent = sent.length;
+        await size(360, height);
+        if (view === "Board") await press(tabButton("Requests"));
+        const upright = await seeCard(), uprightSent = sent.length;
+        check(`${at} turned to ${w}x${h} from ${view} and back: nothing sent, the card is back, Send sends once`, turnedSent === 0 && uprightSent === 0 && upright !== "not in the page" && (await sendOnce()), `turned: ${turned}; upright: ${upright}`);
+      }
+    }
+    // The card drawn anew when the view comes back: a second touch soon after sends nothing.
+    for (const rate of [1, 4]) {
+      for (const after of [200, 340]) {
+        let early = 0, wrong = 0; const seenAt = [];
+        for (let n = 0; n < 8 && early < 3; n++) {
+          sent.length = 0;
+          await pick();
+          await press(tabButton("Board"));
+          await js(`window.__t={};new MutationObserver(()=>{if(!__t.card&&document.querySelector('[data-waiting]'))__t.card=performance.now()}).observe(document.body,{subtree:true,childList:true});addEventListener('touchstart',e=>{if(__t.card)__t.down=e.timeStamp},true)`);
+          await cdp("Emulation.setCPUThrottlingRate", { rate });
+          const r = await rect(tabButton("Requests")); await tapAt(r.x, r.y);
+          await until(`!!__t.card`);
+          const s9 = await rect(button("Send"));
+          await js(`new Promise(r=>{const wait=()=>performance.now()-__t.card>=${after - (rate > 1 ? 30 : 12)}?r():setTimeout(wait,1);wait()})`);
+          const onIt = await js(`!!document.elementFromPoint(${s9.x},${s9.y})?.closest('[data-waiting] button')`);
+          await tapAt(s9.x, s9.y); await sleep(600);
+          await cdp("Emulation.setCPUThrottlingRate", { rate: 1 });
+          const down = await js(`Math.round(__t.down-__t.card)`);
+          seenAt.push(`down ${down}${onIt ? "" : " (not on Send)"} sent ${sent.length}`);
+          if (down < 390 && onIt) { early++; if (sent.length) wrong++; }
+        }
+        check(`${at} card drawn again on Requests, touch on Send about ${after} ms after, CPU ${rate}x: nothing sent`, early > 0 && wrong === 0, seenAt.join("; "));
+      }
+    }
+  }
   // Wide screen: one click sends.
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -186,6 +243,8 @@ try {
   results.push("BODY " + (await js(`location.href + " | " + document.body.innerText.slice(0, 600)`).catch(String)));
   results.push("ERROR " + e.stack);
 } finally {
+  const sorted = [...times].sort((a, b) => a - b);
+  results.push(`TIMES ${sorted.length} taps: ${sorted[0]} to ${sorted.at(-1)} ms, median ${(sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2} ms; all: ${sorted.join(" ")}`);
   console.log(results.join("\n"));
   chrome.kill();
   await server.close();

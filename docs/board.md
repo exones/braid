@@ -881,11 +881,11 @@ A phone's browser can count a touch somewhere else than where it shows the page 
 
 - The card shows the request's name, what will go out in large letters (`A · Build it now`, `Dismiss`) and "Not sent yet", then **Send A** (`Send: Dismiss`, `Send: Acknowledge`), 72 px high or more, and 24 px under it **Change**, 56 px or more. Only the two buttons act, not the rest of the card.
 - **Send stands above Change**: a slip goes too low, so a tap meant for Send can at worst hit Change, which sends nothing, and a tap meant for Change never reaches Send.
-- Nothing but Send sends the pick: there is no time limit, and hiding the page sends nothing. The pick is kept only on the page, so closing or reloading it loses the pick; the request is still open.
+- Nothing but Send sends the pick: there is no time limit, and hiding the page sends nothing. The pick is kept only on the page, so closing or reloading it loses the pick; the request is still open. Switching to the Board and back, or turning the phone, keeps it.
 - After Change the card shows its answers again and says that nothing was sent.
 - While a pick waits, no other card opens by itself, and a refresh of the board leaves it. The lines about closed requests at the bottom of the window are hidden meanwhile, so they don't cover the buttons.
 - When the request is answered or withdrawn elsewhere meanwhile, nothing is sent, and the card and a line at the bottom say why. A project whose latest read failed stops no wait; the board then refuses a closed request itself.
-- A tap on an answer button, on Dismiss or Acknowledge, and on Send is **ignored** when your finger went down less than 400 ms after it appeared or moved on the screen without you scrolling (a card just opened, a row above it gone), or it moved while the finger was down. A click with no finger (the keyboard) is counted from the click. So a double tap on an answer doesn't send it.
+- A tap on an answer button, on Dismiss or Acknowledge, and on Send is **ignored** when your finger went down less than 400 ms after it was drawn on the screen or moved there without you scrolling (a card just opened, a row above it gone), or it moved while the finger was down. A click with no finger (the keyboard) is counted from the click. So a double tap on an answer doesn't send it.
 
 The typed answer (✎ and ➤), Merge and Snooze take a second step already and have no confirm card.
 

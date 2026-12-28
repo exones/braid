@@ -141,6 +141,8 @@ export function createWaits(clock: Clock): Waits {
 /** Whether a tap on a group of buttons counts: `top` is their place in the page (scrolling doesn't change it). */
 export interface Guard {
   readonly see: (top: number) => void;
+  /** The buttons have only now been painted: the time counts from here. A busy page paints long after it adds them. */
+  readonly shown: () => void;
   /** `at`: when the finger went down, which a busy page hears later. */
   readonly down: (top: number, at?: number) => void;
   /** Counted from when the finger went down; from now for a click no finger made. `scrolledItself`: when the page last scrolled by itself. */
@@ -160,6 +162,9 @@ export function createGuard(now: () => number): Guard {
   };
   return {
     see,
+    shown: () => {
+      movedAt = now();
+    },
     down: (at, when = now()) => {
       see(at);
       downAt = when;
