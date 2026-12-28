@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-28T22:12:12.718Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-28T22:15:23.294Z",
+      "by": "coordinator",
+      "text": "PR #850 conflicts with main since 0218 merged; a new head and a new handover follow"
     }
   ]
 }
