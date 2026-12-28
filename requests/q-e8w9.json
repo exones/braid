@@ -1,0 +1,27 @@
+{
+  "code": "q-e8w9",
+  "item": "0204/C",
+  "kind": "question",
+  "text": "0204/C (Moves, Hold and Release go out the same way) still has one blocking finding after three fix rounds: one more round?",
+  "context": "**Where:** braid 0204 (Board clicks are instant and never lost), strand 0204/C (Moves, Hold and Release go out the same way), PR #846 at 25ada593, into the braid branch. `main` is not touched.\n\n**What this is about:** the strand still has one blocking review finding after three fix rounds, and this braid asks the PM at that point. A click can wait in the browser while the board is away. If a later Hold then passes it, the older click should leave that Hold on and do the rest of its work. Instead it is refused, for example \"0004 was held again after this click\", and the rest is lost: the braid's place in the line is not set.\n\n**How bad it is:** the wrong refusal starts nothing, and the card says why. It needs three things at once: a click kept in the browser, still unable to go out afterwards, and a later Hold of the same thing. But it breaks two promises of this braid: no click is lost, and every case ends as the clicks asked.\n\n**Why it took so many rounds:** each round fixed its findings, and the next review found another case where old clicks and later Holds meet. Rounds 2 and 3 were both in code added by the round before.\n\n**What was checked:** the reviewer reproduced it for a move off Held, a braid's Release and a programme's Release. The coordinator confirmed the cause in the code: one lookup finds the wrong press time first. The two findings of the previous review are fixed. The type check passes; the two required CI checks were still running.\n\n**Options:**\n- One more round: the small fix, plus a test table of every kept click against every later Hold, passed and not passed, so the whole group is covered at once. Then a fresh review.\n- Merge once CI is green, and fix this in a small strand before 0204/D (Merge and Start show under way until they have happened).\n- Stop the strand and plan this part again.\n\n**What your answer unblocks:** the merge of 0204/C, then 0204/D, 0204/E (Docs: Board clicks are instant and never lost) and the final PR.",
+  "options": [
+    "One more round",
+    "Merge, fix in a strand",
+    "Stop and replan"
+  ],
+  "words": "early mitten",
+  "key": "quality",
+  "by": "coordinator",
+  "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-28T06:47:49.912Z",
+      "by": "coordinator"
+    }
+  ]
+}
