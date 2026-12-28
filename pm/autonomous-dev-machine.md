@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0204/C's last fix round; 0213 and 0214 start once 30 GB are free. You: 0209/A's flight mode check"
+next: "0204/C's last fix round, 0213 and 0214 (small fixes) run. You: 0209/A's flight mode check"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -115,8 +115,8 @@ rows:
   - P102 | 0206 | A braid's plan is checked against today before it starts | backlog
   - P103 | 0209 | braid on the phone as an app: a notification opens its question | running
   - P104 | 0212 | The board asks git only when something moved | planned
-  - P105 | 0213 | The installer never leaves braid half removed | planned
-  - P106 | 0214 | A review can be launched for a braid's extra pull request | planned
+  - P105 | 0213 | The installer never leaves braid half removed | running
+  - P106 | 0214 | A review can be launched for a braid's extra pull request | running
 queue:
   - 0205 2026-12-26T13:27:18.460Z
   - 0101 2026-12-24T15:20:50.521Z
@@ -1591,3 +1591,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-28 18:46: two PMs answered. Go to market: nothing runs, the user's hold of 2026-12-24 stands, 0 places needed. Performance: the user asked today to start 0172 (Flo drops each batch of price grids after use) now, so it takes that programme's place; 0160 still needs one for a small commit on 12-29 from about 05:30Z and from 12-31 about 12:00Z. With 0204/C, 0098/B and 0129/A all 4 places are in use. Decided: what the user asked for by name (0172, the release programme's third braid, 0213 and 0214) may go over the 4 until Thursday, as 72% is expected at the reset; nothing else may. The release PM's answer is still to come.
 - 2026-12-28 18:50: on fancy-lemon-sedk (an interface to the session host?) the user wants an analysis first: which other hosts and engines could be connected later (bare Claude, Codex, Antigravity, Orca, others), and how Agent Orchestrator does it. A research agent runs it, read-only, no place taken (PM's artifacts folder, hosts-and-engines). The question comes back to the user with its result; nothing is built before.
 - 2026-12-28: the user asked whether finished helper folders can be cleaned when their agent is done and shown by braid clean, and whether Claude's scratchpads stay for ever. Documented: they go with the chat's transcript, after 30 days by default. Being measured; then one proposal, for 0088 (braid tidies up after itself in T3). Correction to leftover 2026-12-28-9pn6: the board already warns about a full drive (below 10 GB or 5%).
+- 2026-12-28 19:01: the drive has 42 GB free, so 0213 (The installer never leaves braid half removed) and 0214 (A review can be launched for a braid's extra pull request) are launched as sprinters. In the other project now: 0098/B, 0129/A (second computer, ends tonight), 0183 (a small fix the user asked for today) and 0172; 0027/C follows when one of the release programme's 3 places is free. The checks of the kept helper folders go on; none of those is removed yet.
