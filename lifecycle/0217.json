@@ -12,6 +12,13 @@
       "at": "2026-12-28T19:15:30.945Z",
       "thread": "thread:delegated-task:command%3Amcp%3A60c35829-5776-44c9-b0eb-d7ec6fbf9b4a%3Adelegate-task%3A13a0cce9-9278-4a6a-9565-6078de7271cb",
       "branch": "braid/0217-phone-address-bar-stays"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-28T20:09:43.653Z",
+      "head": "82ecaf96874cf1fc3239de2af0f8616a0faa86d0",
+      "review": "https://github.com/exones/braid/pull/849#issuecomment-8162237910",
+      "thread": "thread:delegated-task:command%3Amcp%3A60c35829-5776-44c9-b0eb-d7ec6fbf9b4a%3Adelegate-task%3A13a0cce9-9278-4a6a-9565-6078de7271cb"
     }
   ]
 }
