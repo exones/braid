@@ -1,0 +1,23 @@
+{
+  "code": "q-a1yg",
+  "item": "0217",
+  "kind": "review",
+  "text": "review PR #849 at 82ecaf9",
+  "context": "**Where:** the braid project, its board's phone page. 0217 (On the phone the page scrolls inside itself, so the address bar stays put), a fast-lane fix.\n\n**What this is about:** on the phone, after some scrolling, every control on the board was hit about one row too low until the phone was locked and unlocked. The likely cause is a Chrome fault when its address bar hides and shows, which happens only when the page itself scrolls. With PR #849 the page no longer scrolls on the phone; an area inside it does, so the bar should stay put. The cause is inferred, nobody reproduced it.\n\n**What changes on the phone:**\n- The address bar stays shown, so the page has 56 px less than with it hidden.\n- A reload starts at the top instead of the old place.\n- The limits panel scrolls inside its own box, for the same reason.\n- A wide screen is unchanged.\n\n**What was checked:**\n- Browser runs at phone and desktop sizes, before and after: scrolling, sticky tabs, panels, Back, the tap recording and the guard for moved buttons.\n- An independent review found one blocking problem (the limits panel); it is fixed, and a second review of the fix found nothing blocking.\n- Both required CI checks are green on the final code.\n\n**Not checked:** a real phone. Whether the address bar stays, pull to refresh, and the keyboard over the answer field are to be seen there.\n\n**What your answer unblocks:** merging the fix into main, and then the look on the phone.",
+  "words": "spicy button",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A60c35829-5776-44c9-b0eb-d7ec6fbf9b4a%3Adelegate-task%3A13a0cce9-9278-4a6a-9565-6078de7271cb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:849",
+  "pr": 849,
+  "head": "82ecaf96874cf1fc3239de2af0f8616a0faa86d0",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-28T20:10:01.082Z",
+      "by": "coordinator"
+    }
+  ]
+}
