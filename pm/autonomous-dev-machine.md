@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0204/C's last fix round, 0214 (small fix) run. You: 0209/A's flight mode check, the clean-up question (0088)"
+next: "0204/C's last fix round, 0214 and 0215 (small fixes) run. You: flight mode check (0209/A), clean-up (0088)"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -117,6 +117,8 @@ rows:
   - P104 | 0212 | The board asks git only when something moved | planned
   - P105 | 0213 | The installer never leaves braid half removed | done
   - P106 | 0214 | A review can be launched for a braid's extra pull request | running
+  - P107 | 0215 | On the phone one tap never sends an answer | running
+  - P108 | - | T3 behind one small interface, then a trial of Paseo | backlog
 queue:
   - 0205 2026-12-26T13:27:18.460Z
   - 0101 2026-12-24T15:20:50.521Z
@@ -1598,3 +1600,5 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-28 19:42: the release PM removed 35 finished review checkouts, each checked twice; 153 GB free (25 before). Its job was cut off at 30 minutes inside one already checked folder; the rest of it was deleted by its exact path. Kept: 18 with a change (nearly always only a moved submodule pointer), 3 others, and the 22 whose last commit is on no remote branch. The 23 GB of this afternoon were a new worker's built checkout, its build folder and a review checkout. Two facts noted for 0088.
 - 2026-12-28 19:57: 0213 (The installer never leaves braid half removed) is ready to merge: #847 at 95c5232, review not blocking, both checks green, not checked live (fast lane). round-lamp-n7tp forwarded to the user. The sprinter read 'the board runs again' as the board service; a board started by hand stays off, as before (leftover 2026-12-28-amum). Accepted: the user runs the service.
 - 2026-12-28 20:04: the user merged #847 (0213, The installer never leaves braid half removed) at 95c5232 from the board, merge commit d79db55b. Done; main's own checks run on it.
+- 2026-12-28 20:09: polite-carrot-63xm is A, corrected by the user in chat (the board had B, a slipped tap): gather the T3 code behind one small interface, try Paseo before building a second connection. Added as P108, backlog; reports hosts-and-engines and t3-and-acp are its background; ask the user before installing Paseo.
+- 2026-12-28 20:09: the user on the slip: 'again this bug with buttons, it really kills me. We have to do something with it.' Read the 25 recorded phone taps: the slip has the numbers of a normal tap (7 px inside B's upper edge, usual difference 39), so the page can't detect it, and 0208's 5 seconds help only when it is noticed in time. PM decision: on the phone a tap only picks, a large Send button sends (no time limit), instead of a longer countdown or a place check, because it works without knowing the cause; easy to undo. P107 · 0215 (On the phone one tap never sends an answer) launched, fast lane, over the places as the user asked for it. It merges before 0204 (Board clicks are instant and never lost); tell 0204's coordinator to merge main once 0215 is in.
