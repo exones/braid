@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0204/C's last fix round, 0213 and 0214 (small fixes) run. You: 0209/A's flight mode check"
+next: "0204/C's last fix round, 0214 (small fix) run. You: merge #847 (0213), 0209/A's flight mode check"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1596,3 +1596,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-28 19:06: the analysis of hosts and engines is back (PM's artifacts folder, hosts-and-engines): one small interface to hosts (six required operations), engines only as a value; T3 already runs nearly all engines. Closest second hosts on paper: Paseo (new, nearly one author), Agent Orchestrator, then Orca. Nothing was run. Asked the user again on the board, recommending to gather the T3 code behind that interface and to try Paseo before a second connection.
 - 2026-12-28 19:27: Claude's temporary folder measured: 42 GB in about 16,400 folders, 38 GB of it in 20 chats, about 22 GB untouched for 3 days or more. Asked the user on the board whether 0088 (braid tidies up after itself in T3) should remove finished helpers' folders and old scratchpads, and move to the front of the line. The drive has 120 GB free now.
 - 2026-12-28 19:42: the release PM removed 35 finished review checkouts, each checked twice; 153 GB free (25 before). Its job was cut off at 30 minutes inside one already checked folder; the rest of it was deleted by its exact path. Kept: 18 with a change (nearly always only a moved submodule pointer), 3 others, and the 22 whose last commit is on no remote branch. The 23 GB of this afternoon were a new worker's built checkout, its build folder and a review checkout. Two facts noted for 0088.
+- 2026-12-28 19:57: 0213 (The installer never leaves braid half removed) is ready to merge: #847 at 95c5232, review not blocking, both checks green, not checked live (fast lane). round-lamp-n7tp forwarded to the user. The sprinter read 'the board runs again' as the board service; a board started by hand stays off, as before (leftover 2026-12-28-amum). Accepted: the user runs the service.
