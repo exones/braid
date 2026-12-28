@@ -1,0 +1,26 @@
+{
+  "code": "q-ozt6",
+  "item": "0088",
+  "kind": "decision",
+  "text": "Should braid clean up helper folders when their agent is done, and old Claude scratchpads too?",
+  "context": "**You asked** whether helper folders can be cleaned when their agent is done and shown by `braid clean`, and whether Claude's scratchpads stay for ever.\n\n**Helper folders**\n- braid removes only folders it has on record. Those of many reviewers aren't, so they stay for good.\n- They filled the drive twice in a week.\n\n**Scratchpads**\n- Claude Code deletes one together with its chat's transcript, after 30 days by default. Nothing sooner is documented.\n- Measured today: 42 GB, of which 38 GB in 20 chats; about 22 GB weren't touched for 3 days or more. Most of the 16,000 folders are empty.\n\n**Proposal**, as parts of 0088 (braid tidies up after itself in T3), which is started already and last in the line:\n1. A reviewer's or checker's folder goes once it has reported, if nothing in it is unsaved or missing on GitHub. A worker's folder stays until its item is finished.\n2. `braid clean` shows what is left as a short table: agent, item, since when, size, why it stays.\n3. `braid clean` also lists scratchpads of chats braid started, and removes those untouched for 7 days whose agent has finished. Other chats' scratchpads are only listed.\n\n**What can be lost:** notes and test files an agent left in its scratchpad. Reports and evidence are kept elsewhere.\n\n**What your answer unblocks:** the plan of these parts. Merging them stays yours, as they delete files. There is no hurry: the drive has 120 GB free again.",
+  "options": [
+    "All three parts, and 0088 moves to the front of the line (recommended)",
+    "All three parts, 0088 keeps its place",
+    "Only the helper folders, leave scratchpads to Claude",
+    "Leave it as it is"
+  ],
+  "words": "wooden chair",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-28T18:27:27.025Z",
+      "by": "pm"
+    }
+  ]
+}
