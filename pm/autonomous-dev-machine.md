@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "You: merge #849 (0217) first, then #851 (0218), both for the phone. 0215 and 0204/C run. Also: 0209/A, 0088"
+next: "You: try the phone after a reload; yes to #851 (0218). 0215, 0218's refit and 0204/C run. Also: 0209/A, 0088"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -119,7 +119,7 @@ rows:
   - P106 | 0214 | A review can be launched for a braid's extra pull request | done
   - P107 | 0215 | On the phone one tap never sends an answer | running
   - P108 | 0216 | braid reaches its agents through one small interface, with T3 as the first host | backlog
-  - P109 | 0217 | On the phone the page scrolls inside itself, so the address bar stays put | running
+  - P109 | 0217 | On the phone the page scrolls inside itself, so the address bar stays put | done
   - P110 | 0218 | On the phone only the view you look at is drawn | running
 queue:
   - 0205 2026-12-26T13:27:18.460Z
@@ -1616,3 +1616,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-28 21:18: the freeze check is in (artifacts folder click-freeze). The pause: 0208's unseen 5 second wait, first visible change after 6 to 7 s on a slowed page, 0.9 s before #824. The freezing: the page redraws everything once a second while sending and at each refresh, the hidden Board included (4,367 elements against 358); older than all merges checked. 0204 (Board clicks are instant and never lost) removes the waits but not the redrawing. PM decision: P110 · 0218 (On the phone only the view you look at is drawn) launched at once, fast lane, on the user's 'please do fix this UI'; the clock and hooks go to 0204's coordinator as one more thing for 0204/D or 0204/E, because it rewrites those files anyway. Its coordinator also has the order of the small fixes, and the wish to hear at once of faults that are live in main.
 - 2026-12-28 22:15: the user answered fresh-violin-4t8c with A: 0215's half second box holds for demo data only. Its sprinter has the answer; one more round with two tests the reviewer asked for, a re-check and CI. The merge of #849 (0217) still waits for the user.
 - 2026-12-28 22:17: 0218 (On the phone only the view you look at is drawn) is reviewed and green: #851 at ffa6b25. A refresh in Requests blocks the page 0 instead of 836 ms at 4x; opening the Board gets slower (874 instead of 481 ms; leftover 8h3y would win it back). 248 changed lines against 60 expected, so the scope case is the user's: early-kettle-02in forwarded, yes recommended. Order: #849 (0217) first, then #851 takes main, keeps the new scroll place, gets a re-check and CI, then the merge. #849 still waits for the user.
+- 2026-12-28 22:23: the user merged #849 (0217, On the phone the page scrolls inside itself) from the board at 82ecaf9, merge commit f7aa14b7. Done. braid is installed from it (f7aa14b, with 0213 and 0214) and the board is back. The user is asked to look on the phone: the bar stays, controls are hit where shown after much scrolling, pull to refresh, the keyboard. If taps still slip, the address bar was not the cause. 0218's sprinter merges main and moves the kept scroll place now; its merge early-kettle-02in still waits for the user.
