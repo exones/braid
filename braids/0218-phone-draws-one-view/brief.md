@@ -44,15 +44,15 @@ Expected size: about 60 lines in 4 files (inferred, not counted).
 
 ## Completion
 
-- [ ] On the phone layout the page holds only the chosen view.
+- [x] On the phone layout the page holds only the chosen view.
   Proof: the count of page elements in the Requests view before and after, on demo data with at least 100 braids.
-- [ ] A refresh and a send block the page much less in the Requests view.
+- [x] A refresh and a send block the page much less in the Requests view.
   Proof: long tasks measured before and after with the CPU slowed 4x and 6x, three runs each, the versions in turns.
-- [ ] Switching between the two views shows the right content at once, keeps what the Change names, and the time of the switch is in the report.
+- [x] Switching between the two views shows the right content at once, keeps what the Change names, and the time of the switch is in the report.
   Proof: the browser run at 360 x 720, CPU slowed 4x.
-- [ ] A wide screen shows both as before, and crossing 768 px works in both directions.
+- [x] A wide screen shows both as before, and crossing 768 px works in both directions.
   Proof: the browser run.
-- [ ] `docs/board.md` says it, or the report says no passage is affected.
+- [x] `docs/board.md` says it, or the report says no passage is affected.
   Proof: the passage or the search.
 
 ## Plan
