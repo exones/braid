@@ -24,6 +24,7 @@ import { SEARCH_EVENT, useQuestionView } from "./QuestionControls.tsx";
 import { QuestionsContext, RequestChip, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
 import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
 import { nothingRead, readingLine, stillLoading } from "./reading.ts";
+import { useKeptPlace } from "./pageScroll.ts";
 import { BringBack, SnoozeButton } from "./Snooze.tsx";
 import { untilWords } from "../../src/braids/snooze.ts";
 import { useSettle } from "./sends.ts";
@@ -3308,6 +3309,7 @@ export function App() {
   // The route state re-renders on every hash change, so reading the hash here is current.
   const hashNow = location.hash;
   const onMetrics = metricsRoute(hashNow) !== null;
+  useKeptPlace(hashNow);
   const toggleLimits = () => setLimitsOpen(!limitsOpen);
   const [holdAllOpen, setHoldAllOpen] = useState(false);
   const now = new Date();
@@ -3331,7 +3333,7 @@ export function App() {
     <LinesContext value={lines}>
     <Tooltip.Provider>
       <Toasts />
-      <div className="min-h-screen bg-slate-100 text-sm text-slate-900">
+      <div className="board-page min-h-screen bg-slate-100 text-sm text-slate-900">
         <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 bg-white px-5 py-2.5">
           <b className="text-base" title="Each braid sits in the lane where it needs you most.">braid · attention board</b>
           {single !== undefined && <span className="text-slate-500 max-md:hidden">Each braid sits in the lane where it needs you most. · {single.repo} · braids/</span>}

@@ -362,3 +362,12 @@ The user, 2026-12-26: "Both: net and recording", with 5 seconds and one large Ta
 - Only on the phone layout, because the slips happen only there and each answer waits 5 seconds longer (the PM).
 - A hidden page sends at once instead of dropping the answer, because the user who puts the phone away believes they answered (the PM).
 - Dismiss and Acknowledge wait too: they stand below the options, where a low tap lands (the PM).
+
+## The phone page scrolls inside itself (0217)
+
+The user, 2026-12-28: "When scrolling around at some point everything gets shifted and not only the answer buttons but all the other controls, you have to click above them to to navigate to them. And if you lock the phone and unlock it becomes okay again."
+
+- Below 768 px the document doesn't scroll; an inner area does. The page can't tell when it is shifted, so the trigger (the address bar hiding and showing) is removed rather than tap places corrected (the PM, easy to undo: the CSS block in `web/src/index.css`). The price is the bar's 56 px, always.
+- That the shift comes from the address bar is inferred (the user's words, the 56 px against one answer row, a known Chromium fault), not seen on the phone. 0208's wait and recording stay.
+- `#root` clips its overflow so Chrome doesn't promote the area to the page (`IsValidImplicit` in Chromium's `root_scroller_controller.cc`: no promotion under an ancestor that clips).
+- The same holds for every scroller that fills the window, not only the board's area: once the document no longer overflows, Chrome could promote the full-screen limits panel, so it scrolls inside a clipping box too.
