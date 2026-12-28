@@ -1,0 +1,25 @@
+{
+  "code": "q-ogst",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Let the other project's release programme use 3 agent places instead of 2 until Thursday's reset?",
+  "context": "**Where:** the hand-run limits on how many agents work at once, over all projects on this machine.\n\n**What this is about:** at the present speed about 78% of the week's usage is used by Thursday's reset, and the rest is lost. There are 4 places for agents, but the release programme of the other project may use only 2 of them.\n\n**Why now:** that programme has a braid that could start today without waiting for anyone: Excel-ready exports and input data downloads (its 0027). Its designs are approved, two of six parts are done, and it must be merged by 4 January to be in the release. Its last proof needs a run with real data on 30 December or later.\n\n**What is known:** both of its places are taken or promised today, by a small fix and by a memory check that starts at noon. That the braid is ready comes from its programme manager; it was not checked separately.\n\n**The cost:** more usage this week, and one more agent at work beside the others. Nothing running is stopped.\n\n**What your answer unblocks:** the start of the next part of 0027 today.",
+  "options": [
+    "Yes, 3 until Thursday 07:00 (recommended)",
+    "Yes, 3 until you say otherwise",
+    "No, keep 2"
+  ],
+  "words": "tiny planet",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-28T08:13:32.559Z",
+      "by": "pm"
+    }
+  ]
+}
