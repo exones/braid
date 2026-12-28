@@ -1,0 +1,190 @@
+import "./support/git-pin.ts";
+// 0204/D: Start and Merge as clicks of the outgoing list. They reply at once, say under way until they happened, are never sent twice by
+// themselves, and what the checks refuse comes back with the reason.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, utimesSync } from "node:fs";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { git, load, scratch } from "./support/done-fixtures.ts";
+import { clickId, until } from "./support/outgoing.ts";
+import { read, startClick, type Rig } from "./support/launch-clicks.ts";
+import { fakeT3 } from "./support/launch-t3.ts";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const Board: any = await load("../../dist/commands/board.js");
+
+const HEAD = "a".repeat(12);
+const merge = { id: "0001/B", head: HEAD, pr: 12 };
+
+/** A repository and a folder for the fake T3 of one test. */
+function place(): { root: string; dir: string } {
+  const root = mkdtempSync(join(scratch, "launch-root-"));
+  git(root, "init", "-q");
+  return { root, dir: mkdtempSync(join(scratch, "launch-t3-")) };
+}
+const rows = (r: Rig): any[] => r.list.rows(r.good());
+const row = (r: Rig): any => rows(r)[0];
+const go = (r: Rig): void => r.list.start({ changed: () => {}, refresh: () => {}, good: () => r.good() });
+const running: Rig[] = [];
+after(() => Promise.all(running.map((r) => r.list.stop())));
+const rig = async (...args: Parameters<typeof startClick>): Promise<Rig> => {
+  const r = await startClick(...args);
+  running.push(r);
+  return r;
+};
+
+test("Start and Merge reply at once while T3 hangs, and stay until the read shows the coordinator running and the PR merged", async () => {
+  const { root, dir } = place();
+  let hang = true;
+  const t3 = fakeT3(dir, () => (hang ? "after" : null));
+  const r = await rig(root, t3);
+  go(r);
+  const at = Date.now();
+  await r.list.save("start", { id: "0001" }, clickId(1));
+  await r.list.save("merge", merge, clickId(2));
+  assert.ok(Date.now() - at < 1000, "the reply doesn't wait for T3");
+  await until("the launch is asked", () => existsSync(join(dir, "t3.at")));
+  assert.equal(rows(r)[0].ask.sent, undefined);
+  // The hung launch is one the board will look up, as after a restart.
+  await r.list.stop(100);
+  hang = false;
+  const next = await rig(root, t3);
+  agingLocks(root);
+  go(next);
+  await until("both are asked", () => rows(next).every((x) => x.ask?.sent === true));
+  assert.deepEqual([t3.calls("start").length, t3.calls("send").length], [1, 1]);
+  assert.deepEqual(rows(next).map((x) => [x.label, x.steps.told]), [["Start 0001", true], ["Merge 0001/B", true]]);
+  assert.match(row(next).note, /other-model/, "the warning about another model stays on the card");
+
+  next.show(read({ running: ["0001"], prs: [{ number: 12, state: "open" }] }));
+  await until("the Start is seen", () => rows(next).find((x) => x.action === "start")?.state === "noted");
+  assert.equal(rows(next).find((x) => x.action === "merge").state, "waiting", "not merged yet");
+  next.show(read({ prs: [{ number: 12, state: "merged" }] }));
+  await until("the merge is seen", () => rows(next).every((x) => x.action !== "merge"));
+});
+
+test("a PR closed without a merge brings the Merge back", async () => {
+  const { root, dir } = place();
+  const r = await rig(root, fakeT3(dir));
+  r.show(read({ prs: [{ number: 12, state: "closed" }] }));
+  go(r);
+  await r.list.save("merge", merge, clickId(1));
+  await until("it comes back", () => row(r)?.state === "refused");
+  assert.match(row(r).error, /closed without a merge/);
+});
+
+test("the same Start or Merge isn't taken twice while it is on its way", async () => {
+  const { root, dir } = place();
+  const r = await rig(root, fakeT3(dir));
+  await r.list.save("start", { id: "0001" }, clickId(1));
+  await assert.rejects(r.list.save("start", { id: "0001" }, clickId(2)), /already starting/);
+  await r.list.save("merge", merge, clickId(3));
+  await assert.rejects(r.list.save("merge", merge, clickId(4)), /already being asked/);
+});
+
+for (const [name, change, why] of [
+  ["the head moved", (p: any) => (p.head = `b${"0".repeat(39)}`), /the PR head moved/],
+  ["the checks turned red", (p: any) => ((p.checks = "failing"), (p.failed = ["verify"])), /Checks failed: verify/],
+] as const) {
+  test(`a PR where ${name} between the click and the send isn't asked for, and comes back with the reason`, async () => {
+    const { root, dir } = place();
+    const t3 = fakeT3(dir);
+    let changed = false;
+    const base = Board.demoSources();
+    const src = { ...base, github: () => {
+      const gh = base.github();
+      if (changed) {
+        change(gh.prs.get("0001/B"));
+      }
+      return gh;
+    } };
+    const head = `${(12).toString(16).padStart(7, "0")}${"0".repeat(33)}`.slice(0, 12);
+    const r = await rig(root, t3, { merge: (body) => Board.mergeAsk(src, body, undefined, true) });
+    await r.list.save("merge", { id: "0001/B", head }, clickId(1));
+    changed = true;
+    go(r);
+    await until("it comes back", () => row(r)?.state === "refused");
+    assert.match(row(r).error, why);
+    assert.equal(t3.calls("send").length, 0, "nothing was asked");
+  });
+}
+
+test("a reply that got lost is looked up, never sent again by itself: Retry looks once more and then asks", async () => {
+  const { root, dir } = place();
+  let mode: "before" | "lost" | null = "lost";
+  const t3 = fakeT3(dir, () => mode);
+  const r = await rig(root, t3);
+  go(r);
+  await r.list.save("start", { id: "0001" }, clickId(1));
+  await until("T3 is found to have it", () => row(r)?.ask?.sent === true);
+  assert.equal(t3.calls("start").length, 1);
+  await r.list.save("merge", merge, clickId(2));
+  await until("the message is found", () => rows(r)[1]?.ask?.sent === true);
+  assert.equal(t3.calls("send").length, 1);
+
+  // One T3 didn't take, and whose reply didn't come: it may have, so it stays.
+  const other = place();
+  const silent = fakeT3(other.dir, () => mode);
+  const s = await rig(other.root, { ...silent, run: (root_, a) => (a[1] === "start" && mode === "lost" ? (silent.run(root_, ["thread", "other"]), Promise.resolve({ status: null, stdout: "", stderr: "" })) : silent.run(root_, a)) });
+  go(s);
+  await s.list.save("start", { id: "0001" }, clickId(3));
+  await until("it can't tell", () => row(s)?.unsure === true);
+  await new Promise((done) => setTimeout(done, 500));
+  assert.equal(silent.calls("start").length, 0);
+  await assert.rejects(s.list.save("start", { id: "0001" }, clickId(4)), /may have started/);
+  mode = null;
+  await s.list.retry(clickId(3));
+  await until("it is asked now", () => row(s)?.ask?.sent === true);
+  assert.equal(silent.calls("start").length, 1);
+  await s.list.close(clickId(3));
+  assert.deepEqual(rows(s), []);
+});
+
+/** The locks a killed board left are made old, as they are half a minute later. */
+function agingLocks(root: string): void {
+  for (const name of readdirSync(join(root, ".braid")).filter((n) => n.endsWith(".lock"))) {
+    const file = join(root, ".braid", name);
+    const old = new Date(statSync(file).mtimeMs - 60_000);
+    utimesSync(file, old, old);
+  }
+}
+
+async function killedAt(mode: "before" | "after"): Promise<{ root: string; dir: string }> {
+  const p = place();
+  const child = spawn(process.execPath, [fileURLToPath(new URL("./support/launch-board.ts", import.meta.url)), p.root, p.dir, mode], { stdio: ["ignore", "ignore", "pipe"] });
+  let err = "";
+  child.stderr.on("data", (c: Buffer) => (err += c.toString()));
+  after(() => void child.kill("SIGKILL"));
+  await until("T3 is being asked", () => {
+    assert.equal(child.exitCode, null, err);
+    return existsSync(join(p.dir, "t3.at"));
+  });
+  const ended = new Promise((end) => child.once("exit", end));
+  child.kill("SIGKILL");
+  await ended;
+  agingLocks(p.root);
+  assert.equal(JSON.parse(readFileSync(join(p.root, ".braid", "outgoing", readdirSync(join(p.root, ".braid", "outgoing"))[0] as string), "utf8")).ask.branch, "braid/0001-x");
+  return p;
+}
+
+test("a board killed before T3 took the launch says it may have started, and launches no coordinator by itself", async () => {
+  const { root, dir } = await killedAt("before");
+  const t3 = fakeT3(dir);
+  const r = await rig(root, t3);
+  go(r);
+  await until("it can't tell", () => row(r)?.unsure === true);
+  await new Promise((done) => setTimeout(done, 500));
+  assert.equal(t3.calls("start").length, 1, "only the killed board's own call");
+});
+
+test("a board killed after T3 took the launch finds the thread and launches no second one", async () => {
+  const { root, dir } = await killedAt("after");
+  const t3 = fakeT3(dir);
+  const r = await rig(root, t3);
+  go(r);
+  await until("it finds the thread", () => row(r)?.ask?.sent === true);
+  assert.equal(row(r).ask.thread, "new-1");
+  assert.equal(t3.calls("start").length, 1, "no second launch");
+});

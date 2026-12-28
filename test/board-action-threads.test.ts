@@ -60,7 +60,7 @@ async function demo() {
     assert.equal(good.ok, true, String(good.error));
     return good;
   };
-  const lists = new Set(["queue", "unqueue", "requeue", "order", "backlog", "undrop", "hold", "go"]);
+  const lists = new Set(["queue", "unqueue", "requeue", "order", "backlog", "undrop", "hold", "go", "merge", "start"]);
   let good: any;
   let clicks = 0;
   const stop = async (): Promise<void> => src.outgoing.stop();
@@ -78,7 +78,8 @@ async function demo() {
     const out = await src.action(name)({ ...body, click: id });
     for (;;) {
       const row = src.outgoing.rows(good).find((r: any) => r.id === id);
-      if (row === undefined) {
+      // A Start or a Merge stays on the list until the board's read shows it happened: asked is as far as it goes here.
+      if (row === undefined || row.ask?.sent === true) {
         good = await read();
         return out;
       }
