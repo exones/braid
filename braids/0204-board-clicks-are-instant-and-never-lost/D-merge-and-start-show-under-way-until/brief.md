@@ -22,6 +22,7 @@ Expected size: about 400 lines in 9 files.
 
 ## Change
 
+- **First, a commit of its own: merge `main` into this branch.** It conflicts in `web/src/App.tsx`, `web/src/Close.tsx`, `web/src/Questions.tsx` and `docs/decisions.md` (seen at d30a985c). Both sides stay: this braid's clicks that leave at once, the Outgoing line and what comes back with its answer kept; and `main`'s 0217 (On the phone the page scrolls inside itself) and 0218 (the phone draws one view, and the page keeps what was open or typed: `web/src/kept.ts`). What `main`'s new code keeps for a view must also hold for this braid's cards, for example an answer that came back. If 0215 (On the phone one tap never sends an answer, PR #850) is in `main` by then, its Send button replaces the 5 second wait. Say in report.md how each conflict was resolved.
 - Both are saved and go out through the runner; the dialog closes at the click.
 - **Merge:** all of today's checks (open, the confirmed head, green) run right before the coordinator is asked. The card says "Merging PR #88: asked at 14:02, not merged yet" until GitHub shows it merged. The board still merges nothing itself. Not merged an hour after it was asked: the line says so, with Open thread.
 - **Start:** "Starting" until T3 shows the coordinator running. The warning about another model shows on the card.
@@ -33,7 +34,7 @@ Expected size: about 400 lines in 9 files.
 
 - What may be merged or started, and who does it, doesn't change.
 - The redraw was measured by the PM on 0204/C at 25ada593 with a copy of real data (medians of 3 runs, headless browser, a busy computer): from the tap to the card 0.65 s with the CPU slowed 4 times and 1.3 s at 6 times; with this fix in a scratch copy 0.2 s at 6 times. It isn't measured again here: a speed measurement needs a quiet moment agreed with the PM.
-- Not here: a board refresh redraws the page too. Drawing only the chosen view on the phone is a separate fix, on its way into `main`.
+- Not here: a board refresh redraws the page too. Drawing only the chosen view on the phone is 0218, in `main`.
 - A fault you find that is already in `main`: tell the coordinator at once, before you fix it.
 - **Isolation:** a test board or a demo runs with a home of its own (`~/.braid` is never used) and a `trace.json` of its own that names a copy of the database. A copied `trace.json` still names the real one. No `braid board service ...`, no real Scheduled Task, no clipboard.
 
@@ -45,6 +46,8 @@ Expected size: about 400 lines in 9 files.
   Proof: tests that kill it before and after T3 took the launch. Known bad case: with the look-up switched off the second test must fail.
 - [ ] A PR whose head moved or whose checks turned red between the click and the send isn't asked for, and comes back with the reason
   Proof: a test for each.
+- [ ] `main` is merged in, and neither side lost anything
+  Proof: the page tests of 0204, 0217 and 0218 pass in CI (0215's too, if it is in); report.md lists each conflict and its resolution.
 - [ ] A tap on an answer, and the clock while a click is on the list, don't redraw the whole page; a click is still settled, sent again and closed as before
   Proof: a page test that counts how often `App` draws, during a tap and over some seconds with a click on the list: not once for the clock. Known bad case: with the hooks back in `App` it must fail. The existing tests of sends and waiting taps pass.
 - [ ] The page matches frame 5 for these cards, on a desktop and on a phone
