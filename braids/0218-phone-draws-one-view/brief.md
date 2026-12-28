@@ -54,3 +54,11 @@ Expected size: about 60 lines in 4 files (inferred, not counted).
   Proof: the browser run.
 - [ ] `docs/board.md` says it, or the report says no passage is affected.
   Proof: the passage or the search.
+
+## Plan
+
+- `App`: below 768 px (`usePhone`, exported from `Autonomy.tsx`) render the Questions panel only in the Requests view, the Board's side only in the Board view, and never the desktop-only Programmes panel.
+- A new `web/src/kept.ts` (`useKept`): a `useState` whose value outlives the unmount, read back on the phone only. Used for the lane, opened strands, the started note, Done's Show more, the programmes strip, and the Requests tab's opened card, draft and folds.
+- `App` notes each view's scroll place when leaving it and restores it on return.
+- Add the passage to `docs/board.md`, "On the phone".
+- Prove in headless Chrome on a demo board on its own port; timing last, before and after in turns.

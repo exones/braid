@@ -34,7 +34,8 @@ import { PlanIcon, UnqueueIcon } from "./Icons.tsx";
 import { Hinted } from "./Hint.tsx";
 import { isActive, kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL, onceLettered, outcomeText, shownCount, splitQuestions, staleReadNote } from "../../src/board/question-list.ts";
 import { bothFit, LANE_MIN, LANE_STRIP, lanesMin, PROGRAMMES_WIDTH, questionsMax, questionsWidth, RAIL_WIDTH } from "../../src/board/widths.ts";
-import { AutonomyChip, AutonomySection } from "./Autonomy.tsx";
+import { AutonomyChip, AutonomySection, usePhone } from "./Autonomy.tsx";
+import { useKept } from "./kept.ts";
 import { chipRest } from "../../src/board/autonomy-words.ts";
 import { postAction, useSignInNote, useAll, useItem, useTick, type MergeInfo, type StartInfo, type Tick, type InboxEntry, type BraidCard, type ItemDetail, type Lane, type Loaded, type Need, type PullRequest, type ThreadRole, type StrandCard, type ProjectInfo, type TaggedCard, type TaggedProgramme, type TaggedQueueRow } from "./api.ts";
 import { SignInLine } from "./SignInLine.ts";
@@ -1132,8 +1133,8 @@ function RowCard({ item, braid, extra }: { item: RowItem; braid: TaggedCard | un
 
 export function Card({ braid, details, extra = null, working = null }: { braid: TaggedCard; details: boolean; extra?: ReactNode; /** In the Working lane (0135/N). */ working?: WorkingInfo | null }) {
   const scope = useContext(ScopeContext);
-  const [open, setOpen] = useState(false);
-  const [launched, setLaunched] = useState<Launched | null>(null);
+  const [open, setOpen] = useKept(`strands:${braid.project}/${braid.id}`, false);
+  const [launched, setLaunched] = useKept<Launched | null>(`launched:${braid.project}/${braid.id}`, null);
   const tier = braid.labels.filter((l) => l.startsWith("tier:"));
   const stale = scope.projects.get(braid.project)?.info.failure != null;
   const sent = goSentOf(`${braid.project}/${braid.id}`, braid.lane !== "Held" && cardMarks(braid, true).activities.some((a) => a.kind === "agent"));
@@ -1488,7 +1489,7 @@ const dayOf = (iso: string | null): string => (iso === null ? "" : new Date(iso)
  */
 function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open: boolean; setOpen: (open: boolean) => void }) {
   const tagged = useContext(ScopeContext).tagged;
-  const [shown, setShown] = useState(DONE_PAGE);
+  const [shown, setShown] = useKept("done-shown", DONE_PAGE);
   const [filter, setFilter] = useRemembered("braid-done-filter", "all");
   const which = filter === "merged" || filter === "dropped" ? filter : "all";
   const droppedCount = cards.filter((c) => c.dropped !== null).length;
@@ -1617,7 +1618,7 @@ export function HeldLane({ cards, details }: { cards: readonly TaggedCard[]; det
  * counts shows one lane at a time (Needs You first), and swiping left or right moves to the next or previous lane.
  */
 function Board({ data, details, lanes, notes = [], pace = null, onSort = () => {} }: { /** Why nothing new starts, over the Queued lane. */ notes?: readonly string[]; /** The pace, whose rule sorts Working and whose marks it shows. */ pace?: PaceBoard | null; /** Opens the rule's setting. */ onSort?: () => void; data: { readonly lanes: readonly Lane[]; readonly braids: readonly TaggedCard[]; readonly queueRows?: readonly TaggedQueueRow[] }; details: boolean; lanes: ReturnType<typeof useOpenLanes> }) {
-  const [active, setActive] = useState<Lane>(data.lanes[0] ?? "Waiting");
+  const [active, setActive] = useKept<Lane>("lane", data.lanes[0] ?? "Waiting");
   const [isOpen, setOpen] = lanes;
   // Each open lane keeps its minimum (0183/B): narrower than that, the lanes scroll sideways.
   const columns = data.lanes.map((lane) => (isOpen(lane) ? `minmax(${LANE_MIN}px,1fr)` : `${LANE_STRIP}px`)).join(" ");
@@ -2916,7 +2917,7 @@ function FilterBar({ p, count }: { p: TaggedProgramme; count: number }) {
 export function PhoneProgrammes({ list, needsYou, initiallyOpen = false }: { list: readonly TaggedProgramme[]; needsYou: number; initiallyOpen?: boolean }) {
   const scope = useContext(ScopeContext);
   const filter = useContext(FilterContext);
-  const [open, setOpen] = useState(initiallyOpen);
+  const [open, setOpen] = useKept("programmes-strip", initiallyOpen);
   const order = new Map([...scope.projects].map(([name, { index }]) => [name, index]));
   const ordered = programmeOrder(list, order);
   const needs = ordered.needs;
@@ -3262,7 +3263,23 @@ export function App() {
   const waiting = splitQuestions(questions.filter(isActive)).ranked;
   // The panel's filter, read here too: the Requests tab counts what the panel's header counts.
   const panelView = useQuestionView(questions, selected);
-  const [view, setView] = usePhoneView(all.state === "ready", waiting.length);
+  const [view, chooseView] = usePhoneView(all.state === "ready", waiting.length);
+  // On the phone only the chosen view is in the page (0218); each view's scroll place is noted on leaving and restored.
+  const phone = usePhone();
+  const places = useRef<Partial<Record<PhoneView, number>>>({});
+  const setView = (next: PhoneView) => {
+    if (next !== view) {
+      places.current[view] = window.scrollY;
+    }
+    chooseView(next);
+  };
+  // An effect of the page runs after its children's, so their own scrolls don't override the place.
+  useEffect(() => {
+    const place = places.current[view];
+    if (phone && place !== undefined) {
+      window.scrollTo(0, place);
+    }
+  }, [view]);
   const showRequests = useRef(() => {});
   showRequests.current = () => {
     setView("requests");
@@ -3397,14 +3414,14 @@ export function App() {
             {() =>
               board === null ? null : (
                 <div className="flex items-stretch max-md:flex-col">
-                  {panel && <ProgrammesPanel list={programmes} open={sides.open.programmes} setOpen={(on) => sides.set("programmes", on)} />}
+                  {panel && !phone && <ProgrammesPanel list={programmes} open={sides.open.programmes} setOpen={(on) => sides.set("programmes", on)} />}
                   {/* Between the programmes and the lanes (0183/B), with its edge to drag; on a phone the Requests tab. */}
-                  <QuestionsPanel questions={questions} decided={decided} open={sides.open.questions} setOpen={(on) => sides.set("questions", on)} refresh={refresh} phone={view === "requests"} width={width} projects={selected} />
-                  <div className={`min-w-0 flex-1 ${view === "board" ? "" : "max-md:hidden"}`}>
+                  {(!phone || view === "requests") && <QuestionsPanel questions={questions} decided={decided} open={sides.open.questions} setOpen={(on) => sides.set("questions", on)} refresh={refresh} phone={view === "requests"} width={width} projects={selected} />}
+                  {(!phone || view === "board") && <div className={`min-w-0 flex-1 ${view === "board" ? "" : "max-md:hidden"}`}>
                     {panel && <PhoneProgrammes list={programmes} needsYou={needsYouCount(board.braids)} />}
                     {only !== null && <FilterBar p={only} count={board.braids.length} />}
                     <DragScope><Board data={board} details={details} lanes={lanesOpen} notes={queuedNotes(limits?.pace ?? null, infos.length > 1)} pace={limits?.pace ?? null} onSort={() => setLimitsOpen(true)} /></DragScope>
-                  </div>
+                  </div>}
                 </div>
               )
             }
