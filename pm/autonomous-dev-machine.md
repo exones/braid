@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "You: merge #849 (0217, the shifted buttons). Then install. 0215 and 0204/C run. Also: 0209/A flight mode check, 0088"
+next: "You: merge #849 (0217) and 0215's box, both about the phone. 0204/C, 0215, 0218 run. Also: 0209/A, 0088"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -120,6 +120,7 @@ rows:
   - P107 | 0215 | On the phone one tap never sends an answer | running
   - P108 | 0216 | braid reaches its agents through one small interface, with T3 as the first host | backlog
   - P109 | 0217 | On the phone the page scrolls inside itself, so the address bar stays put | running
+  - P110 | 0218 | On the phone only the view you look at is drawn | running
 queue:
   - 0205 2026-12-26T13:27:18.460Z
   - 0101 2026-12-24T15:20:50.521Z
@@ -1612,3 +1613,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-28 20:42: the user on lucky-table-16jr: A. #848 (0214, A review can be launched for a braid's extra pull request) merged by the PM on that word at d060383, merge commit c87931f0. Done. The user again on the phone: 'so please do fix this UI shifted vertically on the phone and me missing buttons. really became unusable'. The two phone fixes come before everything else here: 0217 as soon as its review and checks pass, then 0215, each installed right after its merge.
 - 2026-12-28 21:10: 0217 (On the phone the page scrolls inside itself, so the address bar stays put) is ready to merge: #849 at 82ecaf9, review not blocking after one round (the limits panel), both required checks green, not checked live. spicy-button-a1yg forwarded to the user; asked in chat whether both phone fixes may be merged and installed when ready. After the merge: install from main, and the user looks on the phone.
 - 2026-12-28 21:12: 0215 (On the phone one tap never sends an answer) has its PR, #850 at 5f158c6a, in review. Its confirm card is on screen after 245 to 460 ms on demo data (CPU slowed 4x) and about 0.6 s on a copy of real data, against the 0.5 s box the PM added. A changed Completion box is the user's under steady: fresh-violin-4t8c forwarded with A (narrow the box to demo data) recommended.
+- 2026-12-28 21:18: the freeze check is in (artifacts folder click-freeze). The pause: 0208's unseen 5 second wait, first visible change after 6 to 7 s on a slowed page, 0.9 s before #824. The freezing: the page redraws everything once a second while sending and at each refresh, the hidden Board included (4,367 elements against 358); older than all merges checked. 0204 (Board clicks are instant and never lost) removes the waits but not the redrawing. PM decision: P110 · 0218 (On the phone only the view you look at is drawn) launched at once, fast lane, on the user's 'please do fix this UI'; the clock and hooks go to 0204's coordinator as one more thing for 0204/D or 0204/E, because it rewrites those files anyway. Its coordinator also has the order of the small fixes, and the wish to hear at once of faults that are live in main.
