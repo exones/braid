@@ -962,6 +962,7 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
         $env:STUB_START_CODE = '1'
         $result = Invoke-Install -Cli -Extra $script:Held
         $result.Code | Should -Not -Be 0
+        $result.Text | Should -Match 'Nothing was installed'
         $result.Text | Should -Match 'port 8765 is held'
         $result.Text | Should -Match "if the task is disabled or not running, start it with: $([regex]::Escape($script:ByHand))"
       }
