@@ -24,6 +24,25 @@
       "at": "2026-12-28T18:57:26.475Z",
       "by": "pm",
       "text": "Merge it: small, reviewed, both checks green at 95c5232. Not checked live, as it is a small fix: the next real update of braid shows it."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-28T19:03:18.954Z",
+      "by": "user",
+      "text": "Merge #847 at 95c523289516e3bf49dccbaae155ce2a0ae5e0c6, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-28T19:03:18.955Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-28T19:03:18.955Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
