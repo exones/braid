@@ -13,6 +13,11 @@ Installing braid never breaks it for the agents that use it: when another braid 
 
 Expected size: about 80 lines in 3 files (inferred, not counted).
 
+## Plan
+
+- At the wait's deadline: restart the task by the braid that stopped it unless its definition said disabled before the stop, then `Fail`, naming each command by its arguments. Stop of left board processes stays before the wait.
+- Pester: change the three tests of "installing anyway", add tests for the board cases and for a command that ends in time.
+
 ## Start here
 
 Line numbers are from `main` at ef578c0d8. Check them against today's `main` first.
@@ -43,13 +48,13 @@ Line numbers are from `main` at ef578c0d8. Check them against today's `main` fir
 
 ## Completion
 
-- [ ] With a braid command still running at the deadline, nothing of the installed braid is changed, `npm install -g` isn't started, and the exit code isn't 0.
+- [x] With a braid command still running at the deadline, nothing of the installed braid is changed, `npm install -g` isn't started, and the exit code isn't 0.
   Proof: a Pester test that fails before the change.
-- [ ] The board that ran before runs again after that failure, and a disabled or absent board stays so.
+- [x] The board that ran before runs again after that failure, and a disabled or absent board stays so.
   Proof: Pester tests with the script's own test doubles for the board service.
-- [ ] The message names the running command and what to do next.
+- [x] The message names the running command and what to do next.
   Proof: the test checks the text.
-- [ ] With no command running, or one that ends within the wait, the installer works as today.
+- [x] With no command running, or one that ends within the wait, the installer works as today.
   Proof: the present tests for it pass.
-- [ ] The header comment, and any doc that describes the wait, say the same as the code.
+- [x] The header comment, and any doc that describes the wait, say the same as the code.
   Proof: the passages are named in the report.
