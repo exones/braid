@@ -1,0 +1,66 @@
+# 0215: on the phone one tap never sends an answer
+
+On the phone a tapped option, Dismiss or Acknowledge now only picks. A confirm card shows what will go out, with **Send** above **Change**. Nothing but Send sends it. A wide screen is unchanged.
+
+**The unseen countdown card** (the user: "on the phone I don't see this anywhere: I only experience the paus"): in the Questions panel the card was never drawn for a real request. The pick is kept under the request's name (`project/handle`), but `web/src/Questions.tsx` looked it up under its code (`project/code`). The two are equal only on requests without words, as in 0208's test sample and most demo samples, so both hid it. Fixed with the same `clickKey` as 0204's branches have; the test sample now has a code that differs from the name.
+
+Docs: `docs/board.md` ("On a phone: one tap never sends", with "Reading a slip"; the two answering paragraphs), `docs/decisions.md` ("One tap never sends on the phone (0215)"), `docs/getting-started.md` and `README.md` (one sentence each).
+
+One more change in behaviour: the lines about closed requests at the bottom of the window stay hidden while any pick waits, as before, but a pick can now wait without limit.
+
+| 360 x 720 | 360 x 664 |
+|---|---|
+| ![Confirm card](screens/confirm-360x720.png) | ![Confirm card](screens/confirm-360x664.png) |
+
+Far down a list of 43 requests, CPU slowed 4x:
+
+| 360 x 720 | 360 x 664 |
+|---|---|
+| ![Card far down the list](screens/scrolled-360x720-2100.png) | ![Card far down the list](screens/scrolled-360x664-2100.png) |
+
+## The 0.5 s box: left unticked
+
+On demo data the card and Send were fully visible 260 to 392 ms after the tap, CPU 4x, in the last run (245 to 460 ms over the three runs that measured it). The data was the demo board with one request given words and 40 copies of it added. **On real data the 0.5 s is not reached as far as measured:** the PM's agent saw 0.6 s at 4x (1.5 s at 6x) on a copy of the real board's data with only the lookups fixed. I did not measure this branch on real data. The slow drawing is diagnosed apart.
+
+| Window | Scroll (px) | Card, top to bottom | Send, top to bottom | Visible after |
+|---|---|---|---|---|
+| 360 x 664 | 1279 | 302 to 566 | 400 to 472 | 326 ms |
+| 360 x 664 | 1968 | 302 to 566 | 400 to 472 | 260 ms |
+| 360 x 664 | 2657 | 302 to 566 | 400 to 472 | 392 ms |
+| 360 x 720 | 1223 | 358 to 622 | 456 to 528 | 321 ms |
+| 360 x 720 | 1912 | 358 to 622 | 456 to 528 | 314 ms |
+| 360 x 720 | 2601 | 358 to 622 | 456 to 528 | 280 ms |
+
+## Verified
+
+- Tests that fail before the change: with `src` and `web` from before, 9 of the 17 tests of `test/board-tap.test.ts` failed (the pick, Send, Change, hidden page and card tests); with them after, 17 of 17 pass.
+- The lookup fix: with the old `Questions.tsx` and the new test sample, "a pick shows what will go out, not sent, with Send above Change" fails; with the fix it passes.
+- Browser run (`run/phone-check.mjs`, headless Chrome with touch emulation, demo data, a stand-in `answer` action that records what arrives), at 360 x 720 and 360 x 664, all passed:
+  - nothing sent after 8 s, with the page hidden, shown again and reloaded;
+  - a double tap on an answer (0, 100, 250 ms apart, also with the second tap aimed at Send) sent nothing;
+  - Send tapped twice sent `B` once, with the numbers of the tap that picked;
+  - Send 72 px high and 286 wide, Change 56 px high, 24 px between; at 720 Send 345 to 417 and Change 441 to 497, at 664 Send 317 to 389 and Change 413 to 469;
+  - a tap 56 px below Send's middle sent nothing. It fell in the gap, 4 px above Change, and Chrome's touch adjustment gave it to Change;
+  - 20 taps from Change's top to 56 px below its bottom sent nothing.
+- A wide screen (1400 x 900): one click sent once, in the browser run and in the test "on a wide screen a click sends at once, as before".
+- Gate: `braid gate` (`npm run typecheck`) exit 0.
+
+## Assumed or not checked
+
+- not checked: a real phone.
+- not checked: the 0.5 s on real data with this branch (above).
+- not checked: the confirm card on a board card's request box in a browser; a test renders it.
+- not checked: hiding the page for real (another app, a locked screen); the browser run and a test fire the page's events.
+- assumed: the recording's line for Change needs no change; the server's line and its test are the same as before.
+- Seen once or twice, not traced: locally "the board writes one line for a phone tap" failed with `ECONNRESET` in some runs (also the version of the test from before this change) and passed in others; it takes 20 to 30 s. The last full run of the file passed.
+
+For later items:
+- A test fixture or demo sample whose code differs from its name would catch this kind of mix-up elsewhere; most demo requests have them equal.
+
+Needs the user: none
+
+## Impact
+
+- components: the board's page on the phone (Questions panel and a card's request box); the request lookup in the panel.
+- docs: the passages named above.
+- client communication: the user answers on the phone with two taps now.

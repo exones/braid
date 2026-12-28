@@ -24,6 +24,8 @@ import { BackMark, SnoozeButton, SnoozedGroup, SnoozedLine, kindOf } from "./Sno
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
 
 const keyOf = (q: { readonly project: string; readonly code: string }): string => `${q.project}/${q.code}`;
+/** How a request's clicks know it: by its name, not its code (sends, waiting taps and what came back). */
+const clickKey = (q: { readonly project: string; readonly handle: string }): string => sendKey(q.project, q.handle);
 
 /** `35m` as "35 min", `2h` as "2 h", `3d` as "3 d". */
 const waitText = (age: string): string => `${age.slice(0, -1)} ${age.endsWith("m") ? "min" : age.slice(-1)}`;
@@ -508,7 +510,7 @@ function List({ a, grouped, notActive, notActiveOpen, toggleNotActive, snoozed, 
           <Opened q={q} refresh={refresh} onSend={(text, tap) => a.send(q, text, tap)} onClose={() => a.open(null)} onDone={(how, tap) => a.close(q, how, tap)} />
         ) : (
           <Line q={q} pinned={pinned} twoLines={twoLines} refresh={refresh} onOpen={() => a.open(keyOf(q))} />
-        ))(taps.find((w) => w.key === keyOf(q)))}
+        ))(taps.find((w) => w.key === clickKey(q)))}
     </ProjectContext>
   );
   const section = (g: QuestionGroup<TaggedQuestion>, level: 1 | 2) => (
@@ -638,7 +640,7 @@ export function QuestionsPanel({ questions, decided, open, setOpen, refresh, pho
   const f = control.view.filter;
   const { active, notActive, snoozed } = splitActive(questions);
   // A request that left the list while its tap waited keeps its place until the user has seen why nothing was sent.
-  const stopped = useWaits().flatMap((w) => (w.state === "closed" && w.data !== undefined && !questions.some((q) => keyOf(q) === w.key) ? [w.data as TaggedQuestion] : []));
+  const stopped = useWaits().flatMap((w) => (w.state === "closed" && w.data !== undefined && !questions.some((q) => clickKey(q) === w.key) ? [w.data as TaggedQuestion] : []));
   const lists = stopped.length === 0 ? { active, notActive, snoozed } : splitActive([...questions, ...stopped]);
   const shown = filterQuestions(lists.active, f);
   const shownNotActive = filterQuestions(lists.notActive, f);

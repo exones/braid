@@ -53,15 +53,24 @@ The board's recording has 25 phone taps. The slipped one has the numbers of a no
 
 ## Completion
 
-- [ ] On the phone layout no single tap on an option, Dismiss or Acknowledge sends anything, after any time and also when the page is hidden, closed or shown again.
+- [x] On the phone layout no single tap on an option, Dismiss or Acknowledge sends anything, after any time and also when the page is hidden, closed or shown again.
   Proof: tests that fail before the change (fake clock), and a browser run at 360 x 720.
-- [ ] Send sends exactly once; a double tap on an answer sends nothing.
+- [x] Send sends exactly once; a double tap on an answer sends nothing.
   Proof: tests, and the browser run.
-- [ ] A tap 56 px lower than the middle of Send sends nothing or sends the picked answer, never another one; a tap at 0 to 56 px lower than any point of Change sends nothing.
+- [x] A tap 56 px lower than the middle of Send sends nothing or sends the picked answer, never another one; a tap at 0 to 56 px lower than any point of Change sends nothing.
   Proof: the measured places of both buttons at 360 x 720 and 360 x 664, and taps at the shifted points in the browser run.
-- [ ] A picture of the confirm card at 360 x 720 is in the PR, on test data without private names.
+- [x] A picture of the confirm card at 360 x 720 is in the PR, on test data without private names.
   Proof: the picture in the PR.
-- [ ] A wide screen still sends with one click.
+- [x] A wide screen still sends with one click.
   Proof: a test.
-- [ ] `docs/board.md` describes the new rule in place of the old one, its "Reading a slip" part fits it, and `docs/decisions.md` has the reasons.
+- [x] `docs/board.md` describes the new rule in place of the old one, its "Reading a slip" part fits it, and `docs/decisions.md` has the reasons.
   Proof: the passages are named in the report.
+- [ ] After a tap on an answer the confirm card, with its Send button, is fully inside the visible part of the window within 0.5 s, also with a long list scrolled far down (scroll place 1200 to 2600 px), at 360 x 664 and 360 x 720.
+  Proof: a picture and the measured places of the card and of Send after such a tap, with the CPU slowed 4x.
+
+## Plan
+
+- `tap.ts`: no timer and no flush; an explicit `send(key)`. `waits.ts`: no page-hidden or page-closed send. `WaitCard` becomes the confirm card, Send above Change.
+- `Questions.tsx`: the panel looks a pick up by the request's name, not its code (found while working; worded as on 0204's branches).
+- Tests in `test/board-tap.test.ts`; a browser run on demo data (`run/phone-check.mjs`); `docs/board.md`, `docs/decisions.md`, README, getting-started.
+
