@@ -51,15 +51,15 @@ Line numbers are from `main` at ef578c0d8. Check them against today's `main` fir
 
 ## Completion
 
-- [ ] `braid launch <id> --role review --pr <url>` works for a PR of this repository on a branch such as `early/<number>-…` or `docs/<number>-…`, also for a Done braid, and the review is on the braid's record.
+- [x] `braid launch <id> --role review --pr <url>` works for a PR of this repository on a branch such as `early/<number>-…` or `docs/<number>-…`, also for a Done braid, and the review is on the braid's record.
   Proof: tests that fail before the change.
-- [ ] A bare number with such a branch, and either form with another item's own branch, is refused; every hint in the message works when followed.
+- [x] A bare number with such a branch, and either form with another item's own branch, is refused; every hint in the message works when followed.
   Proof: a test per case.
-- [ ] `braid facts` and `braid pr wait` follow the same rule.
+- [x] `braid facts` and `braid pr wait` follow the same rule.
   Proof: a test for each.
-- [ ] The review of an extra PR never counts as the review of the item's own PR.
+- [x] The review of an extra PR never counts as the review of the item's own PR.
   Proof: a test, or the place in the code that ensures it, named in the report.
-- [ ] Both commands take both role names.
+- [x] Both commands take both role names.
   Proof: a test for each command.
-- [ ] `docs/cli.md` says the new rule.
+- [x] `docs/cli.md` says the new rule.
   Proof: the passage is named in the report.
