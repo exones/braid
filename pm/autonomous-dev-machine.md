@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0204/C's last fix round, 0214 and 0215 (small fixes) run. You: flight mode check (0209/A), clean-up (0088)"
+next: "0204/C's last fix round and the small fixes 0214, 0215, 0217 run. You: flight mode check (0209/A), 0088"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -119,6 +119,7 @@ rows:
   - P106 | 0214 | A review can be launched for a braid's extra pull request | running
   - P107 | 0215 | On the phone one tap never sends an answer | running
   - P108 | 0216 | braid reaches its agents through one small interface, with T3 as the first host | backlog
+  - P109 | 0217 | On the phone the page scrolls inside itself, so the address bar stays put | running
 queue:
   - 0205 2026-12-26T13:27:18.460Z
   - 0101 2026-12-24T15:20:50.521Z
@@ -1603,3 +1604,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-28 20:09: polite-carrot-63xm is A, corrected by the user in chat (the board had B, a slipped tap): gather the T3 code behind one small interface, try Paseo before building a second connection. Added as P108, backlog; reports hosts-and-engines and t3-and-acp are its background; ask the user before installing Paseo.
 - 2026-12-28 20:09: the user on the slip: 'again this bug with buttons, it really kills me. We have to do something with it.' Read the 25 recorded phone taps: the slip has the numbers of a normal tap (7 px inside B's upper edge, usual difference 39), so the page can't detect it, and 0208's 5 seconds help only when it is noticed in time. PM decision: on the phone a tap only picks, a large Send button sends (no time limit), instead of a longer countdown or a place check, because it works without knowing the cause; easy to undo. P107 · 0215 (On the phone one tap never sends an answer) launched, fast lane, over the places as the user asked for it. It merges before 0204 (Board clicks are instant and never lost); tell 0204's coordinator to merge main once 0215 is in.
 - 2026-12-28 20:12: P108 has its outline, 0216 (braid reaches its agents through one small interface, with T3 as the first host), on its own branch; after 0204 and 0212, its place in the line is the user's.
+- 2026-12-28 20:15: the user confirmed the slip: after scrolling around every control on the page is hit too low, not only the answers, until the phone is locked and unlocked. It fits a known Chrome fault (Chromium 41397012, 'Touch is sometimes offset by top-bar height', title from a search result only) and the recorded page height of the slip (720, without the bar): inferred, Chrome counts as if the address bar were hidden while it shows. P109 · 0217 (On the phone the page scrolls inside itself, so the address bar stays put) launched, fast lane: it removes the trigger for all controls. Plan: 0217 is offered for the merge first; 0215 (On the phone one tap never sends an answer) is finished but offered as the fallback, since it costs a tap per answer and the user may not need it. Whether the bar shows at a slip is still to be seen by the user.
