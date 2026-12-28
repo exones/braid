@@ -252,35 +252,39 @@ export function LimitsPanel({ view, now, onClose, project = null, ask = null, ti
               e.preventDefault();
             }
           }}
-          className={`fixed right-5 top-[52px] z-40 flex max-h-[calc(100vh-70px)] ${pace !== null && pace.providers.length > 0 ? "w-[min(700px,calc(100vw-40px))]" : "w-[520px]"} flex-col overflow-auto rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-[0_10px_25px_rgba(0,0,0,0.18)] max-md:inset-0 max-md:max-h-none max-md:w-auto max-md:rounded-none max-md:border-0`}
+          className={`fixed right-5 top-[52px] z-40 flex max-h-[calc(100vh-70px)] ${pace !== null && pace.providers.length > 0 ? "w-[min(700px,calc(100vw-40px))]" : "w-[520px]"} flex-col overflow-auto rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-[0_10px_25px_rgba(0,0,0,0.18)] max-md:inset-0 max-md:max-h-none max-md:w-auto max-md:overflow-clip max-md:rounded-none max-md:border-0 max-md:p-0`}
         >
-          <div className="flex items-center gap-2">
-            <Dialog.Title className="text-[15px] font-semibold">Provider limits</Dialog.Title>
-            {pace !== null && pace.error !== null && <span className={`rounded-full px-2 text-[11px] font-semibold ${PACE_PILL.over}`}>no pace</span>}
-            <span className="flex-1" />
-            <Dialog.Close aria-label="Close the limits" title="Close (Esc)" className="flex size-7 items-center justify-center rounded-md border border-slate-200 bg-white hover:border-blue-600 max-md:size-11">✕</Dialog.Close>
+          {/* On the phone the panel fills the window, so it scrolls inside a box that clips: Chrome takes no such scroller for
+              the page, and the address bar stays where it is (0217). From `md` up the panel itself scrolls, as before. */}
+          <div className="max-md:flex max-md:h-full max-md:flex-col max-md:overflow-auto max-md:px-4 max-md:py-3.5 md:contents">
+            <div className="flex items-center gap-2">
+              <Dialog.Title className="text-[15px] font-semibold">Provider limits</Dialog.Title>
+              {pace !== null && pace.error !== null && <span className={`rounded-full px-2 text-[11px] font-semibold ${PACE_PILL.over}`}>no pace</span>}
+              <span className="flex-1" />
+              <Dialog.Close aria-label="Close the limits" title="Close (Esc)" className="flex size-7 items-center justify-center rounded-md border border-slate-200 bg-white hover:border-blue-600 max-md:size-11">✕</Dialog.Close>
+            </div>
+            <p className="mb-2 text-xs text-slate-500">
+              From <code className={code}>braid limits</code> at each refresh (read {readAge(new Date(view.readAt), now)}). Holds at: session {thresholdText(view.limits.sessionLeft)}% left, weekly {thresholdText(view.limits.weeklyLeft)}% left, for this machine (<code className={code}>braid limits set</code>); buffer {view.limits.buffer} min (BRAID.md <code className={code}>limits</code>).
+            </p>
+            {pace !== null && pace.error !== null && (
+              <p data-pace-error className="mb-2 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1 text-xs text-amber-900">
+                braid can’t read <code className={code}>pace.json</code>: no speed, forecast or places. The file is left as it is; <code className={code}>braid pace</code> says why.
+              </p>
+            )}
+            {pace !== null && pace.mode !== null && (
+              <p className="mb-2 text-xs text-slate-600" data-pace-mode={pace.mode}>
+                {pace.mode === "off" ? <>The pace is off (<code className={code}>braid pace shadow</code> turns it on).</> : MODE_WORDS[pace.mode]}
+              </p>
+            )}
+            {pace?.settings != null && pace.mode !== null && <GoesBackSetting rule={pace.settings.goesBack} project={ask} />}
+            {view.note !== null && <p className="mb-2 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1 text-xs text-amber-900">{view.note}</p>}
+            {(actingText(view) ?? []).map((line) => (
+              <p key={line} data-acting className="mb-2 text-xs text-slate-600">
+                {line}
+              </p>
+            ))}
+            {view.providers.map((p) => <ProviderBlock key={p.instanceId} p={p} pace={pace} watching={paceOf(pace, p.instanceId) === null ? null : watchingOf(view, p.instanceId)} page={project} ask={ask} titles={titles} now={now} />)}
           </div>
-          <p className="mb-2 text-xs text-slate-500">
-            From <code className={code}>braid limits</code> at each refresh (read {readAge(new Date(view.readAt), now)}). Holds at: session {thresholdText(view.limits.sessionLeft)}% left, weekly {thresholdText(view.limits.weeklyLeft)}% left, for this machine (<code className={code}>braid limits set</code>); buffer {view.limits.buffer} min (BRAID.md <code className={code}>limits</code>).
-          </p>
-          {pace !== null && pace.error !== null && (
-            <p data-pace-error className="mb-2 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1 text-xs text-amber-900">
-              braid can’t read <code className={code}>pace.json</code>: no speed, forecast or places. The file is left as it is; <code className={code}>braid pace</code> says why.
-            </p>
-          )}
-          {pace !== null && pace.mode !== null && (
-            <p className="mb-2 text-xs text-slate-600" data-pace-mode={pace.mode}>
-              {pace.mode === "off" ? <>The pace is off (<code className={code}>braid pace shadow</code> turns it on).</> : MODE_WORDS[pace.mode]}
-            </p>
-          )}
-          {pace?.settings != null && pace.mode !== null && <GoesBackSetting rule={pace.settings.goesBack} project={ask} />}
-          {view.note !== null && <p className="mb-2 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1 text-xs text-amber-900">{view.note}</p>}
-          {(actingText(view) ?? []).map((line) => (
-            <p key={line} data-acting className="mb-2 text-xs text-slate-600">
-              {line}
-            </p>
-          ))}
-          {view.providers.map((p) => <ProviderBlock key={p.instanceId} p={p} pace={pace} watching={paceOf(pace, p.instanceId) === null ? null : watchingOf(view, p.instanceId)} page={project} ask={ask} titles={titles} now={now} />)}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
