@@ -27,7 +27,7 @@ await build({
     {
       name: "entry",
       resolveId: (id) => (id.endsWith("tap-entry") ? "\0entry" : null),
-      load: (id) => (id === "\0entry" ? `export { QuestionsPanel } from ${src("Questions.tsx")}; export { CardActions } from ${src("Close.tsx")}; export { tapOf, waits } from ${src("waits.ts")}; export { submit } from ${src("sends.ts")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
+      load: (id) => (id === "\0entry" ? `export { QuestionsPanel } from ${src("Questions.tsx")}; export { CardActions, WaitCard } from ${src("Close.tsx")}; export { tapOf, waits } from ${src("waits.ts")}; export { submit } from ${src("sends.ts")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
     },
   ],
   ssr: { noExternal: true },
@@ -269,6 +269,42 @@ test("Send's words for Dismiss and Acknowledge", () => {
     page.waits.takeBack("demo/calm-otter-7k2m");
     page.waits.dismiss("demo/calm-otter-7k2m");
   }
+});
+
+test("Send takes no tap just after the card appeared, so a double tap on an answer doesn't send it", async () => {
+  let sent = 0;
+  page.waits.start({ project: "demo", handle: "calm-otter-7k2m", press: "A", label: "A · Build it now", send: () => void sent++ }, true);
+  // The card drawn by hand, so its Send button's own handlers can be called without a browser.
+  let drawn: any;
+  page.renderToStaticMarkup(page.createElement(() => (drawn = page.WaitCard({ wait: page.waits.list()[0] }))));
+  const send = [drawn.props.children].flat().find((c: any) => c?.type === "button" && c.props.children === "Send A");
+  Object.assign(globalThis, { matchMedia: () => ({ matches: true }), window: { scrollY: 0 } });
+  let gone: (() => void) | undefined;
+  try {
+    gone = send.props.ref?.({ getBoundingClientRect: () => ({ top: 300 }) });
+    const tap = (): void => {
+      send.props.onPointerDown?.();
+      send.props.onClick({ stopPropagation: () => {} });
+    };
+    tap();
+    assert.equal(sent, 0, "the second tap of a double tap");
+    await new Promise((done) => setTimeout(done, Tap.STILL_MS + 50));
+    tap();
+    assert.equal(sent, 1);
+  } finally {
+    gone?.();
+    delete (globalThis as any).matchMedia;
+    delete (globalThis as any).window;
+  }
+});
+
+test("a request closed elsewhere while its pick waits stays in the panel and says nothing was sent", () => {
+  const q = question("calm-otter-7k2m");
+  page.waits.start({ project: "demo", handle: q.handle, press: "A", label: "A · Build it now", data: q, send: () => {} }, true);
+  page.waits.settle((w: any) => (w.handle === q.handle ? "answered by the PM: B" : null));
+  const html = page.renderToStaticMarkup(page.createElement(page.Tooltip.Provider, null, page.createElement(page.QuestionsPanel, { questions: [], decided: [], open: true, setOpen: () => {}, refresh: () => {}, phone: true, width: { now: 400, max: 800, set: () => {} }, projects: ["demo"] })));
+  assert.match(html, /Nothing was sent: (<!-- -->)?answered by the PM: B/);
+  page.waits.dismiss("demo/calm-otter-7k2m");
 });
 
 test("a click no pointer made (Enter, the keyboard's Go) records no position", () => {

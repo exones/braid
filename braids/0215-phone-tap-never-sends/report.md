@@ -6,6 +6,8 @@ On the phone a tapped option, Dismiss or Acknowledge now only picks. A confirm c
 
 Docs: `docs/board.md` ("On a phone: one tap never sends", with "Reading a slip"; the two answering paragraphs), `docs/decisions.md` ("One tap never sends on the phone (0215)"), `docs/getting-started.md` and `README.md` (one sentence each).
 
+A board page already open on the phone keeps the old countdown until it is reloaded.
+
 One more change in behaviour: the lines about closed requests at the bottom of the window stay hidden while any pick waits, as before, but a pick can now wait without limit.
 
 | 360 x 720 | 360 x 664 |
@@ -18,9 +20,11 @@ Far down a list of 43 requests, CPU slowed 4x:
 |---|---|
 | ![Card far down the list](screens/scrolled-360x720-2100.png) | ![Card far down the list](screens/scrolled-360x664-2100.png) |
 
-## The 0.5 s box: left unticked
+## The 0.5 s box: met on demo data
 
-On demo data the card and Send were fully visible 260 to 392 ms after the tap, CPU 4x, in the last run (245 to 460 ms over the three runs that measured it). The data was the demo board with one request given words and 40 copies of it added. **On real data the 0.5 s is not reached as far as measured:** the PM's agent saw 0.6 s at 4x (1.5 s at 6x) on a copy of the real board's data with only the lookups fixed. I did not measure this branch on real data. The slow drawing is diagnosed apart.
+The user narrowed the box to demo data with the CPU slowed 4x (fresh-violin-4t8c: "A. Narrow the box to demo data"). There the card and Send were fully visible 260 to 392 ms after the tap in the last run (245 to 460 ms over the three runs that measured it). The data was the demo board with one request given words and 40 copies of it added.
+
+**This branch is not measured on real data.** On a copy of the real board's data, with only the lookups fixed, the PM's agent saw 0.6 s at 4x and 1.5 s at 6x. The slow drawing is 0218's (On the phone only the view you look at is drawn), and the rest is 0204's (Board clicks are instant and never lost).
 
 | Window | Scroll (px) | Card, top to bottom | Send, top to bottom | Visible after |
 |---|---|---|---|---|
@@ -33,7 +37,9 @@ On demo data the card and Send were fully visible 260 to 392 ms after the tap, C
 
 ## Verified
 
-- Tests that fail before the change: with `src` and `web` from before, 9 of the 17 tests of `test/board-tap.test.ts` failed (the pick, Send, Change, hidden page and card tests); with them after, 17 of 17 pass.
+- Tests that fail before the change: with `src` and `web` from before, 9 of the then 17 tests of `test/board-tap.test.ts` failed (the pick, Send, Change, hidden page and card tests); with the change, all 19 pass.
+- The guard on Send: with `guard.allows()` and the guard's `ref` and `onPointerDown` taken off Send, "Send takes no tap just after the card appeared" fails; with them it passes.
+- The stopped card: with the old `keyOf(q)` lookups in `Questions.tsx`, "a request closed elsewhere while its pick waits stays in the panel" fails; with the fix it passes.
 - The lookup fix: with the old `Questions.tsx` and the new test sample, "a pick shows what will go out, not sent, with Send above Change" fails; with the fix it passes.
 - Browser run (`run/phone-check.mjs`, headless Chrome with touch emulation, demo data, a stand-in `answer` action that records what arrives), at 360 x 720 and 360 x 664, all passed:
   - nothing sent after 8 s, with the page hidden, shown again and reloaded;
@@ -55,6 +61,7 @@ On demo data the card and Send were fully visible 260 to 392 ms after the tap, C
 - Seen once or twice, not traced: locally "the board writes one line for a phone tap" failed with `ECONNRESET` in some runs (also the version of the test from before this change) and passed in others; it takes 20 to 30 s. The last full run of the file passed.
 
 For later items:
+- `test/board-tap.test.ts`'s card tests fail with `Cannot read properties of null (reading 'useState')` when node runs them from a path with a lowercase drive letter (`c:\...`): the test's bundle then holds React twice (measured: 4 copies of `useState` in the bundle from `c:`, 2 from `C:`). It was so before this change; CI does not see it. The test could write its paths as the file system has them.
 - A test fixture or demo sample whose code differs from its name would catch this kind of mix-up elsewhere; most demo requests have them equal.
 
 Needs the user: none
