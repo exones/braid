@@ -24,7 +24,7 @@ Expected size: about 700 lines in 12 files.
 
 - These actions save the click and reply; the runner of 0204/A runs the action's code of today, in its thread.
 - **More than one write.** Hold, Release and a held card's moves write several times (the line, the hold, the plan). Each write carries the click's id, so a second try goes on after the last one that was made.
-- **Order:** clicks on one programme or its braids go out one after the other. A Release waits for the Hold before it. A Hold passes waiting clicks of other programmes.
+- **Order:** clicks on one programme or its braids go out one after the other. A Release waits for the Hold before it. A Hold, a programme's Hold and Hold all pass waiting moves that aren't recorded, of any programme. They stay in order with an earlier click that ends a hold they cover (a Release, Go all, a move that takes a card off Held) while it can go out; when it can't, the later Hold still wins: the agents are told without waiting for the network, the end state is held, and the older click doesn't release it afterwards. A passed move that goes out later leaves the braid held, at its new place in the line. A programme's Hold itself has to reach `origin` (0180), so without one it is tried first and waits.
 - **The plan's branch** is only written where it can be pushed (`mustPush`): without a network a move stays "saved here" and the card says "going out".
 - **On the page:** the moved card stands in its new lane with a dashed edge until the click is out. Hold shows "Holding: 1 of 3 agents told" until all are; the card isn't shown as held before. Refused: back where it was, with the reason and OK.
 - A moved card has no position of its own in Working until the record has it; a held one keeps its position in the line. The counts ("N at work, M waiting") follow what really runs, not the click.
@@ -72,6 +72,8 @@ Files: `gitbranch.ts` (the step line, `clickMade`), `planqueue.ts`, `queue.ts`, 
 | Only this braid: W1 out of the line, W2 let run, texts | as a Release (K covers the shared path) | as a Release | nothing written | still held | hold gone: refused with why | waits | as above |
 | Release of a programme: W1 `pm/<slug>`, W2 old records, W3 what it ended here, then the texts | still held (K) | W2 and W3 made after, texts sent (K) | nothing written (M) | still held (M) | held again by the PM: that hold stays (M) | waits (M) | as above |
 | Go all: W1 each line, W2 the switch, then the texts | still held | goes on; places are made once per braid | nothing written | still held | off already: refused | everything waits | as above |
+
+A Hold after a click that can't go out (P, `test/board-moves-passed.test.ts`, each offline and with a refused push): after a Queue, a Release, Go all, or a Queue or To backlog off Held, a Hold of the braid and Hold all are told at once and the end is held, the move at its place. A programme's Hold passes a Queue whose push is refused; offline it waits and goes first. A Release cut off between its line and its release stops there. A Hold taken back gives the release back. A hold and a release on their own offline (P).
 
 An agent that can't be told: the hold's click stays, "Holding: 1 of 3 agents told", tried on; one told late ends it (M). A go the agent can't get ends as today: an FYI names it. With `--no-pause` no board sends hold texts, so a recorded Hold is out at once. Offline order: Queue at a place, a drag, Unqueue leave one line on origin (M). An order that names a taken braid: refused with why, the card back (M).
 

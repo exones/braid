@@ -8,6 +8,7 @@ import { useContext, useState, type ReactNode } from "react";
 import { Dialog } from "radix-ui";
 import { Hinted } from "./Hint.tsx";
 import type { Holding, HoldingThread } from "../../src/board/pause.ts";
+import { useMark } from "./CardMark.tsx";
 import { act } from "./sends.ts";
 import { clock } from "../../src/board/time.ts";
 import { RefreshContext } from "./Close.tsx";
@@ -255,6 +256,15 @@ const BOX = "mt-1.5 rounded-md border-l-[3px] px-1.5 py-1 text-[12.5px] leading-
 export function SwitchMarks({ braid }: { braid: TaggedCard }) {
   const w = braid.heldWith;
   const d = braid.despite;
+  // Recorded, and its agents not all told yet: nothing here reads as if it stood still (0204/C).
+  const going = useMark(braid.project, w?.by === "programme" ? `pm/${w.programme ?? ""}` : "all");
+  if (w !== undefined && going?.kind === "holding") {
+    return braid.lane !== "In Progress" && braid.lane !== "Waiting" ? null : (
+      <div role="note" className={`${BOX} border-sky-600 bg-sky-50 text-sky-900`}>
+        <b className="inline-flex items-center gap-1"><PauseIcon /> Holding for {w.by === "all" ? "Hold all" : w.programme}: </b>{going.text}
+      </div>
+    );
+  }
   return (
     <>
       {w !== undefined && braid.lane === "In Progress" && (
@@ -422,8 +432,9 @@ export function StartProgramme({ p }: { p: TaggedProgramme }) {
 export function HeldNote({ p }: { p: TaggedProgramme }) {
   const [full, setFull] = useState(false);
   const h = p.held;
-  if (h === null) {
-    return null;
+  const going = useMark(p.project, `pm/${p.slug}`)?.kind === "holding";
+  if (h === null || going) {
+    return null; // not "On hold" before its agents were told: its mark says how far it is
   }
   const cut = full ? "block whitespace-pre-line break-words" : "line-clamp-2 break-words";
   return (

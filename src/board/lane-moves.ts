@@ -66,7 +66,7 @@ export interface HeldSeam {
   readonly snapshot: () => T3 | undefined;
 }
 
-/** The seven actions: `queue { id, at?, release? }`, `requeue { id }`, `unqueue { id }`, `order { order: [ids] }`, `backlog { id, release? }` (`release`: a Held card's move, which lifts the hold), `drop { id, why, force? }`, `undrop { id }`. */
+/** The seven actions: `queue { id, at?, release? }`, `requeue { id }`, `unqueue { id }`, `order { order: [ids] }`, `backlog { id, release? }` (`release`: a Held card's move, which lifts the hold, unless the list says `yields: "keep"`), `drop { id, why, force? }`, `undrop { id }`. */
 export function laneMoveActions(root: string, src: Sources = {}, held?: HeldSeam): Readonly<Record<string, Action>> {
   return {
     queue: async (body, board) => {
@@ -82,10 +82,11 @@ export function laneMoveActions(root: string, src: Sources = {}, held?: HeldSeam
           if (clickMade(root, "release") !== null) {
             return DONE;
           }
-          if (liftable(root, id, "Queue", false) === null) {
+          const stays = b["yields"] === "keep" ? ("stays" as const) : undefined;
+          if (stays === undefined && liftable(root, id, "Queue", false, b["yields"] === "under") === null) {
             return once(root, "line", () => said(queueCommand(root, [id, ...(at === undefined ? [] : ["--at", String(at)])], src.gh === undefined ? {} : { gh: src.gh })));
           }
-          const text = await queueFromHeld(root, id, at, { t3: held.t3, snapshot: held.snapshot(), data, gh: src.gh });
+          const text = await queueFromHeld(root, id, at, { t3: held.t3, snapshot: held.snapshot(), data, gh: src.gh }, stays);
           return { ok: true as const, text, note: "" };
         });
       }
@@ -117,7 +118,8 @@ export function laneMoveActions(root: string, src: Sources = {}, held?: HeldSeam
         if (clickMade(root, "release") !== null) {
           return DONE;
         }
-        if (b["release"] !== true || held === undefined || liftable(root, id, "To backlog", true) === null) {
+        const stays = b["yields"] === "keep" ? ("stays" as const) : undefined;
+        if (b["release"] !== true || held === undefined || (stays === undefined && liftable(root, id, "To backlog", true, b["yields"] === "under") === null)) {
           const out = once(root, "backlog", () => said(backlogCommand(root, [id], src)));
           if (b["release"] === true && out === DONE && clickMade(root, "line") === null) {
             // The hold went meanwhile, between this click's own steps: what is left is its place in the line.
@@ -125,7 +127,7 @@ export function laneMoveActions(root: string, src: Sources = {}, held?: HeldSeam
           }
           return out;
         }
-        const text = await backlogFromHeld(root, id, null, "user", { t3: held.t3, snapshot: held.snapshot(), data, gh: src.gh });
+        const text = await backlogFromHeld(root, id, null, "user", { t3: held.t3, snapshot: held.snapshot(), data, gh: src.gh }, stays);
         return { ok: true as const, text, note: "" };
       });
     },

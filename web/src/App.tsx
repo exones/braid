@@ -1490,6 +1490,12 @@ const EDGE = 30;
 /** The day a Done braid became Done, as "Nov 17"; empty when the date isn't known. */
 const dayOf = (iso: string | null): string => (iso === null ? "" : new Date(iso).toLocaleDateString("en", { month: "short", day: "numeric" }));
 
+/** What a click on a braid that is Done says: held as if open, or released with nothing to start (0204/C). */
+export function DoneMark({ braid }: { braid: TaggedCard }) {
+  const mark = useMark(braid.project, braid.id);
+  return mark === undefined ? null : <div className="px-1 pb-1.5"><MarkLine mark={mark} /></div>;
+}
+
 /**
  * The Done lane's body: opened, the 10 newest braids as rows, newest first by the day they became Done, and Show more for
  * the next 10. On a phone, where lanes don't collapse, its own button opens and closes it.
@@ -1532,6 +1538,7 @@ function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open
                 </div>
               </ProjectContext>
             )}
+            <DoneMark braid={b} />
             {/* An open request stays with its Done braid, whatever the Details setting: it isn't lost. */}
             <ProjectContext value={b.project}>
               <div className="px-1 pb-1.5 empty:hidden">
@@ -2510,6 +2517,7 @@ function OneNeed({ p, need, item }: { p: TaggedProgramme; need: Need; item?: str
 
 /** The mark at the top right of a programme card: ? asks, ⏳ stalled, ⏸ held. */
 function ProgrammeMark({ p }: { p: TaggedProgramme }) {
+  const going = useMark(p.project, `pm/${p.slug}`)?.kind === "holding"; // not held before its agents were told
   // Only what is active marks the card: a request on a held, queued or not started braid doesn't.
   const forwards = p.forwards.filter((f) => f.inactive !== true);
   const requests = p.requests.filter((f) => f.inactive !== true);
@@ -2520,7 +2528,7 @@ function ProgrammeMark({ p }: { p: TaggedProgramme }) {
       </span>
     );
   }
-  return p.hold !== null ? <span title="Held" className="flex size-5 flex-none items-center justify-center rounded-full bg-sky-600 text-[10px] font-bold text-white">⏸</span> : null;
+  return p.hold !== null && !going ? <span title="Held" className="flex size-5 flex-none items-center justify-center rounded-full bg-sky-600 text-[10px] font-bold text-white">⏸</span> : null;
 }
 
 /** A programme's one button (0086/E, frame 5; 0200): Start on a held one, else Hold on one that runs and has braids. */

@@ -1,5 +1,5 @@
 // A board process of its own, which the kill tests of 0204/C stop: the real board over the repository `argv[2]` with the agents of
-// `fakeT3` and its hold texts. `argv[3]` holds what they were sent (`sent.log`), and `t3.mode`: `before` or `after` makes a send hang there.
+// `fakeT3` and its hold texts. `argv[3]` holds what they were sent (`sent.log`), and `t3.mode`: `before` or `after` makes a send hang there; with a file `no-pause` it sends no hold texts.
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fakeT3 } from "./moves-t3.ts";
@@ -18,7 +18,9 @@ const t3 = fakeT3(sent as any, (when) => {
   return new Promise(() => {});
 });
 const src = Board.repoSources(root, () => Promise.resolve({ status: 0, stdout: "[]", stderr: "" }), t3.run, undefined, undefined, undefined, undefined, { waits: [200] });
-const steer = steerer({ t3: t3.run, caches: mkdtempSync(join(dir, "caches-")), home: mkdtempSync(join(dir, "home-")), warn: () => {} });
-src.steered(() => steer.poke());
-const started = await Board.startBoardWith(Object.assign(src, { act: (good: any) => steer.observe({ name: "proj", root, repo: "proj", folder: () => root }, good) }), join(dir, "no-web"));
+const steer = existsSync(join(dir, "no-pause")) ? null : steerer({ t3: t3.run, caches: mkdtempSync(join(dir, "caches-")), home: mkdtempSync(join(dir, "home-")), warn: () => {} });
+if (steer !== null) {
+  src.steered(() => steer.poke());
+}
+const started = await Board.startBoardWith(Object.assign(src, { act: (good: any) => steer?.observe({ name: "proj", root, repo: "proj", folder: () => root }, good) }), join(dir, "no-web"));
 process.stdout.write(`${JSON.stringify({ url: started.url, token: started.token })}\n`);

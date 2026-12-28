@@ -197,17 +197,53 @@ export const openCard = (key: string | null): void => {
 export const openedCard = (): string | null => opened;
 export const useOpened = (): string | null => useSyncExternalStore(subscribe, openedCard, openedCard);
 
-/** Sends a click that is on the list and keeps what became of it. Resolves true when the board has it. */
-async function deliver(send: Send, refresh: () => void, from?: From): Promise<boolean> {
+/** How long a click waits for the reply to the one before it. */
+const TURN_MS = 10_000;
+/** After this many rounds of sending it again without a reply a kept move no longer keeps back the later ones of its project. */
+const GIVE_WAY = 3;
+/** The end of the last click sent in turn, by project: the board makes clicks in the order it gets them. */
+const turns = new Map<string, Promise<void>>();
+const unanswered = new Map<string, number>();
+/** `come`: null with nothing before it: it leaves at once, also from a page that is being closed. */
+function turn(project: string): { readonly come: Promise<void> | null; readonly done: () => void } {
+  let end = (): void => {};
+  const before = turns.get(project);
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const come = before === undefined ? null : Promise.race([before, new Promise<void>((over) => (late = setTimeout(over, TURN_MS)))]).finally(() => clearTimeout(late));
+  const mine = new Promise<void>((over) => (end = over));
+  turns.set(project, mine);
+  const done = (): void => {
+    end();
+    if (turns.get(project) === mine) {
+      turns.delete(project);
+    }
+  };
+  return { come, done };
+}
+/** Whether an earlier move of the project is still kept: this one would overtake it. */
+const overtakes = (send: Send): boolean =>
+  send.action !== undefined && list.some((s) => s.id !== send.id && s.project === send.project && s.action !== undefined && s.started < send.started && resendable(s, Date.now(), isAlive(s)) && (unanswered.get(s.id) ?? 0) < GIVE_WAY);
+
+/** Sends a click that is on the list and keeps what became of it. Resolves true when the board has it. A move goes after those sent before it, and so does what is sent `again`. */
+async function deliver(send: Send, refresh: () => void, from?: From, again = false): Promise<boolean> {
   if (alive.has(send.id)) {
     return false;
   }
   alive.add(send.id);
+  const mine = again || send.action !== undefined ? turn(send.project) : null;
   const { lost: _lost, ...rest } = send;
   const base: Tried = { ...rest, phase: "sending", note: null, gone: null, tried: Date.now() };
   // Before the request leaves: a page being hidden may get no reply.
   write(putIn(list, base));
   try {
+    if (mine !== null && mine.come !== null) {
+      await mine.come;
+    }
+    if (overtakes(base)) {
+      alive.delete(base.id);
+      update({ ...base, phase: "kept" });
+      return false;
+    }
     const body = bodyOf(base);
     if (base.action !== undefined) {
       await postAction(base.action, { project: base.project, ...body, click: base.id });
@@ -219,6 +255,7 @@ async function deliver(send: Send, refresh: () => void, from?: From): Promise<bo
       await answerRequest(base.project, base.handle, String(body["text"]), base.id, from, base.change);
     }
     alive.delete(base.id);
+    unanswered.delete(base.id);
     update({ ...base, phase: "sent", saved: Date.now() });
     reload();
     return true;
@@ -226,6 +263,9 @@ async function deliver(send: Send, refresh: () => void, from?: From): Promise<bo
     alive.delete(base.id);
     const message = e instanceof Error ? e.message : String(e);
     // fetch rejects with a TypeError when no reply came (the board is away, the connection dropped): it may have arrived.
+    if (again) {
+      unanswered.set(base.id, (unanswered.get(base.id) ?? 0) + 1);
+    }
     if (e instanceof TypeError) {
       update({ ...base, phase: "kept", lost: true });
     } else if (noToken(message)) {
@@ -235,6 +275,8 @@ async function deliver(send: Send, refresh: () => void, from?: From): Promise<bo
     }
     refresh();
     return false;
+  } finally {
+    mine?.done();
   }
 }
 
@@ -271,6 +313,9 @@ export function snooze(project: string, handle: string, until: string | null, la
   return deliver({ project, handle, press: "snooze", label, started: Date.now(), phase: "sending", note: null, id, until, ...(of === undefined ? {} : { of }) }, refresh);
 }
 
+const keptMoves = (project: string): readonly Send[] =>
+  list.filter((s) => s.project === project && s.action !== undefined && resendable(s, Date.now(), isAlive(s))).sort((a, b) => a.started - b.started);
+
 /**
  * Sends a move, a Hold or a Release and keeps it until the board has saved it (0204/C). A refusal is thrown with `dialog`, which shows it;
  * else it stays on its card. A board that doesn't answer isn't a refusal: the click is kept and goes when it is back.
@@ -280,7 +325,15 @@ export async function act(project: string, action: MoveName, body: Readonly<Reco
   const handle = `card ${cardOf(body)}`;
   const label = moveLabel(action, body);
   const id = clickIdOf(latest(project, handle, false), action, label, clickId(), body);
-  if (await deliver({ project, handle, press: action, label, started: Date.now(), phase: "sending", note: null, id, action, body }, refresh)) {
+  // What the board didn't answer for goes first, in the order of the clicks.
+  for (const s of keptMoves(project)) {
+    if (s.id !== id) {
+      void deliver(s, refresh);
+    }
+  }
+  // Later than every other, also within one millisecond: the time is the order they go in.
+  const started = Math.max(Date.now(), ...list.map((s) => s.started + 1));
+  if (await deliver({ project, handle, press: action, label, started, phase: "sending", note: null, id, action, body }, refresh)) {
     return;
   }
   const left = list.find((s) => s.id === id);
@@ -310,13 +363,17 @@ export interface Read {
   readonly closed: ReadonlyMap<string, Closed>;
 }
 
-/** Sends the kept clicks the board doesn't list, for ten minutes after each was made; resolves once each has its reply or failed. */
+/**
+ * Sends the kept clicks the board doesn't list, for ten minutes after each was made; resolves once each has its reply or failed. Those of a
+ * project go one after another, in the order of the clicks: the board records them as it gets them.
+ */
 export function resendKept(rows: readonly TaggedOutgoing[]): Promise<boolean[]> {
   // What another tab withdrew or had confirmed since is never sent from here.
   sync();
   noteRows(rows);
   const listed = new Set(rows.map((o) => o.id));
-  return Promise.all(list.filter((s) => !listed.has(s.id) && resendable(s, Date.now(), isAlive(s))).map((s) => deliver(s, () => undefined)));
+  const again = list.filter((s) => !listed.has(s.id) && resendable(s, Date.now(), isAlive(s))).sort((a, b) => a.started - b.started);
+  return Promise.all(again.map((s) => deliver(s, () => undefined, undefined, true)));
 }
 
 /**

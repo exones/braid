@@ -43,7 +43,7 @@ import { queuesWhile, t3QueueSource, t3RunsSource, waitingIn, type QueueSource, 
 import { snoozeTeller } from "../board/snoozetell.js";
 import { snoozeAction } from "./snooze.js";
 import { answerAsk, answerKind, listAction, savedAction, snoozeKind, withAnswers } from "./clicks.js";
-import { outgoing, type Outgoing, type OutgoingOptions } from "../board/outgoing.js";
+import { ended, outgoing, type Outgoing, type OutgoingOptions } from "../board/outgoing.js";
 import { demoOutgoing } from "../board/demo-outgoing.js";
 import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
@@ -1418,13 +1418,13 @@ export function startBoardWith(
     }
     feeds = next;
   };
-  /** The push for clicks on their way for ten minutes (0204/B), and its removal once they are out; a refused one isn't on its way. */
+  /** The push for clicks on their way for ten minutes (0204/B), and its removal once they are out; one that came back or left a note isn't on its way. */
   const pushOutgoing = (entry: Entry): void => {
     const { outgoing: list, notify } = entry.feed.src;
     if (list === undefined || notify?.outgoing === undefined) {
       return;
     }
-    const at = list.rows(entry.feed.good()).filter((o) => o.state !== "refused" && o.unread !== true).map((o) => o.at);
+    const at = list.rows(entry.feed.good()).filter((o) => !ended(o) && o.unread !== true).map((o) => o.at);
     notify.outgoing(entry.feed.src.repo, at);
   };
   const refreshAll = (): void => {

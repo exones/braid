@@ -31,8 +31,24 @@ export interface Click {
   readonly lastTry: string | null;
   /** Why the last try didn't finish it; null before the first try and while one runs. */
   readonly error: string | null;
-  readonly state: "waiting" | "refused" | "failing";
+  /** `noted`: it is out, and stays on the list until the user has read what its action said (`note`). */
+  readonly state: "waiting" | "refused" | "failing" | "noted";
+  readonly note?: string;
+  /** The later Holds that passed it (0204/C): what is left for it to do, so that they win. */
+  readonly passed?: readonly { readonly by: string; readonly how: Yields }[];
+  /** A Hold that passed a click which would have ended a hold it covers: it is made though that hold is still there. */
+  readonly over?: true;
 }
+
+/**
+ * What a click that a later Hold passed still does: `keep`: all but ending a hold; `under`: a move that lifts its braid's own hold, which
+ * Hold all, now over it, doesn't stop; `first`: a programme's Go without the braid it puts first.
+ */
+export type Yields = "keep" | "under" | "first";
+/** Whether a click has ended: only its card and the list still show it. */
+export const ended = (c: Pick<Click, "state">): boolean => c.state === "refused" || c.state === "noted";
+/** The strongest of what the Holds that passed a click leave it. */
+export const yielded = (c: Click): Yields | null => (["keep", "first", "under"] as const).find((how) => c.passed?.some((p) => p.how === how)) ?? null;
 
 /** How far a click is, worked out from the record, origin and the marks of who was told. */
 export interface Steps {
@@ -60,6 +76,11 @@ export interface Several {
   readonly plan: (click: Click) => boolean;
   /** A Hold: a click behind it waits until its agents were told, or one couldn't be, so that they hear both in order. */
   readonly heardFirst: boolean;
+  /**
+   * For a Hold, which passes the earlier clicks that aren't recorded: what an earlier one may still do after it. `wait`: the Hold stays
+   * behind it; null: all of it, as the Hold stands whatever it does. Absent: this click passes none.
+   */
+  readonly passes?: (hold: Pick<Click, "action" | "body">, earlier: Pick<Click, "action" | "body">) => Yields | "wait" | null;
 }
 
 /** One kind of click: what is checked before it is saved, and how it is done. */
@@ -79,7 +100,10 @@ export interface ClickKind {
   readonly after?: (body: Click["body"]) => string | null;
   /** A second click while the first is on its way replaces it when nothing of it can be on the record, else is refused with these words; absent: both go, in order. */
   readonly again?: (first: Click) => string;
-  /** Writes the record, with the click's id and time, and pushes it; the warning when it stayed local. A `UsageError` is the record's refusal. */
+  /**
+   * Writes the record, with the click's id and time, and pushes it; the warning when it stayed local. A `UsageError` is the record's refusal.
+   * Of a click of several writes: what its card tells the user once it is out.
+   */
   readonly record: (click: Click, good: Good | undefined) => Promise<string | null>;
   /** Why the click that `commit` records doesn't count, when somebody's later one was on origin before it got there; null when it does. */
   readonly beaten?: (click: Click, commit: string) => Promise<string | null>;
@@ -104,6 +128,8 @@ export interface OutgoingOptions {
   readonly now?: () => Date;
   /** The waits between two tries (ms); the last one goes on for ever. */
   readonly waits?: readonly number[];
+  /** How long a click behind a Hold waits for its texts (ms). */
+  readonly heardMs?: number;
   readonly log?: (line: string) => void;
 }
 
@@ -121,7 +147,7 @@ export interface Outgoing {
   /** Tries again now, a refused one too. */
   retry(id: string): Promise<void>;
   takeBack(id: string): Promise<void>;
-  /** Closes a refused one. */
+  /** Closes a refused one, or one whose note is read. */
   close(id: string): Promise<void>;
   start(hooks: Hooks): void;
   /** No further step starts; resolves once the running one has ended, or after `ms`. */
@@ -172,7 +198,7 @@ function parsed(text: string): Read {
   }
   const str = (x: unknown): boolean => typeof x === "string";
   const ok = str(v.id) && ID.test(v.id as string) && str(v.at) && !Number.isNaN(Date.parse(v.at as string)) && str(v.action) && typeof v.body === "object" && v.body !== null && str(v.label)
-    && Number.isInteger(v.tries) && (v.lastTry === null || str(v.lastTry)) && (v.error === null || str(v.error)) && ["waiting", "refused", "failing"].includes(v.state as string);
+    && Number.isInteger(v.tries) && (v.lastTry === null || str(v.lastTry)) && (v.error === null || str(v.error)) && ["waiting", "refused", "failing", "noted"].includes(v.state as string) && (v.passed === undefined || Array.isArray(v.passed));
   return ok ? { click: v as Click } : { unread: "it is damaged" };
 }
 
@@ -206,6 +232,7 @@ const noRemote = (warning: string): boolean => warning.startsWith("no remote ");
 export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>>, o: OutgoingOptions = {}): Outgoing {
   const now = o.now ?? (() => new Date());
   const waits = o.waits ?? WAITS_MS;
+  const heardMs = o.heardMs ?? HEARD_MS;
   const log = o.log ?? ((line: string) => void process.stderr.write(`braid board: ${new Date().toISOString()} ${line}\n`));
   let braid = "";
   let dir = "";
@@ -303,7 +330,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       }
     }
     for (const [name, { read }] of files) {
-      if (!next.has(name) && "click" in read && read.click.state !== "refused") {
+      if (!next.has(name) && "click" in read && !ended(read.click)) {
         finished(read.click, false);
         void settle(read.click);
       }
@@ -344,14 +371,15 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
   const keyOf = (click: Click): string => kinds[click.action]?.key(click.body) ?? click.id;
   const thingOf = (kind: ClickKind | undefined, body: Click["body"]): string => kind?.several?.thing(body) ?? kind?.key(body) ?? "";
 
+  const isRecorded = (c: Click): boolean => steps.get(c.id)?.recorded === true;
   const recordedIn = (good: Good | undefined, c: Click): boolean => steps.get(c.id)?.recorded === true || (good !== undefined && kinds[c.action]?.recorded((good.read ?? good).sig, c) === true);
   /** Finished clicks the read doesn't have yet. */
   const ahead = (good: Good, sure = false): Click[] => [...done.values()].filter((d) => d.at >= (good.began ?? 0) && (d.sure || !sure)).map((d) => d.click);
-  const going = (action?: string): Click[] => clicks().filter((c) => c.state !== "refused" && (action === undefined || c.action === action));
+  const going = (action?: string): Click[] => clicks().filter((c) => !ended(c) && (action === undefined || c.action === action));
   /** A click of several writes that this read has: laid over it again, it would hide what was changed since. */
   const inRead = (good: Good, c: Click): boolean => kinds[c.action]?.several !== undefined && (recordedAt.get(c.id) ?? Number.POSITIVE_INFINITY) < (good.began ?? 0);
   const applied = (good: Good, list: readonly Click[]): ReadSignals => list.filter((c) => !inRead(good, c)).sort((a, b) => a.at.localeCompare(b.at)).reduce((s, c) => kinds[c.action]?.apply(s, c) ?? s, good.sig);
-  const isBack = (good: Good | undefined, c: Click): boolean => c.state === "refused" || (now().getTime() - Date.parse(c.at) >= BACK_AFTER_MS && !recordedIn(good, c));
+  const isBack = (good: Good | undefined, c: Click): boolean => c.state === "refused" || (c.state !== "noted" && now().getTime() - Date.parse(c.at) >= BACK_AFTER_MS && !recordedIn(good, c));
   /**
    * Whether something of the click is or may be on the record: whether it can no longer be removed. Its file says whether a try began and
    * whether one runs (or was cut off), the record how the tries ended, whichever board made them. `unknown`: origin may have it and can't be asked.
@@ -392,7 +420,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     if (newer || old.some((c) => !untouched(c, all.find((x) => x.id === c.id)))) {
       throw new UsageError(MOMENT);
     }
-    const [first] = old.filter((c) => c.state !== "refused");
+    const [first] = old.filter((c) => !ended(c));
     if (first === undefined) {
       put(click);
     } else {
@@ -439,7 +467,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     const known = (all: boolean): ReadSignals | undefined => (plain === undefined ? undefined : applied(plain, [...ahead(plain, true), ...(all ? going() : [])]));
     const kept = kind.checked(body, now(), known, { good, going: going() });
     const same = all.filter((c) => c.action === action && thingOf(kind, c.body) === thingOf(kind, kept));
-    const first = kind.after?.(kept) == null && kind.again !== undefined ? same.filter((c) => c.state !== "refused") : [];
+    const first = kind.after?.(kept) == null && kind.again !== undefined ? same.filter((c) => !ended(c)) : [];
     for (const c of first) {
       const state = await begun(c);
       if (state !== "no") {
@@ -454,7 +482,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     }
     const click: Click = { version: 1, id, at: new Date(at).toISOString(), action, body: kept, label: kind.label(kept, good === undefined ? good : { ...good, sig: known(true) ?? good.sig }), tries: 0, lastTry: null, error: null, state: "waiting" };
     // The new click takes the place of what came back of the same thing, and of one nothing has begun.
-    const old = [...first, ...same.filter((x) => x.state === "refused")];
+    const old = [...first, ...same.filter(ended)];
     try {
       ensureStateDir(braid);
       mkdirSync(dir, { recursive: true });
@@ -482,7 +510,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
    * The writes of a move, a Hold or a Go: its action, which goes on after the steps an earlier try made. On origin's last word, and with no
    * plan's branch begun while origin can't be asked: until then the click is only saved here.
    */
-  const act = async (c: Click, kind: ClickKind, several: Several): Promise<"later" | "made"> => {
+  const act = async (c: Click, kind: ClickKind, several: Several): Promise<"later" | { readonly note: string | null }> => {
     const good = hooks?.good();
     if (good === undefined) {
       return "later"; // what it holds or releases is read from the board's first read
@@ -494,9 +522,9 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     if (stopping) {
       return "later";
     }
-    await kind.record(c, good.read ?? good);
+    const note = await kind.record(c, good.read ?? good);
     recordedAt.set(c.id, Date.now());
-    return "made";
+    return { note };
   };
 
   /** One click as far as it goes now: null when it is out. Throws a refusal, or what failed. */
@@ -507,8 +535,12 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     let on = several === undefined ? await clickOn(root, REQUESTS, c.id) : { commit: null, pushed: false };
     if (several !== undefined) {
       if (steps.get(c.id)?.recorded !== true) {
-        if ((await act(c, kind, several)) === "later") {
+        const made = await act(c, kind, several);
+        if (made === "later") {
           return "later";
+        }
+        if (made.note !== null) {
+          await edit(c.id, (x) => ({ ...x, note: made.note ?? "" }));
         }
         // The page and the acting board's texts follow the record, before anyone is told.
         hooks?.refresh();
@@ -579,8 +611,32 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     return true;
   };
 
+  /** The unrecorded clicks before a Hold that would end a hold it covers yield to it, in their files: also after a restart, whenever they go out. */
+  const yieldTo = (hold: Click): boolean => {
+    const passes = kinds[hold.action]?.several?.passes;
+    let over = false;
+    for (const x of passes === undefined ? [] : going().filter((x) => x.at < hold.at && !isRecorded(x))) {
+      const how = passes?.(hold, x) ?? null;
+      if (how !== null && how !== "wait") {
+        over ||= how === "keep";
+        if (x.passed?.some((p) => p.by === hold.id) !== true) {
+          put({ ...x, passed: [...(x.passed ?? []), { by: hold.id, how }] });
+        }
+      }
+    }
+    return over;
+  };
+  /** A Hold that isn't made after all: the clicks it passed do again what they were made for. Under the list's lock. */
+  const unpass = (id: string): void => {
+    for (const x of clicks()) {
+      if (x.passed?.some((p) => p.by === id) === true) {
+        put({ ...x, passed: x.passed.filter((p) => p.by !== id) });
+      }
+    }
+  };
+
   const work = async (c: Click): Promise<void> => {
-    const mine = await edit(c.id, (x) => (x.state === "refused" ? null : { ...x, tries: x.tries + 1, lastTry: now().toISOString(), error: null }));
+    const mine = await edit(c.id, (x) => (ended(x) ? null : { ...x, ...(yieldTo(x) ? { over: true as const } : {}), tries: x.tries + 1, lastTry: now().toISOString(), error: null }));
     if (mine === null) {
       return;
     }
@@ -593,7 +649,10 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     try {
       const out = await attempt(mine, mine.tries === 1);
       if (out === null) {
-        remove(mine);
+        // What its action said stays on the card until it is read.
+        if ((await edit(c.id, (x) => (x.note === undefined ? null : { ...x, error: null, state: "noted" }))) === null) {
+          remove(mine);
+        }
         finished(mine);
         said("out");
         hooks?.refresh();
@@ -619,7 +678,12 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     }
     const old = now().getTime() - Date.parse(c.at) >= BACK_AFTER_MS;
     due.set(c.id, Date.now() + (waits[Math.min(mine.tries, waits.length) - 1] ?? 0));
-    await edit(c.id, (x) => ({ ...x, error: why, state: refused ? "refused" : old ? "failing" : "waiting" }));
+    await edit(c.id, (x) => {
+      if (refused) {
+        unpass(x.id);
+      }
+      return { ...x, error: why, state: refused ? "refused" : old ? "failing" : "waiting" };
+    });
     if (refused) {
       // Its words can quote an answer: they are on the page, not in the log.
       said("refused by the record");
@@ -638,24 +702,41 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     // Left by an earlier board: one whose try was cut off, or that was asked for again, goes at once.
     return c.error === null || c.lastTry === null ? 0 : Date.parse(c.lastTry) + (waits[Math.min(Math.max(c.tries, 1), waits.length) - 1] ?? 0);
   };
-  /** The clicks that may be tried, in the order they were made: one of the same request or programme as an earlier one waits until that is recorded, and no longer: offline, both are on this computer's record. */
+  /**
+   * The clicks that may be tried, in the order they were made: one of the same request or programme as an earlier one waits until that is
+   * recorded, and no longer: offline, both are on this computer's record. A Hold waits for no click that can't go out: it passes them, once
+   * one that ends a hold it covers had its first try. What it passed so waits for it.
+   */
   const open = (): Click[] => {
     const seen = new Set<string>();
+    const before: { readonly click: Click; readonly free: boolean }[] = [];
     /** A Hold on the record whose agents hear of it in a moment. */
-    const unheard = (c: Click): boolean => kinds[c.action]?.several?.heardFirst === true && !heard.has(c.id) && Date.now() - (recordedAt.get(c.id) ?? 0) < HEARD_MS;
-    return clicks().filter((c) => {
-      const free = c.state !== "refused" && ![...seen].some((k) => clash(k, keyOf(c)));
-      if (c.state !== "refused" && (steps.get(c.id)?.recorded !== true || unheard(c))) {
+    const unheard = (c: Click): boolean => kinds[c.action]?.several?.heardFirst === true && !heard.has(c.id) && Date.now() - (recordedAt.get(c.id) ?? 0) < heardMs;
+    const all = clicks().filter((c) => !ended(c));
+    return all.filter((c) => {
+      const passes = kinds[c.action]?.several?.passes;
+      const free = passes === undefined
+        ? ![...seen].some((k) => clash(k, keyOf(c))) && !all.some((h) => c.passed?.some((p) => p.by === h.id) === true && !isRecorded(h))
+        : !before.some((b) => {
+            const how = passes(c, b.click);
+            return how === "wait" || (how !== null && b.free && b.click.tries === 0);
+          });
+      if (!isRecorded(c) || unheard(c)) {
         seen.add(keyOf(c));
+      }
+      if (!isRecorded(c)) {
+        before.push({ click: c, free });
       }
       return free;
     });
   };
-  /** The one that waited longest for its try, so that slow failures of the first clicks don't keep the others from theirs. */
-  const next = (): Click | undefined =>
-    open()
+  /** A Hold first; else the one that waited longest for its try, so that slow failures of the first clicks don't keep the others from theirs. */
+  const next = (): Click | undefined => {
+    const late = (c: Click): number => (kinds[c.action]?.several?.passes === undefined ? 1 : 0);
+    return open()
       .filter((c) => dueAt(c) <= Date.now())
-      .sort((a, b) => dueAt(a) - dueAt(b))[0];
+      .sort((a, b) => late(a) - late(b) || dueAt(a) - dueAt(b))[0];
+  };
 
   const pass = async (): Promise<void> => {
     if (dir === "" && !placed(await mainCheckoutOfAsync(root))) {
@@ -726,7 +807,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
         return { ...c, error: c.error ?? lastError.get(c.id) ?? null, steps: { ...(steps.get(c.id) ?? NONE), recorded: recordedIn(good, read.click) }, back: isBack(good, read.click) };
       }),
     over: (good) => {
-      const waiting = clicks().filter((c) => !isBack(good, c));
+      const waiting = going().filter((c) => !isBack(good, c));
       const all = [...ahead(good), ...waiting];
       const key = all.map((c) => c.id).join(" ");
       if (key === "" || good.derive === undefined) {
@@ -741,7 +822,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     going,
     retry: async (id) => {
       found(id);
-      await edit(id, (c) => ({ ...c, lastTry: null, state: c.state === "refused" ? "waiting" : c.state }));
+      await edit(id, (c) => (c.state === "noted" ? null : { ...c, lastTry: null, state: c.state === "refused" ? "waiting" : c.state }));
       due.delete(id);
       hooks?.changed();
       poke();
@@ -752,6 +833,9 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
         throw new UsageError(SENT);
       }
       const was = found(id);
+      if (was.state === "noted") {
+        throw new UsageError(SENT);
+      }
       const state = was.state === "refused" ? "no" : await begun(was);
       if (state !== "no") {
         throw new UsageError(state === "yes" ? "Its record write has begun, so it can't be taken back; change the answer or bring the question back instead" : "The board can't tell yet whether it is recorded, because origin doesn't answer, so it can't be taken back now");
@@ -762,6 +846,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
           throw new UsageError("It is being worked on; try again in a moment");
         }
         remove(c);
+        unpass(id);
         taken = true;
         forget(id);
         return null;
@@ -775,7 +860,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     close: async (id) => {
       found(id);
       await edit(id, (c) => {
-        if (c.state !== "refused") {
+        if (!ended(c)) {
           throw new UsageError("Only a click that came back can be closed; this one is still going out");
         }
         remove(c);
@@ -801,7 +886,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
         clearTimeout(late);
       }
       hooks = null;
-      const left = clicks().filter((c) => c.state !== "refused").length;
+      const left = going().length;
       if (left > 0) {
         log(`${left} click${left === 1 ? " is" : "s are"} still outgoing: the board sends ${left === 1 ? "it" : "them"} when it runs again`);
       }

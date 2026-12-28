@@ -78,10 +78,10 @@ export const pmGo = async (w: World, braid: string): Promise<void> => {
   await HoldRecord.primeHolds(w.worker);
   assert.notEqual(Holds.goBraid(w.worker, braid), null, `${braid} was held`);
 };
-/** The user holds a braid here, before the board runs. */
-export const heldHere = async (w: World, braid: string): Promise<void> => {
+/** The user, or the coordinator in `thread`, holds a braid here, before the board runs. */
+export const heldHere = async (w: World, braid: string, thread = ""): Promise<void> => {
   await HoldRecord.primeHolds(w.root);
-  Holds.holdBraid(w.root, braid, { words: "first", who: "user", waitsFor: null, thread: "", at: new Date() });
+  Holds.holdBraid(w.root, braid, { words: "first", who: thread === "" ? "user" : "coordinator", waitsFor: null, thread, at: new Date() });
 };
 export const programmeHeld = (w: World, slug: string): void =>
   void PlanQueue.editHold(w.worker, slug, (p: any) => ({ hold: PlanX.parsePlan(plan(slug, ["0001"]).replace("hold:", `hold: ${new Date().toISOString()} | user | freeze |`), "pm/x.md").hold, queue: p.queue, message: "held" }));
@@ -112,8 +112,8 @@ export const stepsOnOrigin = (w: World): string[] =>
     .sort();
 
 /** A board over `w`: its sources and its hold texts, read again whenever its list asks. `pause: false`: `--no-pause`. */
-export function board(w: World, t3: FakeT3, o: { readonly pause?: boolean; readonly waits?: readonly number[]; readonly now?: () => Date } = {}) {
-  const src = Board.repoSources(w.root, w.opts.gh, t3.run, undefined, undefined, undefined, undefined, { waits: o.waits ?? [150], log: () => {}, ...(o.now === undefined ? {} : { now: o.now }) });
+export function board(w: World, t3: FakeT3, o: { readonly pause?: boolean; readonly waits?: readonly number[]; readonly now?: () => Date; readonly heardMs?: number } = {}) {
+  const src = Board.repoSources(w.root, w.opts.gh, t3.run, undefined, undefined, undefined, undefined, { waits: o.waits ?? [150], log: () => {}, ...(o.now === undefined ? {} : { now: o.now }), ...(o.heardMs === undefined ? {} : { heardMs: o.heardMs }) });
   let good: any;
   let reading: Promise<void> = Promise.resolve();
   const steer = o.pause === false ? null : steerer({ t3: t3.run, caches: mkdtempSync(join(scratch, "caches-")), home: mkdtempSync(join(scratch, "home-")), warn: () => {} });

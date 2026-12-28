@@ -137,7 +137,8 @@ test("a move the board doesn't confirm is kept and sent again under its id; a re
   await app.move("queue", { project: "shop", id: "0420", at: 2 }, () => {});
   assert.equal(sent.at(-1)?.body.click, id, "the same press again is the same click");
   await app.move("queue", { project: "shop", id: "0420", at: 3 }, () => {});
-  assert.notEqual(sent.at(-1)?.body.click, id, "another place is another click");
+  assert.equal(sent.at(-1)?.body.at, 2, "it waits for the first one");
+  assert.deepEqual(sends().map((s) => [s.phase, s.body.at, s.id === id]), [["kept", 2, true], ["kept", 3, false]], "another place is another click");
   server = () => Response.json({ ok: true, saved: "x" });
   await app.resendKept([]);
   assert.deepEqual(sent.slice(-2).map((s) => s.body.at), [2, 3], "both go, in order");
@@ -147,4 +148,74 @@ test("a move the board doesn't confirm is kept and sent again under its id; a re
   const mark = marks([], sends()).get("shop/0433");
   assert.deepEqual([mark.kind, mark.act, mark.own], ["back", "ok", true]);
   assert.match(mark.text, /^Not queued: no programme runs 0433: a braid outside a programme has no queue\. It is where it was\.$/);
+});
+
+test("kept clicks go one after another, in the order they were made; one the board refuses, or never answers for, blocks the others for no longer than three tries", async () => {
+  kept.clear();
+  await app.resendKept([]);
+  server = away;
+  for (const at of [1, 2, 3]) {
+    await app.move("queue", { project: "shop", id: `050${at}`, at }, () => {});
+  }
+  await app.move("queue", { project: "blog", id: "0600", at: 1 }, () => {});
+  const ids = (from: number): string[] => sent.slice(from).map((s) => s.body.id);
+  assert.deepEqual(sends().map((s) => [s.body.id, s.phase]), [["0501", "kept"], ["0502", "kept"], ["0503", "kept"], ["0600", "kept"]]);
+  // The first reply is slow: sent at once, the second would get there before it.
+  let open = 0;
+  let most = 0;
+  const slow = (then: (id: string) => Response) => async () => {
+    const id = sent.at(-1)?.body.id as string;
+    if (id !== "0600") {
+      most = Math.max(most, ++open);
+      await new Promise((end) => setTimeout(end, id === "0501" ? 60 : 5));
+      open--;
+    }
+    return then(id);
+  };
+  let from = sent.length;
+  server = slow((id) => (id === "0501" ? away() : Response.json({ ok: true, saved: "x" })));
+  await app.resendKept([]);
+  assert.deepEqual([ids(from).sort(), most], [["0501", "0600"], 1], "the later ones of its project wait; another project's don't");
+  for (let round = 0; sends().length > 1 && round < 4; round++) {
+    await app.resendKept([]);
+  }
+  assert.deepEqual([sends().map((s) => s.body.id), most], [["0501"], 1], "one that never gets an answer lets the others go");
+  assert.deepEqual(ids(from).filter((id) => id === "0502" || id === "0503"), ["0502", "0503"]);
+  await app.move("queue", { project: "shop", id: "0504", at: 4 }, () => {});
+  server = slow((id) => (id === "0501" ? refuse("Queue: no; nothing changed")() : Response.json({ ok: true, saved: "x" })));
+  from = sent.length;
+  await app.resendKept([]);
+  assert.deepEqual(sends().map((s) => [s.body.id, s.phase]), [["0501", "failed"]], "a refused one blocks nothing");
+});
+
+test("what a click still says once it is out stands on its card with OK, not in red, and as a note in the list", () => {
+  const note = "GitHub didn't answer for 0409: held as if open";
+  const noted = row("hold", { braid: "0409" }, { label: "Hold 0409", state: "noted", note });
+  const m = marks([noted]);
+  assert.deepEqual([m.get("shop/0409").kind, m.get("shop/0409").act, m.get("shop/0409").text], ["note", "ok", `${note}.`]);
+  for (const node of [h(app.Card, { braid: card("0409", { lane: "Held" }), details: false }), h(app.DoneMark, { braid: card("0409", { lane: "Done" }) })]) {
+    const html = draw(node, m);
+    assert.match(html, /data-card-mark="note" role="status"[^>]*>GitHub didn't answer for 0409: held as if open\..*>OK<\/button>/);
+    assert.doesNotMatch(/data-card-mark="note"[^>]*>/.exec(html)?.[0] ?? "red-", /red-/);
+    assert.doesNotMatch(html, /border-red-300/);
+  }
+  const [e, going] = View.entries([noted, row("queue", { id: "0420" }, { id: "c-000000000002" })], [], () => false, Date.parse(AT), false);
+  assert.deepEqual([e.error, e.acts, e.failing, e.steps.map((s: any) => s.text)], [note, ["close"], false, ["✓ done"]]);
+  assert.deepEqual(View.lineOf([e]), { text: "1 note to read", red: false, notes: true });
+  assert.deepEqual(View.lineOf([e, going]), { text: "Outgoing: 1", red: false });
+});
+
+test("Hold all and a programme's Hold: what they cover says Holding until the agents were told, then what it says today", () => {
+  const recorded = { recorded: true, pushed: true, told: false };
+  const by = { by: "all", programme: null, all: true, since: AT, who: "you", words: "stop", waitsFor: null, stopping: true };
+  const demo = { ...by, by: "programme", programme: "demo", all: false };
+  for (const [w, body, name] of [[by, { all: true }, "Hold all"], [demo, { programme: "demo" }, "demo"]] as const) {
+    const m = marks([row("hold", body, { steps: recorded, error: "not told yet: T3 didn't take the text for 2 of 3 agents" })]);
+    for (const lane of ["In Progress", "Waiting", "To Do"]) {
+      const c = h(app.Card, { braid: card("0409", { lane, heldWith: w }), details: false });
+      assert.equal(draw(c, m).includes(`Holding for ${name}: </b>1 of 3 agents told`), lane !== "To Do", lane);
+      assert.doesNotMatch(draw(c, m), /Stopping for|Held by|you can answer now/);
+    }
+    assert.match(draw(h(app.Card, { braid: card("0409", { lane: "In Progress", heldWith: w }), details: false }), new Map()), /Stopping for/);
+  }
 });

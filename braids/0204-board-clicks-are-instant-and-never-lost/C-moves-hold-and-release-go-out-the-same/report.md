@@ -4,10 +4,14 @@
 
 - **Saved first.** Queue, Unqueue, Back to the queue, the order, To backlog, Undo drop, Hold, Release, Hold all and Go all save the click and reply at once. The board then does today's action in its thread, tries it again after a fault, and goes on after a restart. Drop and Close programme stay as they were.
 - **Each write once.** Every commit of such a click names the click and the write (`Braid-Click: <id> <step>`), on the plan's branch and on the record. A board killed between two writes goes on after the last one made.
-- **In order.** Clicks on one programme and its braids go one after the other; another programme's don't wait. A Release waits until the agents have heard the Hold before it, 30 seconds at most.
-- **The card** stands in its new lane at once, dashed, "going out: position 3". A hold reads "Holding: 1 of 3 agents told" until every agent was told, and "Held" only then. A refused click puts the card back with the reason and OK; one not recorded after a minute, with the reason and Retry now.
-- **The counts** in Working leave a moved card out, and it has no position there, until the record has it.
-- **Offline**, a change of a line writes nothing and waits. The hold of one braid is recorded here and told, then pushed later.
+- **In order.** Clicks on one programme and its braids go one after the other; another programme's don't wait. A Release waits until the agents have heard the Hold before it, 30 seconds at most; past that the order of the texts isn't sure, the end and the last text are.
+- **A Hold passes what can't go out.** Without a network or with a refused push, the Hold of a braid and Hold all are recorded here and told at once, whatever waits before them. An earlier Release, Go all or move off Held has one try first; after that it no longer releases, and its move still takes the card to its place. A programme's Hold is tried first too, but has to reach `origin` (0180).
+- **No go is lost.** Everybody a release is for is noted as owed before it is written, so a board killed after it still tells them: also a thread that recorded the hold itself, and on a board with `--no-pause`.
+- **The card** stands in its new lane at once, dashed, "going out: position 3". A hold reads "Holding: 1 of 3 agents told" until every agent was told, and "Held" only then; the cards and the programme that a hold covers say "Holding for …" too. A refused click puts the card back with the reason and OK; one not recorded after a minute, with the reason and Retry now.
+- **In Working** a moved card has no position until the record has it. The counts take it like every card, by whether its agents run.
+- **Notes.** "GitHub didn't answer for 0012: held as if open" and "0012 is done: its hold is cleared, nothing to start" stay on the card with OK, not in red, and in the Outgoing list; for Hold all and Go all, which have no card, as an FYI.
+- **Clicks kept in the browser** are sent again one after another per project, in the order they were made. One without a reply holds the later ones back for three rounds at most, a refused one not at all.
+- **Offline**, a change of a line writes nothing and waits.
 - `endingsOf` in `test/board-outgoing-table.test.ts` fails when the request can't be read.
 
 ## Why
@@ -16,7 +20,7 @@ A move or a Release took seconds with nothing to see, was lost with a killed boa
 
 ## Screenshots
 
-The demo beside the approved [frame 5](../mockups/outgoing.png). Desktop: [a hold with an agent not told and a Queue that came back](screens/desktop.png), [a queued card going out](screens/desktop-more.png). Phone: [all three](screens/phone.png). The demo's cards and the refused card's reason differ from the mockup's made-up ones. The mockup doesn't show the links to the threads not told yet.
+The demo beside the approved [frame 5](../mockups/outgoing.png). Desktop: [a hold with an agent not told and a Queue that came back](screens/desktop.png), [a queued card going out](screens/desktop-more.png). Phone: [all three](screens/phone.png). A note: [desktop](screens/desktop-note.png). The demo's cards and the refused card's reason differ from the mockup's made-up ones; its note stands on a Working card, where a real one would be on a card shown Done. The mockup doesn't show the links to the threads not told yet.
 
 ## Validation
 
@@ -25,9 +29,11 @@ The demo beside the approved [frame 5](../mockups/outgoing.png). Desktop: [a hol
 
 ## Open
 
-- Size: about 990 added lines in 27 source files and 800 in tests, against "about 700 lines in 12 files".
-- Gone from the page, because the reply comes before the action: the toast after a move, Hold or Go (also "GitHub didn't answer for 0012: held as if open"), "Go sent to N threads", "Starting…", and the dialog naming failed go texts. A go T3 refuses is named by an FYI, as before.
-- A Release of a programme held only by records from before 0180, killed right after its write, comes back as "not held" though it was released.
+- Size: about 1360 added lines in 28 source files and 1150 in tests, against "about 700 lines in 12 files".
+- Gone from the page, because the reply comes before the action: the toast after a move, Hold or Go , "Go sent to N threads", "Starting…", and the dialog naming failed go texts. A go T3 refuses is named by an FYI, as before.
+- A Release of a programme held only by records from before 0180, or of a braid's own hold that only this computer's record from before the upgrade has, killed right after its write, comes back as "not held" though it was released.
+- A note is lost when the board is killed between the click's write and the note's save.
+- Hold all has no card: "n of m agents told" shows on the cards it covers and in the Outgoing list.
 
 For later items: none
 Needs the user: none
@@ -35,7 +41,7 @@ Needs the user: none
 ## Impact
 
 - components: the board page (cards, lanes, Hold, Hold all), the board's actions and its outgoing runner. Shared code: `NotNow` is a `UsageError`, so commands print the same words (`rg -l NotNow src`: `ghfailure`, `holding`, `switch`, `lane-moves`, `outgoing`, the action thread and worker). `liftLines` is used by `queue`, `holding`, `switch`, `lane-moves`. `holdProgramme` is also called by `commands/pauses.ts`; outside a click no step is written or looked up, so commands behave as before.
-- data: `.braid/outgoing/` files with new `action` names; commits on `pm/<slug>` and `braid-records` made from the board carry a `Braid-Click: <id> <step>` line. Readers of either don't change.
+- data: `.braid/outgoing/` files with new `action` names, a state `noted` and the fields `note`, `passed` and `over`; `.braid/hold-delivery.json` gets more owed goes, in the shape it has; commits on `pm/<slug>` and `braid-records` made from the board carry a `Braid-Click: <id> <step>` line. Readers of either don't change.
 - docs: the board page and the format, as listed above.
 - client communication: the toasts after moves and Go are gone; the card says it.
 
@@ -44,10 +50,12 @@ Needs the user: none
 - Worker gate: `braid gate` (`npm run typecheck`), exit 0, no errors.
 - Each action replies with runners that never answer, and the card stands where it goes; the PM's changes meanwhile; offline order; refused push; Hold then Release; an agent not reached and one told late; `--no-pause`; two boards: `test/board-moves-clicks.test.ts`, 26 pass, 0 fail.
 - The same file on the base fails: the log, `Measured:`, 2026-12-27.
-- A real board process killed before and after each write: `test/board-moves-kill.test.ts`, 9 pass, 0 fail. Known bad case (no look-up of the release's step): 7 pass, 2 fail, the log, `Measured:`, 2026-12-27.
-- What the page shows, keeps and sends again: `test/board-moves-view.test.ts`, 5 pass; `test/board-switch-ui.test.ts`, 15 pass.
+- A real board process killed before and after each write: `test/board-moves-kill.test.ts`, 12 pass, 0 fail. Known bad cases: no look-up of the release's step, 2 fail (the log, `Measured:`, 2026-12-27); no owed goes before the release, the 3 new cases fail (the log, `Measured:`, 2026-12-28).
+- What the page shows, keeps and sends again: `test/board-moves-view.test.ts`, 8 pass; `test/board-switch-ui.test.ts`, 15 pass.
 - No action leaves a synchronous `git` or `gh` on the board's thread, and all finish while its locks are held: `test/board-action-threads.test.ts`, 18 pass.
 - Neighbours: `board-outgoing-table` 6, `board-outgoing-page` 16, `board-sends` 6, `board-held-ui` 5 pass, 0 fail.
+- A Hold that passes, offline and refused, notes, the 30-second limit: `test/board-moves-passed.test.ts`, 25 pass, 0 fail.
+- Neighbours of the release and the list: `board-hold-all` 48, `board-hold-go` 25, `board-lane-moves` 6, `board-line` 25, `board-outgoing` 29, `board-release-last-word` 21, `board-tap` 16, `hold-record` 11, `line` 11, `lookup-bound` 74, `programme-switch` 36, `sprinters` 12, `backlog-signed` 1, `board-answer-refused` 7, `cli-wording` 3 pass, 0 fail.
 - The first commits' CI run failed only in `test/board-action-threads.test.ts`, fixed since.
 - Screens: `braid board --demo` in headless Edge with a home of its own, 1280×800 and 390×844; stopped afterwards.
 

@@ -24,6 +24,8 @@ export interface Entry {
   readonly error: string | null;
   readonly acts: readonly Act[];
   readonly failing: boolean;
+  /** It is out; what is left is its note. */
+  readonly noted?: true;
   /** The browser keeps it and the board may not have it. */
   readonly unsaved: boolean;
   /** Kept for so long that the page asks before it sends it. */
@@ -91,6 +93,9 @@ const STEPS = [
 
 /** The steps of a row: saved here first; `waiting` another click before it, `behind` one before it failing. */
 function stepsOf(o: TaggedOutgoing, waiting: boolean, behind: boolean, phone: boolean): Step[] {
+  if (o.state === "noted") {
+    return [{ text: "✓ done", state: "done" }];
+  }
   const out: Step[] = [{ text: phone ? "✓ saved" : "✓ saved here", state: "done" }];
   if (o.state === "refused") {
     return [...out, { text: "✕ refused", state: "failed" }];
@@ -119,18 +124,19 @@ function stepsOf(o: TaggedOutgoing, waiting: boolean, behind: boolean, phone: bo
   return out;
 }
 
-const rowFails = (o: TaggedOutgoing): boolean => o.back || o.state !== "waiting";
+const rowFails = (o: TaggedOutgoing): boolean => o.state !== "noted" && (o.back || o.state !== "waiting");
 
 function rowEntry(o: TaggedOutgoing, before: readonly TaggedOutgoing[], now: number, phone: boolean): Entry {
-  const active = before.filter((x) => x.project === o.project && x.state !== "refused" && x.unread !== true);
-  const waiting = o.state !== "refused" && o.tries === 0 && active.some((x) => !x.steps.recorded || !x.steps.told);
+  const active = before.filter((x) => x.project === o.project && x.state !== "refused" && x.state !== "noted" && x.unread !== true);
   const refused = o.state === "refused";
+  const noted = o.state === "noted";
+  const waiting = !refused && !noted && o.tries === 0 && active.some((x) => !x.steps.recorded || !x.steps.told);
   const next = refused ? null : nextTry(o, now);
   const again = o.tries > 1 ? `Tried ${o.tries} times${next === null ? "" : `, ${next}`}. ` : next === null ? "" : `${next.charAt(0).toUpperCase()}${next.slice(1)}. `;
-  const failed = o.error === null ? null : refused || o.unread === true ? ago(o.error, now) : `${plainError(o.error)} ${again}${safe(o)}`;
+  const failed = noted ? (o.note ?? null) : o.error === null ? null : refused || o.unread === true ? ago(o.error, now) : `${plainError(o.error)} ${again}${safe(o)}`;
   const acts: Act[] = [];
   if (o.unread !== true) {
-    if (refused) {
+    if (refused || noted) {
       acts.push("close");
     } else {
       if (o.error !== null) {
@@ -152,6 +158,7 @@ function rowEntry(o: TaggedOutgoing, before: readonly TaggedOutgoing[], now: num
     acts,
     failing: rowFails(o),
     unsaved: false,
+    ...(noted ? { noted } : {}),
   };
 }
 
@@ -215,9 +222,11 @@ export function entries(rows: readonly TaggedOutgoing[], sends: readonly Send[],
 export interface Line {
   readonly text: string;
   readonly red: boolean;
+  /** Nothing is going out: what is left are notes. */
+  readonly notes?: true;
 }
 
-/** `Outgoing: 2`, or what fails; null with nothing on the list. */
+/** `Outgoing: 2`, or what fails; `1 note to read` with nothing else; null with nothing on the list. */
 export function lineOf(list: readonly Entry[]): Line | null {
   if (list.length === 0) {
     return null;
@@ -225,7 +234,9 @@ export function lineOf(list: readonly Entry[]): Line | null {
   const unsaved = list.filter((e) => e.unsaved).length;
   const failing = list.filter((e) => e.failing).length;
   const tail = unsaved > 0 ? ", not saved yet" : failing > 0 ? `, ${failing} failing` : "";
-  return { text: `Outgoing: ${list.length}${tail}`, red: failing > 0 };
+  const going = list.filter((e) => e.noted !== true).length;
+  const notes = list.length - going;
+  return going === 0 ? { text: `${notes} note${notes === 1 ? "" : "s"} to read`, red: false, notes: true } : { text: `Outgoing: ${going}${tail}`, red: failing > 0 };
 }
 
 /** A click that came back to its question: from the board's list, or refused when the page sent it. */

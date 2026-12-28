@@ -45,10 +45,10 @@ export function moveLabel(name: MoveName, b: Body, place: number | null = typeof
 export interface CardMark {
   readonly project: string;
   readonly id: string;
-  /** `going`: dashed until it is out; `holding`: not held before the record says so and every agent is told; `back`: where it was, with why. */
-  readonly kind: "going" | "holding" | "back";
+  /** `going`: dashed until it is out; `holding`: not held before the record says so and every agent is told; `back`: where it was, with why; `note`: it is out, and its action said something to read. */
+  readonly kind: "going" | "holding" | "back" | "note";
   readonly text: string;
-  /** `ok`: it was refused and waits to be closed; `retry`: it is still tried. */
+  /** `ok`: it was refused, or left a note, and waits to be closed; `retry`: it is still tried. */
   readonly act: "ok" | "retry" | null;
   /** Only the page has it: the board refused it as it was sent, or doesn't have it yet. */
   readonly own: boolean;
@@ -64,6 +64,9 @@ function toldWords(error: string | null): string | null {
 function rowMark(o: TaggedOutgoing, name: MoveName, plain: (error: string) => string): Pick<CardMark, "kind" | "text" | "act"> {
   if (o.state === "refused") {
     return { kind: "back", text: `${NOT[name]}: ${sentence(o.error ?? "the board refused it")} It is back where it was.`, act: "ok" };
+  }
+  if (o.state === "noted") {
+    return { kind: "note", text: sentence(o.note ?? "It is done"), act: "ok" };
   }
   if (o.back) {
     return { kind: "back", text: `${NOT[name]} yet. ${o.error === null ? "It isn't on the record." : plain(o.error)} The board keeps trying.`, act: "retry" };

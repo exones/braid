@@ -44,7 +44,7 @@ function Row({ e, refresh }: { e: Entry; refresh: () => void }) {
           <span key={s.text} className={STEP_TONE[s.state]}>{s.text}</span>
         ))}
       </div>
-      {e.error !== null && <div className="my-1 break-words text-[12.5px] text-red-800">{e.error}</div>}
+      {e.error !== null && <div className={`my-1 break-words text-[12.5px] ${e.noted === true ? "text-slate-700" : "text-red-800"}`}>{e.error}</div>}
       {said !== null && <div role="alert" className="my-1 break-words text-[12.5px] font-semibold text-red-800">{said}</div>}
       {e.acts.length > 0 && (
         <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -154,7 +154,7 @@ export function Outgoing({ rows, refresh }: { rows: readonly TaggedOutgoing[]; r
             onClick={() => setOpen(!open)}
             className={`fixed bottom-3.5 left-3.5 z-30 flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1 text-[13px] font-semibold shadow-lg max-md:inset-x-0 max-md:bottom-0 max-md:min-h-13 max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:px-4 max-md:text-sm ${line.red ? "border-red-600 bg-red-600 text-white" : "border-slate-400 bg-white text-slate-900"}`}
           >
-            {line.red ? <span aria-hidden>⚠</span> : <span aria-hidden className="size-3 flex-none animate-spin rounded-full border-2 border-slate-300 border-t-blue-600" />}
+            {line.red ? <span aria-hidden>⚠</span> : line.notes === true ? <span aria-hidden>ℹ</span> : <span aria-hidden className="size-3 flex-none animate-spin rounded-full border-2 border-slate-300 border-t-blue-600" />}
             {line.text}
             <span className="ml-auto font-normal md:hidden">Show ▴</span>
           </button>

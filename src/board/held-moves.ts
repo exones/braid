@@ -8,7 +8,7 @@ import { saidAs, UsageError } from "../commands/usage-error.js";
 import { clickMade, clickStep } from "../braids/gitbranch.js";
 import { goBraid, holdsAt, stillHeld } from "../braids/holds.js";
 import { claimOwed, type Pause } from "../braids/pauses.js";
-import { knowsHeads, recordsFor, sendGo } from "./holding.js";
+import { knowsHeads, oweAll, recordsFor, sendGo } from "./holding.js";
 import { readPlansSync } from "./plans.js";
 import type { BoardData } from "./model.js";
 import type { GhRunner } from "./github.js";
@@ -18,15 +18,16 @@ import { defaultSignIn, readSnapshot } from "../t3/read.js";
 
 /**
  * The hold of its own that a board move can lift, or null: not held, or held only by a switch (its programme's hold, Hold all), which the
- * move leaves on: the braid keeps its place or goes to the backlog as any other. Refused under Hold all and over a limit pause.
+ * move leaves on: the braid keeps its place or goes to the backlog as any other. Refused under Hold all, unless that was made after the
+ * move (`under`), and over a limit pause.
  */
-export function liftable(root: string, braid: string, verb: string, toBacklog: boolean): Pause | null {
+export function liftable(root: string, braid: string, verb: string, toBacklog: boolean, under = false): Pause | null {
   recordsFor(root, verb);
   const held = holdsAt(root, readPlansSync(root), [braid]).get(braid);
   if (held === undefined || held.via !== undefined) {
     return null;
   }
-  if (held.heldAll !== undefined) {
+  if (held.heldAll !== undefined && !under) {
     throw new UsageError(`${verb}: Hold all also holds ${braid}; Go all first; nothing changed`);
   }
   if (toBacklog && held.limit !== undefined) {
@@ -41,9 +42,13 @@ interface Lift {
   readonly data: BoardData | null;
   readonly gh?: GhRunner | undefined;
 }
+/** A move that a later Hold passed (0204/C): made as any other, and the hold stays. */
+export type Stays = "stays";
 
 /** Releases the hold and sends the texts, as Go does; `backlog` words them for a braid that went to the backlog, and says who sent it there. */
 async function release(root: string, braid: string, lift: Lift, backlog: false | { readonly who: "user" | null }) {
+  const held = holdsAt(root, readPlansSync(root), [braid]).get(braid);
+  const undo = oweAll(root, held === undefined || held.heldAll !== undefined ? [] : [held], lift.snapshot, lift.data);
   const claim = claimOwed(root, [braid]);
   try {
     const gone = clickStep("release", () => goBraid(root, braid, readPlansSync(root)));
@@ -52,16 +57,26 @@ async function release(root: string, braid: string, lift: Lift, backlog: false |
     }
     // Its programme may still hold it: then nobody is told to go.
     return await sendGo(lift.t3, root, [gone], null, lift.snapshot, lift.data, null, [], stillHeld(root, [gone], readPlansSync(root)), lift.gh, backlog);
+  } catch (error) {
+    if (clickMade(root, "release") === null) {
+      undo();
+    }
+    throw error;
   } finally {
     claim.done();
   }
 }
 
 /** Held card → Queue: into the line at `at` (or the end, or where it already is), then released. */
-export async function queueFromHeld(root: string, braid: string, at: number | undefined, lift: Lift): Promise<string> {
-  knowsHeads(root, [braid], lift.snapshot, "Queue");
+export async function queueFromHeld(root: string, braid: string, at: number | undefined, lift: Lift, hold?: Stays): Promise<string> {
+  if (hold === undefined) {
+    knowsHeads(root, [braid], lift.snapshot, "Queue");
+  }
   if (clickMade(root, "line") === null) {
     clickStep("line", () => queueHeld(root, braid, at, lift.gh === undefined ? {} : { gh: lift.gh }));
+  }
+  if (hold !== undefined) {
+    return `${braid} is in the line, still held`;
   }
   const out = await release(root, braid, lift, false);
   return `${braid} released. ${out.text ?? ""}${failedNote(out.failed.length)}`.trim();
@@ -71,8 +86,10 @@ export async function queueFromHeld(root: string, braid: string, at: number | un
  * Held card → To backlog: the backlog event, out of the line, then released. `who` null (`braid backlog`, which a user or an agent
  * runs) names nobody in the texts. A step that fails after the event says what was done: a retry completes the rest.
  */
-export async function backlogFromHeld(root: string, braid: string, thread: string | null, who: "user" | null, lift: Lift): Promise<string> {
-  knowsHeads(root, [braid], lift.snapshot, "To backlog");
+export async function backlogFromHeld(root: string, braid: string, thread: string | null, who: "user" | null, lift: Lift, hold?: Stays): Promise<string> {
+  if (hold === undefined) {
+    knowsHeads(root, [braid], lift.snapshot, "To backlog");
+  }
   if (clickMade(root, "backlog") === null) {
     clickStep("backlog", () => recordHeldBacklog(root, braid, thread, lift.gh));
   }
@@ -80,6 +97,9 @@ export async function backlogFromHeld(root: string, braid: string, thread: strin
   try {
     if (clickMade(root, "line") === null) {
       clickStep("line", () => dropFromLine(root, braid));
+    }
+    if (hold !== undefined) {
+      return `${braid} is in the backlog, still held`;
     }
     step = "its hold could not be released";
     const out = await release(root, braid, lift, { who });

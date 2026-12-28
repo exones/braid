@@ -1,4 +1,4 @@
-// How a card says that a click on it is going out, holds its agents or came back (0204/C; 0204 mockups, frame 5). What it says is worked
+// How a card says that a click on it is going out, holds its agents, came back or left a note (0204/C; 0204 mockups, frame 5). What it says is worked
 // out in src/board/move-words.ts.
 import { createContext, useContext, type ReactNode } from "react";
 import type { CardMark } from "../../src/board/move-words.ts";
@@ -16,6 +16,7 @@ const TONE: Readonly<Record<CardMark["kind"], string>> = {
   going: "text-blue-700",
   holding: "border-l-[3px] border-sky-600 bg-sky-50 px-1.5 py-1 text-sky-900",
   back: "border border-red-200 bg-red-50 px-1.5 py-1 text-red-900",
+  note: "border border-slate-200 bg-slate-50 px-1.5 py-1 text-slate-800",
 };
 
 export function MarkLine({ mark, children }: { mark: CardMark | undefined; children?: ReactNode }) {

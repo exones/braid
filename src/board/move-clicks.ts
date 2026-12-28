@@ -17,7 +17,7 @@ import { targetOf, WORDS_MAX } from "./holding.js";
 import { idOf } from "./lane-moves.js";
 import type { BoardData, BraidCard } from "./model.js";
 import { braidOf, moveLabel, MOVES, VERB, type MoveName } from "./move-words.js";
-import { LINE, LINE_ALL, type Click, type ClickKind, type Shown } from "./outgoing.js";
+import { LINE, LINE_ALL, yielded, type Click, type ClickKind, type Shown, type Yields } from "./outgoing.js";
 import { holderOf } from "./pause.js";
 import { readPlans, type PlanRead } from "./plans.js";
 import { sendOwed } from "./released.js";
@@ -77,6 +77,31 @@ function shaped(root: string, name: MoveName, raw: unknown): Record<string, unkn
   return { id: idOf(b, VERB[name], name === "unqueue"), ...(name === "queue" && at !== undefined ? { at } : {}), ...((name === "queue" || name === "backlog") && b["release"] === true ? { release: true } : {}) };
 }
 
+type Made = Pick<Click, "action" | "body">;
+
+/**
+ * A Hold passes the clicks before it that can't go out (`Several.passes`). One that would end a hold it covers leaves that hold on; the
+ * others do all they were made for, as the braid stays held whatever they do. It stays behind an earlier Hold of the same thing, and behind
+ * the Undo drop of its braid: a dropped one can't be held.
+ */
+export function passes(hold: Made, earlier: Made): Yields | "wait" | null {
+  const { action, body: b } = earlier;
+  const [id, slug] = [braidOf(hold.body), slugOf(hold.body)];
+  const go = action === "go";
+  const lifts = (action === "queue" || action === "backlog") && b["release"] === true;
+  if (action === "hold") {
+    return braidOf(b) === id && slugOf(b) === slug ? "wait" : null;
+  }
+  if (id !== null) {
+    return braidOf(b) === id && action === "undrop" ? "wait" : braidOf(b) === id && (go || lifts) ? "keep" : go && b["first"] === id ? "first" : null;
+  }
+  const only = go && b["only"] === true;
+  if (slug !== null) {
+    return (go && slugOf(b) === slug) || (only && (b["line"] === slug || b["line"] === undefined)) ? "keep" : null;
+  }
+  return only || (go && b["all"] === true) ? "keep" : lifts ? "under" : null;
+}
+
 /** What the board already knows against a click, in the words of its action. */
 function refuse(name: MoveName, b: Body, { good, going }: Shown): void {
   if (good === undefined) {
@@ -85,8 +110,11 @@ function refuse(name: MoveName, b: Body, { good, going }: Shown): void {
   const id = braidOf(b);
   const slug = slugOf(b);
   const plan = slug === null ? undefined : good.board.programmes.find((p) => p.slug === slug);
-  // A Hold that is still on its way holds nothing on the board yet: a Go after it is for it, and a second Hold is one too many.
-  const holding = going.some((c) => c.action === "hold" && braidOf(c.body) === id && slugOf(c.body) === slug && c.body["all"] === b["all"]);
+  // A Hold that is still on its way holds nothing on the board yet: a Go after it is for it, and a second Hold is one too many. The latest
+  // of them counts, and a Hold after a Go that can't go out is for the braid as it is, still held.
+  const latest = going.filter((c) => (c.action === "hold" || c.action === "go") && braidOf(c.body) === id && slugOf(c.body) === slug && c.body["all"] === b["all"]).at(-1)?.action;
+  const holding = latest === "hold";
+  const lifting = name === "hold" && going.some((c) => passes({ action: name, body: b }, c) === "keep");
   const no = (why: string): never => {
     throw new UsageError(`${VERB[name]}: ${why}; nothing changed`);
   };
@@ -96,7 +124,7 @@ function refuse(name: MoveName, b: Body, { good, going }: Shown): void {
   if (name === "hold" && holding) {
     no("its hold is already going out");
   }
-  if (name === "hold" && plan?.held != null) {
+  if (name === "hold" && plan?.held != null && !lifting) {
     no(`programme ${slug ?? ""} is already held; Go releases it`);
   }
   if (name === "go" && slug !== null && plan?.held == null && !holding) {
@@ -112,7 +140,7 @@ function refuse(name: MoveName, b: Body, { good, going }: Shown): void {
   const own = card.pause?.hold !== undefined && card.pause.record.via === undefined ? card.pause.record : null;
   const inLine = card.queue !== null && card.queue.outside !== true ? card.queue : null;
   if (name === "hold") {
-    if (own !== null) {
+    if (own !== null && !lifting) {
       no(`${id} is already held by ${holderOf(own)}; Go releases it`);
     }
   } else if (name === "go") {
@@ -206,7 +234,12 @@ function despite(sig: ReadSignals, id: string, at: string): ReadSignals {
 }
 
 function shownWith(name: MoveName, sig: ReadSignals, c: Click): ReadSignals | null {
-  const b = c.body;
+  const how = yielded(c);
+  if (how === "keep" && name === "go") {
+    return null;
+  }
+  // A later Hold passed it: it moves, and frees nothing.
+  const b: Body = how === "keep" ? { ...c.body, release: false } : how === "first" ? { ...c.body, first: undefined } : c.body;
   const id = braidOf(b) ?? "";
   const joins = (s: ReadSignals, at: number | undefined, again: boolean): ReadSignals | null =>
     withLine(s, inRows(id), (q) => (q.some(has(id)) && !again ? q : insertAt(q, q.find(has(id)) ?? { braid: id, since: c.at }, at)));
@@ -214,7 +247,7 @@ function shownWith(name: MoveName, sig: ReadSignals, c: Click): ReadSignals | nu
     case "queue": {
       const at = typeof b["at"] === "number" ? b["at"] : undefined;
       const free = b["release"] === true ? freed(sig, c.at, itsOwn(id)) : sig;
-      const next = joins(free, at, b["release"] === true && at !== undefined);
+      const next = joins(free, at, c.body["release"] === true && at !== undefined);
       return next ?? (free === sig ? null : free);
     }
     case "requeue":
@@ -224,7 +257,7 @@ function shownWith(name: MoveName, sig: ReadSignals, c: Click): ReadSignals | nu
     case "order":
       return withLine(sig, (p) => p.plan?.queue.some((e) => orderOf(b).some((x) => isEntry(e, x))) === true, (q) => reordered(q, orderOf(b)));
     case "backlog":
-      return moved(b["release"] === true ? freed(without(sig, id), c.at, itsOwn(id)) : sig, id, c.at);
+      return moved(b["release"] === true ? freed(without(sig, id), c.at, itsOwn(id)) : how === "keep" ? without(sig, id) : sig, id, c.at);
     case "undrop":
       return moved(sig, id, c.at);
     case "hold":
@@ -323,7 +356,8 @@ export function moveKinds(root: string, runs: MoveRuns): Readonly<Record<MoveNam
   const kind = (name: MoveName): ClickKind => {
     const plan = (c: Click): boolean => {
       const inLine = c.body["line"] !== "";
-      return name === "hold" ? slugOf(c.body) !== null : name === "backlog" ? c.body["release"] === true && inLine : name === "undrop" ? false : name !== "go" || inLine;
+      // A Go that yields to a later Hold writes nothing any more.
+      return name === "go" && yielded(c) === "keep" ? false : name === "hold" ? slugOf(c.body) !== null : name === "backlog" ? c.body["release"] === true && inLine : name === "undrop" ? false : name !== "go" || inLine;
     };
     const frees = name === "go" || name === "queue" || name === "backlog";
     return {
@@ -357,20 +391,22 @@ export function moveKinds(root: string, runs: MoveRuns): Readonly<Record<MoveNam
         },
         plan,
         heardFirst: name === "hold",
+        ...(name === "hold" ? { passes } : {}),
       },
       record: async (c, good) => {
         const { line: _line, moved: _moved, ...body } = c.body;
-        await runs.act(name)(body, () => Promise.resolve(good?.board ?? null), undefined, c.id);
+        const how = yielded(c);
+        const made = await runs.act(name)({ ...body, ...(how === null ? {} : { yields: how }), ...(c.over === true ? { over: true } : {}) }, () => Promise.resolve(good?.board ?? null), undefined, c.id);
         if (name === "hold") {
           runs.steer()?.();
         }
-        return null;
+        return isObj(made) && typeof made["say"] === "string" ? made["say"] : null;
       },
       tell: async (c, good) => {
         if (name === "hold" && runs.steer() !== null) {
           return good === undefined ? "queued" : untold(root, c.body, good.read ?? good);
         }
-        return !frees || (name !== "go" && c.body["release"] !== true) ? null : good === undefined ? "queued" : tellGo(root, c.body, good.read ?? good, runs.t3);
+        return !frees || yielded(c) === "keep" || (name !== "go" && c.body["release"] !== true) ? null : good === undefined ? "queued" : tellGo(root, c.body, good.read ?? good, runs.t3);
       },
       apply: (sig, c) => shownWith(name, sig, c),
       // Only the runner knows whether all of its writes are made (`Steps`).
