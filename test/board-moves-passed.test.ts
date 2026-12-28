@@ -461,3 +461,26 @@ test("a programme's Hold over a passed Release that also lifts a wait of its bra
     workOnClick(null);
   }
 });
+
+test("a Release pressed now ends the hold it is about, also one that says no time, or whose computer's clock is ahead", async () => {
+  const w = moves(["0003"]);
+  git(w.worker, "checkout", "-q", "pm/side");
+  const file = join(w.worker, "pm", "side.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace("state: running", "state: held"));
+  git(w.worker, "commit", "-q", "-am", "docs(pm): held by hand");
+  git(w.worker, "push", "-q", "origin", "pm/side");
+  git(w.worker, "checkout", "-q", "--detach", "origin/main");
+  git(w.root, "fetch", "-q", "origin");
+  await HoldRecord.primeHolds(w.root);
+  Holds.holdBraid(w.root, "0005", { words: "ahead", who: "user", waitsFor: null, thread: "", at: new Date(Date.now() + 3_600_000) });
+  const b = board(w, fakeT3());
+  b.run();
+  await b.read();
+  assert.deepEqual([b.card("0007").heldWith?.by, await heldThere(w)], ["programme", ["0005"]]);
+  await b.click("go", { programme: "side" }, clickId(1));
+  await b.click("go", { braid: "0005" }, clickId(2));
+  await done(w, b);
+  await b.read();
+  await b.stop();
+  assert.deepEqual([b.rows(), b.card("0007").heldWith, await heldThere(w)], [[], undefined, []]);
+});

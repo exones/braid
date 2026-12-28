@@ -40,11 +40,11 @@ export interface Click {
   readonly over?: Over;
   /** A Hold that is made: the time its hold has on the record. */
   readonly made?: string;
-  /** A click that waited in a browser: the holds on the record that this board knows the press of. */
+  /** On a click that may end a hold: the holds on the record that this board knows the press of, and those the click is about. */
   readonly holds?: readonly KnownHold[];
 }
 
-/** A hold on the record that a click made: of which card, its time there, and when the user pressed. */
+/** A hold on the record: of which card, its time there, and when the user pressed for it; of one a new click is about, when that click came. */
 export interface KnownHold {
   readonly card: string;
   readonly made: string;
@@ -107,6 +107,8 @@ export interface Several {
   readonly passes?: (hold: Pick<Click, "action" | "body">, earlier: Pick<Click, "action" | "body" | "passed">) => Over | "wait" | "later" | null;
   /** The card it stands on, as `passed` names it. */
   readonly card: (body: Click["body"]) => string;
+  /** The holds a click pressed now is about: those of the board's last read. */
+  readonly about?: (body: Click["body"], good: Good, at: Date) => readonly KnownHold[];
 }
 
 /** One kind of click: what is checked before it is saved, and how it is done. */
@@ -495,8 +497,9 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     const plain = good?.read ?? good;
     const known = (all: boolean): ReadSignals | undefined => (plain === undefined ? undefined : applied(plain, [...ahead(plain, true), ...(all ? going() : [])]));
     const out = [...all.filter((c) => c.state === "noted"), ...[...done.values()].flatMap((d) => (d.sure ? [d.click] : []))];
-    const kept = kind.checked(body, now(), known, { good, going: going(), out });
-    const holds = kept["clicked"] === undefined ? [] : knownHolds([...out, ...going()]);
+    const came = now();
+    const kept = kind.checked(body, came, known, { good, going: going(), out });
+    const holds = kind.several?.about === undefined ? [] : [...knownHolds([...out, ...going()]), ...(plain === undefined ? [] : kind.several.about(kept, plain, came))];
     const same = all.filter((c) => c.action === action && thingOf(kind, c.body) === thingOf(kind, kept));
     const first = kind.after?.(kept) == null && kind.again !== undefined ? same.filter((c) => !ended(c)) : [];
     for (const c of first) {
@@ -574,8 +577,8 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
         if (note !== null || at !== undefined) {
           await edit(c.id, (x) => {
             const next = { ...x, ...(note === null ? {} : { note }), ...(at === undefined ? {} : { made: at }) };
-            // Those that came from a browser learn of it in their files: they may go out after a restart.
-            for (const y of at === undefined ? [] : going().filter((y) => y.body["clicked"] !== undefined && y.id !== x.id)) {
+            // Those that may end a hold learn of it in their files: they may go out after a restart.
+            for (const y of at === undefined ? [] : going().filter((y) => kinds[y.action]?.several?.about !== undefined && y.id !== x.id)) {
               put({ ...y, holds: [...(y.holds ?? []), ...knownHolds([next])] });
             }
             return next;
