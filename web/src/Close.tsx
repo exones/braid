@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useRef, type MouseEvent, type Rea
 import { goneLine, mayPress, sendKey, sentWord, type Closed, type Send } from "../../src/board/sends.ts";
 import { retryWake } from "./api.ts";
 import { dropSend, submit, useSends } from "./sends.ts";
-import { isPhone, scrollSelf, takeBack, tapOf, useGuard, useSecondsLeft, useWait, useWaits, waits } from "./waits.ts";
+import { isPhone, scrollSelf, takeBack, tapOf, useGuard, useWait, useWaits, waits } from "./waits.ts";
 import { fly, useFlight } from "./flight.ts";
 import type { Wait } from "../../src/board/tap.ts";
 
@@ -75,7 +75,7 @@ export function SendNotices({ closed }: { closed: ReadonlyMap<string, Closed> })
   const taps = useWaits();
   const stopped = taps.filter((w) => w.state === "closed");
   const gone = sends.filter((s) => s.gone !== null);
-  // A line at the bottom must not cover a Take back.
+  // A line at the bottom must not cover Send or Change.
   if ((gone.length === 0 && stopped.length === 0) || taps.some((w) => w.state === "waiting")) {
     return null;
   }
@@ -103,35 +103,53 @@ export function SendNotices({ closed }: { closed: ReadonlyMap<string, Closed> })
 }
 
 /**
- * A phone tap that may still be taken back: what will go out, the time left and Take back. The whole card takes back, well
- * below the visible button, so a tap that lands too low still does.
+ * A picked answer on the phone, not sent: what will go out in large letters, Send and Change (docs/board.md, "On a phone:
+ * one tap never sends"). Only the two buttons act. Send stands above Change: a slip goes too low, so a tap meant for Send
+ * can at worst hit Change, and one meant for Change never reaches Send.
  */
 export function WaitCard({ wait, onTakeBack }: { wait: Wait; onTakeBack?: () => void }) {
-  const left = useSecondsLeft(wait.due);
-  const card = useRef<HTMLButtonElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  // A double tap on an answer must not send it: Send takes no tap just after it appeared.
+  const guard = useGuard();
   useEffect(() => scrollSelf(card.current), []);
   return (
-    <button
-      ref={card}
-      type="button"
-      data-waiting={wait.handle}
-      onClick={(e) => {
-        e.stopPropagation();
-        takeBack(wait, e);
-        onTakeBack?.();
-      }}
-      className="mb-2 flex w-full cursor-pointer flex-col items-center rounded-xl border-2 border-blue-600 bg-blue-50 px-4 pt-3 pb-[88px] text-center text-slate-900 shadow-md"
-    >
+    <div ref={card} data-waiting={wait.handle} className="mb-2 flex w-full flex-col items-center rounded-xl border-2 border-blue-600 bg-blue-50 px-4 py-3 text-center text-slate-900 shadow-md">
       <span className="font-mono text-[11.5px] text-slate-500">{wait.handle}</span>
-      <span role="status" className="my-1.5 line-clamp-4 break-words text-[22px] font-bold leading-snug">{wait.label}</span>
-      <span className="text-[15px] text-slate-600">sends in {left} s</span>
-      <span className="mt-3 flex min-h-14 w-full items-center justify-center rounded-lg border-2 border-slate-800 bg-white text-[19px] font-bold">Take back</span>
-    </button>
+      <span role="status" className="my-1.5 flex flex-col">
+        <span className="line-clamp-4 break-words text-[22px] font-bold leading-snug">{wait.label}</span>
+        <span className="text-[15px] text-slate-600">Not sent yet</span>
+      </span>
+      <button
+        ref={guard.ref}
+        type="button"
+        onPointerDown={guard.onPointerDown}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (guard.allows()) {
+            waits.send(wait.key);
+          }
+        }}
+        className="mt-1 min-h-[72px] w-full cursor-pointer rounded-lg bg-blue-600 px-3 text-[21px] font-bold text-white"
+      >
+        {wait.press === "ack" || wait.press === "dismiss" ? `Send: ${wait.label}` : `Send ${wait.press}`}
+      </button>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          takeBack(wait, e);
+          onTakeBack?.();
+        }}
+        className="mt-6 min-h-14 w-full cursor-pointer rounded-lg border-2 border-slate-800 bg-white text-[19px] font-bold"
+      >
+        Change
+      </button>
+    </div>
   );
 }
 
-/** After a Take back, on the card that shows its answers again. */
-export const TakenBack = () => <div role="status" data-taken-back className="my-1.5 rounded-md border-l-[3px] border-slate-500 bg-slate-100 px-2 py-1 text-[13px] font-semibold text-slate-800">Taken back: nothing was sent.</div>;
+/** After Change, on the card that shows its answers again. */
+export const TakenBack = () => <div role="status" data-taken-back className="my-1.5 rounded-md border-l-[3px] border-slate-500 bg-slate-100 px-2 py-1 text-[13px] font-semibold text-slate-800">Nothing was sent.</div>;
 
 export function CloseButton({ close, disabled, sending = false, onClose, handle }: { close: "ack" | "dismiss"; disabled: boolean; sending?: boolean; onClose: (event: MouseEvent<HTMLElement>) => void; handle: string }) {
   const ack = close === "ack";
@@ -164,7 +182,7 @@ export function CardActions({ project, handle, look, children }: { project: stri
     }
     const label = close === "ack" ? "Acknowledge" : "Dismiss";
     const tap = tapOf(event, close);
-    waits.start({ project, handle, press: close, label, send: (closing) => void submit(project, handle, close, label, refresh, undefined, { tap, closing }) }, isPhone());
+    waits.start({ project, handle, press: close, label, send: () => void submit(project, handle, close, label, refresh, undefined, { tap }) }, isPhone());
   };
   if (wait?.state === "waiting") {
     return (
