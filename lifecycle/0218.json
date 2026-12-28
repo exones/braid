@@ -12,6 +12,13 @@
       "at": "2026-12-28T20:18:51.265Z",
       "thread": "thread:delegated-task:command%3Amcp%3A04f24d09-cef2-4f80-9653-f106326ea305%3Adelegate-task%3A3a425043-09c0-4409-86b8-89127807dd08",
       "branch": "braid/0218-phone-draws-one-view"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-28T21:16:01.257Z",
+      "head": "ffa6b25f3268edb54801b7c9c92cf20e447654e9",
+      "review": "https://github.com/exones/braid/pull/851#issuecomment-8164182723",
+      "thread": "thread:delegated-task:command%3Amcp%3A04f24d09-cef2-4f80-9653-f106326ea305%3Adelegate-task%3A3a425043-09c0-4409-86b8-89127807dd08"
     }
   ]
 }
