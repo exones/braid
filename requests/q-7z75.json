@@ -20,6 +20,18 @@
       "event": "opened",
       "at": "2026-12-27T23:21:36.254Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-28T17:43:34.369Z",
+      "by": "user",
+      "text": "you mean we'll have some interface with just T3 implementaion now? re-ask"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-28T17:43:34.369Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
