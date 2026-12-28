@@ -1008,10 +1008,46 @@ const tookIt = (stdout: string, ref: string): boolean => stdout.split(/\r?\n/).s
  * under one identity, would otherwise make one commit, and the second would take the first's push for its own. So finding the id on origin
  * proves this write.
  */
-const ownMessage = (message: string, click?: string): string => `${message}\n\nBraid-Write: ${randomBytes(6).toString("hex")}${click === undefined ? "" : `\n${CLICK_LINE}${click}`}`;
+const ownMessage = (message: string, click: string | undefined = working === null ? undefined : `${working.id} ${working.step}`): string => `${message}\n\nBraid-Write: ${randomBytes(6).toString("hex")}${click === undefined ? "" : `\n${CLICK_LINE}${click}`}`;
 
 /** The line that names the board's click in the commit that records it; a replay keeps it, as it keeps the message. */
 const CLICK_LINE = "Braid-Click: ";
+
+/**
+ * The board's click this thread works on (0204/C), and the step of it that writes now. A click's action runs in a thread of its own
+ * (src/board/action-worker.ts), so every commit it makes, by whichever command, names the click and the step, and a try after a crash
+ * goes on after the last step made (`clickMade`).
+ */
+let working: { readonly id: string; readonly step: string } | null = null;
+
+/** From here on this thread's commits are of this click; null: of none. */
+export const workOnClick = (id: string | null): void => void (working = id === null ? null : { id, step: "more" });
+/** Whether this thread works on a click: then a write that can't be made is tried again later, and none is passed over. */
+export const onClick = (): boolean => working !== null;
+
+/** Runs one step of the click: its commits carry the step's name. */
+export function clickStep<T>(step: string, run: () => T): T {
+  const was = working;
+  working = was === null ? null : { id: was.id, step };
+  try {
+    return run();
+  } finally {
+    working = was;
+  }
+}
+
+/** The commit by which the click this thread works on made `step` in an earlier try, on a plan's branch or the record; null: not made, or no click. */
+export function clickMade(root: string, step: string): string | null {
+  if (working === null) {
+    return null;
+  }
+  const refs = ["refs/heads", `refs/remotes/${REMOTE}`].flatMap((at) => [`--glob=${at}/pm/*`, `--glob=${at}/braid-record[s]`]);
+  const r = git(root, ["log", "-1", "--format=%H", "--fixed-strings", `--grep=${CLICK_LINE}${working.id} ${step}`, ...refs, "--"]);
+  if (r.status !== 0) {
+    throw new GitError(`git log failed: ${firstLine(r.stderr)}`);
+  }
+  return r.stdout.trim() === "" ? null : r.stdout.trim();
+}
 
 /** The commit that records a click, on the local branch or origin's as last fetched, and whether it is on origin's; null: on neither. */
 export async function clickOn(root: string, b: BranchSpec, click: string): Promise<{ readonly commit: string | null; readonly pushed: boolean }> {
@@ -1021,6 +1057,24 @@ export async function clickOn(root: string, b: BranchSpec, click: string): Promi
   };
   const there = await on(tracking(b));
   return { commit: there ?? (await on(local(b))), pushed: there !== null };
+}
+
+/**
+ * `clickOn` for a click that writes several times, on plans' branches and on the record (0204/C): its latest commit on any of them, and
+ * whether all of them are on origin (a plan's branch is only written there, so the record alone can be behind).
+ */
+export async function clickAnywhere(root: string, click: string): Promise<{ readonly commit: string | null; readonly pushed: boolean }> {
+  const find = async (...refs: string[]): Promise<string | null> => {
+    const r = await gitAsync(root, ["log", "-1", "--format=%H", "--fixed-strings", `--grep=${CLICK_LINE}${click}`, ...refs, "--"]);
+    if (r.status !== 0) {
+      throw new GitError(`git log failed: ${firstLine(r.stderr)}`);
+    }
+    return r.stdout.trim() === "" ? null : r.stdout.trim();
+  };
+  const at = (refs: string): string[] => [`--glob=${refs}/pm/*`, `--glob=${refs}/braid-record[s]`];
+  const late = await find("--glob=refs/heads/braid-record[s]", "--not", `--glob=refs/remotes/${REMOTE}/braid-record[s]`);
+  const commit = late ?? (await find(...at(`refs/remotes/${REMOTE}`))) ?? (await find(...at("refs/heads")));
+  return { commit, pushed: commit !== null && late === null };
 }
 
 /** Without a `change` nothing new is committed: what the local branch has and origin lacks is pushed (`pushBranchUnlockedAsync`). */

@@ -1,4 +1,4 @@
-// What the page keeps of its own clicks (docs/board.md, "While it sends"): an answer, an acknowledgement, a dismissal or a snooze, from
+// What the page keeps of its own clicks (docs/board.md, "While it sends"): an answer, an acknowledgement, a dismissal, a snooze or a move, from
 // the press until the board says it has it. A click the board doesn't confirm stays in the browser under its id and is sent again when
 // the board answers; what the board has, its outgoing list says (src/board/outgoing-view.ts). Pure, so tests can check it;
 // web/src/sends.ts keeps the list in the browser's local storage and sends.
@@ -37,6 +37,9 @@ export interface Send {
   readonly again?: true;
   /** No reply came: the same press again is the same click. */
   readonly lost?: true;
+  /** A move, a Hold or a Release (0204/C): its action and what it is asked with; `handle` is then `card <card>` and `press` the action. */
+  readonly action?: string;
+  readonly body?: Readonly<Record<string, unknown>>;
   /** When the board said it has it. */
   readonly saved?: number;
   /** When the request was first seen gone from the open list. */
@@ -49,6 +52,9 @@ export const isSnooze = (s: Pick<Send, "press">): boolean => s.press === "snooze
 
 /** What a click's `answer` or `snooze` action is asked with, without the project and the id. */
 export function bodyOf(s: Send): Record<string, unknown> {
+  if (s.body !== undefined) {
+    return { ...s.body };
+  }
   if (isSnooze(s)) {
     const target = s.handle.startsWith("pm/") ? { programme: s.handle.slice(3) } : { handle: s.handle };
     return { ...target, ...(s.until == null ? { lift: true } : { until: s.until }) };
@@ -60,8 +66,8 @@ export function bodyOf(s: Send): Record<string, unknown> {
 }
 
 /** The id a press is sent with: the one before when that press of this request may have arrived without its reply, else `fresh`. */
-export const clickIdOf = (before: Send | undefined, press: string, label: string, fresh: string): string =>
-  before !== undefined && before.press === press && before.label === label && (before.lost === true || before.phase === "sending" || before.phase === "kept") ? before.id : fresh;
+export const clickIdOf = (before: Send | undefined, press: string, label: string, fresh: string, body?: Send["body"]): string =>
+  before !== undefined && before.press === press && before.label === label && JSON.stringify(before.body) === JSON.stringify(body) && (before.lost === true || before.phase === "sending" || before.phase === "kept") ? before.id : fresh;
 
 /** The list after `next` is put in: it takes the place of the same click and of what was refused of the same thing. */
 export const put = (list: readonly Send[], next: Send): Send[] => [
@@ -77,7 +83,7 @@ export const mayPress = (stage: Send["phase"] | null): boolean => stage === null
 
 /** The keys of the requests that leave the list: answered on this page and not refused. */
 export const leaving = (sends: readonly Send[]): ReadonlySet<string> =>
-  new Set(sends.flatMap((s) => (!isSnooze(s) && (s.phase === "sent" || s.phase === "kept" || (s.phase === "sending" && s.again !== true)) ? [sendKey(s.project, s.handle)] : [])));
+  new Set(sends.flatMap((s) => (!isSnooze(s) && s.action === undefined && (s.phase === "sent" || s.phase === "kept" || (s.phase === "sending" && s.again !== true)) ? [sendKey(s.project, s.handle)] : [])));
 
 /** The snoozes of this page that aren't on the board's read yet, by request key: the question shows under Snoozed at once. */
 export const snoozing = (sends: readonly Send[]): ReadonlyMap<string, Send> =>
@@ -86,9 +92,11 @@ export const snoozing = (sends: readonly Send[]): ReadonlyMap<string, Send> =>
 /** Whether a kept click is sent again by itself now. */
 export const resendable = (s: Send, now: number, alive: boolean): boolean => stageOf(s, alive) === "kept" && now - s.started < KEEP_MS;
 
+const LEAD = /^(?:Answer|Snooze|Queue|Unqueue|Back to the queue|Order|To backlog|Undo drop|Hold all|Hold|Go all|Go): /;
+export const bareRefusal = (message: string): string => message.replace(LEAD, "").replace(/; nothing changed$/, "");
 /** A refusal's words without the action's lead; `closed` when the request is already answered, withdrawn or met. */
 export function refusal(message: string): { readonly phase: "failed" | "closed"; readonly note: string } {
-  const note = message.replace(/^(?:Answer|Snooze): /, "").replace(/; nothing changed$/, "");
+  const note = bareRefusal(message);
   return { phase: / is already (answered|withdrawn|met)\b/.test(message) ? "closed" : "failed", note };
 }
 
@@ -140,7 +148,7 @@ export function settle(sends: readonly Send[], open: ReadonlySet<string>, now: n
     if (s.phase === "closed") {
       return ownAnswer(s, closed.get(key)) || now - s.started >= CLOSED_MS ? [] : [s];
     }
-    if (s.phase !== "failed" || s.handle.startsWith("pm/")) {
+    if (s.phase !== "failed" || s.handle.startsWith("pm/") || s.action !== undefined) {
       return [s];
     }
     if (open.has(key)) {

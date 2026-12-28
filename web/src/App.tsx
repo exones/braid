@@ -12,7 +12,7 @@ import { closeMode, hashFor, metricsRoute, openMode, parseHash, programmeHash, p
 import { filterSearch, parseFilter, parseProgramme, programmeSearch, resolveProject, toggleProject } from "../../src/board/filter.ts";
 import { DONE_PAGE, doneNewestFirst, stillAsks, type WaitsView } from "../../src/board/model.ts";
 import { askWho, holdOnCard, pauseBox, resumeMode, resumeOnCard, usage, type PauseView } from "../../src/board/pause.ts";
-import { asksHow, ContinueButton, GoButton, GoSentLine, goSentOf, HoldButton, HeldNote, HoldingBox, LinesContext, StartProgramme, SwitchMarks } from "./Hold.tsx";
+import { asksHow, ContinueButton, GoButton, HoldButton, HeldNote, HoldingBox, LinesContext, StartProgramme, SwitchMarks, ThreadLink } from "./Hold.tsx";
 import { GroupContext, GroupHeading, groupsOf, headsOf, needsYouOrder, useFolded, type GroupScope } from "./Groups.tsx";
 import { GoesBackMark, PositionBadge, WorkingLane, WorkLine, type WorkingInfo } from "./Working.tsx";
 import { HoldAllBanner, HoldAllButton } from "./HoldAll.tsx";
@@ -23,15 +23,17 @@ import { QuestionsPanel, StaleReadsContext, closedOf } from "./Questions.tsx";
 import { SEARCH_EVENT, useQuestionView } from "./QuestionControls.tsx";
 import { QuestionsContext, RequestChip, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
 import { CardActions, RefreshContext, Undelivered } from "./Close.tsx";
+import { MarkLine, markEdge, MarksContext, useMark } from "./CardMark.tsx";
+import { cardMarks as outgoingMarks } from "../../src/board/move-words.ts";
 import { Outgoing } from "./Outgoing.tsx";
 import { nothingRead, readingLine, stillLoading } from "./reading.ts";
 import { BringBack, SnoozeButton } from "./Snooze.tsx";
 import { untilWords } from "../../src/braids/snooze.ts";
-import { useSends, useSettle } from "./sends.ts";
+import { isAlive, useSends, useSettle } from "./sends.ts";
 import { useSettleWaits } from "./waits.ts";
 import type { TaggedOutgoing } from "../../src/board/combined.ts";
 import { sendKey } from "../../src/board/sends.ts";
-import { afterClicks, cameBack } from "../../src/board/outgoing-view.ts";
+import { afterClicks, cameBack, plainError } from "../../src/board/outgoing-view.ts";
 import { DragScope, Face, HeldDrag, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
 import { PlanIcon, UnqueueIcon } from "./Icons.tsx";
 import { Hinted } from "./Hint.tsx";
@@ -983,13 +985,12 @@ function BraidHoldGo({ braid }: { braid: TaggedCard }) {
   return (
     <GoButton
       project={braid.project}
-      sentKey={`${braid.project}/${braid.id}`}
       tip={record.programme === undefined ? "Go: release the hold" : "Go: release this braid only"}
       title={`Release ${braid.id}?`}
       sub={`Held by ${hold.who} since ${hold.since}`}
       rows={rows}
       body={{ braid: braid.id }}
-      {...(record.programme === undefined ? {} : { alt: { label: `Go for ${record.programme}`, body: { programme: record.programme }, key: `${braid.project}/programme/${record.programme}` } })}
+      {...(record.programme === undefined ? {} : { alt: { label: `Go for ${record.programme}`, body: { programme: record.programme } } })}
     />
   );
 }
@@ -1110,10 +1111,11 @@ function StartedLine({ braid }: { braid: TaggedCard }) {
 function RowCard({ item, braid, extra }: { item: RowItem; braid: TaggedCard | undefined; extra: ReactNode }) {
   const scope = useContext(ScopeContext);
   const { row } = item;
+  const mark = useMark(item.project, row.row);
   const planning = braid !== undefined && (braid.coordinator !== null || braid.lane === "In Progress");
   return (
     <ProjectContext value={item.project}>
-      <div className="mb-2 rounded-lg border border-dashed border-slate-400 bg-slate-50 p-2.5 shadow-sm">
+      <div className={`mb-2 rounded-lg border bg-slate-50 p-2.5 shadow-sm ${markEdge(mark) ?? "border-dashed border-slate-400"}`}>
         <div className="flex flex-wrap items-center gap-1.5">
           <PlaceBadge place={row.place} of={row.of} />
           <span className="text-xs text-slate-500">{row.row}</span>
@@ -1123,9 +1125,10 @@ function RowCard({ item, braid, extra }: { item: RowItem; braid: TaggedCard | un
         <div className="my-1 font-semibold">{row.title}</div>
         <div className="mb-1"><ProgrammeTag slug={row.programme} /></div>
         {braid !== undefined && <Marks marks={cardMarks(braid, false)} />}
+        <MarkLine mark={mark} />
         {planning && braid?.lane === "In Progress" && <div className="mt-1 text-xs text-blue-600">● coordinator running</div>}
         <div className="mt-2 flex min-h-6 flex-wrap items-center justify-end gap-1.5">
-          <MoveButton label="Unqueue" verb="Unqueue" name="unqueue" body={{ project: item.project, id: row.row }} icon={<UnqueueIcon />} hint="Unqueue: take it out of the line" />
+          <MoveButton label="Unqueue" name="unqueue" body={{ project: item.project, id: row.row }} icon={<UnqueueIcon />} hint="Unqueue: take it out of the line" />
           {extra}
         </div>
       </div>
@@ -1139,17 +1142,17 @@ export function Card({ braid, details, extra = null, working = null }: { braid: 
   const [launched, setLaunched] = useState<Launched | null>(null);
   const tier = braid.labels.filter((l) => l.startsWith("tier:"));
   const stale = scope.projects.get(braid.project)?.info.failure != null;
-  const sent = goSentOf(`${braid.project}/${braid.id}`, braid.lane !== "Held" && cardMarks(braid, true).activities.some((a) => a.kind === "agent"));
+  const mark = useMark(braid.project, braid.id);
   return (
     <ProjectContext value={braid.project}>
     <div
       data-opens-details
-      className={`mb-2 cursor-pointer rounded-lg border p-2.5 shadow-sm hover:border-blue-600 ${braid.lane === "Queued" ? "bg-slate-50" : "bg-white"} ${stale ? "border-dashed border-slate-300" : braid.lane === "Queued" ? "border-slate-300" : "border-slate-200"}`}
+      className={`mb-2 cursor-pointer rounded-lg border p-2.5 shadow-sm hover:border-blue-600 ${braid.lane === "Queued" ? "bg-slate-50" : "bg-white"} ${markEdge(mark) ?? (stale ? "border-dashed border-slate-300" : braid.lane === "Queued" ? "border-slate-300" : "border-slate-200")}`}
       onClick={() => go(braid.id, "brief", braid.project)}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         {braid.lane === "Queued" && braid.queue !== null && <PlaceBadge place={braid.queue.place} of={braid.queue.of} outside={braid.queue.outside === true} />}
-        {working !== null && <PositionBadge position={working.position} />}
+        {working !== null && working.position !== null && <PositionBadge position={working.position} />}
         <span className="text-xs text-slate-500"><Id id={braid.id} /></span>
         {braid.status === "Backlog" && <Badge tone="bg-amber-100 text-amber-800">Backlog</Badge>}
         {braid.status === "Dropped" && <Badge tone="bg-slate-200 text-slate-700">Dropped</Badge>}
@@ -1196,9 +1199,11 @@ export function Card({ braid, details, extra = null, working = null }: { braid: 
           <b>⚠ Hold file unreadable</b>: whether this braid is held is unknown; nothing is released or sent
         </div>
       )}
-      {braid.lane === "Held" && braid.pause !== null && <HeldBox pause={braid.pause} note={braid.heldNote} over={braid.heldWith} />}
-      {braid.pause?.hold !== undefined && <HoldingBox holding={braid.pause.hold.holding} />}
-      {sent !== null && <GoSentLine sent={sent} />}
+      {braid.lane === "Held" && braid.pause !== null && mark?.kind !== "holding" && <HeldBox pause={braid.pause} note={braid.heldNote} over={braid.heldWith} />}
+      {braid.pause?.hold !== undefined && mark?.kind !== "holding" && <HoldingBox holding={braid.pause.hold.holding} />}
+      <MarkLine mark={mark}>
+        {mark?.kind === "holding" && (braid.pause?.hold?.holding.untold.length ?? 0) > 0 && <div className="mt-0.5">Not told yet: {braid.pause?.hold?.holding.untold.map((t) => <ThreadLink key={t.thread} t={t} />)}</div>}
+      </MarkLine>
       {braid.lane === "Queued" && <StartedLine braid={braid} />}
       <SwitchMarks braid={braid} />
       {braid.waitsOn != null && braid.lane !== "Done" && braid.lane !== "Held" && !(braid.waitsOn.reason === "hold" && braid.heldWith !== undefined) && (braid.waitsOn.reason === "line" ? <BackLine place={braid.queue?.place ?? null} /> : <QueuedLine queue={braid.waitsOn} />)}
@@ -1485,6 +1490,12 @@ const EDGE = 30;
 /** The day a Done braid became Done, as "Nov 17"; empty when the date isn't known. */
 const dayOf = (iso: string | null): string => (iso === null ? "" : new Date(iso).toLocaleDateString("en", { month: "short", day: "numeric" }));
 
+/** What a click on a braid that is Done says: held as if open, or released with nothing to start (0204/C). */
+export function DoneMark({ braid }: { braid: TaggedCard }) {
+  const mark = useMark(braid.project, braid.id);
+  return mark === undefined ? null : <div className="px-1 pb-1.5"><MarkLine mark={mark} /></div>;
+}
+
 /**
  * The Done lane's body: opened, the 10 newest braids as rows, newest first by the day they became Done, and Show more for
  * the next 10. On a phone, where lanes don't collapse, its own button opens and closes it.
@@ -1527,6 +1538,7 @@ function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open
                 </div>
               </ProjectContext>
             )}
+            <DoneMark braid={b} />
             {/* An open request stays with its Done braid, whatever the Details setting: it isn't lost. */}
             <ProjectContext value={b.project}>
               <div className="px-1 pb-1.5 empty:hidden">
@@ -2505,6 +2517,7 @@ function OneNeed({ p, need, item }: { p: TaggedProgramme; need: Need; item?: str
 
 /** The mark at the top right of a programme card: ? asks, ⏳ stalled, ⏸ held. */
 function ProgrammeMark({ p }: { p: TaggedProgramme }) {
+  const going = useMark(p.project, `pm/${p.slug}`)?.kind === "holding"; // not held before its agents were told
   // Only what is active marks the card: a request on a held, queued or not started braid doesn't.
   const forwards = p.forwards.filter((f) => f.inactive !== true);
   const requests = p.requests.filter((f) => f.inactive !== true);
@@ -2515,7 +2528,7 @@ function ProgrammeMark({ p }: { p: TaggedProgramme }) {
       </span>
     );
   }
-  return p.hold !== null ? <span title="Held" className="flex size-5 flex-none items-center justify-center rounded-full bg-sky-600 text-[10px] font-bold text-white">⏸</span> : null;
+  return p.hold !== null && !going ? <span title="Held" className="flex size-5 flex-none items-center justify-center rounded-full bg-sky-600 text-[10px] font-bold text-white">⏸</span> : null;
 }
 
 /** A programme's one button (0086/E, frame 5; 0200): Start on a held one, else Hold on one that runs and has braids. */
@@ -2548,12 +2561,12 @@ export function ProgrammeHoldRow({ p }: { p: TaggedProgramme }) {
   if (p.section === null || p.section === "finished" || (p.hold === null && p.braids.length === 0)) {
     return null;
   }
-  const sent = goSentOf(`${p.project}/programme/${p.slug}`, p.held === null && p.running > 0);
+  const mark = useMark(p.project, `pm/${p.slug}`);
   return (
     <div data-programme-hold className="my-2 flex items-start gap-2">
       <div className="min-w-0 flex-1 text-[13px]">
         {p.held !== null ? <HeldNote p={p} /> : <span className="text-slate-500">{p.hold === null ? "Not held" : `⏸ ${p.status}`}</span>}
-        {sent !== null && <GoSentLine sent={sent} />}
+        <MarkLine mark={mark} />
       </div>
       <ProgrammeHoldGo p={p} />
     </div>
@@ -2595,7 +2608,7 @@ export function ProgrammeCard({ p }: { p: TaggedProgramme }) {
   const dim = filter.key !== null && filter.key !== p.key;
   const on = filter.key === p.key;
   const tone = p.section === "needs" ? "border-amber-400 bg-amber-50/40" : "border-slate-200 bg-white";
-  const programmeSent = goSentOf(`${p.project}/programme/${p.slug}`, p.held === null && p.running > 0);
+  const mark = useMark(p.project, `pm/${p.slug}`);
   return (
     <div data-programme={p.key} className={`mb-2 rounded-lg border p-2.5 shadow-sm ${tone} ${on ? "ring-2 ring-teal-600" : ""} ${dim ? "opacity-50" : ""}`}>
       <div className="flex items-center gap-1.5">
@@ -2638,8 +2651,8 @@ export function ProgrammeCard({ p }: { p: TaggedProgramme }) {
       {p.error === null && p.section === "finished" && <div className="mt-1 text-[13px] text-slate-700">{p.closed === null ? "✓ Finished: the plan says done" : `✓ Closed by ${p.closed.by === "user" ? "you" : p.closed.by} · ${clock(p.closed.at, new Date())}`}</div>}
       {p.error === null && p.closable && p.section !== "needs" && <ProgrammeClose p={p} />}
       {p.error === null && <SprintersSection p={p} />}
-      {p.error === null && p.holding !== null && <HoldingBox holding={p.holding} />}
-      {programmeSent !== null && <GoSentLine sent={programmeSent} />}
+      {p.error === null && p.holding !== null && mark?.kind !== "holding" && <HoldingBox holding={p.holding} />}
+      <MarkLine mark={mark} />
       {(p.valve ?? null) !== null && <LongThread text={p.valve ?? ""} />}
       {(p.swamped ?? null) !== null && <Warn>{p.swamped}</Warn>}
       <div className="mt-2 flex flex-wrap gap-1">
@@ -3245,6 +3258,7 @@ export function App() {
   const { sends } = useSends();
   const rows = all.state === "ready" ? (all.data.outgoing ?? NO_OUTGOING) : NO_OUTGOING;
   const questions = afterClicks(readQuestions, sends, cameBack(rows, sends));
+  const marks = outgoingMarks(rows, sends, isAlive, plainError);
   const decided = all.state === "ready" ? all.data.decided.filter((d) => selected.includes(d.project)) : [];
   const queueRows = all.state === "ready" ? all.data.queueRows.filter((r) => selected.includes(r.project) && (only === null || r.project === only.project && r.programme === only.slug)) : [];
   const board = all.state === "ready" ? { queueRows, lanes: all.data.lanes, braids: all.data.braids.filter((b) => selected.includes(b.project) && (only === null || (b.project === only.project && only.braids.includes(b.id)))) } : null;
@@ -3327,6 +3341,7 @@ export function App() {
     <FilterContext value={{ key: programme, set: setProgramme }}>
     <RefreshContext value={refresh}>
     <GroupContext value={groups}>
+    <MarksContext value={marks}>
     <LinesContext value={lines}>
     <Tooltip.Provider>
       <Toasts />
@@ -3430,6 +3445,7 @@ export function App() {
       </div>
     </Tooltip.Provider>
     </LinesContext>
+    </MarksContext>
     </GroupContext>
     </RefreshContext>
     </FilterContext>

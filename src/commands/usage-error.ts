@@ -9,6 +9,12 @@ export class UsageError extends Error {
   }
 }
 
+/** Said in the words of a refusal, but only of this moment: the network, a lock, GitHub or T3 didn't answer. The same again can work, so the board tries a click again (0204/C). */
+export class NotNow extends UsageError {}
+
+/** An error's words as a `UsageError`: a refusal stays one, a fault becomes `NotNow`. */
+export const saidAs = (error: unknown, words: string): UsageError => (error instanceof UsageError && !(error instanceof NotNow) && !/ \(as of the last fetch: /.test(error.message) ? new UsageError(words) : new NotNow(words));
+
 /** Accepts `2`, `0002`, `0002/A` and `2/a`; returns `0002` or `0002/A`. */
 export function normaliseId(raw: string): string {
   const match = /^(\d{1,4})(?:\/([A-Za-z]{1,2}))?$/.exec(raw);

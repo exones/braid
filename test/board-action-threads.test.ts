@@ -60,7 +60,35 @@ async function demo() {
     assert.equal(good.ok, true, String(good.error));
     return good;
   };
-  return { w, src, read, run: async (name: string, body: object) => src.action(name)(body, async () => (await read()).board) };
+  const lists = new Set(["queue", "unqueue", "requeue", "order", "backlog", "undrop", "hold", "go"]);
+  let good: any;
+  let clicks = 0;
+  const stop = async (): Promise<void> => src.outgoing.stop();
+  /** The action as the page asks for it. A click of the outgoing list (0204/C) is saved first: this ends when it is out, or fails with what refused it. */
+  const run = async (name: string, body: object, asRead?: any): Promise<unknown> => {
+    if (!lists.has(name)) {
+      return src.action(name)(body, async () => (await read()).board);
+    }
+    good = asRead ?? (await read());
+    if (clicks === 0) {
+      src.outgoing.start({ changed: () => {}, refresh: () => {}, good: () => good });
+    }
+    clicks += 1;
+    const id = `c-${String(clicks).padStart(12, "0")}`;
+    const out = await src.action(name)({ ...body, click: id });
+    for (;;) {
+      const row = src.outgoing.rows(good).find((r: any) => r.id === id);
+      if (row === undefined) {
+        good = await read();
+        return out;
+      }
+      if (row.state === "refused") {
+        throw Object.assign(new Error(row.error), { name: "UsageError" });
+      }
+      await new Promise((next) => setTimeout(next, 20));
+    }
+  };
+  return { w, src, read, run, stop };
 }
 type Demo = Awaited<ReturnType<typeof demo>>;
 const HOLD = { words: "pause", who: "user", waitsFor: null, thread: "", at: new Date(AT) };
@@ -106,7 +134,11 @@ for (const c of cases) {
   test(`${c.name} finishes while the board's own process holds the record's and the plan's lock, and the loop keeps running`, async () => {
     const d = await demo();
     await c.before?.(d);
-    await underLocks(d, () => d.run(c.action, c.body));
+    try {
+      await underLocks(d, () => d.run(c.action, c.body));
+    } finally {
+      await d.stop();
+    }
   });
 }
 
@@ -125,6 +157,7 @@ test("an action gets through while the board's own writes take the locks again a
   } finally {
     waiting = false;
     await Promise.all(writers);
+    await d.stop();
   }
   assert.ok(writes >= 2, `the board wrote while the action ran (${writes} writes)`);
 });
@@ -136,6 +169,7 @@ test("a hold written in the thread is in the holds the board keeps, at once", as
   assert.equal(Records.loadPublicHolds(d.w.root).holds.has("0011"), false);
   await d.run("hold", { braid: "0011", words: "pause" });
   assert.equal(Records.loadPublicHolds(d.w.root).holds.has("0011"), true);
+  await d.stop();
 });
 
 test("two threads of one process don't share a temporary file's name", async () => {
@@ -153,6 +187,11 @@ test("two threads of one process don't share a temporary file's name", async () 
 test("a refusal made in the thread reaches the page as a refusal, in the action's words", async () => {
   const d = await demo();
   await assert.rejects(async () => d.run("go", { braid: "0010" }), { name: "UsageError", message: /^Go: 0010 is not held/ });
+  // What the board's last read can't know is refused in the thread, by the command.
+  const before = await d.read();
+  Queue.editQueue(d.w.root, "demo", (p: any) => ({ queue: p.queue.filter((e: any) => e.braid !== "0012"), message: "the PM's line" }));
+  await assert.rejects(async () => d.run("unqueue", { id: "0012" }, before), { name: "UsageError", message: /0012/ });
+  await d.stop();
 });
 
 test("no action leaves a synchronous git or gh call on the board's thread", async () => {
@@ -160,7 +199,7 @@ test("no action leaves a synchronous git or gh call on the board's thread", asyn
   const head = d.w.headOf("braid/0001/A-first");
   Rec.openRequest(d.w.root, { id: "0001/A", kind: "review", text: "review PR #5", context: "c", pr: 5, head, at: AT, thread: "co-0001" });
   const asked = Rec.openRequest(d.w.root, { id: "0010", kind: "question", text: "When?", context: "Why.", at: AT, thread: "co-0010" });
-  const board = (await d.read()).board;
+  await d.read();
   const blocking: string[] = [];
   for (const name of ["spawnSync", "execFileSync", "execSync"] as const) {
     const original = (childProcess as any)[name];
@@ -175,7 +214,6 @@ test("no action leaves a synchronous git or gh call on the board's thread", asyn
       blocking.push(`git ${args.join(" ")}`);
     }
   });
-  const asks = async () => board;
   try {
     for (const [name, body] of [
       ["answer", { handle: asked.code, text: "Now" }],
@@ -188,9 +226,10 @@ test("no action leaves a synchronous git or gh call on the board's thread", asyn
       ["hold", { all: true, words: "pause" }],
     ] as const) {
       // A refusal blocks nothing either; what counts here is what ran on this thread.
-      await Promise.resolve(d.src.action(name)(body, asks)).catch((error: Error) => assert.equal(error.name, "UsageError", `${name}: ${error.message}`));
+      await d.run(name, body).catch((error: Error) => assert.equal(error.name, "UsageError", `${name}: ${error.message}`));
     }
   } finally {
+    await d.stop();
     Gitio.spyOnGit(undefined);
     mock.restoreAll();
     syncBuiltinESMExports();

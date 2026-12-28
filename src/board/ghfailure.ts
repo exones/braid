@@ -1,7 +1,7 @@
 // What a failed `gh` call means. A command that decides from a PR refuses when GitHub didn't answer; only a project with no
 // GitHub to ask (no `gh`, no login, no GitHub remote) goes on with what the record and the briefs say.
 import type { GhResult, Github } from "./github.js";
-import { UsageError } from "../commands/usage-error.js";
+import { NotNow } from "../commands/usage-error.js";
 
 const NO_GITHUB = /no git remotes|known GitHub host|not a git repository|gh auth login|GH_TOKEN/i;
 
@@ -33,7 +33,7 @@ export function withReset(words: string, rate: GhResult): string {
 }
 
 /** A deciding command's refusal because GitHub didn't answer. */
-export class Unanswered extends UsageError {}
+export class Unanswered extends NotNow {}
 
 /**
  * Refuses when GitHub didn't answer for an item this command decides about: the whole read, or single lookups of it. "No
