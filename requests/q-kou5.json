@@ -1,0 +1,23 @@
+{
+  "code": "q-kou5",
+  "item": "0215",
+  "kind": "review",
+  "text": "review PR #850 at 76156f4",
+  "context": "**Where:** project braid, the fast-lane fix 0215 (On the phone one tap never sends an answer), PR #850 into main.\n\n**What this is:** on the phone, a tap on an answer, Dismiss or Acknowledge now only picks it. A confirm card shows in large letters what will go out, and only its Send button sends it. It replaces the 5-second countdown, which was never shown for real requests because the page looked it up under the wrong name. A wide screen still sends with one click.\n\n**Why:** taps on the phone sometimes count one button too low, and wrong answers went out.\n\n**What was checked:**\n- An independent review of every commit, nothing blocking at the final head. It found one fault, a slow double tap that could send; that is fixed.\n- CI is green on both required checks.\n- Browser runs on demo data at two phone sizes. Not checked: a real phone, real data.\n\n**To know when merging:**\n- The limit for how fast the card must show was raised from 0.5 s to 0.7 s on demo data by the PM, after 3 of 30 taps took 506 to 639 ms. The project's preset leaves a changed box to the user, so the merge confirms it.\n- The change is 427 lines, over twice the 150 expected.\n- A board page already open on the phone must be reloaded once after the install.\n\n**What your answer unblocks:** the merge of PR #850, which finishes 0215.",
+  "words": "ancient comet",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A60c35829-5776-44c9-b0eb-d7ec6fbf9b4a%3Adelegate-task%3Aab160ed8-ab39-42ae-aedb-83d841e13e2d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:850",
+  "pr": 850,
+  "head": "76156f4e51416ff4c4389d9786951ea16d024abf",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-28T22:12:12.718Z",
+      "by": "coordinator"
+    }
+  ]
+}
