@@ -1,6 +1,7 @@
 // What came back (docs/board.md, "What comes back"; 0204 mockups, frame 4): the note on a question whose click didn't go out, with the
 // answer kept and one button to send it again; and the card of a question somebody else answered first.
 import { useState, type ReactNode } from "react";
+import { useKept } from "./kept.ts";
 import type { TaggedDecided, TaggedQuestion } from "../../src/board/combined.ts";
 import { span, type CameBack } from "../../src/board/outgoing-view.ts";
 import { answerFactsOf, closeOutgoing, reload, retryOutgoing, type Facts } from "./api.ts";
@@ -83,7 +84,8 @@ export function BackNote({ came, refresh, onElse }: { came: CameBack; refresh: (
 /** "The PM answered 20 s before you: “B, without tax”." with what was yours, and what to do about it. */
 function Already({ came, decided, refresh, of }: { came: CameBack; decided: TaggedDecided | undefined; refresh: () => void; of: string | undefined }) {
   const { busy, said, run } = useRun();
-  const [facts, setFacts] = useState<Facts | null>(null);
+  // Kept across a view switch (0218): the facts the user is reading before "Yes, change it".
+  const [facts, setFacts] = useKept<Facts | null>(`facts:${came.id}`, null);
   const pm = decided?.by === "pm";
   const gap = decided === undefined ? 0 : came.at - Date.parse(decided.at);
   const theirs = decided === undefined ? null : (decided.outcome ?? decided.answer);

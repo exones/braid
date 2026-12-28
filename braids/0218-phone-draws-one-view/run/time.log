@@ -1,0 +1,19 @@
+machine: 24 logical CPUs, AMD Ryzen 9 5900X 12-Core Processor            ; 2026-12-28T20:28:18.025Z
+{"rate":4,"run":1,"version":"before","refresh":1190,"send":3247,"sendShare":30,"toBoard":844,"toRequests":401,"machineBusy":42}
+{"rate":4,"run":1,"version":"after","refresh":65,"send":119,"sendShare":1,"toBoard":951,"toRequests":149,"machineBusy":33}
+{"rate":4,"run":2,"version":"before","refresh":836,"send":3205,"sendShare":29,"toBoard":449,"toRequests":415,"machineBusy":37}
+{"rate":4,"run":2,"version":"after","refresh":0,"send":140,"sendShare":1,"toBoard":874,"toRequests":160,"machineBusy":43}
+{"rate":4,"run":3,"version":"before","refresh":707,"send":2887,"sendShare":26,"toBoard":481,"toRequests":491,"machineBusy":37}
+{"rate":4,"run":3,"version":"after","refresh":0,"send":91,"sendShare":1,"toBoard":824,"toRequests":160,"machineBusy":37}
+{"rate":6,"run":1,"version":"before","refresh":1145,"send":5602,"sendShare":51,"toBoard":805,"toRequests":696,"machineBusy":37}
+{"rate":6,"run":1,"version":"after","refresh":61,"send":551,"sendShare":5,"toBoard":1501,"toRequests":292,"machineBusy":34}
+{"rate":6,"run":2,"version":"before","refresh":1289,"send":5827,"sendShare":53,"toBoard":1037,"toRequests":799,"machineBusy":35}
+{"rate":6,"run":2,"version":"after","refresh":77,"send":543,"sendShare":5,"toBoard":2273,"toRequests":628,"machineBusy":46}
+{"rate":6,"run":3,"version":"before","refresh":2766,"send":6697,"sendShare":61,"toBoard":1047,"toRequests":879,"machineBusy":65}
+{"rate":6,"run":3,"version":"after","refresh":125,"send":812,"sendShare":7,"toBoard":1919,"toRequests":306,"machineBusy":47}
+median 4x before: refresh 836 ms of long tasks, send 3205 ms (29 %), switch to Board 481 ms, to Requests 415 ms
+median 4x after: refresh 0 ms of long tasks, send 119 ms (1 %), switch to Board 874 ms, to Requests 160 ms
+median 6x before: refresh 1289 ms of long tasks, send 5827 ms (53 %), switch to Board 1037 ms, to Requests 799 ms
+median 6x after: refresh 77 ms of long tasks, send 551 ms (5 %), switch to Board 1919 ms, to Requests 306 ms
+machine busy over the whole run: 41 %
+page errors: none

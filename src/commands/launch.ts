@@ -11,7 +11,7 @@ import { childRole, loadReviews, type ChildRole } from "../braids/reviews.js";
 import { planRuns } from "../braids/sprinters.js";
 import { readPlansSync } from "../board/plans.js";
 import { threadTitle, titleRepoName } from "../braids/title.js";
-import { runGh, type GhRunner } from "../board/github.js";
+import { keyOfBranch, runGh, type GhRunner } from "../board/github.js";
 import { liveDeciding } from "./braids.js";
 import { requireAnswered } from "../board/ghfailure.js";
 import { normaliseId, UsageError } from "./usage-error.js";
@@ -92,7 +92,8 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     child: { type: "string" },
     "over-places": { type: "boolean" },
   });
-  const role = str(values, "role");
+  // BRAID.md calls the role `reviewer`, so both names are taken (0214).
+  const role = str(values, "role") === "reviewer" ? "review" : str(values, "role");
   if (role !== undefined && !Object.hasOwn(ROLES, role)) {
     throw new UsageError(`unknown role ${role}: worker, review, research or sprinter\n${USAGE}`);
   }
@@ -244,11 +245,16 @@ export async function launchCommand(root: string, args: readonly string[], opts:
       throw new UsageError(`--pr needs a PR number or a PR URL (https://github.com/<owner>/<repo>/pull/<n>); got: ${raw}`);
     }
     const pr = view(opts.gh ?? runGh, root, ref.number, ref.repo);
-    requireItemPr(ref, pr, id, itemBranch(root, id, "launch"), root);
+    const note = requireItemPr(ref, pr, id, itemBranch(root, id, "launch"), root);
+    warning += note === null ? "" : `${note}\n`;
     task = [
       `You are the braid reviewer for ${id}. Use the ${r.skill} skill (sibling folder of the braid skill).`,
       `PR: ${pr.url}, head ${pr.headRefOid.slice(0, 8)}.${str(values, "focus") === undefined ? "" : ` Focus: ${str(values, "focus")}.`}`,
     ].join("\n");
+    // A branch that reads as the item's (`braid/<number>-<other slug>`) is its own PR to `accept`, so it is reviewed in full.
+    if (note !== null && keyOfBranch(pr.headRefName) !== id) {
+      task += `\nThis is an extra PR of ${id}, not the item's own: Completion boxes this PR doesn't claim and that are unfinished aren't blocking.`;
+    }
   } else if (role === "sprinter") {
     task = [
       `You are the sprinter for ${id}, a fast-lane fix. Use the ${r.skill} skill and ${FAST_REFERENCE}.`,

@@ -1,11 +1,12 @@
 // Acknowledge and Dismiss (docs/board.md, "Acknowledge and Dismiss"; the 0084/C mockups): one click closes a request
 // without an answer, with words on the button and no confirmation. The click leaves at once (0204/B); only what was refused
 // or can't reach the board says so under the buttons.
-import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { mayPress, sendKey, type Send } from "../../src/board/sends.ts";
 import { retryWake } from "./api.ts";
 import { stageNow, submit, useSends } from "./sends.ts";
 import { isPhone, scrollSelf, takeBack, tapOf, useGuard, useSecondsLeft, useWait, waits } from "./waits.ts";
+import { fly, useFlight } from "./flight.ts";
 import type { Wait } from "../../src/board/tap.ts";
 
 /** Reads the board again after an action; the app provides it. */
@@ -137,23 +138,18 @@ export function CardActions({ project, handle, look, children }: { project: stri
 /** "answer not delivered" on a decided request, with Retry when its wake can be sent again; what Retry did shows beside it. */
 export function Undelivered({ project, handle, why, retry }: { project: string; handle: string; why: string | null; retry: boolean }) {
   const refresh = useContext(RefreshContext);
-  const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<string | null>(null);
+  const key = `wake:${project}/${handle}`;
+  const { busy, done, error } = useFlight<string>(key);
+  const said = done ?? error;
   if (why === null) {
     return null;
   }
   const press = async () => {
-    setBusy(true);
-    setSaid(null);
-    try {
+    await fly(key, async () => {
       const reply = await retryWake(project, handle);
-      setSaid(reply.woken === false ? `Not sent: ${reply.wake ?? "unknown"}` : "Sent");
-    } catch (e) {
-      setSaid(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-      refresh();
-    }
+      return reply.woken === false ? `Not sent: ${reply.wake ?? "unknown"}` : "Sent";
+    });
+    refresh();
   };
   return (
     <div className="mt-1 break-words text-xs font-semibold text-red-800" onClick={(e) => e.stopPropagation()}>
