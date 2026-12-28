@@ -1,5 +1,5 @@
 // 0218's browser proof: the built page of two commits, the same sample data, headless Chrome.
-//   node measure.mjs <check|time> <before dist/web> <after dist/web> <all.json> <out dir>
+//   node measure.mjs <check|faults|time> <before dist/web> <after dist/web> <all.json> <out dir>
 // all.json is `GET /api/all` of `braid board --demo`; its braids are copied to 156 here. No board runs: a small server
 // gives the page, that data, and a reply to an answer after ANSWER_MS. Nothing is read from or sent to a real board.
 import { spawn } from "node:child_process";
@@ -20,6 +20,13 @@ const copies = [1, 2].flatMap((k) => data.braids.map((b) => {
   return { ...b, id, strands: b.strands.map((s) => ({ ...s, id: s.id.replace(b.id, id) })) };
 }));
 data.braids.push(...copies);
+// `faults`: the sample's one Backlog card is held by its programme; free it, so it offers Plan it.
+if (mode === "faults") {
+  const b = data.braids.find((x) => x.project === "demo" && x.id === "0039");
+  b.start = { ...b.start, reason: null };
+}
+const posts = [];
+const questions = data.questions;
 
 let reads = 0;
 const serve = (dir) => createServer((req, res) => {
@@ -32,7 +39,19 @@ const serve = (dir) => createServer((req, res) => {
   }
   if (path === "/api/session") return send("", "text/plain", 204);
   if (path === "/api/events") { res.writeHead(200, { "content-type": "text/event-stream" }); return res.write(": open\n\n"); }
-  if (path.startsWith("/api/action/")) return void setTimeout(() => send("{}"), ANSWER_MS);
+  if (path.startsWith("/api/action/")) {
+    let text = "";
+    req.on("data", (c) => (text += c));
+    return void req.on("end", () => {
+      const name = path.slice("/api/action/".length);
+      posts.push(name);
+      setTimeout(() => {
+        // `faults`: an answered request leaves the next read, as on the board.
+        if (mode === "faults" && name === "answer") data.questions = data.questions.filter((q) => q.handle !== JSON.parse(text).handle);
+        send("{}");
+      }, ANSWER_MS);
+    });
+  }
   if (path === "/blank") return send("<!doctype html>", "text/html");
   if (path.startsWith("/api/")) return send("{}", "application/json", 404);
   try {
@@ -197,6 +216,127 @@ try {
       if (away) await click(viewTab("Requests"));
       await sleep(500);
       log(`${version}, answered ${sent}, ${away ? "away while it went" : "stayed"}: ${await js(`(() => { const c = document.querySelector('[data-question="${sent}"]'); return c === null ? "card gone" : (c.getAttribute("aria-expanded") === "false" ? "folded line" : "open card") + ", says: " + c.textContent.slice(-170); })()`)}`);
+    }
+  } else if (mode === "faults") {
+    const field = `document.querySelector('input[aria-label="Your answer"]')`;
+    const type = async () => {
+      await openQuestion();
+      await click(`document.querySelector('aside[aria-label=Questions] button[aria-label="Custom answer"]')`);
+      await sleep(200);
+      await js(`(() => { const i = ${field}; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, "typed"); i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+    };
+    const value = () => js(`${field}?.value ?? null`);
+    const strands = `[...document.querySelectorAll('section:not(.max-md\\\\:hidden) button[aria-expanded]')].find((b) => b.textContent.includes("strands"))`;
+    const button = (text) => `[...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent.trim().endsWith(${JSON.stringify(text)}))`;
+    const state = (e) => js(`(() => { const b = ${e}; return b == null ? "not there" : b.disabled ? "disabled" : "enabled"; })()`);
+    const away = async (from, back) => { await click(viewTab(from)); await sleep(300); await click(viewTab(back)); await sleep(500); };
+    for (const version of ["before", "after"]) {
+      log(`--- ${version}`);
+      await open(version, 360, "requests");
+      await type();
+      await click(viewTab("Board"));
+      await sleep(300);
+      await size(844);
+      await sleep(500);
+      log(`A: typed at 360, switched to Board, widened to 844: the field holds ${JSON.stringify(await value())}`);
+
+      await open(version, 1280, "board");
+      await type();
+      await size(700);
+      await sleep(500);
+      await size(1280);
+      await sleep(500);
+      log(`B: typed at 1280 (phone view Board), narrowed to 700 and back: the field holds ${JSON.stringify(await value())}`);
+
+      await open(version, 360, "board");
+      await click(laneTab("Working"));
+      await sleep(300);
+      await click(strands);
+      await click(viewTab("Requests"));
+      await sleep(300);
+      await size(1280);
+      await sleep(500);
+      log(`strands opened at 360, switched to Requests, widened to 1280: ${await js(`[...document.querySelectorAll('button[aria-expanded=true]')].filter((b) => b.textContent.includes("strands")).length`)} card with open strands`);
+
+      await open(version, 1280, "requests");
+      await type();
+      const handle = await js(`${field}.closest('[data-question]').dataset.question`);
+      await click(`document.querySelector('[data-question="${handle}"] button[aria-label="Close the card"]')`);
+      await sleep(300);
+      await click(`document.querySelector('[data-question="${handle}"]')`);
+      await sleep(500);
+      log(`wide, card closed and reopened: the field holds ${JSON.stringify(await value())}`);
+
+      // Plan it: Cancel while it starts, away and back, confirm again.
+      await open(version, 360, "board");
+      await click(laneTab("Not started"));
+      await sleep(300);
+      const plan = `document.querySelector('button[aria-label^="Plan it"]')`;
+      posts.length = 0;
+      await click(plan);
+      await sleep(300);
+      await click(button("Start coordinator"));
+      await sleep(300);
+      await click(button("Cancel"));
+      await away("Requests", "Board");
+      await click(plan);
+      await sleep(300);
+      log(`Plan it, cancelled while starting, away and back, pressed again: confirm button ${await state(button("Starting…") + " ?? " + button("Start coordinator"))}`);
+      await js(`(${button("Start coordinator")})?.click()`);
+      await sleep(ANSWER_MS + 1500);
+      await away("Requests", "Board");
+      log(`  after the reply, away and back: Plan it is ${await state(plan)}; "Coordinator started" ${await js(`document.body.textContent.includes("Coordinator started")`)}; start posts: ${posts.filter((p) => p === "start").length}`);
+
+      // Merge: the same from the Requests view.
+      await open(version, 360, "requests");
+      posts.length = 0;
+      const merge = `document.querySelector('[data-question] button[aria-label="Merge"]:not([disabled])')`;
+      const rows = await js(`document.querySelectorAll('[data-question][aria-expanded=false]').length`);
+      for (let i = 0; i < rows && !(await js(`!!(${merge})`)); i += 1) {
+        await click(`document.querySelectorAll('[data-question][aria-expanded=false]')[${i}]`);
+        await sleep(700);
+      }
+      await click(merge);
+      await sleep(300);
+      await click(button("Ask coordinator to merge"));
+      await sleep(300);
+      await click(button("Cancel"));
+      await away("Board", "Requests");
+      await js(`(${merge})?.click()`);
+      await sleep(300);
+      await js(`(${button("Ask coordinator to merge")})?.click()`);
+      await sleep(ANSWER_MS + 1500);
+      log(`Merge, cancelled while asking, away and back, pressed again: merge posts ${posts.filter((p) => p === "merge").length}; the button is then ${await state(`document.querySelector('[data-question] button[aria-label="Merge"]')`)}`);
+
+      // Retry under Decided.
+      await open(version, 360, "requests");
+      posts.length = 0;
+      const retry = `document.querySelector('button[aria-label^="Retry the wake"]')`;
+      await click(`[...document.querySelectorAll('aside[aria-label=Questions] button')].find((b) => b.textContent.includes("Decided ·"))`);
+      await sleep(700);
+      await click(retry);
+      await away("Board", "Requests");
+      const open2 = await js(`!!(${retry})`);
+      if (!open2) await click(`[...document.querySelectorAll('aside[aria-label=Questions] button')].find((b) => b.textContent.includes("Decided ·"))`);
+      await sleep(300);
+      log(`Retry, pressed, away and back: ${await state(retry)}`);
+      await js(`(${retry})?.click()`);
+      await sleep(ANSWER_MS + 1500);
+      log(`  wake posts ${posts.length} (${[...new Set(posts)].join(", ")}); beside it: ${await js(`(${retry})?.parentElement.querySelector('[role=status]')?.textContent ?? null`)}`);
+
+      // The next question opens by itself, also after a switch while the answer goes.
+      data.questions = questions;
+      await open(version, 360, "requests");
+      await openQuestion();
+      const sent = await js(`(${firstOption}).closest('[data-question]').dataset.question`);
+      await click(firstOption);
+      await sleep(6000);
+      await away("Board", "Requests");
+      await sleep(ANSWER_MS);
+      await click(`document.querySelector('button[aria-label=Refresh]')`);
+      await sleep(1500);
+      log(`answered ${sent}, away and back while it was sent: open card then ${await js(`document.querySelector('[data-question]:not([aria-expanded])')?.dataset.question ?? "none"`)}`);
+      data.questions = questions;
     }
   } else {
     const busy = () => {

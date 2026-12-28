@@ -5,7 +5,7 @@ braids in the data: 156, questions: 39
 360 after board view: 4754 elements; in the page: {"questions":false,"lanes":true,"programmes":false}
 1280 before: 5213 elements; in the page: {"questions":true,"lanes":true,"programmes":true}
 1280 after: 5213 elements; in the page: {"questions":true,"lanes":true,"programmes":true}
-1280 #root markup identical before and after: false (541912 and 541914 characters)
+1280 #root markup identical before and after: false (541909 and 541903 characters)
 the same with the clock-placed marks' positions left out: true
 switched to Requests: in the page {"questions":true,"lanes":false,"programmes":false}
 Board left as {"lane":"18Working","strands":"true","y":500}, came back as {"lane":"18Working","strands":"true","y":500}; in the page {"questions":false,"lanes":true,"programmes":false}
@@ -17,10 +17,7 @@ resized to 768: in the page {"questions":true,"lanes":true,"programmes":true}, t
 resized to 360: in the page {"questions":true,"lanes":false,"programmes":false}, typed answer "typed before leaving", same page true
 Board view widened to 1280: in the page {"questions":true,"lanes":true,"programmes":true}
 and narrowed to 360: in the page {"questions":false,"lanes":true,"programmes":false}, lane 18Working
-tapped, waiting card: q-d026A · Keep them a yearsends in 5 sTake back
 before, answered q-d026, away while it went: open card, says: uld the audit log keep failed sign-ins for a year?▾ ContextFailed sign-ins are about 2% of the sample events. A year of them doubles the log.✓ A · Keep them a year — sent
-tapped, waiting card: q-d026A · Keep them a yearsends in 5 sTake back
 after, answered q-d026, stayed: open card, says: uld the audit log keep failed sign-ins for a year?▾ ContextFailed sign-ins are about 2% of the sample events. A year of them doubles the log.✓ A · Keep them a year — sent
-tapped, waiting card: q-d026A · Keep them a yearsends in 5 sTake back
 after, answered q-d026, away while it went: open card, says: uld the audit log keep failed sign-ins for a year?▾ ContextFailed sign-ins are about 2% of the sample events. A year of them doubles the log.✓ A · Keep them a year — sent
 page errors: none
