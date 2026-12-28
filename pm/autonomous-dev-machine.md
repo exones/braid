@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0204/C runs, then 0204/D. You: two small fixes, the security gap (chat), 0209/A's flight mode check"
+next: "0204/C: your word on one more round (early-mitten-e8w9), then 0204/D. You: small fixes, 0209/A's flight mode check"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1573,3 +1573,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-28 00:21: the study of T3 and ACP is back (PM's artifacts folder, t3-and-acp). ACP doesn't replace T3; an own host is 20,000 to 85,000 lines (estimate); the fragile part is braid's reads of T3's private database and cache files; Gas City already has interchangeable hosts, T3 among them. Two decisions opened on the board: a small step now (recommended), and a one-week test against Agent Orchestrator with savings before new features (recommended; coordination was about 40% of the usage in 7 days, all projects).
 - 2026-12-28 05:15: pace tick, a place stayed free (51% used, 79% expected at the reset, 2 of 3 in use by the tick's count). By agents at work it is one: 0204/C (Moves, Hold and Release go out the same way), in its second fix round on #846. The first in the order, sfil-v5, has 11 braids in its line and no agent at work, so its PM was told that both its places are free. The performance programme has nothing to run before 21:00. Ours has nothing else to start: 0204 and 0209 fill its limit of 2, and 0204's strands go one after the other.
 - 2026-12-28 05:28: sfil-v5 uses both its places (0179 and 0180, two small fixes), so all 3 are in use with 0204/C. Its 0129 (Flo memory at production size) wants to start at 11:00Z on the second machine: at the 09:00 pacing check, decide whether a fourth place is there for it; without one it starts when 0179 or 0180 ends (its cap is 2).
+- 2026-12-28 07:48: 0204/C (Moves, Hold and Release go out the same way) still has one blocking finding after three fix rounds (#846 at 25ada593): a click kept in the browser that a later Hold passes comes back refused instead of doing the rest. Under steady that stop case (quality) is the user's: early-mitten-e8w9 forwarded, recommending one last round with a table of every kept click against every later Hold; if it still blocks there, the simple rule (the later Hold wins, the older click comes back with the reason) instead of a fourth patch. Nobody works on 0204 until then, so its place is free.
