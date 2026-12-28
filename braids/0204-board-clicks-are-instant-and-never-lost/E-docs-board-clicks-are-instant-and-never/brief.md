@@ -20,6 +20,7 @@ Expected size: about 200 lines in 7 files.
 
 ## Change
 
+- Describe the page as it is after `main` was merged in: 0215 (On the phone one tap never sends an answer) replaces the 5 second wait and its Take back by a Send button.
 - `docs/board.md`: one section on the outgoing list; the sections above say only what differs and link to it. The new screenshots.
 - `docs/braids-format.md`: the files in `.braid/outgoing/`, the `Braid-Click:` line, what an update does.
 - `docs/decisions.md`: why the click is saved first, why the agent isn't told before the record has it, why one list.
