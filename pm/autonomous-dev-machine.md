@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "You: merge #850 (0215) and say how the phone behaves. 0204/D starts. Also: 0209/A flight mode check, 0088"
+next: "You: the practice question on the phone, the flight mode check (0209/A). 0204/D runs, 0088 is being planned"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -117,7 +117,7 @@ rows:
   - P104 | 0212 | The board asks git only when something moved | planned
   - P105 | 0213 | The installer never leaves braid half removed | done
   - P106 | 0214 | A review can be launched for a braid's extra pull request | done
-  - P107 | 0215 | On the phone one tap never sends an answer | running
+  - P107 | 0215 | On the phone one tap never sends an answer | done
   - P108 | 0216 | braid reaches its agents through one small interface, with T3 as the first host | backlog
   - P109 | 0217 | On the phone the page scrolls inside itself, so the address bar stays put | done
   - P110 | 0218 | On the phone only the view you look at is drawn | done
@@ -1627,3 +1627,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-29 00:48: the user on muddy-puppy-6a3n (merge #850, 0215): 'One of the checks was canceled after 15 minutes. So we will never be able to merge?' Not a yes. Answered: only the two verify checks count and both are green; the Mac check never got a machine. Asked again as a new merge request on the board. Leftover noted: run the Mac job only on main, the user's choice.
 - 2026-12-29 00:51: the user on wooden-chair-ozt6: A, all three clean-up parts and 0088 (braid tidies up after itself in T3) to the front of the line. The line: 0088, 0205, 0101, 0193, 0190, 0089, 0196, 0194. 0088's coordinator plans the parts now; both slots are taken (0204 and 0209, which waits for the flight mode check), so it starts at its Go. Its merges stay the user's, as they delete files.
 - 2026-12-29 00:51: the user on the phone: Chrome no longer hides the address bar on the board, so 0217 works as designed there. Whether taps still land too low isn't said yet; asked. They never saw the 5 second card, as the installed version still has the fault; 0215 replaces it.
+- 2026-12-29 00:55: the user in chat on merging and installing 0215 (On the phone one tap never sends an answer): 'yes'. #850 merged by the PM at 71df0fd, merge commit 9db6c97f; done, installed, the board is back. All three phone fixes are in. A practice question on the board lets the user try it and shows whether taps still land too low.
