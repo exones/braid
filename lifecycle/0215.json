@@ -12,6 +12,13 @@
       "at": "2026-12-28T19:11:03.316Z",
       "thread": "thread:delegated-task:command%3Amcp%3A60c35829-5776-44c9-b0eb-d7ec6fbf9b4a%3Adelegate-task%3Aab160ed8-ab39-42ae-aedb-83d841e13e2d",
       "branch": "braid/0215-phone-tap-never-sends"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-28T22:11:59.727Z",
+      "head": "76156f4e51416ff4c4389d9786951ea16d024abf",
+      "review": "https://github.com/exones/braid/pull/850#issuecomment-8165879097",
+      "thread": "thread:delegated-task:command%3Amcp%3A60c35829-5776-44c9-b0eb-d7ec6fbf9b4a%3Adelegate-task%3Aab160ed8-ab39-42ae-aedb-83d841e13e2d"
     }
   ]
 }
