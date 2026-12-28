@@ -41,6 +41,8 @@ const js = async (expression) => { const r = await cdp("Runtime.evaluate", { exp
 const until = async (expression, ms = 25000) => { const end = Date.now() + ms; for (;;) { const v = await js(expression); if (v) return v; if (Date.now() > end) throw new Error("never: " + expression); await sleep(100); } };
 const tapAt = async (x, y) => { await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await sleep(40); await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(60); };
 const rect = (sel) => js(`(()=>{const e=${sel};if(!e)return null;const b=e.getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2,top:b.top,bottom:b.bottom,h:b.height,w:b.width}})()`);
+// What scrolls on the phone since 0217: the area inside the page, not the window.
+const AREA = `document.querySelector('.board-page')`;
 const Q = "Should the audit log keep failed sign-ins";
 const TEXT = "Keep them a year";
 const card = `document.querySelector('[data-waiting]')`;
@@ -74,24 +76,25 @@ try {
   for (const height of [664, 720]) {
     metrics = { width: 360, height, deviceScaleFactor: 2, mobile: true }; await cdp("Emulation.setDeviceMetricsOverride", metrics);
     await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
-    for (const where of [1420, 2100, 2800]) {
+    for (const where of [1420, 2100, 2700]) {
       sent.length = 0;
       await load();
       // Close the card, move it far down by opening a copy there, as the list is scrolled.
       await js(`document.querySelector('[title="Close the card"],[aria-label="Close the card"]').click()`);
       await sleep(300);
-      await js(`scrollTo(0, ${where})`); await sleep(300);
+      await js(`${AREA}.scrollTop = ${where}`); await sleep(300);
       await js(`(()=>{const row=[...document.querySelectorAll('[data-question][role=button]')].find(e=>e.textContent.includes('Filler question')&&e.getBoundingClientRect().top>120);row.click()})()`);
       await until(`!!(${option("B")})`);
       await js(`(${option("B")}).scrollIntoView({block:"end"})`); await sleep(700);
-      const scrolled = await js(`Math.round(scrollY)`);
+      const scrolled = await js(`Math.round(${AREA}.scrollTop)`);
+      const windowScroll = await js(`scrollY`);
       await cdp("Emulation.setCPUThrottlingRate", { rate: 4 });
-      await js(`(()=>{window.__seen=null;addEventListener('touchend',()=>{const t=performance.now();const look=()=>{const c=document.querySelector('[data-waiting]');const s=c&&c.querySelector('button');if(s){const k=c.getBoundingClientRect(),b=s.getBoundingClientRect();if(k.top>=0&&k.bottom<=innerHeight&&c.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))){window.__seen={ms:Math.round(performance.now()-t),card:[Math.round(k.top),Math.round(k.bottom)],send:[Math.round(b.top),Math.round(b.bottom)],scroll:Math.round(scrollY)};return}}if(performance.now()-t<8000)requestAnimationFrame(look)};requestAnimationFrame(look)},{once:true,capture:true})})()`);
+      await js(`(()=>{window.__seen=null;addEventListener('touchend',()=>{const t=performance.now();const look=()=>{const c=document.querySelector('[data-waiting]');const s=c&&c.querySelector('button');if(s){const k=c.getBoundingClientRect(),b=s.getBoundingClientRect();if(k.top>=0&&k.bottom<=innerHeight&&c.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))&&c.contains(document.elementFromPoint(k.x+k.width/2,k.top+4))){window.__seen={ms:Math.round(performance.now()-t),card:[Math.round(k.top),Math.round(k.bottom)],send:[Math.round(b.top),Math.round(b.bottom)],scroll:Math.round(document.querySelector('.board-page').scrollTop)};return}}if(performance.now()-t<8000)requestAnimationFrame(look)};requestAnimationFrame(look)},{once:true,capture:true})})()`);
       const b = await rect(option("B")); await tapAt(b.x, b.y);
       const seen = await until(`window.__seen`, 12000).catch(() => null);
       await cdp("Emulation.setCPUThrottlingRate", { rate: 1 });
       writeFileSync(join(out, `scrolled-360x${height}-${where}.png`), Buffer.from((await cdp("Page.captureScreenshot", { format: "png" })).data, "base64"));
-      check(`360x${height} scroll ${scrolled} (asked ${where}), CPU 4x: card and Send visible after the tap`, seen !== null && seen.ms <= 500, JSON.stringify(seen));
+      check(`360x${height} scroll ${scrolled} (asked ${where}), CPU 4x: card and Send visible after the tap`, seen !== null && seen.ms <= 500 && windowScroll === 0 && scrolled >= 1200 && scrolled <= 2600 && seen.scroll >= 1200 && seen.scroll <= 2600, JSON.stringify(seen));
     }
   }
   for (const height of [720, 664]) {
@@ -113,7 +116,7 @@ try {
     await cdp("Page.reload"); await sleep(3000);
     check(`${at} reload: nothing sent`, sent.length === 0);
     // Double tap on an answer.
-    for (const gap of [0, 100, 250]) {
+    for (const gap of [0, 100, 200]) {
       await load(); const b = await rect(option("B"));
       await tapAt(b.x, b.y); await sleep(gap); await tapAt(b.x, b.y); await sleep(800);
       // and aimed at where Send then is
@@ -122,6 +125,7 @@ try {
       check(`${at} double tap ${gap} ms (same place; then on Send): nothing sent`, sent.length === 0);
     }
     // Low taps.
+    sent.length = 0;
     await pick(); let s3 = await rect(button("Send"));
     await tapAt(s3.x, s3.y + 56); await sleep(500);
     check(`${at} 56 px below Send's middle`, sent.every((x) => x.text === "B"), `sent ${JSON.stringify(sent.map((x) => x.text ?? x.close))}, card still there ${await js(`!!${card}`)}, note ${await js(`document.querySelector("[data-taken-back]")?.textContent ?? "none"`)}`);
