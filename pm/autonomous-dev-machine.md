@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "You: merge #851 (0218, the freeze) and say how the phone behaves. 0215 and 0204/C run. Also: 0209/A, 0088"
+next: "0215 takes main in, then your merge. You: say how the phone behaves now. 0204/C runs. Also: 0209/A, 0088"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -120,7 +120,7 @@ rows:
   - P107 | 0215 | On the phone one tap never sends an answer | running
   - P108 | 0216 | braid reaches its agents through one small interface, with T3 as the first host | backlog
   - P109 | 0217 | On the phone the page scrolls inside itself, so the address bar stays put | done
-  - P110 | 0218 | On the phone only the view you look at is drawn | running
+  - P110 | 0218 | On the phone only the view you look at is drawn | done
 queue:
   - 0205 2026-12-26T13:27:18.460Z
   - 0101 2026-12-24T15:20:50.521Z
@@ -1619,3 +1619,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-28 22:23: the user merged #849 (0217, On the phone the page scrolls inside itself) from the board at 82ecaf9, merge commit f7aa14b7. Done. braid is installed from it (f7aa14b, with 0213 and 0214) and the board is back. The user is asked to look on the phone: the bar stays, controls are hit where shown after much scrolling, pull to refresh, the keyboard. If taps still slip, the address bar was not the cause. 0218's sprinter merges main and moves the kept scroll place now; its merge early-kettle-02in still waits for the user.
 - 2026-12-28 22:36: PM decision on rainy-acorn-4em3 (0215, On the phone one tap never sends an answer): the box's limit is 0.7 s on demo data. With 0217 merged in, 27 of 30 taps took under 0.5 s and three up to 0.64 s, on a busy computer. The user had said that about 0.6 s is good enough for now. The possible double tap that still sends is to be fixed before the merge.
 - 2026-12-28 22:54: 0218 (On the phone only the view you look at is drawn) is ready again: #851 at bf69dd9 with 0217 merged in, re-check not blocking, both required checks green, scroll places kept in both views. The board had withdrawn early-kettle-02in when the head moved, so shiny-magnet-spcl is its new merge request to the user. 0215's double tap fault is confirmed and being fixed, first fix round.
+- 2026-12-28 23:16: the user merged from the board: #851 (0218, On the phone only the view you look at is drawn) at bf69dd9, merge commit d30a985c, merged by the PM. Done, and braid is installed from it; the board is back. 0215 (On the phone one tap never sends an answer) was ready at 76156f4 but now conflicts with it in web/src/Close.tsx: its sprinter merges main, checks a picked answer across a view switch, re-check, CI, new handover (with the 0.7 s limit for the user to confirm).
