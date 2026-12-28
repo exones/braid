@@ -80,9 +80,9 @@ export interface ItemPr {
 /**
  * Whether the PR is the item's. Its own branch is; another braid's or strand's own branch is not, in either form. On any other
  * branch a URL of this repository (`own`) is taken for the item and a bare number is refused. A URL of another repository (a data
- * repository) is used as given.
+ * repository) is used as given; `otherRepos` is false for a command that refuses such a URL (`facts`), so none is advised.
  */
-export function itemPr(ref: PrRef, pr: Head, id: string, branch: string, own: string | null = null): ItemPr {
+export function itemPr(ref: PrRef, pr: Head, id: string, branch: string, own: string | null = null, otherRepos = true): ItemPr {
   const ok = { refusal: null, note: null };
   if (pr.headRefName === branch || (ref.repo !== null && (own === null || own.toLowerCase() !== ref.repo.toLowerCase()))) {
     return ok;
@@ -93,14 +93,14 @@ export function itemPr(ref: PrRef, pr: Head, id: string, branch: string, own: st
     return { refusal: `${not} (head ${pr.headRefName} is ${key}'s own branch)`, note: null };
   }
   if (ref.repo === null) {
-    return { refusal: `${not} (head ${pr.headRefName}); if this is the PR you mean, pass its full URL, ${pr.url}; for a PR of another repository, pass that PR's URL`, note: null };
+    return { refusal: `${not} (head ${pr.headRefName}); if this is the PR you mean, pass its full URL, ${pr.url}${otherRepos ? "; for a PR of another repository, pass that PR's URL" : ""}`, note: null };
   }
   return { refusal: null, note: `PR #${pr.number}'s head ${pr.headRefName} is not ${id}'s own branch (${branch}): taken for ${id} by its URL` };
 }
 
 /** `itemPr`, throwing its refusal; the note to print, or null. */
-export function requireItemPr(ref: PrRef, pr: Head, id: string, branch: string, root: string | null = null): string | null {
-  const { refusal, note } = itemPr(ref, pr, id, branch, ref.repo === null || root === null ? null : ownRepo(root));
+export function requireItemPr(ref: PrRef, pr: Head, id: string, branch: string, root: string | null = null, otherRepos = true): string | null {
+  const { refusal, note } = itemPr(ref, pr, id, branch, ref.repo === null || root === null ? null : ownRepo(root), otherRepos);
   if (refusal !== null) {
     throw new UsageError(`${refusal}; nothing was changed`);
   }

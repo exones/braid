@@ -94,7 +94,7 @@ function gather(root: string, run: GhRunner, prNumber: number, repo: string | nu
       throw new UsageError(`PR #${pr.number} is in ${repo}, not in this repository (${own ?? "no origin"}); facts reads the PR's branches here, so run it in ${repo}'s checkout`);
     }
   }
-  const note = expect === null ? null : requireItemPr({ number: prNumber, repo }, pr, expect.id, expect.branch, root);
+  const note = expect === null ? null : requireItemPr({ number: prNumber, repo }, pr, expect.id, expect.branch, root, false);
   const fetched = git(root, ["fetch", "-q", REMOTE, `+refs/heads/${pr.baseRefName}:refs/remotes/${REMOTE}/${pr.baseRefName}`, `+refs/heads/${pr.headRefName}:refs/remotes/${REMOTE}/${pr.headRefName}`]);
   if (fetched.status !== 0) {
     const gone = /couldn't find remote ref|no such ref|not found/i.test(fetched.stderr);
@@ -134,7 +134,7 @@ export async function factsCommand(root: string, args: readonly string[], opts: 
   }
   const branch = itemId === undefined ? null : { id: normaliseId(itemId), branch: itemBranch(root, itemId, "facts") };
   const { pr, item, note, facts } = gather(root, opts.gh ?? runGh, ref.number, ref.repo, branch);
-  const head = `PR #${pr.number}: ${pr.baseRefName} <- ${pr.headRefName} at ${pr.headRefOid}${item === null ? " (no braid item found for this branch: no size check)" : ""}`;
+  const head = `PR #${pr.number}: ${pr.baseRefName} <- ${pr.headRefName} at ${pr.headRefOid}${item !== null ? "" : note === null ? " (no braid item found for this branch: no size check)" : " (no size check: an extra PR)"}`;
   const gate = mergeGateLine(root, pr.baseRefName);
   return `${[head, ...(note === null ? [] : [note]), ...factLines(facts), ...(gate === null ? [] : [gate])].join("\n")}\n`;
 }

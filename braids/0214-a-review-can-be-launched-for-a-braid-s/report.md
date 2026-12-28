@@ -3,8 +3,10 @@
 ## What changed
 
 - A PR's full URL in this repository takes it for the named item though its branch isn't the item's own (`early/<number>-…`, `docs/<number>-…`), also for a Done braid, and the command prints one line naming the branch: `braid launch` on stderr, `braid facts` in its output, `braid pr wait` after its verdict.
-- A bare number on such a branch is still refused; the message gives the full URL, with a condition ("if this is the PR you mean"), because a bare number can also find an unrelated PR of a second repository's number.
+- A bare number on such a branch is still refused; the message gives the full URL, with a condition ("if this is the PR you mean"), because a bare number can also find an unrelated PR of a second repository's number. `launch` and `pr wait` also say to pass the other repository's URL; `facts` doesn't, as it refuses one.
 - Another braid's or strand's own branch is refused by number and by URL, and the message advises no URL.
+- A review launched for such a PR tells the reviewer it is an extra PR, so unfinished Completion boxes it doesn't claim aren't blocking; not for a `braid/<number>-<other slug>` branch, which `accept` reads as the item's own.
+- `braid facts` on such a PR says "no size check: an extra PR" instead of "no braid item found".
 - `braid launch --role` takes `reviewer`; `braid limits --role` takes `review`.
 
 ## Why

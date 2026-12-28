@@ -857,6 +857,7 @@ test("0214: a review launches for an extra PR by its URL, also of a Done braid, 
     const { root, opts } = extraProject();
     const out = await run(root, ["0002", "--role", "review", "--pr", EXTRA_URL], { ...opts, gh: () => ok(extraPr(head)) });
     assert.ok((out.json?.["task"] as string).includes(`PR: ${EXTRA_URL}`));
+    assert.match(out.json?.["task"] as string, /This is an extra PR of 0002, not the item's own/);
     assert.ok(out.stderr.includes(`PR #9's head ${head} is not 0002's own branch (braid/0002-done): taken for 0002 by its URL\n`), out.stderr);
     const t3 = () => Promise.resolve(ok({ thread: { branch: "t3/x", worktreePath: "C:/t3/x", pendingRequestCount: 0 } }));
     await launchCommand(root, ["0002", "--role", "review", "--child", "mcp:child:review0214"], { ...opts, t3 });
@@ -874,6 +875,9 @@ test("0214: a bare number on a branch that isn't the item's is refused, and the 
   });
   assert.equal(hint, EXTRA_URL);
   assert.equal((await run(root, ["0002", "--role", "review", "--pr", hint], { ...opts, gh })).code, 0);
+  // A branch that `accept` reads as the item's own gets no extra-PR line.
+  const own = await run(root, ["0002", "--role", "review", "--pr", EXTRA_URL], { ...opts, gh: () => ok(extraPr("braid/0002-again")) });
+  assert.ok(!(own.json?.["task"] as string).includes("extra PR"));
 });
 
 test("0214: another braid's or strand's own branch is refused by number and by URL, with no URL advised", async () => {
@@ -889,8 +893,9 @@ test("0214: braid facts takes an extra PR by its URL and refuses its bare number
   const { factsCommand } = (await load("../../dist/commands/facts.js")) as { factsCommand: (root: string, args: string[], opts: object) => Promise<string> };
   const { root } = extraProject();
   const gh = () => ok(extraPr("early/0002-part", git(root, "rev-parse", "main").trim()));
-  await assert.rejects(factsCommand(root, ["9", "--item", "0002"], { gh }), /pass its full URL, https:\/\/github\.com\/x\/y\/pull\/9;/);
+  await assert.rejects(factsCommand(root, ["9", "--item", "0002"], { gh }), /pass its full URL, https:\/\/github\.com\/x\/y\/pull\/9; nothing was changed$/);
   assert.match(await factsCommand(root, [EXTRA_URL, "--item", "0002"], { gh }), /\nPR #9's head early\/0002-part is not 0002's own branch \(braid\/0002-done\): taken for 0002 by its URL\n/);
+  assert.doesNotMatch(await factsCommand(root, [EXTRA_URL, "--item", "0002"], { gh }), /no braid item found/);
   await assert.rejects(factsCommand(root, [EXTRA_URL, "--item", "0002"], { gh: () => ok(extraPr("braid/0001-alpha")) }), /is 0001's own branch/);
 });
 
