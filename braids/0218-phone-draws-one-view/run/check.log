@@ -1,11 +1,11 @@
 braids in the data: 156, questions: 39
-360 before requests view: 5213 elements; in the page: {"questions":true,"lanes":true,"programmes":true}
-360 after requests view: 709 elements; in the page: {"questions":true,"lanes":false,"programmes":false}
-360 before board view: 5213 elements; in the page: {"questions":true,"lanes":true,"programmes":true}
-360 after board view: 4754 elements; in the page: {"questions":false,"lanes":true,"programmes":false}
-1280 before: 5213 elements; in the page: {"questions":true,"lanes":true,"programmes":true}
-1280 after: 5213 elements; in the page: {"questions":true,"lanes":true,"programmes":true}
-1280 #root markup identical before and after: false (541909 and 541903 characters)
+360 before requests view: 5209 elements; in the page: {"questions":true,"lanes":true,"programmes":true}
+360 after requests view: 705 elements; in the page: {"questions":true,"lanes":false,"programmes":false}
+360 before board view: 5209 elements; in the page: {"questions":true,"lanes":true,"programmes":true}
+360 after board view: 4750 elements; in the page: {"questions":false,"lanes":true,"programmes":false}
+1280 before: 5209 elements; in the page: {"questions":true,"lanes":true,"programmes":true}
+1280 after: 5209 elements; in the page: {"questions":true,"lanes":true,"programmes":true}
+1280 #root markup identical before and after: false (541138 and 541142 characters)
 the same with the clock-placed marks' positions left out: true
 switched to Requests: in the page {"questions":true,"lanes":false,"programmes":false}
 Board left as {"lane":"18Working","strands":"true","y":500}, came back as {"lane":"18Working","strands":"true","y":500}; in the page {"questions":false,"lanes":true,"programmes":false}

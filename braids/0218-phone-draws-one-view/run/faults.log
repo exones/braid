@@ -20,7 +20,6 @@ Merge, cancelled while asking, away and back, pressed again: merge posts 1; the 
 Retry, pressed, away and back: disabled
   wake posts 1 (retry); beside it: Sent
 answered q-d026, away and back while it was sent: open card then quiet-harbor-f006
-page errors: none
 --- at 37c61a46 (before the fix round)
 A: typed at 360, switched to Board, widened to 844: the field holds null
 B: typed at 1280 (phone view Board), narrowed to 700 and back: the field holds null
@@ -32,3 +31,4 @@ Merge, cancelled while asking, away and back, pressed again: merge posts 2; the 
 Retry, pressed, away and back: enabled
   wake posts 2 (retry); beside it: Sent
 answered q-d026, away and back while it was sent: open card then none
+page errors: none

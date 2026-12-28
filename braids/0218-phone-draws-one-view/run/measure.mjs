@@ -1,5 +1,5 @@
 // 0218's browser proof: the built page of two commits, the same sample data, headless Chrome.
-//   node measure.mjs <check|faults|time> <before dist/web> <after dist/web> <all.json> <out dir>
+//   node measure.mjs <check|faults|scroll|time> <before dist/web> <after dist/web> <all.json> <out dir>
 // all.json is `GET /api/all` of `braid board --demo`; its braids are copied to 156 here. No board runs: a small server
 // gives the page, that data, and a reply to an answer after ANSWER_MS. Nothing is read from or sent to a real board.
 import { spawn } from "node:child_process";
@@ -120,6 +120,9 @@ const click = (expression) => js(`(() => { const e = ${expression}; if (!e) thro
 const viewTab = (name) => `[...document.querySelectorAll('[role=tablist][aria-label="Board or requests"] button')].find((b) => b.textContent.startsWith(${JSON.stringify(name)}))`;
 const laneTab = (name) => `[...document.querySelectorAll('[role=tablist][aria-label=Lanes] button')].find((b) => b.textContent.includes(${JSON.stringify(name)}))`;
 const selectedLane = () => js(`document.querySelector('[role=tablist][aria-label=Lanes] [aria-selected=true]').textContent`);
+// On the phone the area `.board-page` scrolls, not the document (0217).
+const top = () => js(`document.querySelector('.board-page').scrollTop`);
+const setTop = (n) => js(`void (document.querySelector('.board-page').scrollTop = ${n})`);
 const shot = async (name) => writeFileSync(join(out, `${name}.png`), Buffer.from((await cdp("Page.captureScreenshot", { format: "png" })).data, "base64"));
 const firstOption = `[...document.querySelectorAll('aside[aria-label=Questions] [data-question] button')].find((b) => b.querySelector('b')?.textContent === 'A')`;
 async function openQuestion() {
@@ -166,8 +169,8 @@ try {
     const strands = `[...document.querySelectorAll('section:not(.max-md\\\\:hidden) button[aria-expanded]')].find((b) => b.textContent.includes("strands"))`;
     await click(strands);
     await sleep(300);
-    await js("window.scrollTo(0, 500)");
-    const before = { lane: await selectedLane(), strands: await js(`(${strands}).getAttribute("aria-expanded")`), y: await js("scrollY") };
+    await setTop(500);
+    const before = { lane: await selectedLane(), strands: await js(`(${strands}).getAttribute("aria-expanded")`), y: await top() };
     await click(viewTab("Requests"));
     await sleep(400);
     log(`switched to Requests: in the page ${JSON.stringify(await present())}`);
@@ -175,16 +178,16 @@ try {
     await click(`document.querySelector('aside[aria-label=Questions] button[aria-label="Custom answer"]')`);
     await sleep(200);
     await js(`(() => { const i = document.querySelector('input[aria-label="Your answer"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, "typed before leaving"); i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
-    await js("window.scrollTo(0, 260)");
+    await setTop(260);
     const card = `document.querySelector('input[aria-label="Your answer"]')`;
-    const requests = { handle: await js(`${card}.closest('[data-question]').dataset.question`), y: await js("scrollY") };
+    const requests = { handle: await js(`${card}.closest('[data-question]').dataset.question`), y: await top() };
     await click(viewTab("Board"));
     await sleep(400);
-    const after = { lane: await selectedLane(), strands: await js(`(${strands}).getAttribute("aria-expanded")`), y: await js("scrollY") };
+    const after = { lane: await selectedLane(), strands: await js(`(${strands}).getAttribute("aria-expanded")`), y: await top() };
     log(`Board left as ${JSON.stringify(before)}, came back as ${JSON.stringify(after)}; in the page ${JSON.stringify(await present())}`);
     await click(viewTab("Requests"));
     await sleep(400);
-    log(`Requests left as ${JSON.stringify({ ...requests, typed: "typed before leaving" })}, came back as ${JSON.stringify({ handle: await js(`${card}.closest('[data-question]').dataset.question`), y: await js("scrollY"), typed: await js(`${card}.value`) })}`);
+    log(`Requests left as ${JSON.stringify({ ...requests, typed: "typed before leaving" })}, came back as ${JSON.stringify({ handle: await js(`${card}.closest('[data-question]').dataset.question`), y: await top(), typed: await js(`${card}.value`) })}`);
     await shot("360-after-requests-back");
 
     // Across 768 px, without a reload.
@@ -216,6 +219,60 @@ try {
       if (away) await click(viewTab("Requests"));
       await sleep(500);
       log(`${version}, answered ${sent}, ${away ? "away while it went" : "stayed"}: ${await js(`(() => { const c = document.querySelector('[data-question="${sent}"]'); return c === null ? "card gone" : (c.getAttribute("aria-expanded") === "false" ? "folded line" : "open card") + ", says: " + c.textContent.slice(-170); })()`)}`);
+    }
+  } else if (mode === "scroll") {
+    // 0217: the document never scrolls, and a scroller that fills the window has an ancestor that clips, so Chrome can't
+    // take it for the page (the scan of its report).
+    const still = () => js(`(() => { window.scrollTo(0, 500); return "document " + document.documentElement.scrollHeight + "/" + innerHeight + " at " + scrollY; })()`);
+    const scan = () => js(`[...document.querySelectorAll('*')].filter((e) => {
+      const c = getComputedStyle(e);
+      if (![c.overflowX, c.overflowY].some((o) => o === "auto" || o === "scroll")) return false;
+      const r = e.getBoundingClientRect();
+      return Math.round(r.left) <= 0 && Math.round(r.top) <= 0 && e.clientWidth >= innerWidth && e.clientHeight >= innerHeight;
+    }).map((e) => {
+      let at = e;
+      for (;;) {
+        const position = getComputedStyle(at).position;
+        let next = at.parentElement;
+        if (position === "fixed") while (next && getComputedStyle(next).transform === "none") next = next.parentElement;
+        else if (position === "absolute") while (next && getComputedStyle(next).position === "static" && getComputedStyle(next).transform === "none") next = next.parentElement;
+        at = next;
+        if (!at || at === document.body || at === document.documentElement) return (e.className.split(" ")[0] || e.tagName) + " NOT CLIPPED";
+        const c = getComputedStyle(at);
+        if (c.overflowX !== "visible" || c.overflowY !== "visible") return (e.className.split(" ")[0] || e.tagName) + " clipped by " + (at.id ? "#" + at.id : at.tagName) + " " + c.overflowY;
+      }
+    }).join(", ") || "none fills the window"`);
+    for (const height of [720, 664]) {
+      for (const version of ["before", "after"]) {
+        log(`--- ${version}, 360 x ${height}`);
+        await open(version, 360, "board");
+        await cdp("Emulation.setDeviceMetricsOverride", { width: 360, height, deviceScaleFactor: 1, mobile: true });
+        await sleep(400);
+        const here = async (what) => log(`${what}: area at ${await top()}; ${await still()}; ${await scan()}`);
+        await setTop(1500);
+        await here("Board, scrolled");
+        await click(viewTab("Requests"));
+        await sleep(500);
+        await here("to Requests, first time");
+        await setTop(260);
+        await click(viewTab("Board"));
+        await sleep(500);
+        await here("to Board (left at 1500)");
+        await click(viewTab("Requests"));
+        await sleep(500);
+        await here("to Requests (left at 260)");
+        for (const [view, place] of [["Board", 1500], ["Requests", 900]]) {
+          await click(viewTab(view));
+          await sleep(500);
+          await setTop(place);
+          await js(`void (location.hash = "#/inbox")`);
+          await sleep(700);
+          await setTop(0);
+          await js("history.back()");
+          await sleep(900);
+          await here(`${view} at ${place}, inbox, Back`);
+        }
+      }
     }
   } else if (mode === "faults") {
     const field = `document.querySelector('input[aria-label="Your answer"]')`;
