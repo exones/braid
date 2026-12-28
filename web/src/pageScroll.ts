@@ -1,35 +1,39 @@
 // The phone's scroll place (0217). Below `md` the document never scrolls and `.board-page` does (index.css), so the
 // address bar stays where it is; from `md` up the area isn't a scroller and its place is always 0.
 import { useLayoutEffect } from "react";
-import { metricsRoute, parseHash } from "../../src/board/route.ts";
 
 const area = (): Element | null => globalThis.document?.querySelector?.(".board-page") ?? null;
 
 /** How far the area is scrolled. The window's own `scrollY` is added by whoever asks for the page's place. */
 export const areaTop = (): number => area()?.scrollTop ?? 0;
 
-/** Whether the address shows another page in place of the board. */
-const away = (url: string): boolean => {
-  const hash = new URL(url).hash;
-  return parseHash(hash).inbox || metricsRoute(hash) !== null;
-};
+/** The Navigation API, as far as it is used; absent in an older browser, where no place is put back. */
+interface Navigation {
+  readonly currentEntry: { readonly key: string } | null;
+  addEventListener(type: "currententrychange", listener: (event: { readonly from: { readonly key: string }; readonly navigationType: string | null }) => void): void;
+}
 
-// The browser gives a document its place back on Back, but not an inner area: the board's is kept while the inbox or
-// the metrics stand in its place, read before the page is drawn anew.
-let boardAt = 0;
-globalThis.addEventListener?.("hashchange", (event) => {
-  const { oldURL, newURL } = event as HashChangeEvent;
-  if (!away(oldURL) && away(newURL)) {
-    boardAt = areaTop();
+// The browser gives a document its place back on Back and Forward, but not an inner area: the place each history entry
+// was left at is kept here, read as the entry changes, before the page is drawn anew.
+const places = new Map<string, number>();
+let back: number | undefined;
+const navigation = (globalThis as { navigation?: Navigation }).navigation;
+navigation?.addEventListener("currententrychange", ({ from, navigationType }) => {
+  places.set(from.key, areaTop());
+  if (navigationType === "traverse") {
+    back = places.get(navigation.currentEntry?.key ?? "");
+  } else if (navigationType === "push") {
+    back = undefined;
   }
 });
 
-/** For `App`: puts the board's place back once it is shown again. */
-export function useBoardPlace(elsewhere: boolean): void {
+/** For `App`, with the address's hash: puts the area back where its entry was left, once that page is drawn. */
+export function useKeptPlace(hash: string): void {
   useLayoutEffect(() => {
     const element = area();
-    if (!elsewhere && element !== null) {
-      element.scrollTop = boardAt;
+    if (back !== undefined && element !== null) {
+      element.scrollTop = back;
     }
-  }, [elsewhere]);
+    back = undefined;
+  }, [hash]);
 }

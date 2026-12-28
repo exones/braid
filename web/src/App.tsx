@@ -24,7 +24,7 @@ import { SEARCH_EVENT, useQuestionView } from "./QuestionControls.tsx";
 import { QuestionsContext, RequestChip, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
 import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
 import { nothingRead, readingLine, stillLoading } from "./reading.ts";
-import { useBoardPlace } from "./pageScroll.ts";
+import { useKeptPlace } from "./pageScroll.ts";
 import { BringBack, SnoozeButton } from "./Snooze.tsx";
 import { untilWords } from "../../src/braids/snooze.ts";
 import { useSettle } from "./sends.ts";
@@ -3294,7 +3294,7 @@ export function App() {
   // The route state re-renders on every hash change, so reading the hash here is current.
   const hashNow = location.hash;
   const onMetrics = metricsRoute(hashNow) !== null;
-  useBoardPlace(route.inbox || onMetrics);
+  useKeptPlace(hashNow);
   const toggleLimits = () => setLimitsOpen(!limitsOpen);
   const [holdAllOpen, setHoldAllOpen] = useState(false);
   const now = new Date();

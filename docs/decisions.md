@@ -369,3 +369,4 @@ The user, 2026-12-28: "When scrolling around at some point everything gets shift
 - Below 768 px the document doesn't scroll; an inner area does. The page can't tell when it is shifted, so the trigger (the address bar hiding and showing) is removed rather than tap places corrected (the PM, easy to undo: the CSS block in `web/src/index.css`). The price is the bar's 56 px, always.
 - That the shift comes from the address bar is inferred (the user's words, the 56 px against one answer row, a known Chromium fault), not seen on the phone. 0208's wait and recording stay.
 - `#root` clips its overflow so Chrome doesn't promote the area to the page (`IsValidImplicit` in Chromium's `root_scroller_controller.cc`: no promotion under an ancestor that clips).
+- The same holds for every scroller that fills the window, not only the board's area: once the document no longer overflows, Chrome could promote the full-screen limits panel, so it scrolls inside a clipping box too.
