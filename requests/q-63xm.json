@@ -1,0 +1,26 @@
+{
+  "code": "q-63xm",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "After the analysis: how should braid prepare for other hosts than T3?",
+  "context": "**Asked again after the analysis you wanted** (which other hosts and engines could be connected later, and how Agent Orchestrator does it). It rests on documents and code; no tool was run.\n\n**What was found**\n- **Two kinds:** engines do the work (Claude Code, Codex, Antigravity, Cursor). Hosts keep them alive, show them and wake them (T3, Orca, Paseo, Agent Orchestrator).\n- **One interface, to hosts, is enough.** The engine is only a value given at start. T3 already runs Claude, Codex, Antigravity and most of the others, so a direct link to a bare engine adds no new model.\n- **Agent Orchestrator** requires very little of an engine and treats the rest as optional. It wakes the parent agent itself.\n- **The mistake to avoid** is an interface that copies the first host; Gas City made it with its first host.\n\n**Candidates, in order**\n1. Paseo: closest on paper, runs on Windows, but nearly all written by one person.\n2. Agent Orchestrator: careful about restarts, but sends the GitHub username in its usage data unless switched off.\n3. Orca: a program can't read limits or answer permission questions there yet.\n\n**What an interface for braid would need:** six operations (start, send, stop, list, read, \"who am I\"); everything else optional.\n\n**Not known:** whether any of them keeps a running agent through a restart on Windows. Only a trial shows it, and it installs a tool.\n\n**What your answer unblocks:** what is planned. Nothing is built or installed before your go.",
+  "options": [
+    "Gather the T3 code behind the small interface, try Paseo before building a second connection (recommended)",
+    "Only gather the reads of T3's private files",
+    "Try Paseo first, decide about the interface afterwards",
+    "Leave it as it is"
+  ],
+  "words": "polite carrot",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-28T18:06:29.665Z",
+      "by": "pm"
+    }
+  ]
+}
