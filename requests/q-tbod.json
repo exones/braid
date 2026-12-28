@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-28T17:28:39.744Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-28T17:40:10.909Z",
+      "by": "user",
+      "text": "A. Yes, after checking each folder (the user in chat, 2026-12-28; they also asked which helper agents are meant, answered in chat)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-28T17:40:10.911Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
