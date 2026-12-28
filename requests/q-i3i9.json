@@ -1,0 +1,21 @@
+{
+  "code": "q-i3i9",
+  "item": "0204",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "**Where:** braid 0204 (Board clicks are instant and never lost: the git work happens behind them).\n\n**What this is about:** 0204/C (Moves, Hold and Release go out the same way) is merged into the braid branch. The coordinator's context is about 185,000 tokens, over the project's limit of 140,000 between two strands, so a fresh session should go on. The hand-off is 2026-12-28T223439Z-after-C.md.\n\n**What was checked:** the braid branch is pushed and clean, no agent of the braid is running, and it has no open PR.\n\n**What your answer unblocks:** 0204/D (Merge and Start show under way until they have happened), then 0204/E (Docs: Board clicks are instant and never lost) and the final PR.",
+  "words": "warm cactus",
+  "by": "coordinator",
+  "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-28T22:34:49.239Z",
+      "by": "coordinator"
+    }
+  ]
+}
