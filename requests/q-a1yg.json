@@ -24,6 +24,25 @@
       "at": "2026-12-28T20:10:38.223Z",
       "by": "pm",
       "text": "Merge PR #849 at 82ecaf9: it should stop the shifted buttons on the phone. Review not blocking, both required checks green. The proof is your phone after the install."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-28T21:20:50.880Z",
+      "by": "user",
+      "text": "Merge #849 at 82ecaf96874cf1fc3239de2af0f8616a0faa86d0, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-28T21:20:50.881Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-28T21:20:50.881Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
