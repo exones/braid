@@ -193,6 +193,20 @@ test("braid list --open, braid status and the card mark a Working braid nothing 
   assert.ok(lastActivity(s.root, loadLiveBraids(s.root)[0], life.loadLifecycle(s.root)) > Date.parse(OLD));
 });
 
+test("each strand carries the newest commit of its own branch, not its sibling's (0135/L)", () => {
+  const r = repo();
+  git(r.root, "checkout", "-q", "braid/0001-alpha");
+  git(r.root, "checkout", "-q", "-b", "braid/0001/B-second-one");
+  atOld(() => commit(r.root, "old work on B"));
+  git(r.root, "checkout", "-q", "-b", "braid/0001/C-third", "braid/0001-alpha");
+  commit(r.root, "new work on C");
+  git(r.root, "checkout", "-q", "main");
+  const strands = Object.fromEntries(loadLiveBraids(r.root).find((b: any) => b.number === "0001").strands.map((s: any) => [s.letter, s.committed]));
+  assert.equal(strands.A, undefined, "no branch");
+  assert.equal(strands.B, Date.parse(OLD) / 1000);
+  assert.ok(strands.C > strands.B);
+});
+
 const pr = (mergedAt?: string) => ({ number: 6, url: "u/6", state: "merged", checks: "none", ...(mergedAt === undefined ? {} : { mergedAt }) });
 const event = (kind: string, at: string, extra: object = {}) => ({ kind, at, thread: null, ...extra });
 const lc = (...events: object[]) => ({ id: "0002", events });

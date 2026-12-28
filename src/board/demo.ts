@@ -10,10 +10,10 @@ import type { Github } from "./github.js";
 import type { ReadSignals } from "./signals.js";
 import type { StartContext } from "./model.js";
 import type { T3, T3Coordinator, T3Thread } from "./t3.js";
-import { DEMO_LEFT, demoPace, demoWindow } from "./demo-pace.js";
+import { DEMO_LEFT, DEMO_WEEK, demoPace, demoWindow, type DemoReadings } from "./demo-pace.js";
 import { buildView, type LimitsView } from "./limits.js";
 import type { PaceMode } from "../pace/state.js";
-import { DEFAULT_LIMITS, NOT_MEASURED, type ProviderReading, type WindowReading } from "../braids/limits.js";
+import { DEFAULT_LIMITS, NOT_MEASURED, type ProviderReading } from "../braids/limits.js";
 import { holdRecord, NO_FACTS } from "../braids/holds.js";
 import { planOf, type PlanRead } from "./plans.js";
 import type { AutonomyContext } from "./autonomy.js";
@@ -48,7 +48,7 @@ const BASE_FILES: Readonly<Record<string, string>> = {
   "braids/0007-sample-import/C-report/brief.md": brief("0007/C", "Report", "To Do", "order: 3\n"),
   // A strand past Z (0151): ids go A to Z, then AA to ZZ.
   "braids/0007-sample-import/AA-notes/brief.md": brief("0007/AA", "Import notes", "To Do", "order: 4\n"),
-  // Started, nothing running: their next launch waits for a slot in the demo's pace (0135/B).
+  // Started, nothing running: between two launches.
   "braids/0041-sample-invoice-layout/brief.md": brief("0041", "Sample invoice layout", "In Progress", "labels:\n  - tier:M\n"),
   "braids/0041-sample-invoice-layout/A-page/brief.md": brief("0041/A", "Invoice page", "In Progress", "order: 1\n"),
   "braids/0042-sample-help-pages/brief.md": brief("0042", "Sample help pages", "In Progress", "labels:\n  - tier:M\n"),
@@ -249,30 +249,35 @@ export function demoPauses(now: Date = new Date()): Pause[] {
 
 /**
  * The demo's provider readings, as of `now`: Claude_Everix's session is down to its threshold (the three demo pauses name it, so it reads
- * paused), codex is on pace, Claude_Side under, Claude_Backup over, Claude_Work far over (0135/B, src/board/demo-pace.ts) and cursor
- * can't be measured. The coordinator role sits on codex here, so the Queued line isn't held by Claude's limit (0162/D). Built by the
- * same code as a real read; no cache file is touched.
+ * paused); of the others each shows one state of the pace (0135/C, src/board/demo-pace.ts): codex lasts, Claude_Side was just reset,
+ * Claude_Backup is too fast, Claude_Work has no fresh reading, Claude_Fresh has room left; cursor can't be measured. The coordinator role
+ * sits on codex here, so the Queued line isn't held by Claude's limit (0162/D). Built by the same code as a real read; no cache file
+ * is touched.
  */
 export function demoLimits(t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date(), mode: PaceMode = "on"): LimitsView {
-  const window = (id: string, kind: WindowReading["kind"], label: string, used: number, gone: number): WindowReading => demoWindow(id, kind, label, used, gone, now);
-  const checkedAt = new Date(now.getTime() - 3 * MIN).toISOString();
   const limits = { ...DEFAULT_LIMITS, sessionLeft: DEMO_LEFT, weeklyLeft: DEMO_LEFT, session: 100 - DEMO_LEFT, weekly: 100 - DEMO_LEFT };
-  const reading = (instanceId: string, roles: string[], models: string[], windows: WindowReading[]): ProviderReading => {
+  const reading = (instanceId: string, roles: string[], models: string[], state: keyof DemoReadings, session: readonly [used: number, hours: number], age = 3): ProviderReading => {
+    const at = new Date(now.getTime() - age * MIN);
+    const [hours, used] = DEMO_WEEK[state].at(-1) ?? [0, 0];
+    const windows = [demoWindow("five_hour", "session", "Session", session[0], session[1], at), demoWindow("seven_day", "weekly", "Weekly", used, hours, at)];
     const latest = windows.find((w) => w.over);
-    return { instanceId, roles, models, verdict: latest === undefined ? "ok" : "pause", reason: latest === undefined ? null : `${latest.label} (${latest.id}) has ${latest.leftPercent}% left, holds at ${latest.thresholdLeft}% left`, checkedAt, windows, pauseWindow: latest?.id ?? null, resumeAt: latest === undefined ? null : new Date(Date.parse(latest.resetsAt ?? "") + DEFAULT_LIMITS.buffer * MIN).toISOString(), blindSince: null };
+    const base = { instanceId, roles, models, checkedAt: at.toISOString(), windows, blindSince: null };
+    if (age > DEFAULT_LIMITS.stale) {
+      return { ...base, verdict: "unknown", reason: `the cache was checked ${age} min ago (stale after ${DEFAULT_LIMITS.stale} min)`, pauseWindow: null, resumeAt: null };
+    }
+    return { ...base, verdict: latest === undefined ? "ok" : "pause", reason: latest === undefined ? null : `${latest.label} (${latest.id}) has ${latest.leftPercent}% left, holds at ${latest.thresholdLeft}% left`, pauseWindow: latest?.id ?? null, resumeAt: latest === undefined ? null : new Date(Date.parse(latest.resetsAt ?? "") + DEFAULT_LIMITS.buffer * MIN).toISOString() };
   };
-  const pair = (session: readonly [number, number], weekly: readonly [number, number]): WindowReading[] => [window("five_hour", "session", "Session", ...session), window("seven_day", "weekly", "Weekly", ...weekly)];
-  const readings = {
-    paused: reading("Claude_Everix", ["worker.story", "researcher"], ["claude-opus-5-5", "claude-sonnet-5-5"], [...pair([98, 83], [72, 59]), window("seven_day_fable", "weekly", "Weekly · Fable", 8, 59)]),
-    on: reading("codex", ["coordinator", "worker.task"], ["gpt-6-luna"], pair([25, 30], [38, 42])),
-    reset: reading("Claude_Side", ["worker.story"], ["claude-sonnet-5-5"], pair([4, 12], [2, 8])),
-    over: reading("Claude_Backup", ["worker.story"], ["claude-opus-5-5"], pair([30, 40], [54, 48])),
-    far: reading("Claude_Work", ["reviewer"], ["claude-sonnet-5-5"], pair([60, 55], [65, 50])),
-    // Its window has just reset after a pause: nothing used, and the slots restarted from the agents that resumed.
-    resumed: reading("Claude_Fresh", ["worker.task"], ["claude-sonnet-5-5"], pair([0, 0], [0, 0])),
+  const readings: DemoReadings = {
+    paused: reading("Claude_Everix", ["worker.story", "researcher"], ["claude-opus-5-5", "claude-sonnet-5-5"], "paused", [98, 4.15]),
+    lasts: reading("codex", ["coordinator", "worker.task"], ["gpt-6-luna"], "lasts", [25, 1.5]),
+    reset: reading("Claude_Side", ["worker.story"], ["claude-sonnet-5-5"], "reset", [4, 0.6]),
+    fast: reading("Claude_Backup", ["worker.story"], ["claude-opus-5-5"], "fast", [30, 2]),
+    stale: reading("Claude_Work", ["worker.story"], ["claude-sonnet-5-5"], "stale", [60, 2.75], 95),
+    room: reading("Claude_Fresh", ["worker.task"], ["claude-sonnet-5-5"], "room", [0, 0]),
   };
   const cursor: ProviderReading = { instanceId: "cursor", roles: ["reviewer"], models: ["grok-4.6"], verdict: "unknown", reason: `${NOT_MEASURED} (unsupported)`, checkedAt: null, windows: [], pauseWindow: null, resumeAt: null, blindSince: null };
-  return { ...buildView([...Object.values(readings), cursor], limits, t3, pauses, now), pace: demoPace(readings, mode, now) };
+  const { paused, lasts, reset, fast, stale, room } = readings;
+  return { ...buildView([paused, lasts, reset, fast, stale, room, cursor], limits, t3, pauses, now), pace: demoPace(readings, mode, now) };
 }
 
 /**

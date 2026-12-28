@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>0135/C · the pace panel: speed, forecast, places (made-up data)</title>
+<style>
+:root{--ink:#0f172a;--mut:#52606f;--line:#e2e8f0;--ser:#2563eb;--ok:#0d9488;--warn:#b45309}
+*{box-sizing:border-box}body{margin:0;padding:16px;background:#e8edf3;color:var(--ink);font:14px/1.45 system-ui,"Segoe UI",sans-serif}
+main{max-width:760px;margin:auto}h1{font-size:19px;margin:0 0 4px}h2{font-size:14px;margin:22px 0 6px}p{margin:4px 0}
+.mut{color:var(--mut);font-size:12.5px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.top{display:flex;gap:8px 10px;flex-wrap:wrap;align-items:baseline}.sp{flex:1}
+.head{font-size:17px;font-weight:650;margin:6px 0 2px}
+.pill{font-size:12px;border-radius:99px;padding:1px 9px;white-space:nowrap;background:#eef2f6;color:#334155}
+.ok{background:#ccfbf1;color:#115e59}.warn{background:#fef3c7;color:#92400e}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0 4px}
+.facts div{border-top:1px solid var(--line);padding-top:6px}.facts span{display:block;font-size:12px;color:var(--mut)}.facts b{font-size:14.5px}
+svg{display:block;overflow:visible;width:100%;height:auto;margin-top:8px}svg text{font:11px system-ui,"Segoe UI",sans-serif;fill:var(--mut)}svg .d{fill:var(--ink);font-weight:600}
+.places{display:flex;gap:6px 8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.pl{border:1.5px solid #64748b;border-radius:6px;padding:1px 8px;font-size:12.5px;background:#f1f5f9}.pl.free{border-style:dashed;background:#fff;color:var(--mut)}
+.btn{font-size:12.5px;padding:2px 9px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155}
+table{border-collapse:collapse;width:100%;font-size:12.5px;margin-top:6px}td{padding:4px 8px 4px 0;border-top:1px solid var(--line);vertical-align:top}td:first-child{white-space:nowrap;color:var(--mut)}
+.lane{background:#dbe2ea;border-radius:8px;padding:8px}.lane h3{margin:0 0 6px;font-size:12px;color:#475569}
+.card{background:#fff;border-radius:7px;padding:6px 9px;margin-top:5px;font-size:13px}.card .mut{display:block}
+.why{background:#fffbeb;border-left:3px solid #d97706;border-radius:5px;padding:6px 10px;font-size:13px}
+pre{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:10px 12px;font-size:12px;white-space:pre-wrap;margin:0}
+@media(max-width:480px){svg text{font-size:17px}svg .note{display:none}body{padding:10px}.facts{grid-template-columns:1fr;gap:4px}.facts div{display:flex;justify-content:space-between;gap:10px}.head{font-size:16px}}
+</style></head><body><main>
+<h1>Does the usage last until the reset?</h1>
+<p class="mut">Mockup on made-up data. A <b>place</b> is one story or strand being worked on, from its first worker until its PR is merged or waits only for you; its reviews and fixes use the same place. Coordinators and PMs take no place, but what they use is in the speed.</p>
+<div id="out"></div>
+<h2>6. The line while every place is taken</h2>
+<div class="lane"><h3>QUEUED · 2</h3><div class="why">Nothing new starts: 2 of 2 places are taken. The next free place goes to 0029.</div>
+<div class="card"><b>1</b> · 0029 Sample export <span class="mut">already started: goes before new braids</span></div>
+<div class="card"><b>2</b> · 0034 Sample search <span class="mut">new</span></div></div>
+<h2>7. In the terminal</h2>
+<pre>$ braid pace
+Claude, week: 31% used, resets Thu 07:00 (reading 4 min old)
+  speed     0.62 to 0.72% an hour, measured over 9 h; 0.50% lasts until the reset
+  forecast  95% is reached between Tue 16:00 and Wed 06:00, 25 to 39 h before the reset
+  places    2 (was 3 until 23:00), 3 taken: nothing new starts until 2 are done
+
+$ braid launch 0034/A --role worker
+no free place on Claude: 2 allowed, 3 taken (0027/B, 0031/A, 0033). Nothing launched.
+0034 waits in its programme's line; its PM is told when a place is free.</pre>
+</main><script>
+const H=168,X=h=>34+h/H*560,Y=v=>150-v*1.35,DAY=["Thu","Fri","Sat","Sun","Mon","Tue"];
+function chart(s){const n=s.pts.length?s.pts:[[0,0],[s.now,s.used]];let g="";
+ for(const v of [0,50,100])g+=`<line x1="34" x2="594" y1="${Y(v)}" y2="${Y(v)}" stroke="#e2e8f0"/><text x="28" y="${Y(v)+4}" text-anchor="end">${v}%</text>`;
+ DAY.forEach((d,i)=>g+=`<text x="${X(i*24)+(i?0:2)}" y="167">${d}</text>`);
+ g+=`<line x1="34" x2="594" y1="${Y(95)}" y2="${Y(95)}" stroke="#475569" stroke-dasharray="4 3"/><text x="38" y="${Y(95)+13}" class="d">aim 95%</text>`;
+ g+=`<line x1="594" x2="594" y1="${Y(100)}" y2="${Y(0)}" stroke="#475569"/><text x="590" y="167" text-anchor="end">reset Thu 07:00</text>`;
+ if(s.lo!=null){const end=v=>{const e=s.used+v*(H-s.now);return e<=100?[H,e]:[s.now+(100-s.used)/v,100]};const a=end(s.lo),b=end(s.hi);
+  const corner=b[1]===100&&a[1]<100?`${X(H)},${Y(100)} `:"";
+  g+=`<polygon points="${X(s.now)},${Y(s.used)} ${X(b[0])},${Y(b[1])} ${corner}${X(a[0])},${Y(a[1])}" fill="#2563eb" opacity=".2"/>`;
+  g+=`<text class="note" x="${X(s.now)+10}" y="${Y(s.used)+16}">forecast at the present speed</text>`}
+ g+=`<polyline points="${n.map(p=>X(p[0])+","+Y(p[1])).join(" ")}" fill="none" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/><circle cx="${X(s.now)}" cy="${Y(s.used)}" r="4.5" fill="#2563eb" stroke="#fff" stroke-width="2"/><text class="d" x="${X(s.now)-8}" y="${Y(s.used)-9}" text-anchor="${s.now<20?"start":"end"}">${s.used}% used</text>`;
+ return `<svg viewBox="0 0 604 172" role="img" aria-label="${s.used}% used; ${s.fc}">${g}</svg>`}
+const S=[
+{t:"1. It lasts: nothing changes, however long",head:"It lasts until the reset",pill:["ok","no change"],used:47,now:80,pts:[[0,0],[14,11],[24,16],[40,25],[60,36],[80,47]],lo:.50,hi:.57,sp:"0.50 to 0.57% an hour",la:"0.55% an hour",fc:"91 to 97% at the reset",places:["0027/B","0031/A","0033"],n:3,log:[["Fri 14:00","4 → 3 places: the forecast was over 95%"]]},
+{t:"2. Too fast: one place fewer",head:"Used up 25 to 39 hours before the reset",pill:["warn","3 → 2 places"],used:31,now:40,pts:[[0,0],[8,7],[20,17],[31,25],[40,31]],lo:.62,hi:.72,sp:"0.62 to 0.72% an hour",la:"0.50% an hour",fc:"95% on Tue 16:00 to Wed 06:00",places:["0027/B","0031/A","0033"],n:2,extra:"3 running, 2 allowed: nobody is stopped. The next one starts when two are done.",log:[["Fri 23:00","3 → 2 places: at this speed 95% is reached before the reset"]]},
+{t:"3. Room left, and every place was in use: one place more",head:"24 to 32% would be left at the reset",pill:["ok","2 → 3 places"],used:38,now:100,pts:[[0,0],[20,12],[50,20],[80,29],[100,38]],lo:.44,hi:.56,sp:"0.44 to 0.56% an hour",la:"0.84% an hour",fc:"68 to 76% at the reset",places:["0027/B","0031/A"],n:3,log:[["Mon 11:00","2 → 3 places: under 90% at the reset, and both places were in use"],["Sun 20:00","no change: room left, but one place stood free, so one more would not help"]]},
+{t:"4. Just after a reset: not known yet",head:"Speed not known yet: 2 of 4 hours measured",pill:["","no change"],used:4,now:2,pts:[[0,0],[2,4]],lo:null,sp:"known at 11:00",la:"0.55% an hour",fc:"known at 11:00",places:["0027/B","0031/A"],n:2,log:[["Thu 07:00","new week: the number of places stays as it was"]]},
+{t:"5. No fresh reading: the places stay",head:"No usage reading for 95 minutes",pill:["","no change"],used:47,now:80,pts:[[0,0],[14,11],[24,16],[40,25],[60,36],[80,47]],lo:null,sp:"not known",la:"not known",fc:"not known",places:["0027/B","0031/A"],n:3,extra:"braid asked T3 for a new reading at 15:10 and got no answer; it asks again at 15:25.",log:[["Sun 14:35","no fresh reading: 3 places stay"]]}];
+out.innerHTML=S.map(s=>{const free=Math.max(0,s.n-s.places.length);return `<h2>${s.t}</h2><section class="panel"><div class="top"><b>Claude · week</b><span class="pill ${s.pill[0]}">${s.pill[1]}</span><span class="sp"></span><button class="btn">Read again</button></div><p class="head">${s.head}</p>${chart(s)}
+<div class="facts"><div><span>Speed now</span><b>${s.sp}</b></div><div><span>Lasts until the reset at</span><b>${s.la}</b></div><div><span>Forecast</span><b>${s.fc}</b></div></div>
+<div class="places"><b>Places: ${s.n}</b>${s.places.map(p=>`<span class="pl">${p}</span>`).join("")}${Array(free).fill('<span class="pl free">free</span>').join("")}</div>${s.extra?`<p class="mut">${s.extra}</p>`:""}
+<table>${s.log.map(l=>`<tr><td>${l[0]}</td><td>${l[1]}</td></tr>`).join("")}</table></section>`}).join("");
+</script></body></html>

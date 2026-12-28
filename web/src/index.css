@@ -8,6 +8,23 @@
   }
 }
 
+/* The phone's page (0217): the document never scrolls, one area inside it does, so Chrome on Android keeps its address bar
+   where it is and draws the page where it counts it. `clip` on the parent is also what stops Chrome from taking the area
+   for the page and moving the bar with it (its implicit root scroller takes no area whose ancestor clips). Not `hidden`,
+   which `scrollIntoView` could scroll. `relative` keeps absolute boxes (`sr-only`) from stretching the document. */
+@media (width < 48rem) {
+  #root {
+    height: 100dvh;
+    overflow: clip;
+  }
+  .board-page {
+    position: relative;
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
 .md h1,
 .md h2,
 .md h3 {
@@ -26,6 +43,14 @@
 .md pre { background: #eef0f5; padding: 0.6rem 0.8rem; border-radius: 0.4rem; overflow: auto; }
 .md pre code { background: none; padding: 0; }
 .md a { color: #3b5bdb; text-decoration: underline; }
+/* A request's context: its parts read apart, also in the small boxes. */
+.context p,
+.context ul,
+.context ol { margin: 0.55rem 0; }
+.context li { margin: 0.15rem 0; }
+.context strong { font-weight: 700; }
+.context .md > :first-child { margin-top: 0; }
+.context .md > :last-child { margin-bottom: 0; }
 
 @keyframes wob {
   50% {

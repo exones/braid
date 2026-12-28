@@ -62,6 +62,8 @@ if ([string]::IsNullOrWhiteSpace($token) -or $token.Length -lt 20) {
   exit 1
 }
 
+# A publish always takes the 26 line, also from a shell that still names another for a test run.
+$env:BRAID_NODE_LINE = $null
 $bin = Resolve-BraidNodeToolchain
 $node = Join-Path $bin $(if ($IsWindows) { 'node.exe' } else { 'node' })
 $npmCli = Join-Path $bin 'node_modules/npm/bin/npm-cli.js'

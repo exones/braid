@@ -1,0 +1,55 @@
+
+A1 (side A, 8c34ba27): settle 4 min, measured 15 min, T3 stub, ready after 88 s
+  load: before 22 %, CPU 100 (99 to 100) %, queue 20 (8 to 46), memory free 11846 (11286 to 12336) MB, gates 3 (3 to 3), disk free 145 GB, gates finished
+  machine: 4 cores, 16 GB, node v26.15.1
+  refreshes (project reads, whole run): 158; stub calls 4189 (gh 166, t3 4023), unknown 0
+  loop over the window: p99 143 ms max 2436 ms; per minute p99 144 (106 to 185), minutes at 200 or more: 0 of 15
+  one start on the loop: 13.6 ms (mean of the window)
+  spawns from the loop: 403 (375 to 423) a minute, 5358 (4781 to 6698) ms a minute; synchronous: 0
+  /: n 442, not 200: 0, bytes 602, p50 9, p95 245, p99 623, max 1178 ms
+  /api/projects: n 442, not 200: 0, bytes 217553, p50 15, p95 242, p99 625, max 1179 ms
+  /api/all: n 442, not 200: 0, bytes 1382214, p50 30, p95 269, p99 638, max 1192 ms
+  /api/metrics: n 442, not 200: 0, bytes 14027, p50 31, p95 290, p99 637, max 1192 ms
+
+B1 (side B, 326a163c): settle 4 min, measured 15 min, T3 stub, ready after 97 s
+  load: before 11 %, CPU 100 (100 to 100) %, queue 20 (10 to 41), memory free 11804 (11552 to 11953) MB, gates 3 (3 to 3), disk free 145 GB, gates finished
+  machine: 4 cores, 16 GB, node v26.15.1
+  refreshes (project reads, whole run): 154; stub calls 3994 (gh 162, t3 3832), unknown 0
+  loop over the window: p99 433 ms max 2409 ms; per minute p99 414 (336 to 499), minutes at 200 or more: 15 of 15
+  one start on the loop: 85.3 ms (mean of the window)
+  spawns from the loop: 0 (0 to 1) a minute, 0 (0 to 103) ms a minute; synchronous: 0
+  /api/projects: n 442, not 200: 0, bytes 217553, p50 98, p95 603, p99 874, max 1557 ms
+  /api/all: n 442, not 200: 0, bytes 1381573, p50 111, p95 620, p99 965, max 1563 ms
+  /api/metrics: n 442, not 200: 0, bytes 14027, p50 117, p95 616, p99 958, max 1559 ms
+  /: n 442, not 200: 0, bytes 602, p50 174, p95 872, p99 1061, max 1819 ms
+
+A2 (side A, 8c34ba27): settle 4 min, measured 15 min, T3 stub, ready after 90 s
+  load: before 10 %, CPU 100 (100 to 100) %, queue 20 (10 to 53), memory free 11380 (11179 to 11870) MB, gates 3 (3 to 3), disk free 145 GB, gates finished
+  machine: 4 cores, 16 GB, node v26.15.1
+  refreshes (project reads, whole run): 156; stub calls 4111 (gh 164, t3 3947), unknown 0
+  loop over the window: p99 190 ms max 3178 ms; per minute p99 178 (121 to 384), minutes at 200 or more: 3 of 15
+  one start on the loop: 16.3 ms (mean of the window)
+  spawns from the loop: 397 (349 to 428) a minute, 6081 (4925 to 10265) ms a minute; synchronous: 0
+  /: n 440, not 200: 0, bytes 602, p50 17, p95 343, p99 666, max 2380 ms
+  /api/projects: n 440, not 200: 0, bytes 217553, p50 22, p95 342, p99 692, max 2381 ms
+  /api/all: n 440, not 200: 0, bytes 1382213, p50 39, p95 408, p99 764, max 2396 ms
+  /api/metrics: n 440, not 200: 0, bytes 14027, p50 39, p95 474, p99 949, max 2396 ms
+
+B2 (side B, 326a163c): settle 4 min, measured 15 min, T3 stub, ready after 84 s
+  load: before 11 %, CPU 100 (100 to 100) %, queue 18 (0 to 31), memory free 11191 (10949 to 11372) MB, gates 3 (3 to 3), disk free 145 GB, gates finished
+  machine: 4 cores, 16 GB, node v26.15.1
+  refreshes (project reads, whole run): 152; stub calls 3871 (gh 160, t3 3711), unknown 0
+  loop over the window: p99 419 ms max 3505 ms; per minute p99 409 (350 to 520), minutes at 200 or more: 15 of 15
+  one start on the loop: 55.0 ms (mean of the window)
+  spawns from the loop: 0 (0 to 1) a minute, 0 (0 to 125) ms a minute; synchronous: 0
+  /api/projects: n 439, not 200: 0, bytes 217552, p50 130, p95 630, p99 1110, max 1856 ms
+  /api/metrics: n 439, not 200: 0, bytes 14027, p50 144, p95 664, p99 1041, max 2532 ms
+  /api/all: n 439, not 200: 0, bytes 1381573, p50 141, p95 650, p99 1046, max 1898 ms
+  /: n 439, not 200: 0, bytes 602, p50 236, p95 920, p99 1392, max 3065 ms
+
+verdict (p99, ms): A1 A2 | B1 B2 | A's own difference | verdict of B
+  loop: 143 190 | 433 419 | 47 | worse
+  /: 623 666 | 1061 1392 | 43 | worse
+  /api/projects: 625 692 | 874 1110 | 67 | worse
+  /api/all: 638 764 | 965 1046 | 126 | worse
+  /api/metrics: 637 949 | 958 1041 | 312 | can't decide

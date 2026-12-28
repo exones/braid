@@ -1,6 +1,10 @@
-# `npm run test`: every suite under test/, or only the test files named as arguments (the quick gate passes the
-# ones scripts/Select-Tests.ps1 picked) and any other argument handed to node --test. A named test file that doesn't exist, or a pattern that
+# `npm run test`: every test file under test/ (`*.test.ts`, `*.test.mjs`), or only the test files named as arguments (the
+# quick gate passes the ones scripts/Select-Tests.ps1 picked) and any other argument handed to node --test. The files are
+# named one by one: Node 24 takes a folder for one failing test. A named test file that doesn't exist, or a pattern that
 # matches no file, stops the run.
+# `--test-shard=<i>/<n>` (CI's split Windows job) runs every n-th file of the sorted list, the i-th one first. The script
+# does the split itself and prints the files, so the log says what a part ran, and a part with no file fails (node exits
+# 0 when it has none).
 # Outside CI the run gives way to the rest of the computer: node and everything it starts have a low priority (below normal
 # on Windows, nice 10 elsewhere), and node runs at most 6 test files at once, half the cores under 12. A CI runner (`CI` set)
 # runs only its own tests and keeps node's default.
@@ -35,7 +39,23 @@ process.stdout.write(found.filter((file) => fs.statSync(file).isFile()).sort().j
 $pass = @()
 $named = $false
 $previous = ''
+$shard = $null
+$testFiles = @()
 foreach ($argument in @($Files)) {
+  if ($previous -ceq '--test-shard') {
+    $shard = "$argument"
+    $previous = ''
+    continue
+  }
+  if ($argument -ceq '--test-shard') {
+    $previous = $argument
+    continue
+  }
+  if ($argument -clike '--test-shard=*') {
+    $shard = $argument.Substring('--test-shard='.Length)
+    $previous = ''
+    continue
+  }
   $value = $previous -cin $valueOptions
   $previous = $argument
   if (-not $argument -or $argument.StartsWith('-') -or $value) {
@@ -45,6 +65,7 @@ foreach ($argument in @($Files)) {
   $named = $true
   if (Test-Path -LiteralPath $argument) {
     $pass += $argument
+    $testFiles += $argument
     continue
   }
   if ($argument -notmatch '[*?\[\]{}]|[+@!]\(') {
@@ -59,8 +80,41 @@ foreach ($argument in @($Files)) {
     exit 1
   }
   $pass += $found
+  $testFiles += $found
+}
+if ($previous -ceq '--test-shard') { $shard = '' }
+
+if (-not $named) {
+  $every = @(Get-ChildItem -Path test -Recurse -File -ErrorAction SilentlyContinue |
+      Where-Object { $_.Name -match '\.test\.(ts|mjs)$' -and $_.FullName -notmatch '[\\/]node_modules[\\/]' } |
+      ForEach-Object { [System.IO.Path]::GetRelativePath($PWD.ProviderPath, $_.FullName) } | Sort-Object)
+  if (-not $every) {
+    [Console]::Error.WriteLine('no test file under test/ (nothing was run)')
+    exit 1
+  }
+  $pass += $every
+  $testFiles += $every
 }
 
+if ($null -ne $shard) {
+  if ($shard -notmatch '^([1-9]\d{0,3})/([1-9]\d{0,3})$' -or [int]$Matches[1] -gt [int]$Matches[2]) {
+    [Console]::Error.WriteLine("--test-shard needs <part>/<parts> with part from 1 to parts; got: $shard (nothing was run)")
+    exit 1
+  }
+  $index = [int]$Matches[1]
+  $total = [int]$Matches[2]
+  $sorted = [string[]]@($testFiles)
+  [Array]::Sort($sorted, [StringComparer]::Ordinal)
+  $mine = @(for ($i = $index - 1; $i -lt $sorted.Count; $i += $total) { $sorted[$i] })
+  if (-not $mine) {
+    [Console]::Error.WriteLine("no test file in shard $shard of $($sorted.Count) file(s) (nothing was run)")
+    exit 1
+  }
+  Write-Host "shard $($shard): $($mine.Count) of $($sorted.Count) test file(s)"
+  $mine | ForEach-Object { Write-Host "  $($_ -replace '\\', '/')" }
+  # Options keep their order; the files are replaced by the shard's.
+  $pass = @($pass | Where-Object { $testFiles -cnotcontains $_ }) + $mine
+}
 $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("braid-test-run-" + [guid]::NewGuid().ToString('N').Substring(0, 12))
 $null = New-Item -ItemType Directory -Path $tempRoot
 $saved = @{}
@@ -71,17 +125,20 @@ foreach ($name in 'TEMP', 'TMP', 'TMPDIR') {
 
 $env:BRAID_TEST_LEAK_CHECK = '1'
 # Each test gets 15 minutes (the slowest tests take a few minutes on a machine that runs ten gates at once, seconds on an idle one): a hung test then fails the gate by its name
-# instead of leaving it silent until someone stops it; --test-force-exit ends a file's process once its tests are done, since a hung test's open handle would keep it alive (0157). BRAID_TEST_TIMEOUT_MS changes the limit.
-$arguments = @('--test', '--test-reporter', 'spec', '--test-force-exit', "--test-timeout=$(if ($env:BRAID_TEST_TIMEOUT_MS) { $env:BRAID_TEST_TIMEOUT_MS } else { 900000 })")
+# instead of leaving it silent until someone stops it. BRAID_TEST_TIMEOUT_MS changes the limit.
+# --test-force-exit ends a file's process once its tests are done, since a hung test's open handle would keep it alive (0157). Not on Node.js 24: there it
+# exits before the file's last results are written, and the run is green with tests missing (nodejs/node#64833 and #67149). So on 24 a file that
+# doesn't end by itself can hang the run: CI's job time limit ends it (.github/workflows/ci.yml); outside CI, whoever runs it.
+$arguments = @('--test', '--test-reporter', 'spec', "--test-timeout=$(if ($env:BRAID_TEST_TIMEOUT_MS) { $env:BRAID_TEST_TIMEOUT_MS } else { 900000 })")
+if ("$(& node --version)" -notmatch '^v24\.') {
+  $arguments += '--test-force-exit'
+}
 if (-not $env:CI) {
   $cap = [Math]::Max(1, [Math]::Min(6, [int][Math]::Floor([Environment]::ProcessorCount / 2)))
   $arguments += "--test-concurrency=$cap"
 }
 # Options (`--test-name-pattern x`) pass through; with no test file or folder among the arguments, every suite runs.
 $arguments += $pass
-if (-not $named) {
-  $arguments += 'test'
-}
 $code = 0
 $priority = $null
 try {

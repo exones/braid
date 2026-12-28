@@ -1,84 +1,129 @@
-// The pace as `braid pace` and the board show it (0135, decisions 17 and S11): one computation for both, so the two can't differ.
-// Per provider of the slotted roles (and any `pace.json` already names): its windows' pace from T3's caches with the machine
-// thresholds, the slots, the agents in use and the reservations from `pace.json`, and who acts. Read only.
+// The pace as `braid pace` and the board show it (0135): one computation for both, so the two can't differ. Per provider the workers
+// and reviewers use (and any `pace.json` already names): its windows from T3's caches with their speed and forecast, the places and
+// what takes them from `pace.json`, and who acts. Read only.
 import { join } from "node:path";
 import { ACTING_STALE_MS, actingDir, live, providerKey, readLease } from "../board/acting.js";
-import type { PaceBoard, PaceProviderView, PaceWindowView } from "../board/pace-view.js";
-import { t3Home, type ProviderReading } from "../braids/limits.js";
+import { LISTED, type PaceBoard, type PaceProviderView, type PaceWindowView } from "../board/pace-view.js";
+import { t3Home } from "../braids/limits.js";
 import { machineProjects, readMachineLimits, type MachineLimits } from "../braids/machine-limits.js";
+import { loadLifecycle } from "../braids/lifecycle.js";
+import { childRole, loadReviews } from "../braids/reviews.js";
 import { braidHome } from "../notify/config.js";
-import { readPaceLog, unslottedShare, type LoggedRow } from "./log.js";
-import { linesOf, paceOf, paceReading, slottedProviders } from "./read.js";
+import { projectName, takenNow } from "./gate.js";
+import { readPaceLog, type LoggedRow } from "./log.js";
+import { BETWEEN_MS, type TakenPlace } from "./places.js";
+import { linesOf, pacedProviders, pacedWindows, paceReading, workerProviders, type PacedWindow } from "./read.js";
 import { PaceFileError, providerState, readPace, type PaceFile } from "./state.js";
-import { windowPace } from "./window.js";
+import { deciding } from "./tick.js";
 
 export interface PaceViewOptions {
   readonly caches?: string;
   readonly now: Date;
   readonly home: string;
   readonly alive?: (pid: number) => boolean;
+  /** The strands whose PR GitHub shows merged, with when (ms), by project: a kept place is named before the strand's `done` record (0135/N). Absent: the records only. */
+  readonly merged?: ReadonlyMap<string, ReadonlyMap<string, number>>;
 }
 
-/** A window's pace with what the page prints beside it; `at` is the time the pace is computed for (the reading's, when frozen). */
-function windowsOf(reading: ProviderReading, aimPoints: number, pace: PaceFile, at: Date): PaceWindowView[] {
-  return reading.windows.flatMap((w) => {
-    const p = windowPace(w, at, aimPoints, pace.settings.bands);
-    if (p === null) {
-      return [];
-    }
-    const used = w.reset || Date.parse(w.resetsAt ?? "") <= at.getTime() ? 0 : w.usedPercent;
-    return [{ ...p, label: w.label, used, left: 100 - used, thresholdLeft: w.thresholdLeft, resetsAt: w.resetsAt }];
-  });
+const iso = (ms: number | null): string | null => (ms === null ? null : new Date(ms).toISOString());
+
+/** One window as the page and the command show it; without a fresh reading its speed and forecast are not known. */
+export function windowView(p: PacedWindow, fresh: boolean, now: Date): PaceWindowView {
+  const { window: w, speed, forecast: f, measure } = p;
+  const resets = measure.resetsAt;
+  const known = fresh && speed.low !== null && speed.high !== null;
+  const ready = speed.since + p.needs * 3_600_000;
+  return {
+    id: w.id,
+    label: w.label,
+    kind: w.kind,
+    monthly: w.monthly === true,
+    long: p.long,
+    used: w.usedPercent,
+    left: 100 - w.usedPercent,
+    thresholdLeft: w.thresholdLeft,
+    startsAt: resets === null ? null : iso(resets - p.mins * 60_000),
+    resetsAt: iso(resets),
+    aim: p.aim,
+    speed: known ? { low: speed.low as number, high: speed.high as number } : null,
+    hours: speed.hours,
+    needs: p.needs,
+    knownAt: !fresh || known || !Number.isFinite(ready) || ready <= now.getTime() ? null : iso(ready),
+    lasts: fresh ? p.lasts : null,
+    forecast: known && f !== null ? { low: f.low, high: f.high, reachedFrom: iso(f.reachedFrom), reachedTo: iso(f.reachedTo) } : null,
+    line: measure.runs.flatMap(([used, from, to]) => (from === to ? [[from, used] as const] : [[from, used] as const, [to, used] as const])),
+  };
+}
+
+/**
+ * The places a braid keeps between two strands (0135/K), worked out from the records, so nothing of it is stored: a strand with no
+ * start and no worker on record, beside one done under 20 minutes ago. Nobody works on it yet.
+ */
+function keptPlaces(root: string, home: string, now: Date, merged: PaceViewOptions["merged"]): (places: readonly TakenPlace[]) => TakenPlace[] {
+  const paths = new Map([[projectName(root, home), root], ...machineProjects(home, root).map((p) => [p.name, p.root] as const)]);
+  return (places) =>
+    places.filter((t) => {
+      const path = paths.get(t.project);
+      if (path === undefined || !t.id.includes("/")) {
+        return false;
+      }
+      try {
+        const life = loadLifecycle(path);
+        const braid = t.id.slice(0, t.id.indexOf("/") + 1);
+        const lately = (at: number): boolean => now.getTime() - at < BETWEEN_MS;
+        const done =
+          [...life].some(([id, l]) => id.startsWith(braid) && l.events.some((e) => e.kind === "done" && lately(Date.parse(e.at)))) ||
+          [...(merged?.get(t.project) ?? [])].some(([id, at]) => id.startsWith(braid) && id !== t.id && lately(at));
+        return done && life.get(t.id)?.events.some((e) => e.kind === "started") !== true && !loadReviews(path).some((r) => r.id === t.id && childRole(r) === "worker");
+      } catch {
+        return false;
+      }
+    });
 }
 
 export function paceViews(root: string, pace: PaceFile, machine: MachineLimits, opts: PaceViewOptions): PaceProviderView[] {
   const { home, now } = opts;
   const caches = opts.caches ?? join(t3Home(), "caches");
-  const roots = [...new Set([root, ...machineProjects(home, root).map((p) => p.root)])];
-  const lines = linesOf(roots);
-  const ids = [...new Set([...slottedProviders(lines), ...Object.keys(pace.providers)])];
-  let shares: Map<string, number> | null = null;
-  try {
-    shares = unslottedShare(now.getTime(), 24, home);
-  } catch {
-    shares = null;
-  }
-  return ids.map((id) => {
+  const lines = linesOf([...new Set([root, ...machineProjects(home, root).map((p) => p.root)])]);
+  const workers = workerProviders(lines);
+  const keptOf = keptPlaces(root, home, now, opts.merged);
+  return [...new Set([...pacedProviders(lines), ...Object.keys(pace.providers)])].map((id) => {
     const reading = paceReading(id, lines, machine, pace.settings, now, caches, root);
-    const p = paceOf(reading, pace.settings, now);
     const s = providerState(pace, id);
-    const open = s.reservations.filter((r) => now.getTime() - Date.parse(r.at) < pace.settings.reservationMs).length;
-    const ageMinutes = reading.checkedAt === null ? null : (now.getTime() - Date.parse(reading.checkedAt)) / 60_000;
-    const frozen = ageMinutes !== null && ageMinutes * 60_000 > pace.settings.staleMs;
-    // Frozen (older than `pace-stale`): there is no pace; the page shows the last reading, dimmed, as it stood when it was read.
-    const lastRead = frozen && reading.checkedAt !== null ? new Date(reading.checkedAt) : null;
-    const stale = lastRead === null ? null : paceReading(id, lines, machine, pace.settings, lastRead, caches, root);
+    const held = takenNow(s, now.getTime());
+    const windows = pacedWindows(s, reading, pace.settings, now);
+    const runsWorkers = workers.includes(id);
     return {
       instanceId: id,
-      pace: p,
-      ageMinutes,
-      frozen,
-      slots: s.slots,
-      inUse: s.inUse,
-      inUseAt: s.inUseAt,
-      reserved: open,
-      free: s.slots === null || s.inUse === null ? null : Math.max(0, s.slots - s.inUse - open),
+      runsWorkers,
+      measured: reading.measured,
+      checkedAt: reading.checkedAt,
+      ageMinutes: reading.ageMinutes,
+      fresh: reading.fresh,
       acting: live(readLease(join(actingDir(home), `${providerKey(id)}.json`)), now, ACTING_STALE_MS, opts.alive),
-      paused: s.paused,
-      unslottedShare: shares?.get(id) ?? null,
-      resumedAt: s.resumedAt,
-      windows: stale === null ? windowsOf(reading, pace.settings.aim, pace, now) : windowsOf(stale, pace.settings.aim, pace, lastRead as Date),
-      decisions: [],
-      waiting: [],
+      places: runsWorkers ? s.places : null,
+      change: runsWorkers ? s.change : null,
+      taken: held,
+      // Only the pace that acts keeps places; the records are read once per provider.
+      ...((kept) => (kept.length > 0 ? { kept } : {}))(runsWorkers && pace.mode === "on" ? keptOf(held) : []),
+      // A quiet item launched since the count holds a place.
+      quiet: s.quiet.filter((q) => !held.some((t) => t.project === q.project && t.id === q.id)),
+      next: s.next,
+      takenAt: s.takenAt,
+      unread: s.unread,
+      asked: s.asked,
+      decides: runsWorkers ? (deciding(windows)?.window.id ?? null) : null,
+      windows: windows.map((w) => windowView(w, reading.fresh, now)),
+      changes: [],
     };
   });
 }
 
-/** The log's kinds the board lists: slot moves and launches ("why did it start, wait or change"). */
-const SHOWN = new Set(["move", "start", "resume", "granted", "would-queue", "queued", "reserved", "expired", "asker-idle", "reading-drop", "in-use-unknown", "no-board", "unreadable", "served-by-age"]);
-export const DECISIONS_SHOWN = 8;
+/** How many of the log's rows the board shows per provider, and how far back it looks for them. */
+export const CHANGES_SHOWN = 8;
+const CHANGES_BACK_MS = 14 * 24 * 3_600_000;
 
-/** The pace for the board: null only when nothing of it can be read at all. Never writes pace state. */
+/** The pace for the board. Never writes pace state. */
 export function paceBoard(root: string, opts: PaceViewOptions): PaceBoard {
   const { home, now } = opts;
   const machine = readMachineLimits(home, root);
@@ -92,19 +137,19 @@ export function paceBoard(root: string, opts: PaceViewOptions): PaceBoard {
     }
     return { ...base, mode: null, error: error.message, settings: null, traced: false, providers: [] };
   }
-  const settings = { aim: pace.settings.aim, staleMs: pace.settings.staleMs, reservationMs: pace.settings.reservationMs };
+  const { settings } = pace;
   if (pace.mode === "off") {
     return { ...base, mode: "off", error: null, settings, traced: false, providers: [] };
   }
   let rows: LoggedRow[] | null = null;
   try {
-    rows = readPaceLog(now.getTime() - 24 * 3_600_000, home, true);
+    rows = readPaceLog(now.getTime() - CHANGES_BACK_MS, home, true);
   } catch {
     rows = null;
   }
   const providers = paceViews(root, pace, machine, opts).map((v) => ({
     ...v,
-    decisions: (rows ?? []).filter((r) => r.provider === v.instanceId && SHOWN.has(r.kind)).slice(-DECISIONS_SHOWN).reverse(),
+    changes: (rows ?? []).filter((r) => !r.old && r.provider === v.instanceId && LISTED.has(r.event)).slice(-CHANGES_SHOWN).reverse(),
   }));
   return { ...base, mode: pace.mode, error: null, settings, traced: rows !== null, providers };
 }

@@ -211,7 +211,7 @@ test("the board and an item in one page view share one gh read", async () => {
 test("gh that is not logged in says so", async () => {
   const gh: Runner = () => ({ status: 4, stdout: "", stderr: "To get started with GitHub CLI, please run:  gh auth login\n" });
   const { data } = await board(files(), gh);
-  assert.deepEqual(data.github, { state: "unavailable", reason: "gh is not logged in; run gh auth login" });
+  assert.deepEqual(data.github, { state: "unavailable", reason: "gh is not logged in; run gh auth login", absent: true });
 });
 
 test("a PR from a braid's own branch puts a braid without strands in its lane", async () => {

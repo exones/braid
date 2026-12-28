@@ -184,6 +184,14 @@ test("a PM thread past the limit marks its programme; an unknown count or a Done
   assert.equal(V.markLong(done.board, done.t3, done.sig, null, LIM, {}, T0).braids[0].valve ?? null, null);
 });
 
+test("a coordinator isn't watched while one of its braid's threads isn't asked about yet", () => {
+  const { board: b, t3, sig } = board();
+  const who = (unasked?: string[]) => V.watched(b, { ...t3, ...(unasked === undefined ? {} : { unasked: new Set(unasked) }) }, sig, null).map((x: any) => x.who);
+  assert.deepEqual(who(), ["0007"]);
+  assert.deepEqual(who(["0008"]), ["0007"], "another braid's threads don't matter");
+  assert.deepEqual(who(["0007"]), []);
+});
+
 test("the cache trigger: over the context, idle long enough and warm; not under it, not idle long enough, not cold, not unknown", () => {
   const on = (u: any) => V.cacheOn(u, undefined, LIM, T0);
   const warmAt = (context: number, idleMin: number, warm: boolean | null = true) => ({ context, warm, lastAt: T0.getTime() - idleMin * 60_000 });

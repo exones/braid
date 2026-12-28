@@ -134,8 +134,9 @@ function board(projects: readonly { name: string; root: string; t3: () => any }[
 }
 
 const record = (root: string, braid: string) => loadPauses(root).pauses.find((p: any) => p.braid === braid);
-const press = (root: string, t3: any, body: object, at: Date = NOW) => holdAction(root, () => at, () => ({ status: 1, stdout: "", stderr: "no gh" }))(body, () => boardOf(root, t3, at));
-const noGh = () => ({ status: 1, stdout: "", stderr: "no gh" });
+const press = (root: string, t3: any, body: object, at: Date = NOW) => holdAction(root, () => at, () => ({ status: 0, stdout: "[]", stderr: "" }))(body, () => boardOf(root, t3, at));
+/** GitHub answers, with no PR. */
+const noGh = () => ({ status: 0, stdout: "[]", stderr: "" });
 const go = (root: string, run: any, t3: any, body: object, at: Date = NOW) => goAction(root, run, () => t3, () => at, noGh)(body, () => boardOf(root, t3, at));
 const goAll_ = (root: string, run: any, t3: any) => go(root, run, t3, { all: true });
 /** The hold a braid has now, whatever it is read from: its own, its programme's or Hold all's. */
@@ -172,6 +173,64 @@ test("Hold all over two projects records a marked hold per braid and tells every
   const told = t3.sends.filter((s) => s.input.includes("Restart at 15:00")).map((s) => s.thread).sort();
   assert.deepEqual(told, ["co-a", "co-b", "co2-a", "rev-a", "rev-b", "work-a", "work-b"], "b's 0062 is under its older hold, sent before");
   assert.ok(t3.sends.find((s) => s.thread === "rev-a")?.input.startsWith("Hold from the user: braid 0061 is held"));
+});
+
+test("a hold waits for the braid's recorded threads T3 wasn't asked about yet: nobody is told and it isn't held until they are read (0097/D)", async () => {
+  const root = project();
+  // The reviewer runs, but this read left its record for a later one.
+  let t3: any = { ...snapshot("a", ["co-a", "work-a"]), unasked: new Set(["0061"]) };
+  const { t3: runner, tick } = board([{ name: "a", root, t3: () => t3 }]);
+  await press(root, t3, { braid: "0061", words: "stop" });
+  await tick(later(1));
+  assert.deepEqual([runner.sends, record(root, "0061").replies], [[], undefined], "unacted, as while T3 is unread");
+  t3 = snapshot("a");
+  await tick(later(2));
+  assert.deepEqual(runner.sends.map((s) => s.thread).sort(), ["co-a", "rev-a", "work-a"]);
+  await press(root, t3, { all: true, words: "stop all" }, later(3));
+  await tick(later(4));
+  const none = snapshot("a", []);
+  assert.notEqual((await boardOf(root, none, later(5))).holdAll.on.state, "unknown");
+  assert.equal((await boardOf(root, { ...none, unasked: new Set(["0062"]) }, later(5))).holdAll.on.state, "unknown");
+});
+
+test("a hold never goes by a remembered 'no such thread': it waits for the read that asks T3 again, told already or not, and Hold all doesn't say held (0097/D)", async () => {
+  const root = project();
+  let t3: any = { ...snapshot("a", ["co-a", "work-a"]), remembered: new Set(["0061"]) };
+  const { t3: runner, tick } = board([{ name: "a", root, t3: () => t3 }]);
+  await press(root, t3, { braid: "0061", words: "stop" });
+  await tick(later(1));
+  assert.deepEqual([runner.sends, record(root, "0061").replies], [[], undefined], "the reviewer may run");
+  t3 = snapshot("a", ["co-a", "rev-a"]);
+  await tick(later(2));
+  assert.deepEqual(runner.sends.map((s) => s.thread).sort(), ["co-a", "rev-a"]);
+  t3 = { ...snapshot("a"), remembered: new Set(["0061"]) };
+  await tick(later(3));
+  assert.deepEqual(runner.sends.map((s) => s.thread).sort(), ["co-a", "rev-a"], "told already: it goes by no such snapshot either");
+  t3 = snapshot("a");
+  await tick(later(4));
+  assert.deepEqual(runner.sends.map((s) => s.thread).sort(), ["co-a", "rev-a", "work-a"], "asked again: the late thread joins");
+  await press(root, t3, { all: true, words: "stop all" }, later(5));
+  await tick(later(6));
+  const none = snapshot("a", []);
+  assert.notEqual((await boardOf(root, none, later(7))).holdAll.on.state, "unknown");
+  assert.equal((await boardOf(root, { ...none, remembered: new Set(["0062"]) }, later(7))).holdAll.on.state, "unknown");
+});
+
+test("Go of a braid and Go all are refused, and release nothing, while a remembered 'no such thread' may hide the coordinator they would tell (0097/D)", async () => {
+  const root = project();
+  const known = { ...snapshot("a"), remembered: new Set(["0062"]) };
+  const hidden = { ...known, idleCoordinators: new Map() };
+  await press(root, known, { braid: "0062", words: "stop" });
+  const { run } = fakeT3();
+  await assert.rejects(go(root, run, hidden, { braid: "0062" }, later(1)), /nothing was released.*every thread of 0062 .*after the next refresh/);
+  assert.equal(record(root, "0062").words, "stop");
+  await go(root, run, known, { braid: "0062" }, later(2));
+  assert.equal(record(root, "0062"), undefined, "its coordinator is listed: nothing hangs on the memory");
+  await press(root, known, { all: true, words: "stop all" }, later(3));
+  await assert.rejects(go(root, run, hidden, { all: true }, later(4)), /Go all: nothing was released.*0062/);
+  assert.notEqual((await boardOf(root, known, later(4))).holdAll.on, null);
+  await go(root, run, known, { all: true }, later(5));
+  assert.equal((await boardOf(root, known, later(5))).holdAll.on, null);
 });
 
 test("the progress view counts Held replies, lists who still works and says held only when T3 shows nothing of those braids running", async () => {
@@ -444,7 +503,7 @@ for (const how of ["the board", "braid pause --all"] as const) {
     if (how === "the board") {
       await press(root, t3, { all: true, words: "restart" });
     } else {
-      const out = await pauseAllCommand(root, ["--all", "--hold", "restart"], { gh: () => ({ status: 1, stdout: "", stderr: "no gh" }), t3: run.run, now: NOW });
+      const out = await pauseAllCommand(root, ["--all", "--hold", "restart"], { gh: () => ({ status: 0, stdout: "[]", stderr: "" }), t3: run.run, now: NOW });
       assert.match(out, /held by their programme too: 0061: that hold stays after Go all/);
     }
     const answered = new Set<string>();
@@ -558,15 +617,20 @@ test("a braid under Hold all is never resumed, woken or nudged, and Start is off
   assert.match(todo.start.reason, /Hold all is on/);
   const src = { repo: "repo", braids: () => loadLiveBraids(root), github: () => GH, t3: () => Promise.resolve(quiet), signals: (g: any) => readSignals(root, g), plans: () => readPlans(root), start: () => readStartContext(root) };
   await assert.rejects(startAction(src, root, t3.run)({ id: "0064" }), /Start: Hold all is on/);
+  // A hold needs no PR: it is named before GitHub's silence (0097/M).
+  const silent = { ...src, github: () => ({ status: { state: "unavailable", reason: "gh failed: HTTP 502" }, prs: new Map() }) };
+  await assert.rejects(startAction(silent, root, t3.run)({ id: "0064" }), /Start: Hold all is on/);
   goAll(root);
   assert.equal((await boardOf(root, quiet)).braids.find((c: any) => c.id === "0064").start.reason, null);
+  holdBraid(root, "0064", { words: "stop", who: "user", waitsFor: null, thread: "", at: later(130) });
+  await assert.rejects(startAction(silent, root, t3.run)({ id: "0064" }), /Start: 0064 is held; Go releases it/);
 });
 
 test("braid pause --all holds what the board would and braid resume --all-holds releases only that", async () => {
   const root = project();
   holdBraid(root, "0062", { words: "older", who: "user", waitsFor: null, thread: "", at: later(-60) });
   const t3 = fakeT3();
-  const opts = { t3: t3.run, gh: () => ({ status: 1, stdout: "", stderr: "no gh" }), now: NOW };
+  const opts = { t3: t3.run, gh: () => ({ status: 0, stdout: "[]", stderr: "" }), now: NOW };
   const out = await pauseAllCommand(root, ["--all", "--hold", "restart", "--waits-for", "T3"], opts);
   assert.match(out, /Hold all: held 0061, 0064 \(“restart”; waits for T3\)/);
   assert.match(out, /already held, they keep their own hold and Hold all holds them too: 0062/);
@@ -819,7 +883,7 @@ function elsewhere(root: string, body: string): { thread: string; input: string 
       if (a[1] === "send") { sends.push({ thread: a[2], input: input ?? "" }); return { status: 0, stdout: "{}", stderr: "" }; }
       return a[1] === "list" ? { status: 0, stdout: "[]", stderr: "" } : { status: 1, stdout: "", stderr: "not here" };
     };
-    const gh = () => ({ status: 1, stdout: "", stderr: "no gh" });
+    const gh = () => ({ status: 0, stdout: "[]", stderr: "" });
     ${body}
     writeFileSync(${JSON.stringify(out)}, JSON.stringify(sends));
   `;

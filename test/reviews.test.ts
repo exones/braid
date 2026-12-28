@@ -468,11 +468,12 @@ test("finished records that come due together are re-checked a few per read, and
       return Promise.resolve(ok([]));
     }
     asked.push(args[2] ?? "");
-    return Promise.resolve(down ? unknown : ok({ thread: { status: "completed" } }));
+    return Promise.resolve(down ? { status: 1, stdout: "", stderr: "T3 is not running" } : ok({ thread: { status: "completed" } }));
   };
   const read = async (time: string) => {
     asked.length = 0;
-    await t3mod.readT3(root, { run, agents: join(scratch, "none"), project: root, now: new Date(`2026-11-27T${time}Z`) });
+    // The board's read: only it goes by a remembered "no such thread" (0097/D).
+    await t3mod.readT3(root, { run, agents: join(scratch, "none"), project: root, now: new Date(`2026-11-27T${time}Z`), firstShows: 12 });
     return asked.length;
   };
   assert.equal(await read("10:00:00"), 10);

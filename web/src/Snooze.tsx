@@ -37,10 +37,11 @@ const cut = (text: string): string => (text.length > 30 ? `${text.slice(0, 28).t
 
 /** Sends a snooze or a bring-back; the error shown under it when refused. */
 function useSnooze(project: string, target: SnoozeTarget, refresh: () => void, done: () => void) {
-  const [busy, setBusy] = useState(false);
+  // The choice being saved, shown at once: a save can take seconds.
+  const [sending, setSending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const send = async (until: string | null) => {
-    setBusy(true);
+  const send = async (until: string | null, what = "bring-back") => {
+    setSending(what);
     setError(null);
     try {
       await snoozeAction(project, target, until);
@@ -48,33 +49,37 @@ function useSnooze(project: string, target: SnoozeTarget, refresh: () => void, d
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setBusy(false);
+      setSending(null);
       refresh();
     }
   };
-  return { busy, error, send };
+  return { sending, error, send };
 }
 
-/** The menu's body: the three choices with their days, Pick a date, and what the asker is told (frame 5). */
 function Menu({ project, target, label, kind, refresh, close, phone }: { project: string; target: SnoozeTarget; label: string; kind: SnoozeKind; refresh: () => void; close: () => void; phone: boolean }) {
+  return <MenuBody {...useSnooze(project, target, refresh, close)} label={label} kind={kind} close={close} phone={phone} />;
+}
+
+/** The menu's body: the three choices with their days, Pick a date, and what the asker is told (frame 5). `sending`: the choice being saved (`date` for a picked one). */
+export function MenuBody({ sending, error, send, label, kind, close, phone }: ReturnType<typeof useSnooze> & { label: string; kind: SnoozeKind; close: () => void; phone: boolean }) {
   const now = new Date();
-  const { busy, error, send } = useSnooze(project, target, refresh, close);
+  const busy = sending !== null;
   const [picking, setPicking] = useState(false);
   const [day, setDay] = useState(dayValue(choiceUntil("next-week", now)));
   const [time, setTime] = useState("09:00");
   const picked = new Date(`${day}T${time}`);
   const problem = untilProblem(picked, now);
-  const row = `flex w-full cursor-pointer justify-between gap-3 rounded-md border-0 bg-transparent px-2 text-left hover:bg-blue-50 disabled:cursor-wait ${phone ? "min-h-[52px] items-center border-b border-slate-200 text-[15px]" : "items-baseline py-1.5 text-[13px]"}`;
+  const row = `flex w-full cursor-pointer justify-between gap-3 rounded-md border-0 bg-transparent px-2 text-left hover:bg-blue-50 active:bg-blue-100 disabled:cursor-wait ${phone ? "min-h-[52px] items-center border-b border-slate-200 text-[15px]" : "items-baseline py-1.5 text-[13px]"}`;
   return (
     <div data-snooze-menu className="text-slate-800">
       <div className="mb-1.5 px-2 text-xs text-slate-500">Snooze “{cut(label)}” until…</div>
       {SNOOZE_CHOICES.map((c: SnoozeChoice) => (
-        <button key={c} type="button" disabled={busy} className={row} onClick={() => void send(choiceUntil(c, now).toISOString())}>
+        <button key={c} type="button" disabled={busy} className={`${row} ${sending === c ? "bg-blue-100 font-semibold" : "disabled:opacity-50"}`} onClick={() => void send(choiceUntil(c, now).toISOString(), c)}>
           <span>{CHOICE_LABEL[c]}</span>
-          <span className="text-xs text-slate-500">{untilWords(choiceUntil(c, now).toISOString())}</span>
+          <span className="text-xs text-slate-500">{sending === c ? "Snoozing…" : untilWords(choiceUntil(c, now).toISOString())}</span>
         </button>
       ))}
-      <button type="button" disabled={busy} aria-expanded={picking} className={row} onClick={() => setPicking(!picking)}>
+      <button type="button" disabled={busy} aria-expanded={picking} className={`${row} disabled:opacity-50`} onClick={() => setPicking(!picking)}>
         <span>Pick a date…</span>
         <span className="text-xs text-slate-500">date and time</span>
       </button>
@@ -84,13 +89,13 @@ function Menu({ project, target, label, kind, refresh, close, phone }: { project
           onSubmit={(e) => {
             e.preventDefault();
             if (problem === null) {
-              void send(picked.toISOString());
+              void send(picked.toISOString(), "date");
             }
           }}
         >
           <input aria-label="Day" type="date" value={day} min={dayValue(now)} onChange={(e) => setDay(e.target.value)} className="rounded border border-slate-300 px-1.5 py-0.5 text-xs max-md:min-h-11" />
           <input aria-label="Time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="rounded border border-slate-300 px-1.5 py-0.5 text-xs max-md:min-h-11" />
-          <button type="submit" disabled={busy || problem !== null} className="cursor-pointer rounded border border-blue-600 bg-white px-2 py-0.5 text-xs font-semibold text-blue-700 disabled:cursor-not-allowed disabled:opacity-50 max-md:min-h-11">Snooze</button>
+          <button type="submit" disabled={busy || problem !== null} className="cursor-pointer rounded border border-blue-600 bg-white px-2 py-0.5 text-xs font-semibold text-blue-700 disabled:cursor-not-allowed disabled:opacity-50 max-md:min-h-11 active:bg-blue-100">{sending === "date" ? "Snoozing…" : "Snooze"}</button>
           {problem !== null && <span className="text-[11.5px] text-red-700">Not a snooze's end: {problem}</span>}
         </form>
       )}
@@ -147,11 +152,14 @@ export function SnoozeButton({ project, target, label, kind, refresh, phone = fa
 
 /** "Bring back": lifts a question's snooze, or a programme's (decision 13: on a question covered by its programme's, that question alone). */
 export function BringBack({ project, target, refresh }: { project: string; target: SnoozeTarget; refresh: () => void }) {
-  const { busy, error, send } = useSnooze(project, target, refresh, () => undefined);
+  return <BringBackButton {...useSnooze(project, target, refresh, () => undefined)} />;
+}
+
+export function BringBackButton({ sending, error, send }: ReturnType<typeof useSnooze>) {
   return (
     <span className="inline-flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-      <button type="button" data-bring-back disabled={busy} onClick={() => void send(null)} className="cursor-pointer rounded border border-violet-600 bg-white px-2 py-0.5 text-xs font-semibold text-violet-700 hover:bg-violet-50 disabled:cursor-wait disabled:opacity-60 max-md:min-h-11">
-        Bring back
+      <button type="button" data-bring-back disabled={sending !== null} onClick={() => void send(null)} className="cursor-pointer rounded border border-violet-600 bg-white px-2 py-0.5 text-xs font-semibold text-violet-700 hover:bg-violet-50 active:bg-violet-100 disabled:cursor-wait disabled:opacity-60 max-md:min-h-11">
+        {sending === null ? "Bring back" : "Bringing back…"}
       </button>
       {error !== null && <span role="alert" className="text-[11.5px] text-red-700">{error}</span>}
     </span>

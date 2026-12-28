@@ -1,11 +1,12 @@
 // A short-lived cache of `gh pr list` answers in `.braid/github-cache.json` (0152/E), for the read commands only.
 // A reader opts in with a maximum age; a command that decides anything (accept, merges, launch, clean, answering a
 // wait) never passes one, so it always reads GitHub. Losing or corrupting the file only costs one fresh read.
+import { tmpOf } from "../braids/tmp.js";
 import { renameRetry } from "../braids/state.js";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { mainCheckoutOf } from "../braids/repo.js";
-import type { GhResult, GhRunner } from "./github.js";
+import type { GhResult, GhRunner, GhRunnerAsync } from "./github.js";
 
 /** How old an answer a read command may use, unless `--fresh`. */
 export const GH_CACHE_MS = 30_000;
@@ -107,7 +108,7 @@ function store(file: string, entries: Store, create = true): void {
     if (!existsSync(ignore)) {
       writeFileSync(ignore, "*\n");
     }
-    const tmp = `${file}.${process.pid}.tmp`;
+    const tmp = tmpOf(file);
     writeFileSync(tmp, JSON.stringify(entries), "utf8");
     try {
       renameRetry(tmp, file);
@@ -120,33 +121,58 @@ function store(file: string, entries: Store, create = true): void {
   }
 }
 
+/** What the cache says of one call: the answer to serve, or how to keep the one `gh` gives. */
+function lookUp(root: string, args: readonly string[], maxAgeMs: number | undefined): { readonly hit: GhResult } | { readonly keep: (r: GhResult) => void } {
+  const file = maxAgeMs === undefined ? null : fileOf(root);
+  if (file === null) {
+    return { keep: () => {} };
+  }
+  const key = JSON.stringify(args);
+  const now = clock();
+  const hit = load(file)[key];
+  const limit = maxAgeMs ?? 0;
+  if (hit !== undefined && limit > 0 && now - hit.at >= 0 && now - hit.at < limit && isJson(hit.stdout)) {
+    return { hit: { status: 0, stdout: hit.stdout, stderr: "" } };
+  }
+  return {
+    keep: (r) => {
+      if (r.error !== undefined || r.status !== 0) {
+        return;
+      }
+      // Read again: a call made beside this one may have stored its answer meanwhile.
+      const kept: Store = {};
+      for (const [k, e] of Object.entries(load(file))) {
+        if (now - e.at < KEEP_MS) {
+          kept[k] = e;
+        }
+      }
+      kept[key] = { at: now, stdout: r.stdout };
+      store(file, kept, false);
+    },
+  };
+}
+
 /**
  * `run(root, args)` for a read: an answer younger than `maxAgeMs` is served from the cache (never when 0); a fresh
  * successful answer is stored. Without `maxAgeMs` the cache is neither read nor written. Failures are never stored.
  */
 export function cachedGh(run: GhRunner, root: string, args: readonly string[], maxAgeMs: number | undefined): GhResult {
-  const file = maxAgeMs === undefined ? null : fileOf(root);
-  if (file === null) {
-    return run(root, args);
-  }
-  const key = JSON.stringify(args);
-  const now = clock();
-  const entries = load(file);
-  const hit = entries[key];
-  const limit = maxAgeMs ?? 0;
-  if (hit !== undefined && limit > 0 && now - hit.at >= 0 && now - hit.at < limit && isJson(hit.stdout)) {
-    return { status: 0, stdout: hit.stdout, stderr: "" };
+  const cache = lookUp(root, args, maxAgeMs);
+  if ("hit" in cache) {
+    return cache.hit;
   }
   const r = run(root, args);
-  if (r.error === undefined && r.status === 0) {
-    const kept: Store = {};
-    for (const [k, e] of Object.entries(entries)) {
-      if (now - e.at < KEEP_MS && now - e.at >= 0) {
-        kept[k] = e;
-      }
-    }
-    kept[key] = { at: now, stdout: r.stdout };
-    store(file, kept, false);
+  cache.keep(r);
+  return r;
+}
+
+/** `cachedGh` for a runner that may answer later. */
+export async function cachedGhAsync(run: GhRunnerAsync, root: string, args: readonly string[], maxAgeMs: number | undefined): Promise<GhResult> {
+  const cache = lookUp(root, args, maxAgeMs);
+  if ("hit" in cache) {
+    return cache.hit;
   }
+  const r = await run(root, args);
+  cache.keep(r);
   return r;
 }

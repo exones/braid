@@ -1,6 +1,6 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, beforeEach, test } from "node:test";
@@ -141,6 +141,48 @@ test("what another command wrote meanwhile stays: other PRs, and a found PR agai
   writeFileSync(join(root, ".braid", "accepted-prs.json"), JSON.stringify({ "7": { ...theirs, number: 7 } }));
   ask(root, fake("MERGED"));
   assert.deepEqual(Object.keys(stored(root, "accepted-prs.json")).sort(), ["5", "7"]);
+});
+
+test("a lock that can't be had changes no answer, and the next command writes", () => {
+  const root = project();
+  const locks = ["accepted-prs.json.lock", "head-lookups.json.lock"].map((name) => join(root, ".braid", name));
+  locks.forEach((lock) => writeFileSync(lock, "another process"));
+  assert.equal(ask(root, fake("MERGED")).prs.size, 2);
+  assert.equal(existsSync(join(root, ".braid", "accepted-prs.json")), false);
+  locks.forEach((lock) => rmSync(lock));
+  const later = fake("MERGED");
+  ask(root, later);
+  assert.equal(later.calls.length, 2);
+  assert.equal(stored(root, "accepted-prs.json")["5"]?.number, 5);
+});
+
+test("an older PR found by one process doesn't replace a newer one another wrote meanwhile", () => {
+  const root = project();
+  const newer = { number: 9, url: "u/9", state: "merged", branch: "braid/0002-story", mergedAt: "2026-12-02T00:00:00Z" };
+  const older = fake("MERGED");
+  withAcceptedPrs(root, gh(), life(), (r, args) => {
+    if (args[1] !== "view") {
+      writeFileSync(join(root, ".braid", "head-lookups.json"), JSON.stringify({ "0002 braid/0002-story": { at: 1, pr: newer } }));
+    }
+    return older.run(r, args);
+  });
+  assert.equal(stored(root, "head-lookups.json")["0002 braid/0002-story"]?.pr?.number, 9);
+});
+
+test("a kept PR of another branch or another repository is asked again", () => {
+  const root = project();
+  const pr = (branch: string, url: string) => ({ at: 1, pr: { number: 3, url, state: "merged", branch, mergedAt: "2026-12-01T00:00:00Z" } });
+  const list = (): Github => {
+    const g = gh();
+    g.prs.set("0009", { number: 1, state: "merged", url: "https://github.com/o/r/pull/1" } as { number: number; state: string });
+    return g;
+  };
+  for (const entry of [pr("braid/0003-other", "https://github.com/o/r/pull/3"), pr("braid/0002-story", "https://github.com/o/else/pull/3")]) {
+    writeFileSync(join(root, ".braid", "head-lookups.json"), JSON.stringify({ "0002 braid/0002-story": entry }));
+    const f = fake("down");
+    assert.equal(ask(root, f, life(), list()).prs.has("0002"), false);
+    assert.deepEqual(f.calls, ["view 5", "head braid/0002-story"]);
+  }
 });
 
 test("the board's read keeps and uses them too", async () => {

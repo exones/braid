@@ -36,6 +36,9 @@ export interface ThreadRow {
   readonly at: number;
 }
 
+/** A project the collector knows only as the hash of a folder or of T3's project id, until a tie names the repository. */
+export const isProjectHash = (project: string): boolean => /^(?:claude|t3|codex)-[0-9a-f]{12}$/.test(project);
+
 const splitSessions = (s: string | null | undefined): string[] => (s === null || s === undefined || s === "" ? [] : s.split(","));
 
 /** Writes or merges the row: known fields fill gaps, a stronger or equal tie replaces the tied fields, sessions are unioned. */
@@ -52,7 +55,8 @@ export function upsertThread(db: DatabaseSync, row: ThreadRow): void {
   const pick = (key: keyof ThreadRow & string): string | number | null => {
     const mine = (row as unknown as Record<string, string | null | undefined>)[key];
     const theirs = had[key] ?? null;
-    if (mine === undefined || mine === null) {
+    // A hash never replaces a repository's name.
+    if (mine === undefined || mine === null || (key === "project" && theirs !== null && isProjectHash(mine) && !isProjectHash(String(theirs)))) {
       return theirs;
     }
     return wins || theirs === null ? mine : theirs;

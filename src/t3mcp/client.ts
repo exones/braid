@@ -18,8 +18,12 @@ export class McpError extends Error {
   /** The JSON-RPC code, a tool's failure code (`runtime_mode_escalation_denied`) or an HTTP status. */
   readonly code: number | string | undefined;
 
-  constructor(kind: McpErrorKind, message: string, code?: number | string) {
+  /** The reply doesn't say whether T3 did what was asked: a write mustn't be sent again another way (0097/E). */
+  readonly unsure: boolean;
+
+  constructor(kind: McpErrorKind, message: string, code?: number | string, unsure = false) {
     super(message);
+    this.unsure = unsure;
     this.kind = kind;
     this.code = code;
   }
@@ -54,7 +58,7 @@ export function mcpClient(endpoint: string, token: TokenSource, options: McpOpti
       }
       const structured = result?.["structuredContent"];
       if (structured === undefined) {
-        throw new McpError("error", `T3 MCP tool ${name}: no structured result`);
+        throw new McpError("error", `T3 MCP tool ${name}: no structured result`, undefined, true);
       }
       return structured;
     },
@@ -123,7 +127,7 @@ export async function callMcp(
   if (reply?.["jsonrpc"] === "2.0" && status < 300 && reply["result"] !== undefined) {
     return reply["result"];
   }
-  throw new McpError(status >= 500 ? "unreachable" : "error", `${what}: unexpected answer (HTTP ${status})`, status);
+  throw new McpError(status >= 500 ? "unreachable" : "error", `${what}: unexpected answer (HTTP ${status})`, status, status < 400 || status >= 500);
 }
 
 /** The JSON-RPC response: the body, or the matching message of a response sent as server-sent events. */

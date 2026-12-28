@@ -1,7 +1,6 @@
 // Live copies: a braid or strand being worked on lives on its own branch, so its brief there
 // is newer than the copy in the working tree. Branch names (docs/braids-format.md):
 // `braid/0006-<slug>` for a braid and `braid/0006/A-<slug>` for a strand, local or on a remote.
-import { finished } from "./brief.js";
 import { FormatError } from "./frontmatter.js";
 import { GIT_MAX_BUFFER, catBatch, catBatchSync, gitAsync, gitSync, gitWrites, isReadRun, type GitOut } from "./gitio.js";
 import { ancestryMap, blobMap, KeptMap, OID } from "./kept.js";
@@ -485,10 +484,12 @@ export function loadLiveBraids(root: string, only?: string, working: Tree = fsTr
   // Only each item's newest copy is checked against HEAD: if it is merged, the older ones are too old.
   const all = braidBranches(root, only);
   const newest = winners(all);
-  // The newest commit on any branch of each braid: what a stale Working braid is judged by (src/braids/stale.ts).
+  // The newest commit on any branch of each braid, and on each strand's own (`0135/L`): what a stale Working braid and a quiet item are judged by (src/braids/stale.ts, src/pace/taken.ts).
   const committed = new Map<string, number>();
   for (const r of all) {
-    committed.set(r.number, Math.max(committed.get(r.number) ?? 0, r.time));
+    for (const key of r.letter === null ? [r.number] : [r.number, `${r.number}/${r.letter}`]) {
+      committed.set(key, Math.max(committed.get(key) ?? 0, r.time));
+    }
   }
   const braidTips = new Map(newest.filter((r) => r.letter === null).map((r) => [r.number, r.commit]));
   if (head !== null) {
@@ -570,8 +571,11 @@ export function loadLiveBraids(root: string, only?: string, working: Tree = fsTr
   return [...slots.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([number, slot]) => {
-      const at = committed.get(number);
-      return { ...slot.item, number, strands: [...slot.strands.values()].sort(byRunOrder), ...(at === undefined ? {} : { committed: at }) };
+      const at = (key: string): { readonly committed?: number } => {
+        const time = committed.get(key);
+        return time === undefined ? {} : { committed: time };
+      };
+      return { ...slot.item, number, strands: [...slot.strands.values()].sort(byRunOrder).map((s) => ({ ...s, ...at(`${number}/${s.letter}`) })), ...at(number) };
     });
 }
 
@@ -780,9 +784,4 @@ export async function braidAtAsync(root: string, ref: string, number: string): P
   const t = gitTree(root, { branch: ref, commit: r.stdout.trim() });
   const dir = braidFolder(t, number);
   return dir === null ? null : attempt(() => loadBraid(t, dir, number));
-}
-
-/** Every braid whose status is not Done or Dropped, wherever it lives (`loadKnownBraids`); `status` reads each braid (default: its stored status). */
-export function loadOpenBraids(root: string, status: (braids: readonly Braid[]) => Braid[] = (b) => [...b]): Braid[] {
-  return status(loadKnownBraids(root)).filter((b) => !finished(b.brief.status));
 }

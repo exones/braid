@@ -61,6 +61,11 @@ export function useTip(): { bind: (content: ReactNode) => Record<string, unknown
 }
 
 /** Colour keys for a chart. */
+/** What the strand figures leave out: a project that can't be read, a list of pull requests cut at its limit. */
+export function ItemNotes({ notes }: { notes: readonly string[] }) {
+  return <>{notes.map((n) => <p key={n} role="note" className="note" data-item-note>{n}.</p>)}</>;
+}
+
 export function Legend({ items, label }: { items: readonly { name: string; colour: string }[]; label: string }) {
   return (
     <div className="legend" aria-label={label}>

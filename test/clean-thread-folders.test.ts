@@ -228,7 +228,7 @@ test("a commit made after the check keeps the merged item's worktree, its old re
   useStore(w.base);
   const seen = new Set<string>();
   const progress = (l: string) => {
-    const f = three.find((x) => /^removing /.test(l) && lineOf(`${l} `, x) !== "");
+    const f = three.find((x) => /^checking /.test(l) && lineOf(`${l} `, x) !== "");
     if (f !== undefined && !seen.has(f)) {
       seen.add(f);
       git(f, ...who, "commit", "-q", "--allow-empty", "-m", "late");
@@ -255,7 +255,7 @@ test("the note says that T3's database decided also when a later read of it fail
   const down = () => Promise.resolve({ status: 1, stdout: "", stderr: "T3 is not running" });
   // The item's worktree goes on the database's word; before the planning worktree goes, the database can't be read any more.
   const progress = (l: string) => {
-    if (/^removing /.test(l) && lineOf(`${l} `, w.folders.plan) !== "") {
+    if (/^checking /.test(l) && lineOf(`${l} `, w.folders.plan) !== "") {
       process.env["BRAID_T3_DB"] = join(w.wt, "none.sqlite");
     }
   };
@@ -427,7 +427,7 @@ test("an unrecorded t3-* checkout whose completed subagent has a pending backgro
     const file = useStore(w.base);
     let added = false;
     const out = await run(["--yes"], (l) => {
-      if (!added && /^removing /.test(l) && lineOf(`${l} `, folder) !== "") {
+      if (!added && /^checking /.test(l) && lineOf(`${l} `, folder) !== "") {
         added = true;
         addThreads(file, [sub]);
       }
@@ -447,7 +447,7 @@ test("a recorded child that starts again just before a removal keeps the item's 
       const file = useStore(w.base);
       let woke = false;
       const progress = (l: string) => {
-        if (!woke && /^removing /.test(l) && lineOf(`${l} `, w.folders[at]) !== "") {
+        if (!woke && /^checking /.test(l) && lineOf(`${l} `, w.folders[at]) !== "") {
           woke = true;
           addThreads(file, [{ id: "again", folder: child, parent: "kid", run: "running" }]);
         }
@@ -464,7 +464,7 @@ test("a recorded child that starts again just before a removal keeps the item's 
     const v = world();
     git(v.root, "worktree", "remove", "--force", v.folders.item);
     const file = useStore(v.base);
-    const out = await cleanCommand(v.root, args, { ...src(v.prs), progress: (l: string) => /^removing /.test(l) && lineOf(`${l} `, v.folders.child) !== "" && addThreads(file, [{ id: "again", folder: v.folders.child, parent: "kid", run: "running" }]) }, v.env);
+    const out = await cleanCommand(v.root, args, { ...src(v.prs), progress: (l: string) => /^checking /.test(l) && lineOf(`${l} `, v.folders.child) !== "" && addThreads(file, [{ id: "again", folder: v.folders.child, parent: "kid", run: "running" }]) }, v.env);
     assert.match(out, /^kept branch braid\/0001\/A-first of 0001\/A: worker thread kid of the item is not known to have stopped/m, out);
     assert.equal(gone(v.root, "braid/0001/A-first"), false);
   }

@@ -38,7 +38,7 @@ Describe 'Get-BraidPathToolchain with a launcher on PATH' {
 
   It 'selects the runtime directory that the launcher runs' {
     if (-not $script:Usable) {
-      Set-ItResult -Skipped -Because 'the Node.js running the tests is not >=26.13.0 <27 with its bundled npm'
+      Set-ItResult -Skipped -Because 'the Node.js running the tests is not the line this run takes (26, or BRAID_NODE_LINE) with its bundled npm'
       return
     }
     $forward = if ($IsWindows) { "`"$script:RealNode`" %*" } else { "exec `"$script:RealNode`" `"`$@`"" }

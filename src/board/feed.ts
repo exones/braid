@@ -6,6 +6,7 @@ import type { Sources } from "../commands/board.js";
 import type { Github } from "./github.js";
 import { deriveBoard, type BoardData, type StartContext } from "./model.js";
 import { readInputs } from "./inputs.js";
+import { withRanks } from "./rank.js";
 import { markLong } from "./valve.js";
 import { markSwamped } from "./sweep-queue.js";
 import type { ReadSignals } from "./signals.js";
@@ -22,6 +23,8 @@ export interface Good {
   readonly sig: ReadSignals;
   readonly start: StartContext;
   readonly board: BoardData;
+  /** When a read of the sources finished; absent on the stored read the feed starts from, whose age isn't known. */
+  readonly at?: number;
 }
 
 export type Snapshot = ({ readonly ok: true } & Good) | { readonly ok: false; readonly error: unknown };
@@ -42,8 +45,10 @@ export async function readSnapshot(src: Sources, fetch: boolean): Promise<Snapsh
     const inbox = await timed("inbox", () => src.inbox(fetch));
     const problems = await timed("readiness", async () => (await src.readiness?.(gh)) ?? []);
     const board = await timed("board", () => {
-      const limits = src.limits?.(threads, sig.pauses ?? new Map()) ?? null;
-      const { board: b, alarms } = deriveBoard(src.repo, braids, gh, threads, sig, start, inbox, problems, limits, src.warnings?.() ?? []);
+      const limits = src.limits?.(threads, sig.pauses ?? new Map(), gh.prs) ?? null;
+      const derived = deriveBoard(src.repo, braids, gh, threads, sig, start, inbox, problems, limits, src.warnings?.() ?? []);
+      const { alarms } = derived;
+      const b = withRanks(derived.board, braids, src.launches?.() ?? [], sig.lifecycle ?? new Map(), gh, threads);
       sig.commit(alarms);
       const valve = src.valve?.() ?? null;
       const marked = valve === null ? b : markLong(b, threads, sig, valve.usage, valve.limits, valve.records, sig.now);
@@ -78,6 +83,8 @@ export interface Feed {
   error(): unknown;
   /** Reads again: at once when idle, else once after the read that runs. Resolves when that read is done. */
   refresh(fetch?: boolean): Promise<void>;
+  /** Resolves once the stored last-good read (`src.seed`) is taken; at once without one. */
+  readonly seeded: Promise<void>;
   /** Resolves once there is something to answer with: after a fresh read when `fresh`, else after the first read; never later than the timeout. */
   ready(fresh: boolean): Promise<void>;
   /** Resolves once no read runs and none is queued (a read that timed out still runs until it ends, because its children do). */
@@ -105,6 +112,7 @@ export function feed(src: Sources, options: FeedOptions): Feed {
             readAt = Date.now();
           }
         });
+  const seeded = running ?? Promise.resolve();
   let firstDone = false;
   let queued: { fetch: boolean; done: Promise<void> } | undefined;
   let closed = false;
@@ -131,7 +139,7 @@ export function feed(src: Sources, options: FeedOptions): Feed {
         return;
       }
       if (snap.ok) {
-        good = snap;
+        good = Object.assign(snap, { at: Date.now() });
         readAt = Date.now();
         failure = null;
         error = undefined;
@@ -175,6 +183,7 @@ export function feed(src: Sources, options: FeedOptions): Feed {
   });
   return {
     src,
+    seeded,
     good: () => good,
     readAt: () => readAt,
     failure: () => failure,

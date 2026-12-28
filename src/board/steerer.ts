@@ -26,6 +26,7 @@ import { limitsHere } from "../braids/machine-limits.js";
 import { factsIn, holdsOf } from "../braids/holds.js";
 import { primeHolds } from "../braids/holdrecord.js";
 import { byBoard, claimPauses, clearPause, holderOf, knownPauses, landed, loadPauses, oweGo, patchPauses, patchTold, reasonOf, resumedAt, toldIn, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
+import { titleRepoName } from "../braids/title.js";
 import { recordEventRow } from "../trace/events.js";
 import { deliver, DELIVER_TRIES } from "./deliver.js";
 import { holdsNow, lateGo, latePmGo, reread, sendOwed, type Read, type Sender } from "./released.js";
@@ -37,7 +38,7 @@ import { clock } from "./pause.js";
 import { resumePauses } from "./resume.js";
 import { blindPush, coordinatorPause, escalation, heldLine, HOLD_HEAD, holdTargets, holdText, limitPush, overWindow, pausedLine, pmHoldText, pmsOf, pmSummary, targetsOf, weeklyPause, workerPause, type HoldWords, type LimitEvent, type LimitPush, type PmThread } from "./steer.js";
 import { STILL_PUSH_MS, stillPush, stillWorking, stopTargets, tickMcp, type TickMcp } from "./stop.js";
-import { working, type T3Runner } from "./t3.js";
+import { sureOf, working, type T3Runner } from "./t3.js";
 import type { Waker } from "./wake.js";
 
 /** How long the board counts the replies after its sends; a target without its `Paused:` line by then is no answer. */
@@ -89,7 +90,7 @@ export interface SteererOptions {
   /** Where the machine thresholds are read (`~/.braid` unless given). */
   readonly home?: string;
   /** The pace (0135, src/pace/tick.ts): run once per tick after the pause steps with the snapshots and the providers this board acts for; absent: none. */
-  readonly pace?: (projects: readonly { readonly root: string; readonly good: Good }[], at: Date, acts: (provider: string | null) => boolean) => Promise<void> | void;
+  readonly pace?: (projects: readonly { readonly name: string; readonly root: string; readonly good: Good }[], at: Date, acts: (provider: string | null) => boolean) => Promise<void> | void;
 }
 
 export interface Steerer {
@@ -500,7 +501,7 @@ ${c.pause.provider ?? ""}`;
         const pms: PmThread[] = s.good.board.programmes.flatMap((p) => (p.thread === null || !livePm(p) ? [] : [{ thread: p.thread, braids: p.braids }]));
         const w = overWindow(reading);
         const records = s.good.braids
-          .filter((b) => !isDone(s, b) && !held.has(b.number))
+          .filter((b) => !isDone(s, b) && !held.has(b.number) && sureOf(s.good.t3, s.project.root, b.number))
           .flatMap((b): Pause[] => {
             const targets = targetsOf(b.number, provider, s.good.t3, s.project.folder());
             if (targets.length === 0) {
@@ -517,7 +518,7 @@ ${c.pause.provider ?? ""}`;
       const claimed: Held[] = wanted.flatMap((x) => claimPauses(x.at.project.root, x.records).map((pause) => ({ at: x.at, pause })));
       for (const h of claimed) {
         // A board pause is a state change the CLI wrapper never sees (0132/D).
-        recordEventRow(() => ({ at: Date.now(), kind: "pause", braid: h.pause.braid, actorThread: null, exitCode: 0 }));
+        recordEventRow(() => ({ at: Date.now(), kind: "pause", project: titleRepoName(h.at.project.root), braid: h.pause.braid, actorThread: null, exitCode: 0 }));
       }
       const first = wanted.find((x) => claimed.some((h) => h.at === x.at));
       if (first === undefined || claimed.length === 0) {
@@ -678,7 +679,7 @@ ${c.pause.provider ?? ""}`;
    * braid's working threads on every provider and its coordinator even when idle, and its PM, told but not counted. The thread that
    * recorded the hold is left alone. Signed in, the working threads are stopped first; signed out, they get the texts only. Each gets
    * its hold text through the seam and the `Held:` replies are counted as a pause's; each PM gets one text for its braids. While T3
-   * isn't read (down, or the read failed) a hold is left unacted: its targets aren't known, and it is acted on at a later refresh.
+   * isn't read (down, the read failed, or one of the braid's threads wasn't asked about yet, or is left out for a remembered "no such thread": `sureOf`) a hold is left unacted: its targets aren't known, and it is acted on at a later refresh; one acted on already waits the same way with its retries and late threads.
    * Before each send the record is read again, so after a Go no hold text goes out. A send that fails is kept in `failed` (the card
    * says who wasn't told) and tried again at each refresh while the hold lasts; a counted thread reached late reopens the count. A
    * thread that starts on a held braid after its texts went (0086/F) joins its targets at the next refresh and gets the text the same way.
@@ -687,7 +688,7 @@ ${c.pause.provider ?? ""}`;
     const t3ok = (x: Held): boolean => x.at.good.t3.status.state === "ok";
     const open = (x: Held): boolean => {
       const b = x.at.good.braids.find((y) => y.number === x.pause.braid);
-      return b !== undefined && !isDone(x.at, b) && t3ok(x);
+      return b !== undefined && !isDone(x.at, b) && t3ok(x) && sureOf(x.at.good.t3, x.at.project.root, x.pause.braid);
     };
     const records = holdRecords(seen, repos).filter(open);
     const todo = records.filter((x) => x.pause.replies === undefined);
@@ -1006,14 +1007,14 @@ ${c.pause.provider ?? ""}`;
       warn(`the limits pause failed this refresh (${error instanceof Error ? error.message : String(error)})`, "tick");
     }
     try {
-      await opts.pace?.(readable.map((s) => ({ root: s.project.root, good: s.good })), now(), acts);
+      await opts.pace?.(readable.map((s) => ({ name: s.project.name, root: s.project.root, good: s.good })), now(), acts);
     } catch (error) {
       warn(`the pace failed this refresh (${error instanceof Error ? error.message : String(error)})`, "pace");
     }
     for (const s of opts.wake === undefined ? [] : readable.filter((x) => repos.has(x.project.root))) {
       try {
         // Read the clock again: the steps above may have taken a while.
-        await opts.wake?.({ root: s.project.root, good: s.good }, now(), warn);
+        await opts.wake?.({ root: s.project.root, good: s.good, name: s.project.name }, now(), warn);
       } catch (error) {
         warn(`the wake of ${s.project.name} failed this refresh (${error instanceof Error ? error.message : String(error)})`, `wake ${s.project.name}`);
       }

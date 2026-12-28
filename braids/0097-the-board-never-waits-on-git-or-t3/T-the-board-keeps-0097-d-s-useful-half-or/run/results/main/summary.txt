@@ -1,0 +1,67 @@
+
+bad (side A, 8c34ba27): settle 1 min, measured 4 min, T3 stub, ready after 83 s
+  load: before 3 %, CPU 100 (98 to 100) %, queue 12 (8 to 23), memory free 11944 (11881 to 12023) MB, gates 3 (3 to 3), disk free 218 GB, gates finished none
+  machine: 4 cores, 16 GB, node v26.15.1
+  refreshes (project reads, whole run): 47; stub calls 1286 (gh 53, t3 1233), unknown 0
+  loop over the window: p99 44 ms max 2178 ms; per minute p99 39 (36 to 53), minutes at 200 or more: 0 of 4
+  one start on the loop: 4.4 ms (mean of the window)
+  spawns from the loop: 380 (380 to 424) a minute, 1640 (1604 to 1904) ms a minute; synchronous: 0
+  /: n 119, not 200: 0, bytes 602, p50 5, p95 95, p99 1221, max 1626 ms
+  /api/projects: n 119, not 200: 0, bytes 217553, p50 7, p95 115, p99 1222, max 1628 ms
+  /api/all: n 119, not 200: 0, bytes 1381400, p50 18, p95 119, p99 1264, max 1671 ms
+  /api/metrics: n 119, not 200: 0, bytes 14104, p50 19, p95 117, p99 1428, max 1652 ms
+
+A1 (side A, 8c34ba27): settle 4 min, measured 15 min, T3 stub, ready after 81 s
+  load: before 17 %, CPU 100 (91 to 100) %, queue 10 (2 to 26), memory free 12025 (11692 to 12396) MB, gates 3 (3 to 3), disk free 218 GB, gates finished 0 0 0 0 0 0
+  machine: 4 cores, 16 GB, node v26.15.1
+  refreshes (project reads, whole run): 159; stub calls 4243 (gh 167, t3 4076), unknown 0
+  loop over the window: p99 40 ms max 1203 ms; per minute p99 38 (30 to 47), minutes at 200 or more: 0 of 15
+  one start on the loop: 4.2 ms (mean of the window)
+  spawns from the loop: 424 (392 to 464) a minute, 1826 (1549 to 2015) ms a minute; synchronous: 0
+  /: n 447, not 200: 0, bytes 602, p50 3, p95 26, p99 76, max 830 ms
+  /api/projects: n 447, not 200: 0, bytes 217553, p50 5, p95 27, p99 77, max 832 ms
+  /api/all: n 447, not 200: 0, bytes 1382214, p50 17, p95 45, p99 91, max 850 ms
+  /api/metrics: n 447, not 200: 0, bytes 14104, p50 17, p95 91, p99 215, max 847 ms
+
+B1 (side B, d5c0d8da): settle 4 min, measured 15 min, T3 stub, ready after 68 s
+  load: before 3 %, CPU 100 (86 to 100) %, queue 10 (0 to 26), memory free 11982 (11822 to 12318) MB, gates 3 (3 to 3), disk free 218 GB, gates finished 1 0 0 0 0 0
+  machine: 4 cores, 16 GB, node v26.15.1
+  refreshes (project reads, whole run): 160; stub calls 4243 (gh 164, t3 4079), unknown 0
+  loop over the window: p99 32 ms max 1434 ms; per minute p99 31 (27 to 40), minutes at 200 or more: 0 of 15
+  one start on the loop: 4.0 ms (mean of the window)
+  spawns from the loop: 419 (392 to 450) a minute, 1714 (1575 to 1840) ms a minute; synchronous: 0
+  /: n 447, not 200: 0, bytes 602, p50 3, p95 20, p99 82, max 1072 ms
+  /api/projects: n 447, not 200: 0, bytes 217553, p50 4, p95 25, p99 121, max 1074 ms
+  /api/all: n 447, not 200: 0, bytes 1381923, p50 10, p95 48, p99 140, max 1085 ms
+  /api/metrics: n 447, not 200: 0, bytes 14104, p50 11, p95 39, p99 141, max 1081 ms
+
+A2 (side A, 8c34ba27): settle 4 min, measured 15 min, T3 stub, ready after 79 s
+  load: before 4 %, CPU 100 (85 to 100) %, queue 12 (0 to 26), memory free 11707 (11456 to 12279) MB, gates 3 (3 to 3), disk free 218 GB, gates finished 0 0 0 0 0 0
+  machine: 4 cores, 16 GB, node v26.15.1
+  refreshes (project reads, whole run): 160; stub calls 4289 (gh 164, t3 4125), unknown 0
+  loop over the window: p99 40 ms max 1310 ms; per minute p99 33 (28 to 52), minutes at 200 or more: 0 of 15
+  one start on the loop: 3.9 ms (mean of the window)
+  spawns from the loop: 444 (392 to 464) a minute, 1667 (1540 to 1868) ms a minute; synchronous: 0
+  /: n 447, not 200: 0, bytes 602, p50 3, p95 31, p99 118, max 1212 ms
+  /api/projects: n 447, not 200: 0, bytes 217553, p50 4, p95 39, p99 279, max 1213 ms
+  /api/all: n 447, not 200: 0, bytes 1382214, p50 16, p95 62, p99 286, max 1224 ms
+  /api/metrics: n 447, not 200: 0, bytes 14104, p50 17, p95 89, p99 287, max 1224 ms
+
+B2 (side B, d5c0d8da): settle 4 min, measured 15 min, T3 stub, ready after 64 s
+  load: before 4 %, CPU 100 (95 to 100) %, queue 10 (1 to 25), memory free 11622 (11495 to 12016) MB, gates 3 (3 to 3), disk free 218 GB, gates finished 1 0 0 0 0 0
+  machine: 4 cores, 16 GB, node v26.15.1
+  refreshes (project reads, whole run): 160; stub calls 4243 (gh 164, t3 4079), unknown 0
+  loop over the window: p99 30 ms max 1292 ms; per minute p99 29 (25 to 37), minutes at 200 or more: 0 of 15
+  one start on the loop: 3.7 ms (mean of the window)
+  spawns from the loop: 439 (392 to 450) a minute, 1614 (1334 to 1857) ms a minute; synchronous: 0
+  /: n 447, not 200: 0, bytes 602, p50 4, p95 27, p99 133, max 556 ms
+  /api/projects: n 447, not 200: 0, bytes 217553, p50 4, p95 35, p99 173, max 558 ms
+  /api/all: n 447, not 200: 0, bytes 1381923, p50 11, p95 49, p99 183, max 591 ms
+  /api/metrics: n 447, not 200: 0, bytes 14104, p50 11, p95 54, p99 183, max 542 ms
+
+verdict (p99, ms): A1 A2 | B1 B2 | A's own difference | verdict of B
+  loop: 40 40 | 32 30 | 0 | better
+  /: 76 118 | 82 133 | 42 | can't decide
+  /api/projects: 77 279 | 121 173 | 202 | can't decide
+  /api/all: 91 286 | 140 183 | 195 | can't decide
+  /api/metrics: 215 287 | 141 183 | 72 | can't decide

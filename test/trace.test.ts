@@ -19,7 +19,7 @@ const { launchCommand } = (await load("../../dist/commands/launch.js")) as {
   launchCommand: (root: string, args: string[], opts?: object) => Promise<{ stdout: string; stderr: string; code: number }>;
 };
 const { traceTicker } = (await load("../../dist/trace/ticker.js")) as { traceTicker: (opts: object) => () => void };
-const { ALLOWED_COLUMNS, openTrace } = (await load("../../dist/trace/db.js")) as { ALLOWED_COLUMNS: Record<string, string[]>; openTrace: (path: string) => DatabaseSync };
+const { ALLOWED_COLUMNS, SCHEMA_VERSION, openTrace } = (await load("../../dist/trace/db.js")) as { ALLOWED_COLUMNS: Record<string, string[]>; SCHEMA_VERSION: number; openTrace: (path: string) => DatabaseSync };
 const { collectClaude } = (await load("../../dist/trace/collect.js")) as { collectClaude: (db: DatabaseSync, config: object, opts?: object) => Promise<{ added: number }> };
 const { readTrace } = (await load("../../dist/trace/config.js")) as { readTrace: (home: string) => object };
 const { recordThread } = (await load("../../dist/trace/record.js")) as { recordThread: (row: () => object, home: string) => void };
@@ -162,7 +162,7 @@ test("on, then collect: every call once with each token kind as in the transcrip
   assert.match(again.stdout, /0 files read, 0 calls added/);
   assert.equal(query(p.db, "SELECT COUNT(*) AS n FROM calls")[0]?.n, 6);
   const status = (await traceCommand(["status"], deps(p))).stdout;
-  assert.match(status, /Rows: meta \d+, threads 2, calls 6, events 1, messages 0, limits 0, prices 4, cursors 3, pace_decisions 0\./);
+  assert.match(status, /Rows: meta \d+, threads 2, calls 6, events 1, messages 0, limits 0, prices 11, cursors 3, pace_decisions 0\./);
   assert.match(status, /Backfilled: 4 calls, 2026-12-04T10:00:00Z to 2026-12-04T10:30:00Z\./);
   assert.match(status, /Lines skipped \(not JSON\): 1\./);
 });
@@ -298,7 +298,7 @@ test("a database from a newer braid is refused and left unchanged", async () => 
   db.close();
   const out = await traceCommand(["collect"], deps(p));
   assert.equal(out.code, 1);
-  assert.match(out.stderr, /schema version 99, newer than this braid's 3/);
+  assert.match(out.stderr, new RegExp(`schema version 99, newer than this braid's ${SCHEMA_VERSION};`));
   assert.equal(query(p.db, "SELECT COUNT(*) AS n FROM calls")[0]?.n, 0);
   // A launch never fails for it: the failure is counted.
   const { root } = project();
@@ -326,8 +326,8 @@ const TEXT_OK = new Set([
   "limits.provider", "limits.window",
   "prices.model", "prices.since",
   ...["file", "session", "agent", "project", "head", "title", "hint", "role"].map((c) => `cursors.${c}`),
-  // 0135: the pace's decision log: a provider id, a window id, labels (band, kind, role, stage) and ids.
-  ...["provider", "window", "band", "kind", "project", "braid", "strand", "role", "thread", "stage"].map((c) => `pace_decisions.${c}`),
+  // 0135: the pace's decision log: a provider id, a window id, labels (band, kind, event, why, role, stage) and ids.
+  ...["provider", "window", "band", "kind", "event", "why", "project", "braid", "strand", "role", "thread", "stage"].map((c) => `pace_decisions.${c}`),
 ]);
 
 function schemaProblems(file: string): string[] {

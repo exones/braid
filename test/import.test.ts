@@ -18,6 +18,8 @@ function project(): string {
   const root = join(scratch, `p${++count}`);
   cpSync(fixture, root, { recursive: true });
   mkdirSync(join(root, "braids"), { recursive: true });
+  // `braid check` requires it beside braids/ (0100/B).
+  writeFileSync(join(root, "BRAID.md"), "---\ngate: x\nmain: main\nci: none\nmodels:\n  worker: a / b\n---\n");
   return root;
 }
 

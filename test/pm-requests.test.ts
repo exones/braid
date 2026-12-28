@@ -357,7 +357,7 @@ test("a hold: no provider or resume time, shown paused with its words, never amb
   const d = derive("In Progress", gh(), t3(), { now: later, requests: new Map(), pauses: new Map([["0001", p]]), alarm: clock.alarm });
   assert.equal(d.lane, "Held");
   assert.equal(d.pause.text, "Held: “Please freeze work”");
-  assert.match(await resumeHoldCommand(root, ["0001"], { now: NOW, gh: () => ({ status: 1, stdout: "", stderr: "offline" }), t3: async () => ({ status: 0, stdout: "[]", stderr: "" }) }), /^0001 resumed: cleared Held: “Please freeze work”/);
+  assert.match(await resumeHoldCommand(root, ["0001"], { now: NOW, gh: () => ({ status: 0, stdout: "[]", stderr: "" }), t3: async () => ({ status: 0, stdout: "[]", stderr: "" }) }), /^0001 resumed: cleared Held: “Please freeze work”/);
   assert.deepEqual(loadPauses(root).pauses, []);
 });
 

@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "mode": "shadow",
+  "settings": {
+    "bands": {
+      "under": 5,
+      "over": -5,
+      "considerablyOver": -15,
+      "wildlyUnder": 20
+    },
+    "periodMs": 900000,
+    "floor": 1,
+    "aim": 5,
+    "staleMs": 3600000,
+    "reservationMs": 1200000
+  },
+  "providers": {
+    "Claude_Everix": {
+      "slots": 1,
+      "lastMove": 1798094549051,
+      "lastReading": 1798093480915,
+      "paused": false,
+      "inUse": 1,
+      "inUseAt": "2026-12-25T10:29:36.716Z",
+      "gap": -3.469671680320868,
+      "band": "on",
+      "window": "seven_day",
+      "marks": {
+        "seven_day": {
+          "used": 19,
+          "resetsAt": "2026-12-31T06:00:00.000Z"
+        }
+      },
+      "resumedAt": null,
+      "reservations": []
+    },
+    "cursor": {
+      "slots": 1,
+      "lastMove": 1798065108774,
+      "lastReading": 1798062496657,
+      "paused": false,
+      "inUse": 0,
+      "inUseAt": "2026-12-25T10:29:36.716Z",
+      "gap": -19.199906063321365,
+      "band": "considerably-over",
+      "window": "autoPercentUsed",
+      "marks": {
+        "autoPercentUsed": {
+          "used": 84.06666666666666,
+          "resetsAt": "2027-01-03T08:48:27.000Z"
+        },
+        "totalPercentUsed": {
+          "used": 77.60000000000001,
+          "resetsAt": "2027-01-03T08:48:27.000Z"
+        }
+      },
+      "resumedAt": null,
+      "reservations": []
+    }
+  }
+}

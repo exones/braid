@@ -256,10 +256,10 @@ function movedFrom(root: string): void {
   assert.equal(git(root, "rev-list", "--count", "braid-requests..braid-records"), "1");
 }
 
-// If this list grows, every writer holds the record's lock longer (0077/H; 17 processes before it; 0152/F: one `git var -l` for the identity and the encoding, one fetch).
-const ONE_WRITE = ["fetch", "for-each-ref", "ls-tree", "cat-file", "var", "fast-import", "push", "update-ref"];
+// If this list grows, every writer holds the record's lock longer (0077/H; 17 processes before it; 0152/F: one `git var -l` for the identity and the encoding; 0097/N: no fetch).
+const ONE_WRITE = ["for-each-ref", "ls-tree", "cat-file", "var", "fast-import", "push", "update-ref"];
 
-for (const moved of [false, true]) test(`one write to the record starts eight git processes, with either driver${moved ? ", also with the old branch still there" : ""}`, async () => {
+for (const moved of [false, true]) test(`one write to the record starts seven git processes, no fetch among them, with either driver${moved ? ", also with the old branch still there" : ""}`, async () => {
   const root = world(1).clones[0] as string;
   R.openRequest(root, q("0001")); // the first write also finds the main checkout and has no branch yet
   if (moved) {
@@ -365,13 +365,13 @@ for (const moved of [false, true]) test(`ask and answer start no git process the
   t.after(() => G.setReadRun(false));
   const answer = await processes(() => answerCommand(root, root, [handle, "ok"]));
   // The local read that resolves the handle (no fetch of its own), then the write; the unmoved branch's listing is read once.
-  assert.deepEqual(answer, ["for-each-ref", "ls-tree", "cat-file", "fetch", "for-each-ref", "cat-file", "var", "fast-import", "push", "update-ref"]);
+  assert.deepEqual(answer, ["for-each-ref", "ls-tree", "cat-file", "for-each-ref", "cat-file", "var", "fast-import", "push", "update-ref"]);
   // `fyi` only: the ordinary ask (its "blocks …" line reads far more) is pinned in process-budget.test.ts.
   const ask = await processes(() => askCommand(root, ["0001", "Probe", "--kind", "fyi", "--context", "c", "--thread", "mcp:launch:aaaaaaaa11111111"]));
   assert.deepEqual(ask, ONE_WRITE);
 });
 
-// 0194/B: a change reads the record, the braids, GitHub and T3 for its facts, and still starts what an answer does, one fetch in the write.
+// 0194/B: a change reads the record, the braids, GitHub and T3 for its facts, and still starts what an answer does, one write with no fetch.
 test("changing an answer starts the git processes an answer starts", async (t) => {
   const root = world(1).clones[0] as string;
   mkdirSync(join(root, "braids", "0001-alpha"), { recursive: true });
@@ -382,7 +382,7 @@ test("changing an answer starts the git processes an answer starts", async (t) =
   t.after(() => G.setReadRun(false));
   const none = () => ({ status: 1, stdout: "", stderr: "" });
   const change = await processes(() => answerOrChange(root, root, [handle, "Up", "--change"], { env: {}, gh: none, t3: () => Promise.resolve(none()) }));
-  assert.deepEqual(change, ["for-each-ref", "ls-tree", "cat-file", "fetch", "for-each-ref", "cat-file", "var", "fast-import", "push", "update-ref"]);
+  assert.deepEqual(change, ["for-each-ref", "ls-tree", "cat-file", "for-each-ref", "cat-file", "var", "fast-import", "push", "update-ref"]);
 });
 
 // 0097/C: a full handle is resolved from the local record, which another clone may have left behind.

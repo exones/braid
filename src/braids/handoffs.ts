@@ -6,8 +6,8 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { UsageError } from "../commands/usage-error.js";
-import { BRAID_BRANCH, braidBranches, loadKnownBraids, STRAND_BRANCH, treeOf } from "./branches.js";
-import { currentFiles, fetchBranch, readBlobs, reasonLine, REMOTE, writeBranch } from "./gitbranch.js";
+import { BRAID_BRANCH, braidBranches, loadKnownBraids, loadLiveBraidsAsync, STRAND_BRANCH, treeOf } from "./branches.js";
+import { currentFiles, currentFilesAsync, fetchBranch, readBlobs, reasonLine, REMOTE, tipsAsync, writeBranch } from "./gitbranch.js";
 import { gitSync } from "./gitio.js";
 import { doneOn, loadLifecycle } from "./lifecycle.js";
 import { checkPublicText, checkThreadText } from "./private-text.js";
@@ -50,12 +50,14 @@ export function handoffThread(h: Handoff): string | null {
 /** The folder of a braid's hand-offs on the record branch, with its last slash. */
 const folderOf = (number: string): string => `${HANDOFFS_FOLDER}/${number}/`;
 
+/** The hand-off and checkpoint files of the braid among the record branch's files. */
+const handoffFiles = (files: ReadonlyMap<string, string>, folder: string): [string, string][] => [...files].filter(([path]) => path.startsWith(folder) && path.endsWith(".md"));
+
 /** Every hand-off and checkpoint of the braid on the record branch, oldest first, from the local refs; `unread`: why the record can't be read, and then there are none. */
 function recorded(root: string, number: string): { readonly all: Handoff[]; readonly unread: string | null } {
   const folder = folderOf(number);
   try {
-    const all = [...currentFiles(root, REQUESTS)]
-      .filter(([path]) => path.startsWith(folder) && path.endsWith(".md"))
+    const all = handoffFiles(currentFiles(root, REQUESTS), folder)
       .map(([path, blob]) => ({ name: path.slice(folder.length), path, from: REQUESTS_BRANCH, text: () => readBlobs(root, [blob])[0] ?? "(this file can't be read)\n" }))
       .sort((a, b) => byTime(a.name, b.name));
     return { all, unread: null };
@@ -104,6 +106,20 @@ export function readHandoffs(root: string, number: string): { readonly braid: Br
 
 /** The braid's newest hand-off, as `braid handoff` finds it, checkpoints left out; null when it has none. `handoffThread` says who wrote it. */
 export const newestHandoff = (root: string, number: string): Handoff | null => readHandoffs(root, number).newest;
+
+/** The file name of `newestHandoff`, read without blocking: the board's size valve asks for it in a refresh, which starts no synchronous `git` (0097/D). */
+export async function newestHandoffName(root: string, number: string): Promise<string | null> {
+  const folder = folderOf(number);
+  let names: string[] = [];
+  try {
+    const files = await currentFilesAsync(root, REQUESTS, await tipsAsync(root, REQUESTS));
+    names = handoffFiles(files, folder).map(([path]) => path.slice(folder.length)).filter((n) => !isCheckpoint(n));
+  } catch {
+    // The record can't be read: only the braid's own files, as `readHandoffs` does.
+  }
+  const old = onBranch(root, (await loadLiveBraidsAsync(root, number)).find((b) => b.number === number));
+  return [...(old === null ? [] : [old.name]), ...names].sort(byTime).at(-1) ?? null;
+}
 
 /** What a hand-off or checkpoint is written from; the opening lines and the name come from the write. */
 export interface NewHandoff {

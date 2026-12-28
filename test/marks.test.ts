@@ -176,7 +176,7 @@ test("a braid shows the most urgent of its strands and its own request", () => {
     ["0038", "Not started"],
     ["0039", "Not started"], // Backlog
     ["0040", "Done"], // dropped
-    ["0041", "Working"], // 0135: nothing runs; without the limits no launch waits for a slot, so it keeps its lane
+    ["0041", "Working"], // started, nothing runs: it keeps its lane
     ["0042", "Working"],
   ]);
 });

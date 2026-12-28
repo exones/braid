@@ -120,6 +120,8 @@ export interface Item {
 
 export interface Strand extends Item {
   readonly letter: string;
+  /** The committer time (seconds) of the newest commit on its own branch, as `Braid.committed` (0135/L). */
+  readonly committed?: number;
 }
 
 export interface Braid extends Item {

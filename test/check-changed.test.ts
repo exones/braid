@@ -33,6 +33,7 @@ function fixture(changed: string): { root: string; base: string } {
   writeFileSync(join(root, "braids", "0001-a-plan", "brief.md"), BRIEF);
   writeFileSync(join(root, "braids", "0001-a-plan", "old.md"), "[gone](missing-old.md)\n");
   writeFileSync(join(root, "docs", "real.md"), "real\n");
+  writeFileSync(join(root, "BRAID.md"), "---\ngate: x\nmain: main\nci: none\nmodels:\n  worker: a / b\n---\n");
   git(root, "add", ".");
   git(root, "commit", "-q", "-m", "base");
   const base = git(root, "rev-parse", "HEAD");

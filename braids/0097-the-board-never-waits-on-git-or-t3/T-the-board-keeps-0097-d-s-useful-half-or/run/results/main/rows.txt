@@ -1,0 +1,32 @@
+
+A1: loop p50 per minute, median 6 ms; p99 per minute 46 41 32 47 36 40 38 32 42 30 41 44 38 36 35
+  /: p50 3, p90 15, p99 76 ms; over 100 ms 3 of 447
+  /api/projects: p50 5, p90 18, p99 77 ms; over 100 ms 3 of 447
+  /api/all: p50 17, p90 34, p99 91 ms; over 100 ms 3 of 447
+  /api/metrics: p50 17, p90 65, p99 215 ms; over 100 ms 16 of 447
+  gates finished: 506 s, 506 s, 507 s, 451 s, 452 s, 454 s
+  refreshes of alpha 39, median ms: github 1682, t3 11011, braids 416, plans 143, signals 561, done dates 137, inbox 138, board 52
+
+B1: loop p50 per minute, median 6 ms; p99 per minute 28 35 30 40 31 33 32 28 29 30 39 35 33 27 29
+  /: p50 3, p90 12, p99 82 ms; over 100 ms 4 of 447
+  /api/projects: p50 4, p90 13, p99 121 ms; over 100 ms 5 of 447
+  /api/all: p50 10, p90 23, p99 140 ms; over 100 ms 8 of 447
+  /api/metrics: p50 11, p90 24, p99 141 ms; over 100 ms 9 of 447
+  gates finished: 460 s, 460 s, 461 s, 432 s, 433 s, 434 s
+  refreshes of alpha 40, median ms: github 1672, t3 10920, braids 388, plans 145, signals 535, done dates 132, inbox 132, board 53
+
+A2: loop p50 per minute, median 6 ms; p99 per minute 33 33 31 41 44 52 46 30 30 30 46 39 33 28 35
+  /: p50 3, p90 16, p99 118 ms; over 100 ms 6 of 447
+  /api/projects: p50 4, p90 19, p99 279 ms; over 100 ms 9 of 447
+  /api/all: p50 16, p90 36, p99 286 ms; over 100 ms 11 of 447
+  /api/metrics: p50 17, p90 70, p99 287 ms; over 100 ms 19 of 447
+  gates finished: 442 s, 442 s, 443 s, 450 s, 452 s, 454 s
+  refreshes of alpha 40, median ms: github 1669, t3 10814, braids 376, plans 134, signals 531, done dates 128, inbox 122, board 48
+
+B2: loop p50 per minute, median 6 ms; p99 per minute 31 33 33 37 29 25 28 26 28 34 27 29 28 29 27
+  /: p50 4, p90 14, p99 133 ms; over 100 ms 8 of 447
+  /api/projects: p50 4, p90 16, p99 173 ms; over 100 ms 9 of 447
+  /api/all: p50 11, p90 27, p99 183 ms; over 100 ms 11 of 447
+  /api/metrics: p50 11, p90 26, p99 183 ms; over 100 ms 10 of 447
+  gates finished: 416 s, 416 s, 417 s, 398 s, 397 s, 401 s
+  refreshes of alpha 40, median ms: github 1667, t3 10774, braids 362, plans 117, signals 487, done dates 124, inbox 114, board 50

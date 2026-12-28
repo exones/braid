@@ -164,6 +164,38 @@ exit 0
   assert.equal(git(w.remote, "log", "--format=%s", "-2", "braid-inbox"), "docs(inbox): sweep: pass 1, drop 1\ndocs(inbox): sweep: pass 1");
 });
 
+test("two clones making the same change in the same second under one identity both count (0097/N)", () => {
+  // Without something of its own in each commit, both passes make one commit id, and the second is taken for written.
+  const same = { GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com", GIT_AUTHOR_DATE: "2026-12-01T10:00:00Z", GIT_COMMITTER_DATE: "2026-12-01T10:00:00Z" };
+  Object.assign(env, same);
+  try {
+    const w = setup();
+    const base = join(w.a, "..");
+    git(base, "clone", "-q", w.remote, "b");
+    const b = join(base, "b");
+    const slash = (p: string) => p.replaceAll("\\", "/");
+    const marker = join(base, "raced");
+    const hook = join(w.a, ".git", "hooks", "pre-push");
+    writeFileSync(
+      hook,
+      `#!/bin/sh
+[ -f "${slash(marker)}" ] && exit 0
+touch "${slash(marker)}"
+unset $(git rev-parse --local-env-vars)
+cd "${slash(b)}" && "${slash(process.execPath)}" "${slash(cli)}" inbox pass ${w.l2} > "${slash(join(base, "b.out"))}" 2>&1
+exit 0
+`,
+    );
+    chmodSync(hook, 0o755);
+    ok(w.a, "inbox", "pass", w.l2);
+    assert.match(w.show(w.l2), /status: dropped\npassed: 2\n/);
+  } finally {
+    for (const key of Object.keys(same)) {
+      delete env[key];
+    }
+  }
+});
+
 test("braid list ends with the open inbox counts, from the local refs", () => {
   const w = setup();
   ok(w.a, "new", "Alpha", "--no-fetch");

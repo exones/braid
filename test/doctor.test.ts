@@ -12,6 +12,7 @@ import { cleanCommand, git, load, repo, scratch, src } from "./support/start-fix
 const D: any = await load("../../dist/commands/doctor.js");
 const K: any = await load("../../dist/braids/disk.js");
 const R: any = await load("../../dist/braids/leftover-record.js");
+const F: any = await load("../../dist/board/ghfailure.js");
 
 const GB = 1024 ** 3;
 const NOW = new Date("2026-12-22T12:00:00Z");
@@ -104,6 +105,35 @@ test("--json gives the same facts; with no record doctor says how to get one; --
   assert.equal(R.readLeftovers(r.root), null, "doctor writes no record");
   await assert.rejects(D.doctorCommand(r.root, ["--yes"], { home: h }), /usage: braid doctor/);
   git(r.root, "status");
+});
+
+test("--clean: a dry run that is refused stays with its project, which says so; the other projects go on", async () => {
+  const w = await withLeftover();
+  const bare = repo();
+  const good = repo();
+  writeFileSync(join(w.h, "projects.json"), JSON.stringify({ version: 1, projects: [["kept", w.root], ["bare", bare.root], ["good", good.root]].map(([name, path]) => ({ name, path })) }));
+  const why = "GitHub could not be read for 0001/A (HTTP 502); nothing changed";
+  const clean = async (root: string) => {
+    if (root !== good.root) {
+      throw new F.Unanswered(why);
+    }
+    return { at: NOW.toISOString(), folders: [], homes: [] };
+  };
+  const say = (args: string[], run: (root: string) => Promise<unknown>) => D.doctorCommand(good.root, ["--all", "--clean", ...args], { home: w.h, env: w.env, free: fakeFree(200 * GB), now: () => NOW, clean: run });
+  const out = await say([], clean);
+  const [, kept = "", none = "", fine = ""] = out.split(/^(?:kept|bare|good) \(/m);
+  // With a record, its folders show as the record's; without one, the leftovers are unknown: neither reads as none.
+  assert.match(kept, /leftovers: 1 folder kept, .*as braid clean --yes left them .*; the dry run just now failed, see the warning/);
+  assert.match(none, /leftovers: unknown: the dry run of braid clean failed/);
+  assert.doesNotMatch(none, /leftovers: none|recorded yet/);
+  assert.ok(kept.includes(`warning: the dry run of braid clean failed: ${why}`) && none.includes(why), out);
+  assert.match(fine, /leftovers: none \(from a dry run of braid clean just now\)/);
+  assert.doesNotMatch(fine, /failed/);
+  const j = JSON.parse(await say(["--json"], clean));
+  assert.deepEqual(j.projects.map((p: any) => [p.name, p.source, p.dryRunFailed]), [["kept", "record", true], ["bare", null, true], ["good", "dry run", false]]);
+  assert.deepEqual(j.projects[1].warnings, [`the dry run of braid clean failed: ${why}`]);
+  // Anything else is no refusal of clean's, and passes.
+  await assert.rejects(say([], async () => Promise.reject(new Error("stopped"))), /stopped/);
 });
 
 test("doctor shows the last artifact entries the prune deleted", async () => {

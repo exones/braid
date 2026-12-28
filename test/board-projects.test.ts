@@ -83,9 +83,21 @@ const notifierMod = (await load("../dist/notify/notifier.js")) as {
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+/** The pages don't wait for a first read (0097/E): the tests ask once every project's has ended. */
+async function firstReads(url: string): Promise<void> {
+  for (let i = 0; i < 400; i += 1) {
+    const { projects } = (await (await fetch(`${url}api/projects`)).json()) as { projects: ProjectInfo[] };
+    if (projects.every((p) => p.readAt !== null || p.failure !== null)) {
+      return;
+    }
+    await sleep(25);
+  }
+}
+
 async function serve(served: Sources | (() => readonly Member[]), timeoutMs?: number) {
   const started = await board.startBoardWith(served, web, 600_000, undefined, undefined, 0, timeoutMs);
   after(() => started.close());
+  await firstReads(started.url);
   const get = async <T>(path: string): Promise<{ status: number; body: T }> => {
     const response = await fetch(`${started.url}${path}`);
     return { status: response.status, body: (await response.json()) as T };
@@ -354,7 +366,7 @@ test("failure mode: with no list, run in a project folder, the board is that fol
   // The folder's own board, read as every reader reads it: the holds of its programmes are put over their braids there (0180).
   const { readInputs } = (await load("../dist/board/inputs.js")) as { readInputs(s: unknown): Promise<{ braids: never; github: never; t3: never; sig: never; start: never }> };
   const good = await readInputs(src);
-  // With the limits, as the board reads it: a launch waiting for a slot puts its braid in Queued (0135).
+  // With the limits, as the board reads it: a limit pause of the coordinator holds the line (0162/D).
   const own = model.toBoard(src.repo, good.braids, good.github, good.t3, good.sig, good.start, undefined, [], (src as unknown as { limits(t3: unknown, pauses: unknown): unknown }).limits(good.t3, (good.sig as { pauses: never }).pauses));
   assert.deepEqual(served.body.braids.map((c) => [c.id, c.lane]), own.braids.map((c) => [c.id, c.lane]));
   assert.equal(served.body.repo, own.repo);
@@ -386,7 +398,7 @@ test("braid board: pushes name the project when two listed projects share a repo
   let started: Started | undefined;
   try {
     started = await board.runBoard(clash[0]!.path, ["--no-open"], undefined, { gh: ok, t3: ok, projects: () => clash, notifier: (root) => (b) => void seen.set(root, b.repo) });
-    await fetch(`${started.url}api/all`);
+    await firstReads(started.url);
     assert.deepEqual(
       clash.map((p) => seen.get(p.path)),
       ["work-app", "home-app", "tool"],
@@ -465,7 +477,12 @@ test("braid board: no list serves this folder alone; a list serves every listed 
 
 test("the demo serves four projects, one of them not ready and one whose read failed", async () => {
   const { get } = await serve(() => board.demoMembers());
-  const all = await get<All>("api/all"); // the very first page: mail's failed read shows at once, over its stored snapshot
+  // mail shows its stored snapshot from the start; its own read's failure follows.
+  let all = await get<All>("api/all");
+  for (let i = 0; i < 200 && all.body.projects.find((p) => p.name === "mail")?.failure === null; i += 1) {
+    await sleep(25);
+    all = await get<All>("api/all");
+  }
   assert.deepEqual(all.body.projects.map((p) => p.name), ["demo", "api", "mail", "notes"]);
   const mail = all.body.projects.find((p) => p.name === "mail");
   assert.match(mail?.failure ?? "", /can't be read/);

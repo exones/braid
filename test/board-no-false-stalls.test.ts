@@ -91,6 +91,25 @@ test("dctl-studio 0011/E: a worker T3 shows `waiting` while its turn awaits its 
   assert.equal(s.sent.length, 0, "never nudged");
 });
 
+test("a braid with a recorded thread T3 wasn't asked about yet: no stall and no move back to the queue; asked and not running, both (0097/D)", () => {
+  const w = world();
+  const quiet = { status: { state: "ok" }, threads: new Map(), states: new Map() };
+  const read = (t3: any) => {
+    for (const m of [0, 10, 20, 30]) {
+      const sig = signals.readSignals(w.root, GH, at(m));
+      const card = model.toCard(lone, GH, t3, sig);
+      sig.commit(card.alarms);
+      if (m === 30) {
+        return card;
+      }
+    }
+  };
+  assert.equal(read({ ...quiet, unasked: new Set(["0007"]) }).need, null);
+  assert.equal(read({ ...quiet, unasked: new Set(["0001"]) }).need?.kind, "stalled");
+  const held = (t3: any) => model.toCard(lone, GH, t3, { ...signals.readSignals(w.root, GH, at(0)), pauses: new Map(), plans: [{ slug: "p", branch: "pm/p", error: null, plan: { slug: "p", state: "running", rows: [], queue: [{ braid: "0007", since: at(0).toISOString() }] } }] }).lane;
+  assert.deepEqual([held({ ...quiet, unasked: new Set(["0007"]) }), held(quiet)], ["In Progress", "Queued"]);
+});
+
 test("0010/B: a worker `completed` with a background command, a coordinator blocked on a thread wait, a reviewer and the PM with background work all count as running", async () => {
   const w = world();
   const repo = titleRepoName(w.root);
@@ -205,7 +224,7 @@ test("braid ask --to self: a timed wait needs a time, opens as one, and braid re
   assert.throws(() => R.askCommand(w.root, ["0002", "idle", "--to", "self"]), /--to self is a timed wait: give --done-when time:<iso>/);
   assert.throws(() => R.askCommand(w.root, ["0002", "idle", "--to", "self", "--done-when", "pr:3"]), /--to self is a timed wait/);
   const out = R.askCommand(w.root, ["0002", "idle until my wake", "--to", "self", "--done-when", "time:2026-11-24T04:15:00Z"], { now: () => at(0) });
-  assert.match(out, /^[a-z]+-[a-z]+-\w+ 0002: timed wait opened, waiting until .+ \(the board's wake ends it; nobody is asked\): idle until my wake\n$/);
+  assert.match(out, /^[a-z]+-[a-z]+-\w+ 0002: timed wait opened, waiting until .+ \(the board's wake ends it; nobody is asked\): idle until my wake\nsaved on origin\n$/);
   const [r] = Rec.loadRecord(w.root).requests;
   assert.deepEqual([r.to, r.doneWhen, Rec.isWait(r), Rec.isTimedWait(r)], ["self", "time:2026-11-24T04:15:00.000Z", true, true]);
   assert.match(R.requestsCommand(w.root, [], { now: () => at(0) }), new RegExp(`^${Rec.handleOf(r)}  0002  wait  0m  waiting until 2026-11-24 04:15Z  idle until my wake\\n$`));

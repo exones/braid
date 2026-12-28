@@ -48,10 +48,10 @@ test("an act word per kind", () => {
 test("braid ask and braid requests say what the request blocks and decide, do or merge", async () => {
   const w = world();
   const first = askCommand(w.root, ["--context", "Why.", "0001/A", "Which name?", "--kind", "decision"]);
-  assert.match(first, /^[a-z]+-[a-z]+-[a-z0-9]{4} 0001\/A: decision request opened: Which name\?\ncontext stored \(4 characters\)\nblocks 0001\/A · decide\n/);
+  assert.match(first, /^[a-z]+-[a-z]+-[a-z0-9]{4} 0001\/A: decision request opened: Which name\?\nsaved on origin\ncontext stored \(4 characters\)\nblocks 0001\/A · decide\n/);
   const handle = /^(\S+)/.exec(first)?.[1] ?? "";
   // A coordinator may ask the user to do something outside braid.
-  assert.match(askCommand(w.root, ["--context", "Why.", "0002", "Add secret X", "--kind", "action"]), /action request opened: Add secret X\ncontext stored \(4 characters\)\nblocks 0002 · do\n/);
+  assert.match(askCommand(w.root, ["--context", "Why.", "0002", "Add secret X", "--kind", "action"]), /action request opened: Add secret X\nsaved on origin\ncontext stored \(4 characters\)\nblocks 0002 · do\n/);
   const list = (await requestsCommand(w.root, [], { gh: w.opts.gh })) as string;
   assert.match(list, new RegExp(`^${handle} {2}0001/A {2}decision {2}\\d+m {2}blocks 0001/A · decide {2}Which name\\?$`, "m"));
   assert.match(list, /^[a-z]+-[a-z]+-[a-z0-9]{4} {2}0002 {2}action {2}\d+m {2}blocks 0002 · do {2}Add secret X$/m);

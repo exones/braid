@@ -1,0 +1,260 @@
+
+bad (side A, fe591352f): CPU 100 %, gates 3, free 218 GB, ready 24 s after start
+  / first minute: n 120, not 200 0, p50 28.2, p99 2478.3, max 2928.9 ms, oldest data 0 ms, unread at most 0
+  / steady: n 120, not 200 0, p50 9.9, p99 1167.8, max 1661.2 ms, oldest data 0 ms, unread at most 0
+  /api/projects first minute: n 120, not 200 0, p50 15348.9, p99 43349.3, max 43833.4 ms, oldest data 29405 ms, unread at most 0
+  /api/projects steady: n 120, not 200 0, p50 12.7, p99 1169.4, max 1663.7 ms, oldest data 30235 ms, unread at most 0
+  /api/all first minute: n 120, not 200 0, p50 15354.7, p99 43354.8, max 43842 ms, oldest data 29406 ms, unread at most 0
+  /api/all steady: n 120, not 200 0, p50 19.2, p99 1175.1, max 1706.9 ms, oldest data 30235 ms, unread at most 0
+  start /: first answer 405.5 ms; over 1 s 9: 2929@43.5s 2478@44s 2006@44.5s 1525@45s 1045@45.5s 1637@60s 1150@60.5s 1661@120s 1168@120.5s
+  start /api/projects: first answer 43833.4 ms; over 1 s 96: 43833@0s 43349@0.5s 42864@1s 42384@1.5s 41898@2s 41443@2.5s 40955@3s 40522@3.5s 40039@4s 39593@4.5s 39189@5s 38700@5.5s 38299@6s 37812@6.5s 37342@7s 36856@7.5s 36423@8s 35945@8.5s 35457@9s 34969@9.5s 34534@10s 34046@10.5s 33558@11s 33076@11.5s 32600@12s 32138@12.5s 31651@13s 31168@13.5s 30693@14s 30211@14.5s 29725@15s 29239@15.5s 28778@16s 28310@16.5s 27823@17s 27336@17.5s 26855@18s 26369@18.5s 25922@19s 25433@19.5s ...
+  start /api/all: first answer 43842 ms; over 1 s 96: 43842@0s 43355@0.5s 42877@1s 42391@1.5s 41911@2s 41449@2.5s 40972@3s 40528@3.5s 40044@4s 39616@4.5s 39194@5s 38715@5.5s 38306@6s 37818@6.5s 37348@7s 36863@7.5s 36428@8s 35951@8.5s 35463@9s 34984@9.5s 34540@10s 34052@10.5s 33567@11s 33081@11.5s 32606@12s 32145@12.5s 31658@13s 31178@13.5s 30699@14s 30217@14.5s 29731@15s 29271@15.5s 28784@16s 28316@16.5s 27830@17s 27348@17.5s 26861@18s 26386@18.5s 25927@19s 25438@19.5s ...
+  sends: over the stand-in 0, over the t3 command line 3
+  refused answer at 150 s: 400, 1772 ms, loop max 57 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
+  refused merge at 165 s: 400, 2832 ms, loop max 46 ms: Merge: the PR isn't open (or GitHub can't be read)
+  answer at 180 s: 200, 5675 ms, loop max 149 ms:
+  queue at 225 s: 200, 3619 ms, loop max 3618 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (2665d3f).
+  refused answer at 240 s: 400, 1972 ms, loop max 50 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
+  refused merge at 255 s: 400, 2680 ms, loop max 46 ms: Merge: the PR isn't open (or GitHub can't be read)
+  answer at 270 s: 200, 5160 ms, loop max 84 ms:
+  action step answer record: 1734 ms
+  action step merge read: 2822 ms
+  action step answer record: 2163 ms
+  action step answer wake: 3500 ms
+  action step Queue move: 3615 ms
+  action step answer record: 1937 ms
+  action step merge read: 2675 ms
+  action step answer record: 1704 ms
+  action step answer wake: 3452 ms
+
+A1 (side A, fe591352f): CPU 100 %, gates 3, free 218 GB, ready 25 s after start
+  / first minute: n 120, not 200 0, p50 47.6, p99 2703.6, max 3186.8 ms, oldest data 0 ms, unread at most 0
+  / steady: n 480, not 200 0, p50 10.7, p99 1224.5, max 3160.6 ms, oldest data 0 ms, unread at most 0
+  /api/projects first minute: n 120, not 200 0, p50 26606.1, p99 54646.4, max 55130 ms, oldest data 34737 ms, unread at most 0
+  /api/projects steady: n 480, not 200 0, p50 13, p99 1225.5, max 3161.6 ms, oldest data 31034 ms, unread at most 0
+  /api/all first minute: n 120, not 200 0, p50 26616.3, p99 54654.5, max 55137.9 ms, oldest data 34738 ms, unread at most 0
+  /api/all steady: n 480, not 200 0, p50 19.5, p99 1230.6, max 3165.7 ms, oldest data 31034 ms, unread at most 0
+  start /: first answer 682.2 ms; over 1 s 10: 3187@54.5s 2704@55s 2243@55.5s 1768@56s 1286@56.5s 3161@225.5s 2672@226s 2182@226.5s 1713@227s 1225@227.5s
+  start /api/projects: first answer 55130 ms; over 1 s 119: 55130@0s 54646@0.5s 54161@1s 53674@1.5s 53187@2s 52736@2.5s 52249@3s 51763@3.5s 51280@4s 50805@4.5s 50326@5s 49865@5.5s 49389@6s 48913@6.5s 48443@7s 47963@7.5s 47578@8s 47090@8.5s 46625@9s 46160@9.5s 45699@10s 45233@10.5s 44754@11s 44287@11.5s 43799@12s 43310@12.5s 42825@13s 42340@13.5s 41874@14s 41481@14.5s 40992@15s 40508@15.5s 40029@16s 39567@16.5s 39087@17s 38602@17.5s 38117@18s 37632@18.5s 37143@19s 36654@19.5s ...
+  start /api/all: first answer 55137.9 ms; over 1 s 119: 55138@0s 54655@0.5s 54167@1s 53680@1.5s 53192@2s 52742@2.5s 52256@3s 51771@3.5s 51298@4s 50814@4.5s 50358@5s 49882@5.5s 49405@6s 48937@6.5s 48448@7s 48072@7.5s 47583@8s 47095@8.5s 46652@9s 46188@9.5s 45721@10s 45242@10.5s 44773@11s 44292@11.5s 43804@12s 43315@12.5s 42831@13s 42345@13.5s 41975@14s 41486@14.5s 40997@15s 40522@15.5s 40045@16s 39572@16.5s 39093@17s 38608@17.5s 38125@18s 37638@18.5s 37149@19s 36661@19.5s ...
+  sends: over the stand-in 0, over the t3 command line 3
+  refused answer at 150 s: 400, 2099 ms, loop max 53 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
+  refused merge at 165 s: 400, 2632 ms, loop max 61 ms: Merge: the PR isn't open (or GitHub can't be read)
+  answer at 180 s: 200, 5643 ms, loop max 113 ms:
+  queue at 225 s: 200, 3629 ms, loop max 35 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (0473af3).
+  refused answer at 240 s: 400, 1725 ms, loop max 167 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
+  refused merge at 255 s: 400, 2664 ms, loop max 41 ms: Merge: the PR isn't open (or GitHub can't be read)
+  answer at 270 s: 200, 6688 ms, loop max 107 ms:
+  action step answer record: 2074 ms
+  action step merge read: 2624 ms
+  action step answer record: 1974 ms
+  action step answer wake: 3646 ms
+  action step Queue move: 3622 ms
+  action step answer record: 1701 ms
+  action step merge read: 2658 ms
+  action step answer record: 2282 ms
+  action step answer wake: 4383 ms
+  answers while a project was on its first read: 180
+
+B1 (side B, 2190c94a5): CPU 100 %, gates 3, free 218 GB, ready 23 s after start
+  / first minute: n 120, not 200 0, p50 10.2, p99 259.4, max 410.8 ms, oldest data 0 ms, unread at most 0
+  / steady: n 480, not 200 0, p50 10.8, p99 107.6, max 180.2 ms, oldest data 0 ms, unread at most 0
+  /api/projects first minute: n 120, not 200 0, p50 12.4, p99 260.9, max 412.8 ms, oldest data 29199 ms, unread at most 4
+  /api/projects steady: n 480, not 200 0, p50 13, p99 110.4, max 182.2 ms, oldest data 31126 ms, unread at most 0
+  /api/all first minute: n 120, not 200 0, p50 17.1, p99 404, max 413.8 ms, oldest data 29201 ms, unread at most 4
+  /api/all steady: n 480, not 200 0, p50 19.3, p99 114.8, max 194.2 ms, oldest data 31127 ms, unread at most 0
+  start /: first answer 410.8 ms; over 1 s 0:
+  start /api/projects: first answer 412.8 ms; over 1 s 0:
+  start /api/all: first answer 413.8 ms; over 1 s 0:
+  sends: over the stand-in 2, over the t3 command line 1
+  refused answer at 150 s: 400, 28 ms, loop max 42 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
+  refused merge at 165 s: 400, 26 ms, loop max 40 ms: Merge: the PR isn't open
+  answer at 180 s: 200, 5897 ms, loop max 141 ms:
+  queue at 225 s: 200, 5284 ms, loop max 54 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (7b6bbd1).
+  refused answer at 240 s: 400, 25 ms, loop max 45 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
+  refused merge at 255 s: 400, 27 ms, loop max 41 ms: Merge: the PR isn't open
+  answer at 270 s: 200, 5767 ms, loop max 143 ms:
+  action step answer record: 2252 ms
+  action step answer wake: 3631 ms
+  action step Queue move: 4598 ms
+  action step answer record: 2061 ms
+  action step answer wake: 3693 ms
+  answers while a project was on its first read: 180
+
+B2 (side B, 2190c94a5): CPU 100 %, gates 3, free 218 GB, ready 24 s after start
+  / first minute: n 120, not 200 0, p50 11.2, p99 175.5, max 384.4 ms, oldest data 0 ms, unread at most 0
+  / steady: n 480, not 200 0, p50 10.4, p99 98, max 177.9 ms, oldest data 0 ms, unread at most 0
+  /api/projects first minute: n 120, not 200 0, p50 12.9, p99 247.9, max 386.7 ms, oldest data 29367 ms, unread at most 4
+  /api/projects steady: n 480, not 200 0, p50 12.6, p99 98.9, max 180.3 ms, oldest data 31388 ms, unread at most 0
+  /api/all first minute: n 120, not 200 0, p50 16.4, p99 260, max 406.3 ms, oldest data 29368 ms, unread at most 4
+  /api/all steady: n 480, not 200 0, p50 19.1, p99 111.1, max 203.3 ms, oldest data 31388 ms, unread at most 0
+  start /: first answer 384.4 ms; over 1 s 0:
+  start /api/projects: first answer 386.7 ms; over 1 s 0:
+  start /api/all: first answer 406.3 ms; over 1 s 0:
+  sends: over the stand-in 2, over the t3 command line 1
+  refused answer at 150 s: 400, 36 ms, loop max 54 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
+  refused merge at 165 s: 400, 17 ms, loop max 39 ms: Merge: the PR isn't open
+  answer at 180 s: 200, 6779 ms, loop max 119 ms:
+  queue at 225 s: 200, 5084 ms, loop max 54 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (7f74155).
+  refused answer at 240 s: 400, 14 ms, loop max 53 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
+  refused merge at 255 s: 400, 10 ms, loop max 39 ms: Merge: the PR isn't open
+  answer at 270 s: 200, 5929 ms, loop max 140 ms:
+  action step answer record: 2712 ms
+  action step answer wake: 4054 ms
+  action step Queue move: 4407 ms
+  action step answer record: 2302 ms
+  action step answer wake: 3586 ms
+
+A2 (side A, fe591352f): CPU 100 %, gates 3, free 218 GB, ready 24 s after start
+  / first minute: n 120, not 200 0, p50 25.9, p99 2718.4, max 3166 ms, oldest data 0 ms, unread at most 0
+  / steady: n 480, not 200 0, p50 9.8, p99 1707.3, max 3639.9 ms, oldest data 0 ms, unread at most 0
+  /api/projects first minute: n 120, not 200 0, p50 16963.3, p99 44279.9, max 44781.6 ms, oldest data 32993 ms, unread at most 0
+  /api/projects steady: n 480, not 200 0, p50 12.5, p99 1710.2, max 3640.5 ms, oldest data 31397 ms, unread at most 0
+  /api/all first minute: n 120, not 200 0, p50 16969.9, p99 44288, max 44771.8 ms, oldest data 32994 ms, unread at most 0
+  /api/all steady: n 480, not 200 0, p50 19.7, p99 1713.6, max 3644.7 ms, oldest data 31398 ms, unread at most 0
+  start /: first answer 644.9 ms; over 1 s 11: 3166@44.5s 2718@45s 2235@45.5s 1778@46s 1303@46.5s 3640@225.5s 3151@226s 2678@226.5s 2195@227s 1707@227.5s 1219@228s
+  start /api/projects: first answer 44781.6 ms; over 1 s 100: 44782@0s 44280@0.5s 43812@1s 43314@1.5s 42829@2s 42438@2.5s 41954@3s 41584@3.5s 41101@4s 40663@4.5s 40248@5s 39760@5.5s 39281@6s 38793@6.5s 38321@7s 37839@7.5s 37375@8s 36902@8.5s 36415@9s 36085@9.5s 35634@10s 35148@10.5s 34670@11s 34186@11.5s 33724@12s 33267@12.5s 32780@13s 32299@13.5s 31831@14s 31372@14.5s 30885@15s 30398@15.5s 29926@16s 29466@16.5s 28983@17s 28501@17.5s 28015@18s 27588@18.5s 27166@19s 26690@19.5s ...
+  start /api/all: first answer 44771.8 ms; over 1 s 100: 44772@0s 44288@0.5s 43806@1s 43321@1.5s 42921@2s 42446@2.5s 42076@3s 41593@3.5s 41107@4s 40671@4.5s 40254@5s 39775@5.5s 39287@6s 38799@6.5s 38328@7s 37868@7.5s 37392@8s 36907@8.5s 36572@9s 36124@9.5s 35641@10s 35163@10.5s 34677@11s 34202@11.5s 33759@12s 33273@12.5s 32793@13s 32308@13.5s 31862@14s 31379@14.5s 30891@15s 30418@15.5s 29940@16s 29472@16.5s 28989@17s 28508@17.5s 28020@18s 27656@18.5s 27176@19s 26697@19.5s ...
+  sends: over the stand-in 0, over the t3 command line 3
+  refused answer at 150 s: 400, 2350 ms, loop max 60 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
+  refused merge at 165 s: 400, 2783 ms, loop max 44 ms: Merge: the PR isn't open (or GitHub can't be read)
+  answer at 180 s: 200, 6120 ms, loop max 90 ms:
+  queue at 225 s: 200, 4106 ms, loop max 44 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (95ac3ff).
+  refused answer at 240 s: 400, 2347 ms, loop max 133 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
+  refused merge at 255 s: 400, 2684 ms, loop max 49 ms: Merge: the PR isn't open (or GitHub can't be read)
+  answer at 270 s: 200, 5847 ms, loop max 75 ms:
+  action step answer record: 2275 ms
+  action step merge read: 2763 ms
+  action step answer record: 2541 ms
+  action step answer wake: 3566 ms
+  action step Queue move: 4052 ms
+  action step answer record: 2332 ms
+  action step merge read: 2678 ms
+  action step answer record: 2256 ms
+  action step answer wake: 3576 ms
+  answers while a project was on its first read: 168
+
+B3 (side B, 2190c94a5): CPU 100 %, gates 3, free 218 GB, ready 23 s after start
+  / first minute: n 120, not 200 0, p50 10, p99 647.7, max 695.3 ms, oldest data 0 ms, unread at most 0
+  / steady: n 480, not 200 0, p50 9.7, p99 78.2, max 196.6 ms, oldest data 0 ms, unread at most 0
+  /api/projects first minute: n 120, not 200 0, p50 12.9, p99 649.8, max 712.7 ms, oldest data 31218 ms, unread at most 4
+  /api/projects steady: n 480, not 200 0, p50 11.5, p99 79.1, max 197.5 ms, oldest data 31295 ms, unread at most 0
+  /api/all first minute: n 120, not 200 0, p50 16.9, p99 685.5, max 744.7 ms, oldest data 31219 ms, unread at most 4
+  /api/all steady: n 480, not 200 0, p50 18.2, p99 93.2, max 202.4 ms, oldest data 31296 ms, unread at most 0
+  start /: first answer 647.7 ms; over 1 s 0:
+  start /api/projects: first answer 649.8 ms; over 1 s 0:
+  start /api/all: first answer 651.1 ms; over 1 s 0:
+  sends: over the stand-in 2, over the t3 command line 1
+  refused answer at 150 s: 400, 70 ms, loop max 43 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
+  refused merge at 165 s: 400, 8 ms, loop max 39 ms: Merge: the PR isn't open
+  answer at 180 s: 200, 5720 ms, loop max 80 ms:
+  queue at 225 s: 200, 5167 ms, loop max 42 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (8767bc9).
+  refused answer at 240 s: 400, 24 ms, loop max 50 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
+  refused merge at 255 s: 400, 31 ms, loop max 56 ms: Merge: the PR isn't open
+  answer at 270 s: 200, 5314 ms, loop max 74 ms:
+  action step answer record: 2198 ms
+  action step answer wake: 3509 ms
+  action step Queue move: 4495 ms
+  action step answer record: 1856 ms
+  action step answer wake: 3432 ms
+
+A3 (side A, fe591352f): CPU 100 %, gates 3, free 218 GB, ready 24 s after start
+  / first minute: n 120, not 200 0, p50 24.5, p99 3015.5, max 3396.5 ms, oldest data 0 ms, unread at most 0
+  / steady: n 480, not 200 0, p50 9.9, p99 1172.9, max 3131.3 ms, oldest data 0 ms, unread at most 0
+  /api/projects first minute: n 120, not 200 0, p50 14416, p99 41939.1, max 42424.6 ms, oldest data 28940 ms, unread at most 0
+  /api/projects steady: n 480, not 200 0, p50 12, p99 1173.9, max 3132.3 ms, oldest data 32270 ms, unread at most 0
+  /api/all first minute: n 120, not 200 0, p50 14424.2, p99 41944.9, max 42432.1 ms, oldest data 28941 ms, unread at most 0
+  /api/all steady: n 480, not 200 0, p50 19, p99 1178.9, max 3136.3 ms, oldest data 32271 ms, unread at most 0
+  start /: first answer 431.8 ms; over 1 s 11: 3397@42s 3016@42.5s 2530@43s 2044@43.5s 1563@44s 1084@44.5s 3131@225.5s 2642@226s 2152@226.5s 1662@227s 1173@227.5s
+  start /api/projects: first answer 42424.6 ms; over 1 s 95: 42425@0s 41939@0.5s 41452@1s 40969@1.5s 40484@2s 40070@2.5s 39588@3s 39173@3.5s 38710@4s 38226@4.5s 37744@5s 37257@5.5s 36783@6s 36401@6.5s 35914@7s 35482@7.5s 34995@8s 34612@8.5s 34146@9s 33698@9.5s 33220@10s 32734@10.5s 32250@11s 31936@11.5s 31449@12s 30991@12.5s 30508@13s 30032@13.5s 29549@14s 29069@14.5s 28609@15s 28141@15.5s 27652@16s 27164@16.5s 26680@17s 26195@17.5s 25713@18s 25225@18.5s 24738@19s 24353@19.5s ...
+  start /api/all: first answer 42432.1 ms; over 1 s 95: 42432@0s 41945@0.5s 41461@1s 40976@1.5s 40500@2s 40078@2.5s 39607@3s 39203@3.5s 38715@4s 38239@4.5s 37750@5s 37262@5.5s 36815@6s 36407@6.5s 35924@7s 35489@7.5s 35097@8s 34619@8.5s 34172@9s 33703@9.5s 33226@10s 32741@10.5s 32411@11s 31943@11.5s 31455@12s 30998@12.5s 30525@13s 30041@13.5s 29564@14s 29101@14.5s 28635@15s 28146@15.5s 27658@16s 27172@16.5s 26687@17s 26201@17.5s 25719@18s 25232@18.5s 24751@19s 24360@19.5s ...
+  sends: over the stand-in 0, over the t3 command line 3
+  refused answer at 150 s: 400, 1875 ms, loop max 47 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
+  refused merge at 165 s: 400, 2592 ms, loop max 46 ms: Merge: the PR isn't open (or GitHub can't be read)
+  answer at 180 s: 200, 7224 ms, loop max 113 ms:
+  queue at 225 s: 200, 3596 ms, loop max 39 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (f9f1f39).
+  refused answer at 240 s: 400, 2136 ms, loop max 52 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
+  refused merge at 255 s: 400, 2634 ms, loop max 75 ms: Merge: the PR isn't open (or GitHub can't be read)
+  answer at 270 s: 200, 6243 ms, loop max 103 ms:
+  action step answer record: 1851 ms
+  action step merge read: 2570 ms
+  action step answer record: 2646 ms
+  action step answer wake: 4376 ms
+  action step Queue move: 3589 ms
+  action step answer record: 2108 ms
+  action step merge read: 2628 ms
+  action step answer record: 2380 ms
+  action step answer wake: 3850 ms
+
+A4 (side A, fe591352f): CPU 100 %, gates 3, free 218 GB, ready 23 s after start
+  / first minute: n 120, not 200 0, p50 27.6, p99 2571, max 2898.7 ms, oldest data 0 ms, unread at most 0
+  / steady: n 480, not 200 0, p50 9.2, p99 1250.8, max 3205.3 ms, oldest data 0 ms, unread at most 0
+  /api/projects first minute: n 120, not 200 0, p50 15484.1, p99 43278.9, max 43763.6 ms, oldest data 32911 ms, unread at most 0
+  /api/projects steady: n 480, not 200 0, p50 11.3, p99 1251.8, max 3206.5 ms, oldest data 31160 ms, unread at most 0
+  /api/all first minute: n 120, not 200 0, p50 15492.5, p99 43285.9, max 43770.7 ms, oldest data 32912 ms, unread at most 0
+  /api/all steady: n 480, not 200 0, p50 17.6, p99 1256.9, max 3211.7 ms, oldest data 31161 ms, unread at most 0
+  start /: first answer 701.7 ms; over 1 s 10: 2899@43.5s 2571@44s 2138@44.5s 1652@45s 1176@45.5s 3205@225.5s 2717@226s 2229@226.5s 1740@227s 1251@227.5s
+  start /api/projects: first answer 43763.6 ms; over 1 s 97: 43764@0s 43279@0.5s 42807@1s 42310@1.5s 41825@2s 41438@2.5s 40943@3s 40525@3.5s 40038@4s 39594@4.5s 39113@5s 38631@5.5s 38189@6s 37914@6.5s 37446@7s 36981@7.5s 36496@8s 36021@8.5s 35554@9s 35078@9.5s 34598@10s 34128@10.5s 33652@11s 33172@11.5s 32693@12s 32219@12.5s 31739@13s 31250@13.5s 30761@14s 30277@14.5s 29797@15s 29310@15.5s 28830@16s 28344@16.5s 27867@17s 27383@17.5s 26893@18s 26416@18.5s 25928@19s 25441@19.5s ...
+  start /api/all: first answer 43770.7 ms; over 1 s 97: 43771@0s 43286@0.5s 42798@1s 42317@1.5s 41916@2s 41429@2.5s 41019@3s 40532@3.5s 40046@4s 39604@4.5s 39125@5s 38646@5.5s 38363@6s 37940@6.5s 37475@7s 36986@7.5s 36512@8s 36048@8.5s 35560@9s 35092@9.5s 34611@10s 34145@10.5s 33660@11s 33183@11.5s 32700@12s 32225@12.5s 31744@13s 31255@13.5s 30767@14s 30289@14.5s 29804@15s 29319@15.5s 28837@16s 28350@16.5s 27877@17s 27387@17.5s 26898@18s 26422@18.5s 25935@19s 25447@19.5s ...
+  sends: over the stand-in 0, over the t3 command line 3
+  refused answer at 150 s: 400, 1945 ms, loop max 68 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
+  refused merge at 165 s: 400, 2655 ms, loop max 46 ms: Merge: the PR isn't open (or GitHub can't be read)
+  answer at 180 s: 200, 5726 ms, loop max 148 ms:
+  queue at 225 s: 200, 3678 ms, loop max 40 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (5fd0d6f).
+  refused answer at 240 s: 400, 2261 ms, loop max 155 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
+  refused merge at 255 s: 400, 2646 ms, loop max 91 ms: Merge: the PR isn't open (or GitHub can't be read)
+  answer at 270 s: 200, 5725 ms, loop max 51 ms:
+  action step answer record: 1916 ms
+  action step merge read: 2641 ms
+  action step answer record: 2184 ms
+  action step answer wake: 3529 ms
+  action step Queue move: 3670 ms
+  action step answer record: 2245 ms
+  action step merge read: 2639 ms
+  action step answer record: 2178 ms
+  action step answer wake: 3534 ms
+  answers while a project was on its first read: 170
+
+B4 (side B, 2190c94a5): CPU 100 %, gates 3, free 218 GB, ready 24 s after start
+  / first minute: n 120, not 200 0, p50 9.7, p99 136.7, max 420.3 ms, oldest data 0 ms, unread at most 0
+  / steady: n 480, not 200 0, p50 12, p99 101.9, max 159.7 ms, oldest data 0 ms, unread at most 0
+  /api/projects first minute: n 120, not 200 0, p50 12.1, p99 315.4, max 422.5 ms, oldest data 28584 ms, unread at most 4
+  /api/projects steady: n 480, not 200 0, p50 14.6, p99 122, max 237 ms, oldest data 31291 ms, unread at most 0
+  /api/all first minute: n 120, not 200 0, p50 17, p99 423.4, max 453.2 ms, oldest data 28585 ms, unread at most 4
+  /api/all steady: n 480, not 200 0, p50 22.3, p99 130.6, max 263.4 ms, oldest data 31291 ms, unread at most 0
+  start /: first answer 420.3 ms; over 1 s 0:
+  start /api/projects: first answer 422.5 ms; over 1 s 0:
+  start /api/all: first answer 423.4 ms; over 1 s 0:
+  sends: over the stand-in 2, over the t3 command line 1
+  refused answer at 150 s: 400, 36 ms, loop max 39 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
+  refused merge at 165 s: 400, 16 ms, loop max 43 ms: Merge: the PR isn't open
+  answer at 180 s: 200, 5293 ms, loop max 91 ms:
+  queue at 225 s: 200, 5905 ms, loop max 58 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (2904d74).
+  refused answer at 240 s: 400, 68 ms, loop max 52 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
+  refused merge at 255 s: 400, 117 ms, loop max 61 ms: Merge: the PR isn't open
+  answer at 270 s: 200, 7138 ms, loop max 134 ms:
+  action step answer record: 2073 ms
+  action step answer wake: 3204 ms
+  action step Queue move: 5129 ms
+  action step answer record: 2862 ms
+  action step answer wake: 4253 ms
+
+verdicts (before.md)
+  box 1, / first minute: B p99 384.4 ms, n 480: holds
+  box 1, / steady: B p99 93.1 ms, n 1920: holds
+  box 1, /api/projects first minute: B p99 412.8 ms, n 480: holds
+  box 1, /api/projects steady: B p99 98.9 ms, n 1920: holds
+  box 1, /api/all first minute: B p99 423.4 ms, n 480: holds
+  box 1, /api/all steady: B p99 107.6 ms, n 1920: holds
+  box 2, refused answer: B max 70 ms of 8: holds
+  box 2, refused merge: B max 117 ms of 8: holds
+  box 3, accepted answer: A median 5847 ms of 8 (5643 to 7224), B 5767 ms of 8 (5293 to 7138), ratio 0.99, A/A spread 0.10 (A's medians per start: 5643, 5847, 6243, 5725 ms): fails
+    A/A, / first minute: p99 per start of A 2703.6, 2718.4, 3015.5, 2571 ms
+    A/A, / steady: p99 per start of A 1224.5, 1707.3, 1172.9, 1250.8 ms
+    A/A, /api/projects first minute: p99 per start of A 54646.4, 44279.9, 41939.1, 43278.9 ms
+    A/A, /api/projects steady: p99 per start of A 1225.5, 1710.2, 1173.9, 1251.8 ms
+    A/A, /api/all first minute: p99 per start of A 54654.5, 44288, 41944.9, 43285.9 ms
+    A/A, /api/all steady: p99 per start of A 1230.6, 1713.6, 1178.9, 1256.9 ms
+    A: record step median 2184 ms of 16, wake step median 3576 ms of 8
+    B: record step median 2198 ms of 8, wake step median 3586 ms of 8
+    B would be at half of A if the command line's send took 9263 ms (here 3576 ms)

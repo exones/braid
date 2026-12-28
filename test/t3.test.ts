@@ -174,7 +174,7 @@ test("a refresh inside the share window reads t3 once; fresh=1 reads again", asy
 
 test("without T3 the board still works and says so", async () => {
   const cases: [T3Run, RegExp][] = [
-    [() => Promise.resolve({ status: null, stdout: "", stderr: "", error: new Error("ENOENT") }), /not installed/],
+    [() => Promise.resolve({ status: null, stdout: "", stderr: "", error: new Error("ENOENT") }), /T3 Code isn't installed, or `t3` isn't on PATH/],
     [() => Promise.resolve({ status: 1, stdout: "", stderr: "connect ECONNREFUSED\nmore" }), /T3 is not running \(connect ECONNREFUSED\)/],
     [() => Promise.resolve({ status: 0, stdout: "nope", stderr: "" }), /unreadable/],
   ];
@@ -238,7 +238,7 @@ test("the demo shows every lane and every reason, request and alarm from built-i
 });
 
 test("the demo data is reusable and loads without a repository", () => {
-  assert.equal(demo.demoBraids().length, 42); // 0145 added the waiting sample braids 0031 to 0034, 0162/D the line 0035 to 0038, a Backlog item and a dropped one, 0135 the two waiting for a slot (0041, 0042)
+  assert.equal(demo.demoBraids().length, 42); // 0145 added the waiting sample braids 0031 to 0034, 0162/D the line 0035 to 0038, a Backlog item and a dropped one, 0135 the two between launches (0041, 0042)
   assert.ok(demo.demoGithub());
   assert.ok(demo.demoT3());
 });

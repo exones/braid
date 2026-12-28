@@ -1,10 +1,13 @@
 // Acknowledge and Dismiss (docs/board.md, "Acknowledge and Dismiss"; the 0084/C mockups): one click closes a request
 // without an answer, with words on the button and no confirmation. Acknowledge is for an FYI only. Also what
 // every send shows while it goes (docs/board.md, "While it sends"): the pressed button, then the line under it.
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { goneLine, mayPress, sendKey, type Closed, type Send } from "../../src/board/sends.ts";
+import { createContext, useContext, useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { goneLine, mayPress, sendKey, sentWord, type Closed, type Send } from "../../src/board/sends.ts";
 import { retryWake } from "./api.ts";
 import { dropSend, submit, useSends } from "./sends.ts";
+import { isPhone, scrollSelf, takeBack, tapOf, useGuard, useWait, useWaits, waits } from "./waits.ts";
+import { fly, useFlight } from "./flight.ts";
+import type { Wait } from "../../src/board/tap.ts";
 
 /** Reads the board again after an action; the app provides it. */
 export const RefreshContext = createContext<() => void>(() => {});
@@ -42,7 +45,7 @@ export function SendLine({ send, at }: { send: Send | null; at: ReturnType<typeo
   // When the reply comes, the buttons above go and the line moves: keep it on screen.
   useEffect(() => {
     if ((before.current === "sending" || before.current === "still") && (at === "sent" || at === "failed" || at === "closed")) {
-      line.current?.scrollIntoView({ block: "nearest" });
+      scrollSelf(line.current);
     }
     before.current = at;
   }, [at]);
@@ -54,7 +57,7 @@ export function SendLine({ send, at }: { send: Send | null; at: ReturnType<typeo
     <div ref={line} role={at === "failed" ? "alert" : "status"} className={`mt-1.5 basis-full break-words rounded-md border-l-[3px] px-2 py-1 text-left text-[12.5px] font-normal ${tone}`}>
       {at === "sending" && <>Sending “{send.label}”…</>}
       {at === "still" && <>Sending “{send.label}”… still sending (the record is being written)</>}
-      {at === "sent" && <>✓ {send.label} — sent{send.note !== null && <span className="block">{send.note}</span>}</>}
+      {at === "sent" && <>✓ {send.label} — {sentWord(send)}{send.note !== null && <span className="block">{send.note}</span>}</>}
       {at === "closed" && <>{send.note}</>}
       {at === "failed" && <>Not sent: {send.note}</>}
       {at === "unconfirmed" && <>“{send.label}” isn't confirmed: the record doesn't show it. Press again if it is still wanted.</>}
@@ -69,12 +72,23 @@ export function SendLine({ send, at }: { send: Send | null; at: ReturnType<typeo
  */
 export function SendNotices({ closed }: { closed: ReadonlyMap<string, Closed> }) {
   const { sends } = useSends();
+  const taps = useWaits();
+  const stopped = taps.filter((w) => w.state === "closed");
   const gone = sends.filter((s) => s.gone !== null);
-  if (gone.length === 0) {
+  // A line at the bottom must not cover Send or Change.
+  if ((gone.length === 0 && stopped.length === 0) || taps.some((w) => w.state === "waiting")) {
     return null;
   }
   return (
     <div className="fixed inset-x-3 bottom-3 z-40 max-h-[40vh] overflow-y-auto md:left-auto md:w-96">
+      {stopped.map((w) => (
+        <div key={w.key} role="status" className="mt-2 flex items-start gap-2 break-words rounded-lg border border-amber-600 bg-amber-50 px-2.5 py-1.5 text-[12.5px] text-slate-900 shadow-lg">
+          <span className="min-w-0 flex-1">
+            <b className="font-mono text-[11.5px]">{w.handle}</b> Nothing was sent: {w.why}
+          </span>
+          <button type="button" aria-label={`Hide the line of ${w.handle}`} onClick={() => waits.dismiss(w.key)} className="cursor-pointer text-slate-500 max-md:min-h-11 max-md:px-2">✕</button>
+        </div>
+      ))}
       {gone.map((s) => (
         <div key={sendKey(s.project, s.handle)} role="status" className="mt-2 flex items-start gap-2 break-words rounded-lg border border-green-600 bg-green-50 px-2.5 py-1.5 text-[12.5px] text-slate-900 shadow-lg">
           <span className="min-w-0 flex-1">
@@ -88,7 +102,56 @@ export function SendNotices({ closed }: { closed: ReadonlyMap<string, Closed> })
   );
 }
 
-export function CloseButton({ close, disabled, sending = false, onClose, handle }: { close: "ack" | "dismiss"; disabled: boolean; sending?: boolean; onClose: () => void; handle: string }) {
+/**
+ * A picked answer on the phone, not sent: what will go out in large letters, Send and Change (docs/board.md, "On a phone:
+ * one tap never sends"). Only the two buttons act. Send stands above Change: a slip goes too low, so a tap meant for Send
+ * can at worst hit Change, and one meant for Change never reaches Send.
+ */
+export function WaitCard({ wait, onTakeBack }: { wait: Wait; onTakeBack?: () => void }) {
+  const card = useRef<HTMLDivElement>(null);
+  // A double tap on an answer must not send it: Send takes no tap just after it appeared.
+  const guard = useGuard();
+  useEffect(() => scrollSelf(card.current), []);
+  return (
+    <div ref={card} data-waiting={wait.handle} className="mb-2 flex w-full flex-col items-center rounded-xl border-2 border-blue-600 bg-blue-50 px-4 py-3 text-center text-slate-900 shadow-md">
+      <span className="font-mono text-[11.5px] text-slate-500">{wait.handle}</span>
+      <span role="status" className="my-1.5 flex flex-col">
+        <span className="line-clamp-4 break-words text-[22px] font-bold leading-snug">{wait.label}</span>
+        <span className="text-[15px] text-slate-600">Not sent yet</span>
+      </span>
+      <button
+        ref={guard.ref}
+        type="button"
+        onPointerDown={guard.onPointerDown}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (guard.allows()) {
+            waits.send(wait.key);
+          }
+        }}
+        className="mt-1 min-h-[72px] w-full cursor-pointer rounded-lg bg-blue-600 px-3 text-[21px] font-bold text-white"
+      >
+        {wait.press === "ack" || wait.press === "dismiss" ? `Send: ${wait.label}` : `Send ${wait.press}`}
+      </button>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          takeBack(wait, e);
+          onTakeBack?.();
+        }}
+        className="mt-6 min-h-14 w-full cursor-pointer rounded-lg border-2 border-slate-800 bg-white text-[19px] font-bold"
+      >
+        Change
+      </button>
+    </div>
+  );
+}
+
+/** After Change, on the card that shows its answers again. */
+export const TakenBack = () => <div role="status" data-taken-back className="my-1.5 rounded-md border-l-[3px] border-slate-500 bg-slate-100 px-2 py-1 text-[13px] font-semibold text-slate-800">Nothing was sent.</div>;
+
+export function CloseButton({ close, disabled, sending = false, onClose, handle }: { close: "ack" | "dismiss"; disabled: boolean; sending?: boolean; onClose: (event: MouseEvent<HTMLElement>) => void; handle: string }) {
   const ack = close === "ack";
   return (
     <button
@@ -98,7 +161,7 @@ export function CloseButton({ close, disabled, sending = false, onClose, handle 
       aria-label={sending ? `Sending ${handle}` : `${ack ? "Acknowledge" : "Dismiss"} ${handle}`}
       onClick={(e) => {
         e.stopPropagation();
-        onClose();
+        onClose(e);
       }}
       className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-semibold hover:border-blue-600 disabled:cursor-wait max-md:min-h-11 max-md:px-3.5 max-md:text-[13px] ${sending ? "" : "disabled:opacity-60"} ${ack ? "border-green-600 bg-green-50 text-slate-900" : "border-slate-200 bg-white text-slate-700"}`}
     >
@@ -111,13 +174,31 @@ export function CloseButton({ close, disabled, sending = false, onClose, handle 
 export function CardActions({ project, handle, look, children }: { project: string; handle: string; look: boolean; children?: ReactNode }) {
   const refresh = useContext(RefreshContext);
   const { send, at, disabled, done, sending } = useRequestSend(project, handle);
-  const press = (close: "ack" | "dismiss") => void submit(project, handle, close, close === "ack" ? "Acknowledge" : "Dismiss", refresh);
+  const wait = useWait(project, handle);
+  const guard = useGuard();
+  const press = (close: "ack" | "dismiss", event: MouseEvent<HTMLElement>) => {
+    if (!guard.allows()) {
+      return;
+    }
+    const label = close === "ack" ? "Acknowledge" : "Dismiss";
+    const tap = tapOf(event, close);
+    waits.start({ project, handle, press: close, label, send: () => void submit(project, handle, close, label, refresh, undefined, { tap }) }, isPhone());
+  };
+  if (wait?.state === "waiting") {
+    return (
+      <div className="mt-1.5" onClick={(e) => e.stopPropagation()}>
+        <WaitCard wait={wait} />
+        {children}
+      </div>
+    );
+  }
   return (
     // A click here must not open the card.
-    <div className="mt-1.5 flex flex-wrap items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+    <div ref={guard.ref} onPointerDown={guard.onPointerDown} className="mt-1.5 flex flex-wrap items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+      {wait?.state === "back" && <div className="basis-full"><TakenBack /></div>}
       {children}
-      {!done && look && <CloseButton close="ack" handle={handle} disabled={disabled} sending={sending("ack")} onClose={() => press("ack")} />}
-      {!done && <CloseButton close="dismiss" handle={handle} disabled={disabled} sending={sending("dismiss")} onClose={() => press("dismiss")} />}
+      {!done && look && <CloseButton close="ack" handle={handle} disabled={disabled} sending={sending("ack")} onClose={(e) => press("ack", e)} />}
+      {!done && <CloseButton close="dismiss" handle={handle} disabled={disabled} sending={sending("dismiss")} onClose={(e) => press("dismiss", e)} />}
       <SendLine send={send} at={at} />
     </div>
   );
@@ -126,23 +207,18 @@ export function CardActions({ project, handle, look, children }: { project: stri
 /** "answer not delivered" on a decided request, with Retry when its wake can be sent again; what Retry did shows beside it. */
 export function Undelivered({ project, handle, why, retry }: { project: string; handle: string; why: string | null; retry: boolean }) {
   const refresh = useContext(RefreshContext);
-  const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<string | null>(null);
+  const key = `wake:${project}/${handle}`;
+  const { busy, done, error } = useFlight<string>(key);
+  const said = done ?? error;
   if (why === null) {
     return null;
   }
   const press = async () => {
-    setBusy(true);
-    setSaid(null);
-    try {
+    await fly(key, async () => {
       const reply = await retryWake(project, handle);
-      setSaid(reply.woken === false ? `Not sent: ${reply.wake ?? "unknown"}` : "Sent");
-    } catch (e) {
-      setSaid(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-      refresh();
-    }
+      return reply.woken === false ? `Not sent: ${reply.wake ?? "unknown"}` : "Sent";
+    });
+    refresh();
   };
   return (
     <div className="mt-1 break-words text-xs font-semibold text-red-800" onClick={(e) => e.stopPropagation()}>

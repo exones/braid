@@ -19,15 +19,18 @@ while (!existsSync("release")) await new Promise((r) => setTimeout(r, 20));
 process.exit(Number(readFileSync("release", "utf8")));
 `;
 
-// A light stand-in for a full suite: only sleeps, until `<machine>/open` exists and half a second more, and records when it ran.
-const SLEEPER = `import { existsSync, renameSync, writeFileSync } from "node:fs";
+// A light stand-in for a full suite: only sleeps, until `<machine>/open` exists and half a second more, and records when it ran,
+// under a name of its own: a process id comes back to a later run.
+const SLEEPER = `import { randomUUID } from "node:crypto";
+import { existsSync, renameSync, writeFileSync } from "node:fs";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const start = Date.now();
-writeFileSync("ran-" + process.pid, "");
+const id = randomUUID();
+writeFileSync("ran-" + id, "");
 while (!existsSync("../open")) await sleep(50);
 await sleep(500);
-writeFileSync("part-" + process.pid, JSON.stringify([start, Date.now()]));
-renameSync("part-" + process.pid, "ran-" + process.pid);
+writeFileSync("part-" + id, JSON.stringify([start, Date.now()]));
+renameSync("part-" + id, "ran-" + id);
 `;
 
 // Prints the arguments it got and exits 5.

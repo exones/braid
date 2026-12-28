@@ -324,13 +324,15 @@ test("a held braid that joins the line is told nothing", async () => {
   assert.equal(p.sends.length, 0);
 });
 
-test("a Go never queues a finished braid: a held Done or Dropped one is told nothing", async () => {
+test("a Go never queues a finished braid: a held Done or Dropped one has its hold cleared and is told nothing (0097/M, 0190/N)", async () => {
   for (const status of ["Done", "Dropped"]) {
     const p = programme();
     finish(p, status);
     hold(p.w.root, "0004");
     const out = await goAct(p, { braid: "0004" });
     assert.deepEqual([p.queueOf(), out.line], [[], undefined], status);
+    assert.equal(out.text, `0004 is ${status.toLowerCase()}: its hold is cleared, nothing to start`);
+    assert.deepEqual([heldNow(p), textTo(p, "co-0004")], [[], ""], status);
     // 0190/N: it got "Go on where you left off." before; a finished braid has nothing to go on with.
     assert.deepEqual([p.sends, out.finished], [[], ["0004"]], status);
   }
@@ -383,6 +385,17 @@ test("Queue on a Held card keeps a place it holds, and moves to the place a drop
   hold(p.w.root, "0004");
   await heldAct(p, "queue", { id: "0004", at: 1 });
   assert.deepEqual([p.queueOf(), heldNow(p)], [["0004", "0003"], []]);
+});
+
+test("Queue and To backlog on a Held card change nothing while a remembered 'no such thread' may hide the coordinator they would tell (0097/D)", async () => {
+  const p = programme();
+  hold(p.w.root, "0004");
+  const hidden = { ...snapshot(), coordinators: new Map(), idleCoordinators: new Map(), remembered: new Set(["0004"]) };
+  for (const name of ["queue", "backlog"]) {
+    const act = Moves.laneMoveActions(p.w.root, { gh: p.w.opts.gh }, { t3: p.run, snapshot: () => hidden })[name];
+    await assert.rejects(act({ id: "0004", release: true }, boardData), /nothing was released.*every thread of 0004 .*after the next refresh/, name);
+    assert.deepEqual([p.queueOf(), heldNow(p)], [[], ["0004"]], name);
+  }
 });
 
 test("To backlog on a started held braid: Backlog, no hold, out of the line, its threads told not to resume (0170/D)", async () => {

@@ -6,10 +6,12 @@ import { Worker } from "node:worker_threads";
 export interface Beat {
   /** The main thread has just said something: the next heartbeat is 4 s from now. */
   touch(): void;
+  /** Names the step under way: the heartbeat says `still <step>, 12 s`. */
+  step(step: string): void;
   stop(): void;
 }
 
-/** Starts the heartbeat worker; `label` is what the line says it is doing ("still reading, 12 s"). */
+/** Starts the heartbeat worker; `label` is what the line says it is doing ("still reading, 12 s") until `step` names another. */
 export function startThreadBeat(label = "still reading"): Beat {
   const shared = new Int32Array(new SharedArrayBuffer(8));
   const began = Date.now();
@@ -20,6 +22,8 @@ export function startThreadBeat(label = "still reading"): Beat {
     touch: () => {
       Atomics.store(shared, 0, Date.now() - began);
     },
+    // A message reaches the worker also while this thread blocks right after.
+    step: (step) => worker.postMessage(step),
     stop: () => {
       Atomics.store(shared, 1, 1);
       void worker.terminate();

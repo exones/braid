@@ -121,7 +121,7 @@ test("other T3 calls pass through, and a text sent on standard input is the noti
 const ASKER = "coord-thread-1111";
 const PM = "pm-thread-2222";
 
-test("a held braid's answers send nothing; after braid resume each thread gets one message holding them all", async () => {
+test("a held braid's answers reach the PM at once in one message; the asking thread gets one holding them all after braid resume", async () => {
   const w = world();
   writeFileSync(join(w.root, "braids", "0001-alpha", "brief.md"), brief("0001", "In Progress", `\n## Autonomy\n\nPM-run (thread ${PM}): security always ask.\n`));
   const t3 = fake();
@@ -146,10 +146,10 @@ test("a held braid's answers send nothing; after braid resume each thread gets o
   };
   await refresh(true, T0);
   await refresh(true, at(5));
-  assert.deepEqual(t3.sent, [], "held: no notice of any kind");
-  await refresh(false, at(10)); // the braid resumed: everything owed is queued, then sent in one message per thread
-  assert.equal(t3.sent.length, 2);
-  assert.deepEqual((t3.sent as string[]).map((s) => [s.split(": ")[0], s.split(" | ").length]).sort(), [[ASKER, 3], [PM, 3]]);
+  const messages = () => (t3.sent as string[]).map((s) => [s.split(": ")[0], s.split(" | ").length]);
+  assert.deepEqual(messages(), [[PM, 3]], "held: the PM is told at once (0199), the asking coordinator nothing");
+  await refresh(false, at(10)); // the braid resumed: what the asking thread is owed is queued, then sent in one message
+  assert.deepEqual(messages(), [[PM, 3], [ASKER, 3]], "and nothing more to the PM");
   await refresh(false, at(11)); // each sender is told it went, and records it
   assert.equal(t3.sent.length, 2, "nothing twice");
   for (const code of codes) {

@@ -6,9 +6,21 @@ import type { T3 } from "../board/t3.js";
 import { treeOf } from "./branches.js";
 import type { Status } from "./brief.js";
 import type { Lifecycle } from "./lifecycle.js";
-import type { Braid } from "./store.js";
+import type { Braid, Item } from "./store.js";
 
 export const STALE_MS = 24 * 60 * 60_000;
+
+/** The times (ms) of an item's own events on the record. A reserved number is no work on it (0191/A). */
+export const eventTimes = (life: Lifecycle | undefined): number[] => (life?.events ?? []).filter((e) => e.kind !== "reserved").map((e) => Date.parse(e.at));
+
+/** The times (ms) of an item's own log entries; NaN for a log that can't be read. */
+export function logTimes(root: string, item: Item): number[] {
+  const tree = treeOf(root, item);
+  return item.logs.flatMap((log) => {
+    const text = tree.read(`${item.folder}/${log}`);
+    return text === null ? [Number.NaN] : [...text.matchAll(/^## (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})Z/gm)].map((m) => Date.parse(`${m[1]}T${m[2]}:00Z`));
+  });
+}
 
 /**
  * When the braid last moved (ms): the newest commit on its branches (`Braid.committed`), log entry of it or a strand,
@@ -17,18 +29,7 @@ export const STALE_MS = 24 * 60 * 60_000;
 export function lastActivity(root: string, braid: Braid, life: ReadonlyMap<string, Lifecycle>): number | null {
   const times = braid.committed === undefined ? [] : [braid.committed * 1000];
   for (const item of [braid, ...braid.strands]) {
-    for (const event of life.get(item === braid ? braid.number : item.brief.id)?.events ?? []) {
-      // A reserved number is no work on the braid (0191/A).
-      if (event.kind !== "reserved") {
-        times.push(Date.parse(event.at));
-      }
-    }
-    const tree = treeOf(root, item);
-    for (const log of item.logs) {
-      for (const m of (tree.read(`${item.folder}/${log}`) ?? "").matchAll(/^## (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})Z/gm)) {
-        times.push(Date.parse(`${m[1]}T${m[2]}:00Z`));
-      }
-    }
+    times.push(...eventTimes(life.get(item === braid ? braid.number : item.brief.id)), ...logTimes(root, item));
   }
   const known = times.filter((t) => !Number.isNaN(t));
   return known.length === 0 ? null : Math.max(...known);

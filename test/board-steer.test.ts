@@ -188,6 +188,20 @@ test("over its threshold the board records 0070 and sends each working thread it
   assert.equal(records(root).length, 1);
 });
 
+for (const left of ["unasked", "remembered"]) test(`a limit pause waits for a braid with ${left === "unasked" ? "threads not asked about yet" : "a thread left out for a remembered 'no such thread'"}, and comes at the refresh after`, async () => {
+  const { root, caches } = project();
+  cache(caches, "claude", 98, NOW);
+  const t3 = fakeT3();
+  let braids = new Set(["0070"]);
+  const b = board(root, caches, t3, { now: NOW }, () => ({ ...threads(), [left]: braids }));
+  await b.tick();
+  assert.deepEqual([records(root).length, t3.texts().length], [0, 0], "some of its threads could be missed");
+  braids = new Set(["0071"]);
+  await b.tick();
+  assert.deepEqual(records(root).map((r: { braid: string }) => r.braid), ["0070"]);
+  assert.equal(t3.texts().length, 3);
+});
+
 test("only braids with an agent working on the provider are paused, and only their working threads, the coordinator and the PM's summary are messaged", () => {
   const t3 = {
     status: { state: "ok" },
@@ -504,7 +518,7 @@ test("a hold outlives a limit pause: the board skips a held braid and never clea
   await b.tick();
   assert.equal(t3b.resumes().length, 0);
   assert.deepEqual(records(other.root).map((p: { reason: string }) => p.reason), ["hold"]);
-  assert.match(await resumeHoldCommand(other.root, ["0070"], { t3: t3b.run, gh: () => ({ status: 1, stdout: "", stderr: "offline" }), now: clock.now }), /0070 resumed: cleared Held/, "plain braid resume still lifts a hold");
+  assert.match(await resumeHoldCommand(other.root, ["0070"], { t3: t3b.run, gh: () => ({ status: 0, stdout: "[]", stderr: "" }), now: clock.now }), /0070 resumed: cleared Held/, "plain braid resume still lifts a hold");
 });
 
 

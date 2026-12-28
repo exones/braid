@@ -131,7 +131,7 @@ test("an id with two open requests names both codes and changes nothing; withdra
 test("ask --to a braid number and --done-when: stored, shown; a pr: condition is met when its PR merges", () => {
   const w = world();
   const wait = R.askCommand(w.root, ["--context", "Why.", "0001", "Wait for strand A's PR", "--done-when", "pr:#5"]);
-  assert.match(wait, /^[a-z]+-[a-z]+-[a-z0-9]{4} 0001: question request opened \(done when pr:5\): Wait for strand A's PR\ncontext stored \(4 characters\)\nblocks 0001\/A · decide\n$/);
+  assert.match(wait, /^[a-z]+-[a-z]+-[a-z0-9]{4} 0001: question request opened \(done when pr:5\): Wait for strand A's PR\nsaved on origin\ncontext stored \(4 characters\)\nblocks 0001\/A · decide\n$/);
   const other = R.askCommand(w.root, ["0001/A", "Does 0002 rename the flag?", "--to", "2", "--done-when", "braid:2"]);
   assert.match(other, /^[a-z]+-[a-z]+-[a-z0-9]{4} 0001\/A: question request to braid 0002 opened \(done when braid:0002\)/);
   const later = R.askCommand(w.root, ["--context", "Why.", "0002", "Remind me", "--done-when", "time:2026-12-01T09:00:00+01:00"]);

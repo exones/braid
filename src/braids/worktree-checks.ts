@@ -3,6 +3,7 @@
 // the wait spread over the workers. A dry run hands the pool each worktree as it learns the run will judge it, goes on with its other
 // reads meanwhile, and reads the answers back in its usual order.
 import { Worker } from "node:worker_threads";
+import { gitLimitMs } from "./gitio.js";
 import { notePublic } from "./remove-worktree.js";
 
 /** What a worker is asked and answers. */
@@ -10,6 +11,8 @@ export interface CheckJob {
   readonly id: number;
   readonly root: string;
   readonly path: string;
+  /** The time limit of the git calls of the check (`withGitLimit`), as the run that asks has it. */
+  readonly limitMs?: number;
 }
 export interface CheckAnswer {
   readonly id: number;
@@ -47,7 +50,8 @@ export class CheckPool {
       return;
     }
     this.seen.add(path);
-    this.queue.push({ id: this.seen.size, root: this.root, path });
+    const limitMs = gitLimitMs();
+    this.queue.push({ id: this.seen.size, root: this.root, path, ...(limitMs === undefined ? {} : { limitMs }) });
     this.pump();
   }
 

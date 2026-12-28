@@ -87,6 +87,7 @@ test("braid strand new continues after Z with AA, after AZ with BA, and refuses 
   mkdirSync(root);
   git(root, "init", "-q", "-b", "main");
   writeFileSync(join(root, "README.md"), "t\n");
+  writeFileSync(join(root, "BRAID.md"), "---\ngate: x\nmain: main\nci: none\nmodels:\n  worker: a / b\n---\n");
   git(root, "add", ".");
   git(root, "commit", "-q", "-m", "init");
   assert.equal(braid(root, "new", "Long").status, 0);

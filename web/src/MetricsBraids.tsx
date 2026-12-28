@@ -3,7 +3,7 @@
 // row's strands and threads, and a thread opens its trace.
 import { metricsHash, type MetricsRoute } from "../../src/board/route.ts";
 import { useDrill, type Drill, type MetricsPageView, type Tick } from "./api.ts";
-import { Legend, RoleBar, fmt, roleColour, useTip } from "./MetricsKit.tsx";
+import { ItemNotes, Legend, RoleBar, fmt, roleColour, useTip } from "./MetricsKit.tsx";
 
 type Filter = { programme: string | null; days: number; provider: string | null };
 
@@ -88,7 +88,7 @@ export function Braids({ view, route, filter, tick }: { view: MetricsPageView; r
                 <tbody>
                   {view.braids.map((b) => (
                     <tr key={b.key} className={`pick ${route.group === b.key ? "on" : ""}`} onClick={() => (location.hash = metricsHash(route.programme, route.days, { ...route, tab: "braids", group: route.group === b.key ? null : b.key }))}>
-                      <td>{b.key}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>{b.key}</td>
                       <td style={{ textAlign: "right" }}>{fmt(b.effective)}</td>
                       <td><RoleBar roles={b.roles} total={b.effective} width={(b.effective / max) * 220} tip={tip} /></td>
                       <td style={{ textAlign: "right" }}>{b.merged ?? "–"}</td>
@@ -103,8 +103,9 @@ export function Braids({ view, route, filter, tick }: { view: MetricsPageView; r
           </>
         )}
         <p className="note">
-          Click a braid to open its strands and threads. Strands merged: PRs merged in the range (from the briefs and GitHub; “–” when those can’t be read here). Per strand: the braid’s whole usage over the strands it merged. Fix rounds: reviews after the first, per item. Cold re-reads: the share of usage that re-wrote a large context after the cache expired.
+          Click a braid to open its strands and threads. Strands merged: PRs merged in the range (from the briefs and GitHub; “–” {view.itemsPending ? "while those are still being read" : "when those can’t be read here"}). Per strand: the braid’s whole usage over the strands it merged. Fix rounds: reviews after the first, per item. Cold re-reads: the share of usage that re-wrote a large context after the cache expired.
         </p>
+        <ItemNotes notes={view.itemNotes} />
         {tip.node}
       </div>
       {route.group !== null && <Opened group={route.group} filter={filter} route={route} tick={tick} />}

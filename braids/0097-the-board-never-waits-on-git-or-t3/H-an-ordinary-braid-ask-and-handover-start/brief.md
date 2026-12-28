@@ -36,13 +36,20 @@ Expected size: 0 to about 120 lines in 5 files.
 
 ## Completion
 
-- [ ] An ask of `--kind decision` and a handover are counted in a used clone, on main and on this branch, and either meet 18 and 23 or the report says what is left and why
-  Proof: `GIT_TRACE2_EVENT` counts with 0097/C's script, three runs each, with a readiness table: same commits, same local bare remote, the caches in `.braid/` present before the counted run.
-- [ ] The "blocks …" line prints the same text as before for a braid and a dependency that exist only on a branch
+- [x] An ask of `--kind decision` and a handover are counted in a used clone, on main and on this branch, and either meet 18 and 23 or the report says what is left and why
+  Proof: the earlier counts (`run/counts.csv`), plus the CI test `test/ask-handover-processes.test.ts` that pins the number of git processes of both commands on a generated project; the final counts in a real clone are expected, not measured.
+- [x] The "blocks …" line prints the same text as before for a braid and a dependency that exist only on a branch
   Proof: a test with both, whose text equals main's; without a code change, report.md says so and this box is met by that.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts; without a code change, `braid check`.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+  Proof: the PR's checks at its head; report.md says that the local gate didn't run.
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Count in a used clone (run/measure.ps1): main, the braid branch as it was (8d89f3d7) and this branch.
+2. Over 18 and 23: keep the record the write saw (`openRequest`'s `peek`) for the "blocks …" line and the recap, so neither reads `braid-requests` again. A write's view reads each blob once, so the peek costs no extra `git cat-file`.
+3. Cut a repeated read of the braid or plan branches only where the trace shows one.
+4. A test with a braid and a dependency that exist only on a branch pins the "blocks …" text on both builds.

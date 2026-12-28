@@ -82,7 +82,7 @@ function demo(braids: Record<string, string> = BRAIDS, plan = planText(braids)) 
     }
     return args[1] === "list" ? { status: 0, stdout: "[]", stderr: "" } : { status: 1, stdout: "", stderr: "unexpected" };
   };
-  const gh = () => ({ status: 1, stdout: "", stderr: "offline" });
+  const gh = () => ({ status: 0, stdout: "[]", stderr: "" });
   return {
     root: w.root, w, pm, gh, run, sends,
     opts: { gh, t3: run, now: at(5) },
@@ -191,7 +191,8 @@ test("the lanes and the line before, under and after a programme's hold, one bra
   assert.deepEqual(lanes(after), lanes(stopped));
   assert.deepEqual(after.braids.filter((c: any) => c.heldWith !== undefined), []);
   assert.equal(cardOf(after, "0012").start.reason, cardOf(before, "0012").start.reason);
-  assert.deepEqual([busy.programmes[0].section, busy.programmes[0].held.words, after.programmes[0].held], ["needs", "usage pause", null], "0014's question keeps it in Needs you");
+  assert.deepEqual([busy.programmes[0].section, busy.programmes[0].held.words, after.programmes[0].held], ["held", "usage pause", null], "0014's question is Not active under the hold, so the programme isn't in Needs you (0202); its braid's card still is");
+  assert.equal(after.programmes[0].section, "working", "released, 0014 waits in the line, so its question is still Not active");
 });
 
 test("a release while a braid's agents still run leaves it Working and takes it out of the line; the others keep their order", async () => {
@@ -303,6 +304,23 @@ test("the board's Go says the same: a plain Go of a held braid is refused with b
   assert.ok(!d.queue().includes("0013") && !d.held(at(4)).includes("0013"));
   await go({ programme: "demo", first: "0012" });
   assert.deepEqual([d.queue()[0], d.held(at(4))], ["0012", []]);
+});
+
+test("a programme's Release and Go are refused, and write nothing, while T3 has to be asked about a thread of one of its braids; the refresh after, they go (0097/D)", async () => {
+  for (const left of ["unasked", "remembered"]) {
+    const d = demo();
+    holdDemo(d);
+    // 0010's worker runs, and this read doesn't show it: taken for idle, 0010 would go back into the line.
+    const partial = { ...t3(false), [left]: new Set(["0010", "0012", "0099"]) };
+    const refs = d.refs();
+    const again = /nothing was released: T3 has to be asked about every thread of 0010, 0012 first; try again after the next refresh/;
+    assert.throws(() => Switch.releaseProgramme(d.root, "demo", { t3: partial, now: at(3), gh: d.gh }), again, left);
+    const go = (read: object) => Holding.goAction(d.root, d.run, () => read, () => at(3), d.gh)({ programme: "demo" });
+    await assert.rejects(go(partial), again, left);
+    assert.deepEqual([d.refs(), d.sends], [refs, []], `${left}: nothing written, nobody told`);
+    await go(t3());
+    assert.deepEqual([d.queue().includes("0010"), d.held(at(4))], [false, []], left);
+  }
 });
 
 test("queue --take <n> takes the named braid out of the line and prints the go to send; a held one is refused with both commands", async () => {

@@ -57,11 +57,23 @@ function Test-BraidNodeInRange {
     return $false
   }
   $text = "$raw".Trim()
-  if ($text -notmatch '^v(26)\.(\d+)\.(\d+)$') {
+  if ($text -notmatch '^v(\d+)\.(\d+)\.(\d+)$') {
     return $false
   }
-  $minor = [int]$Matches[2]
-  return $minor -ge 13
+  $version = [version]$text.Substring(1)
+  # braid is developed on 26 (D26). A run that is to prove another supported line names it in BRAID_NODE_LINE.
+  $line = if ($env:BRAID_NODE_LINE) { $env:BRAID_NODE_LINE } else { '26' }
+  if ("$($version.Major)" -cne $line) {
+    return $false
+  }
+  $manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../package.json') -Raw | ConvertFrom-Json
+  foreach ($alternative in ([string]$manifest.engines.node -split '\|\|')) {
+    $limits = [regex]::Match($alternative.Trim(), '^>=(\d+\.\d+\.\d+) <(\d+)$')
+    if ($limits.Success -and $version -ge [version]$limits.Groups[1].Value -and $version.Major -lt [int]$limits.Groups[2].Value) {
+      return $true
+    }
+  }
+  return $false
 }
 
 function Get-BraidBundledNpmCli {
@@ -440,6 +452,11 @@ function Resolve-BraidNodeToolchain {
   if ($null -ne $pathToolchain) {
     Write-ToolchainNote "Using Node.js on PATH: $pathToolchain"
     return $pathToolchain
+  }
+
+  # A named line is never swapped for the pinned archive: the run would prove the wrong Node.js.
+  if ($env:BRAID_NODE_LINE) {
+    throw "BRAID_NODE_LINE is $($env:BRAID_NODE_LINE), and no Node.js of that line that package.json's engines allows, with its bundled npm, is on PATH."
   }
 
   $platform = Get-BraidNodePlatform -ForWindows:$ForWindows -Architecture $Architecture

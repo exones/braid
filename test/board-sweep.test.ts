@@ -334,7 +334,8 @@ test("the BRAID.md braid writes, this repository's own and common YAML are swept
   const yaml = "---\n# a comment\nrun: |\n  any text\n  here\n'main': main # why\nci: [a, b] # both\ndocs:\n  - \"it's: quoted\"\n  - a long\n    one\ncleanup: later\n---\n\nClean sweep: prose about it.\n";
   const b = board();
   let n = 0;
-  for (const text of [file("BRAID.md"), file(".agents/skills/braid/assets/braid-md.md"), yaml].map((t) => t.replace("---\n", "---\nclean-sweep: on\n"))) {
+  // A text's own `clean-sweep:` line goes first (the template holds a placeholder): a second one would be the value read.
+  for (const text of [file("BRAID.md"), file(".agents/skills/braid/assets/braid-md.md"), yaml].map((t) => t.replace(/^clean-sweep:.*\n/m, "").replace("---\n", "---\nclean-sweep: on\n"))) {
     for (const t of [text, text.replaceAll("\n", "\r\n"), `\uFEFF${text}`, `\uFEFF${text.replaceAll("\n", "\r\n")}`]) {
       const root = repo();
       writeFileSync(join(root, "BRAID.md"), t);

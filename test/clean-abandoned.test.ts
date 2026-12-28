@@ -252,7 +252,7 @@ test("a T3 that isn't installed is read once: a second read would only cost the 
     return Promise.resolve({ status: null, stdout: "", stderr: "", error: Object.assign(new Error("spawn t3 ENOENT"), { code: "ENOENT" }) });
   };
   const out = await cleanCommand(root, [], { ...src(), t3: absent }, env);
-  assert.match(out, /note: T3 could not be read \(t3 is not installed or not on PATH\)/);
+  assert.match(out, /note: T3 could not be read \(T3 Code isn't installed, or `t3` isn't on PATH/);
   assert.equal(lists, 1);
 });
 

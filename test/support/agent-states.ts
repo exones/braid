@@ -19,7 +19,6 @@ const { launchCommand }: any = await load("../../dist/commands/launch.js");
 const { dropCommand }: any = await load("../../dist/commands/moves.js");
 const { cleanCommand }: any = await load("../../dist/commands/clean.js");
 const { mcpClient }: any = await load("../../dist/t3mcp/client.js");
-const { signedInThreads }: any = await load("../../dist/t3/live.js");
 
 const COMMANDS = ["next", "start", "launch", "drop", "accept", "clean"] as const;
 type Command = (typeof COMMANDS)[number];
@@ -269,6 +268,5 @@ export function stateTests(way: string, signedIn: ((threads: MockThread[]) => ob
 /** The signed-in way: every command reads the threads from the MCP mock. */
 export const signedInTo = (mock: Awaited<ReturnType<typeof startT3Mock>>) => (threads: MockThread[]): object => {
   mock.switches.world = { projects: [{ id: "p1", title: "proj", workspaceRoot: w.root }], threads };
-  const store = { read: async () => ({ token: MOCK_TOKEN, expiresAt: new Date(Date.now() + 3_600_000).toISOString(), issuer: "x", mcpUrl: mock.url, clientId: "c" }) };
-  return { signIn: async (signal: AbortSignal) => mcpClient(mock.url, () => MOCK_TOKEN, { timeoutMs: 15_000, signal }), threads: signedInThreads({ store, settings: () => ({ access: "auto", localOnly: true }) }) };
+  return { signIn: async (signal: AbortSignal) => mcpClient(mock.url, () => MOCK_TOKEN, { timeoutMs: 15_000, signal }) };
 };

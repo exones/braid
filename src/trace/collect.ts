@@ -329,15 +329,15 @@ export async function collectClaude(db: DatabaseSync, config: TraceConfig, opts:
     const [project = "", session = ""] = key.split("\u0000");
     inTransaction(db, () => tieSession(db, project, session, now.getTime()));
   }
-  // "Compaction seen" events, keyed by session and time so a file read again adds nothing; the thread is the session's tied one.
+  // "Compaction seen" events, keyed by session and time so a file read again adds nothing; the thread is the session's tied one. Their programme comes with every other event's (`tieProgrammes`).
   inTransaction(db, () => {
     for (const c of compacted) {
       if (c.at < cutoff) {
         continue;
       }
       const thread = (db.prepare("SELECT thread FROM calls WHERE session = ? AND thread IS NOT NULL LIMIT 1").get(c.session) as { thread: string } | undefined)?.thread ?? `claude:${c.session}`;
-      const t = db.prepare("SELECT project, programme, braid, strand FROM threads WHERE thread = ?").get(thread) as { project: string | null; programme: string | null; braid: string | null; strand: string | null } | undefined;
-      insertEvent(db, { at: c.at, kind: "compaction", actorThread: thread, project: t?.project ?? c.project, programme: t?.programme ?? null, braid: t?.braid ?? null, strand: t?.strand ?? null, key: `compaction:${c.session}:${c.at}` });
+      const t = db.prepare("SELECT project, braid, strand FROM threads WHERE thread = ?").get(thread) as { project: string | null; braid: string | null; strand: string | null } | undefined;
+      insertEvent(db, { at: c.at, kind: "compaction", actorThread: thread, project: t?.project ?? c.project, braid: t?.braid ?? null, strand: t?.strand ?? null, key: `compaction:${c.session}:${c.at}` });
     }
   });
   const pruned = inTransaction(db, () => {

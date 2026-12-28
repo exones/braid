@@ -1,7 +1,7 @@
 import { type Github, type PullRequest } from "./github.js";
 import type { Failure } from "./failure.js";
 import type { Problem } from "../braids/readiness.js";
-import { ideaPlanning, NO_T3, type T3, type T3Coordinator, type T3Thread } from "./t3.js";
+import { ideaPlanning, NO_T3, t3For, type T3, type T3Coordinator, type T3Thread } from "./t3.js";
 import { finished, statusWord, type Status } from "../braids/brief.js";
 import { braidStatuses, lastMove, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
 import type { Braid, Item, Source, Tree } from "../braids/store.js";
@@ -21,8 +21,6 @@ import type { QueueEntry } from "../braids/plan.js";
 import { programmeOfBraid, toProgrammes, type Programme } from "./programme.js";
 import { decidedOf, questionsOf, type Decided, type Question } from "./questions.js";
 import type { LimitsView } from "./limits.js";
-import type { WaitingLaunch } from "./pace-view.js";
-import type { Band } from "../pace/window.js";
 import { longTurnOf, type LongTurn } from "./long.js";
 import type { LongRun } from "../braids/longruns.js";
 import { t3codeUrl } from "./marks.js";
@@ -312,11 +310,16 @@ export interface BraidCard {
   readonly section: NotStarted | null;
   /** In Done as dropped: why and when; null for a braid that wasn't dropped. */
   readonly dropped: DroppedMark | null;
+  /** On a Working card (0135/N): what the pace's order reads of it, and whether an agent or a run works on it now (absent while T3 isn't read); absent elsewhere (src/board/rank.ts). */
+  readonly rank?: { readonly startedAt?: number; readonly left: number };
+  readonly atWork?: boolean;
+  /** It is at work by the PM's live check alone: no thread of its own runs. */
+  readonly pmCheck?: true;
   /** A started Working card of a running programme not yet going back to the line: it offers "Back to the queue" (0171). */
   readonly requeue?: true;
   /** The switch over this braid (0180): its programme's hold or Hold all, whatever lane it is in; absent when neither holds it. A hold of its own is `pause`. */
   readonly heldWith?: HeldWith;
-  /** On a Working card: when the oldest turn of its threads that runs now began (ISO), for "the longest-running step first" (0180/B); absent when T3 doesn't say. */
+  /** On a Working card: when the oldest turn of its threads that runs now began (ISO): a turn runs, so the braid is at work (src/board/rank.ts); absent when T3 doesn't say. */
   readonly stepSince?: string;
   /** It runs while its programme (null: Hold all) stays held: let go alone ("Only <n>"), since when (ISO). Absent otherwise. */
   readonly despite?: { readonly programme: string | null; readonly since: string };
@@ -324,14 +327,6 @@ export interface BraidCard {
   readonly heldNote?: { readonly was: string; readonly go: string };
   /** Its open questions (its strands' too) the user snoozed (0183/C), soonest end first: the card keeps the lane it has without them and shows the badge. Absent: none. */
   readonly snoozed?: readonly SnoozedMark[];
-  /** A launch of it waits for a slot (0135, the pace queue; `shadow`: it would have waited). Never on a held or paused braid. */
-  readonly slotWait?: SlotWait;
-}
-
-/** One braid's place in the pace queue, as its card and page say it. */
-export interface SlotWait extends WaitingLaunch {
-  readonly provider: string;
-  readonly band: Band | null;
 }
 
 /** A snoozed question as a card's badge says it: "question snoozed until Mon 28 Dec". */
@@ -1171,7 +1166,8 @@ function doneAtOf(item: Item, pr: PullRequest | null, sig: Signals, status: Stat
 /** A card with the broke conditions its derivation saw (nothing is written for them until the step after it). */
 export type Carded = BraidCard & { readonly alarms: readonly Alarm[] };
 
-export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signals = noSignals(), ctx: StartContext = NO_START): Carded {
+export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Signals = noSignals(), ctx: StartContext = NO_START): Carded {
+  const t3 = t3For(read, braid.number);
   // Read alone, a braid's requests unblock what its own briefs and waits show; `deriveBoard` gives it every braid's.
   const sig = withUnblocks([braid], gh, signals);
   const alarms: Alarm[] = [];
@@ -1372,6 +1368,9 @@ const timeAhead = (r: Request, now: Date): boolean => {
 /** The open waits of braid `number` and its strands: on another braid, a timed wait whose time is still to come, or a queued record (open until lifted, 0145). Each is the coordinator waiting on purpose. */
 const waits = (number: string, sig: Signals): Request[] => (sig.waits ?? []).filter((r) => braidOfId(r.id) === number && (!isTimedWait(r) || isQueued(r) || timeAhead(r, sig.now)));
 
+/** Whether a live check of the PM's that names braid `number` runs now. */
+export const pmChecked = (number: string, t3: T3): boolean => (t3.pmChecks ?? []).some((text) => new RegExp(`(^|\\D)${number}(\\D|$)`).test(text));
+
 /**
  * Whether something of braid `number` runs now (0145): its coordinator's thread (a sprinter's too), an agent of one of its items, the PM's
  * checker naming it, or a PR of it (its planning PR too) with checks pending. Working means this; started alone is not.
@@ -1380,7 +1379,7 @@ export function runsNow(number: string, gh: Github, t3: T3): boolean {
   return (
     t3.coordinators?.has(number) === true ||
     [...t3.threads].some(([key, agents]) => key.slice(0, 4) === number && agents.length > 0) ||
-    (t3.pmChecks ?? []).some((text) => new RegExp(`(^|\\D)${number}(\\D|$)`).test(text)) ||
+    pmChecked(number, t3) ||
     [...gh.prs].some(([key, p]) => key.slice(0, 4) === number && p.state === "open" && p.checks === "pending") ||
     gh.planning?.get(number)?.checks === "pending"
   );
@@ -1401,7 +1400,7 @@ function threadIds(number: string, t3: T3): string[] {
   return [...(coordinator === undefined ? [] : [coordinator.id]), ...[...t3.threads].flatMap(([key, agents]) => (key.slice(0, 4) === number ? agents.map((a) => a.id) : []))];
 }
 
-/** When the oldest turn of braid `number`'s threads that runs now began (0180/B, the order of Working); nothing when T3 doesn't say. */
+/** When the oldest turn of braid `number`'s threads that runs now began (0180/B); nothing when T3 doesn't say. */
 function stepSinceOf(number: string, t3: T3): { readonly stepSince?: string } {
   const first = threadIds(number, t3).flatMap((id) => {
     const at = t3.turns?.get(id)?.startedAt ?? null;
@@ -1589,7 +1588,7 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
   // A Queued braid whose coordinator's provider (the one BRAID.md's `models.coordinator` names: the limits view lists its roles) is paused for a limit
   // can't start: it reads Held, and the limit's end (the pause's resume) gives it back to the line.
   const limited = limits?.providers.find((p) => p.state === "paused" && p.roles.includes("coordinator"))?.instanceId ?? null;
-  const cards: BraidCard[] = carded.map(({ alarms: _seen, ...card }) => withSlotWait(card.lane === "Queued" && limited !== null ? { ...card, lane: "Held" as const, heldFrom: "Queued" as const, heldByLimit: limited } : card, limits, repo));
+  const cards: BraidCard[] = carded.map(({ alarms: _seen, ...card }) => (card.lane === "Queued" && limited !== null ? { ...card, lane: "Held" as const, heldFrom: "Queued" as const, heldByLimit: limited } : card));
   const programmes = toProgrammes(repo, sig.plans ?? [], cards, t3, full, gh, alarms);
   const tags = programmeOfBraid(programmes);
   // Hold all (0086/F). An unreadable hold file is unknown: nothing is offered or counted, each open card says so and Start is off.
@@ -1613,31 +1612,13 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
   return { board, alarms };
 }
 
-/**
- * The pace queue on a card (0135): a launch of the braid waits for a slot. A held or paused braid shows only as held. With nothing of
- * it running, it moves to the Queued lane; a `shadow` wait changes no lane. Real reads name no waiting launch before 0135/C.
- */
-function withSlotWait(card: BraidCard, limits: LimitsView | null, repo: string): BraidCard {
-  if (card.lane === "Done" || card.lane === "Held" || card.pause !== null || card.heldWith !== undefined) {
-    return card;
-  }
-  for (const p of limits?.pace?.providers ?? []) {
-    const w = p.waiting.find((x) => x.braid === card.id && (x.project === null || x.project === repo));
-    if (w !== undefined) {
-      const slotWait = { ...w, provider: p.instanceId, band: p.pace.band };
-      return w.shadow || card.lane === "Waiting" || card.running ? { ...card, slotWait } : { ...card, lane: "Queued", slotWait };
-    }
-  }
-  return card;
-}
-
 /** What a held card with a row in a running plan says of where Go will put it (0171, decision 8): its place kept, else the front for a started braid. */
 function heldNoteOf(c: BraidCard, rowed: boolean): { readonly heldNote?: { readonly was: string; readonly go: string } } {
   if (c.lane !== "Held" || c.heldByLimit !== null || c.pause?.hold === undefined || !rowed) {
     return {};
   }
   if (c.queue !== null && c.queue.outside !== true) {
-    return { heldNote: { was: `was Queued (place ${c.queue.place})`, go: `back to its place, ${c.queue.place}` } };
+    return { heldNote: { was: `was Queued (position ${c.queue.place})`, go: `back to its position, ${c.queue.place}` } };
   }
   return (statusWord(c.status) ?? c.status) === "Working" || c.done > 0 ? { heldNote: { was: "was Working", go: "to the front of the line" } } : {};
 }
