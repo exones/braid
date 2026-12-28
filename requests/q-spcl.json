@@ -1,0 +1,22 @@
+{
+  "code": "q-spcl",
+  "item": "0218",
+  "kind": "review",
+  "text": "review PR #851 at bf69dd9",
+  "context": "**Where:** the braid project, its board; braid 0218 (On the phone only the view you look at is drawn), PR #851 into `main`. It replaces an earlier request that closed itself when the code changed.\n\n**Why:** on the phone the page froze while an answer was sent or the board refreshed, because the hidden Board was drawn again each time. Now only the chosen view, Requests or Board, is in the page.\n\n**Measured on demo data, on a slowed computer:**\n- While an answer is sent, the page is stuck 1 % of the time instead of 29 %.\n- A refresh no longer blocks the Requests view (before: 0.8 seconds).\n- Slower: opening the Board takes about 0.9 instead of 0.5 seconds. A follow-up for that is noted.\n\n**Checked:** it is fitted to 0217 (the page scrolls inside itself), which is in `main`. The review at bf69dd9 found nothing blocking and both required checks are green. Nobody tried it on a real phone. The timings are from before the last changes.\n\n**Larger than planned:** 258 changed lines against about 60, mostly because the review found two faults, both fixed.\n\n**What your answer unblocks:** the merge, and the install right after it.",
+  "words": "shiny magnet",
+  "by": "coordinator",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:851",
+  "pr": 851,
+  "head": "bf69dd91fff9f1a836ab8ee4e55f64ae669b5d11",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-28T21:54:55.359Z",
+      "by": "coordinator"
+    }
+  ]
+}
