@@ -1,0 +1,11 @@
+{
+  "id": "0204/D",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-28T22:37:30.709Z",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
+      "branch": "braid/0204/D-merge-and-start-show-under-way-until"
+    }
+  ]
+}
