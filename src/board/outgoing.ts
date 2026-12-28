@@ -34,21 +34,24 @@ export interface Click {
   /** `noted`: it is out, and stays on the list until the user has read what its action said (`note`). */
   readonly state: "waiting" | "refused" | "failing" | "noted";
   readonly note?: string;
-  /** The later Holds that passed it (0204/C): what is left for it to do, so that they win. */
-  readonly passed?: readonly { readonly by: string; readonly how: Yields }[];
-  /** A Hold that passed a click which would have ended a hold it covers: it is made though that hold is still there. */
-  readonly over?: true;
+  /** The later Holds that passed it (0204/C), by click id and card (`0412`, `pm/<slug>`, `all`): when it goes out, it leaves what they hold. */
+  readonly passed?: readonly { readonly by: string; readonly card: string }[];
+  /** A Hold that passed a click which would have ended the hold still there. */
+  readonly over?: Over;
 }
 
 /**
- * What a click that a later Hold passed still does: `keep`: all but ending a hold; `under`: a move that lifts its braid's own hold, which
- * Hold all, now over it, doesn't stop; `first`: a programme's Go without the braid it puts first.
+ * A Hold made over a hold that an earlier click would have ended: a new hold, as if that click had been made. `first`: the braid that click
+ * puts first in the line; `only`: it lets the braid run despite the switches over it, but for these, which are on by a later Hold.
  */
-export type Yields = "keep" | "under" | "first";
+export interface Over {
+  readonly first?: string;
+  readonly only?: readonly string[];
+}
 /** Whether a click has ended: only its card and the list still show it. */
 export const ended = (c: Pick<Click, "state">): boolean => c.state === "refused" || c.state === "noted";
-/** The strongest of what the Holds that passed a click leave it. */
-export const yielded = (c: Click): Yields | null => (["keep", "first", "under"] as const).find((how) => c.passed?.some((p) => p.how === how)) ?? null;
+/** The cards of the later Holds that passed a click. */
+export const laterHolds = (c: Pick<Click, "passed">): ReadonlySet<string> => new Set((c.passed ?? []).map((p) => p.card));
 
 /** How far a click is, worked out from the record, origin and the marks of who was told. */
 export interface Steps {
@@ -64,6 +67,8 @@ export type OutgoingRow = Omit<Click, "version"> & { readonly steps: Steps; /** 
 export interface Shown {
   readonly good: Good | undefined;
   readonly going: readonly Click[];
+  /** Those that are out, as far as this board remembers. */
+  readonly out: readonly Click[];
 }
 
 /** What a move, a Hold or a Go needs of the runner (0204/C): its action may write several times, on plans' branches too. */
@@ -77,10 +82,13 @@ export interface Several {
   /** A Hold: a click behind it waits until its agents were told, or one couldn't be, so that they hear both in order. */
   readonly heardFirst: boolean;
   /**
-   * For a Hold, which passes the earlier clicks that aren't recorded: what an earlier one may still do after it. `wait`: the Hold stays
-   * behind it; null: all of it, as the Hold stands whatever it does. Absent: this click passes none.
+   * For a Hold, which passes the earlier clicks that aren't recorded. `wait`: it stays behind this one; `Over`: this one would end the hold it
+   * is of, so it is made anew over that; `later`: this one has to know of the Hold when it goes out; null: neither matters to the other.
+   * Absent: this click passes none.
    */
-  readonly passes?: (hold: Pick<Click, "action" | "body">, earlier: Pick<Click, "action" | "body">) => Yields | "wait" | null;
+  readonly passes?: (hold: Pick<Click, "action" | "body">, earlier: Pick<Click, "action" | "body" | "passed">) => Over | "wait" | "later" | null;
+  /** The card it stands on, as `passed` names it. */
+  readonly card: (body: Click["body"]) => string;
 }
 
 /** One kind of click: what is checked before it is saved, and how it is done. */
@@ -465,7 +473,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     const good = hooks?.good();
     const plain = good?.read ?? good;
     const known = (all: boolean): ReadSignals | undefined => (plain === undefined ? undefined : applied(plain, [...ahead(plain, true), ...(all ? going() : [])]));
-    const kept = kind.checked(body, now(), known, { good, going: going() });
+    const kept = kind.checked(body, now(), known, { good, going: going(), out: [...all.filter((c) => c.state === "noted"), ...[...done.values()].flatMap((d) => (d.sure ? [d.click] : []))] });
     const same = all.filter((c) => c.action === action && thingOf(kind, c.body) === thingOf(kind, kept));
     const first = kind.after?.(kept) == null && kind.again !== undefined ? same.filter((c) => !ended(c)) : [];
     for (const c of first) {
@@ -611,17 +619,19 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     return true;
   };
 
-  /** The unrecorded clicks before a Hold that would end a hold it covers yield to it, in their files: also after a restart, whenever they go out. */
-  const yieldTo = (hold: Click): boolean => {
-    const passes = kinds[hold.action]?.several?.passes;
-    let over = false;
-    for (const x of passes === undefined ? [] : going().filter((x) => x.at < hold.at && !isRecorded(x))) {
-      const how = passes?.(hold, x) ?? null;
-      if (how !== null && how !== "wait") {
-        over ||= how === "keep";
-        if (x.passed?.some((p) => p.by === hold.id) !== true) {
-          put({ ...x, passed: [...(x.passed ?? []), { by: hold.id, how }] });
-        }
+  /** The unrecorded clicks before a Hold that touch what it holds learn of it in their files: also after a restart, whenever they go out. */
+  const passedBy = (hold: Click): Over | undefined => {
+    const several = kinds[hold.action]?.several;
+    // One it passed at an earlier try and that was taken back since: the hold it would have ended is still there.
+    let over: Over | undefined = hold.over === undefined ? undefined : {};
+    for (const x of several?.passes === undefined ? [] : going().filter((x) => x.at < hold.at && !isRecorded(x))) {
+      const how = several?.passes?.(hold, x) ?? null;
+      if (several === undefined || how === null || how === "wait") {
+        continue;
+      }
+      over = how === "later" ? over : { ...over, ...how };
+      if (x.passed?.some((p) => p.by === hold.id) !== true) {
+        put({ ...x, passed: [...(x.passed ?? []), { by: hold.id, card: several.card(hold.body) }] });
       }
     }
     return over;
@@ -636,7 +646,13 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
   };
 
   const work = async (c: Click): Promise<void> => {
-    const mine = await edit(c.id, (x) => (ended(x) ? null : { ...x, ...(yieldTo(x) ? { over: true as const } : {}), tries: x.tries + 1, lastTry: now().toISOString(), error: null }));
+    const mine = await edit(c.id, (x) => {
+      if (ended(x)) {
+        return null;
+      }
+      const over = passedBy(x);
+      return { ...x, ...(over === undefined ? {} : { over }), tries: x.tries + 1, lastTry: now().toISOString(), error: null };
+    });
     if (mine === null) {
       return;
     }

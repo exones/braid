@@ -4,7 +4,7 @@
 // Go clears the hold through `goBraid` / `releaseProgramme`, or lets one braid run despite it with `letOnly` (a limit pause kept under the hold goes back), then sends the go texts through
 // the seam itself: to the threads that were told of the hold, the braid's coordinator and its PM (the user's Go outranks the PM's
 // hold, Q6). A send that fails is in the reply, never hidden. Go is the only board action that clears a hold.
-import { primeHolds } from "../braids/holdrecord.js";
+import { HOLD_ALL, primeHolds } from "../braids/holdrecord.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { heldAsOpen, holdGh, liveDeciding, liveHolding } from "../commands/braids.js";
 import { finished } from "../braids/brief.js";
@@ -12,13 +12,15 @@ import { livePm } from "./programme.js";
 import { NotNow, UsageError } from "../commands/usage-error.js";
 import { clickMade, clickStep, onClick } from "../braids/gitbranch.js";
 import { factsIn, goAll, goBraid, holdAll, holdBraid, holdsOf, openBraids, stillHeld, type HoldInput } from "../braids/holds.js";
-import { askAgain, askWhich, finishRelease, holdProgramme, idleBraids, letOnly, releaseProgramme, switchesOver, type Idle } from "./switch.js";
+import { askAgain, askWhich, finishRelease, holdProgramme, idleBraids, letOnly, releaseProgramme, switchesBut, switchesOver, type Idle } from "./switch.js";
 import { claimOwed, knownPauses, oweGo, owedGoes, reasonOf, settleOwed, type Owed, type Pause, type PauseTarget } from "../braids/pauses.js";
 import { openRequest } from "../braids/requests.js";
 import { holderOf } from "./pause.js";
 import { limitReaches, releasedText, reportUnreached } from "./released.js";
 import { deliver } from "./deliver.js";
+import { runningOf } from "./holdall.js";
 import type { BoardData } from "./model.js";
+import type { Over } from "./outgoing.js";
 import { markDone } from "../braids/sprinters.js";
 import { readPlans, readPlansSync, type PlanRead } from "./plans.js";
 import { backlogText, GO_HEAD, pmBacklogText, pmGoText, pmsOf, type PmThread } from "./steer.js";
@@ -91,6 +93,9 @@ export function targetOf(b: Json, verb: string): { readonly braid: string } | { 
   throw new UsageError(`${verb} needs { braid } (a braid number), { programme } (a programme's slug) or { all: true }`);
 }
 
+/** The cards of the later Holds that passed this click of the board's list (0204/C: `0412`, `pm/<slug>`, `all`); none for any other caller. */
+export const laterOf = (b: Json): ReadonlySet<string> => new Set(Array.isArray(b["later"]) ? (b["later"] as string[]) : []);
+
 /** The read plan of a programme (with its sprinters), refused when it isn't there or can't be read. */
 function readOf(plans: readonly PlanRead[], slug: string, verb: string): PlanRead & { readonly plan: NonNullable<PlanRead["plan"]> } {
   const read = plans.find((p) => p.slug === slug);
@@ -135,7 +140,7 @@ function sayAll(root: string, what: string, braids: readonly string[], say: stri
  * the board is refused; so is a programme already held or with no open braid. Recorded as the user's hold with no thread of its own,
  * so the steerer tells every thread, the coordinator and the PM.
  */
-export function holdAction(root: string, now: () => Date = () => new Date(), gh?: GhRunner): BoardAction {
+export function holdAction(root: string, now: () => Date = () => new Date(), gh?: GhRunner, snapshot: () => T3 | undefined = () => undefined): BoardAction {
   return async (body, board) => {
     await primeHolds(root);
     const b = bodyOf(body);
@@ -148,7 +153,11 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
     if (words.length > WORDS_MAX || waits.length > WORDS_MAX) {
       throw new UsageError(`Hold: the reason and "waits for" are at most ${WORDS_MAX} characters`);
     }
-    if (clickMade(root, "hold") !== null) {
+    const done = clickMade(root, "hold");
+    if (done !== null) {
+      if (b["over"] !== undefined && "programme" in target) {
+        finishRelease(root, target.programme, done);
+      }
       liftLines(root);
       return { ok: true };
     }
@@ -157,8 +166,8 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
     const named = "braid" in target ? [target.braid] : [];
     const holds = holdsOf(recordsFor(root, "Hold"), plans, at, factsIn(root, named));
     const h: HoldInput = { words, who: "user", waitsFor: waits === "" ? null : waits, thread: "", at };
-    // It passed a Go that would have ended the hold still there (0204/C): the hold is made on it, with these words.
-    const again = b["over"] === true;
+    // It passed a click that would have ended the hold still there (0204/C): a new hold, as if that click had been made (`Over`).
+    const over = b["over"] === undefined ? undefined : (b["over"] as Over);
     if ("all" in target) {
       const view = (board === undefined ? null : await board())?.holdAll;
       if (view === undefined) {
@@ -169,13 +178,10 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
       const shown = (await board?.())?.braids ?? [];
       const silent = silentOf(root, shown.filter(shownDone).map((c) => c.id), holdGh(gh ?? runGh));
       const open = [...new Set([...(view.open ?? [...view.braids, ...view.under]), ...silent])];
-      if (again && factsIn(root, []).all !== null) {
-        return { ok: true, braids: [], kept: [], limit: null };
-      }
-      if (factsIn(root, []).all !== null || open.length === 0) {
+      if ((over === undefined && factsIn(root, []).all !== null) || open.length === 0) {
         throw new UsageError(`Hold all: ${open.length === 0 ? "no open braid here to hold" : "it is on already; Go all releases it"}`);
       }
-      const out = clickStep("hold", () => holdAll(root, open, h));
+      const out = clickStep("hold", () => holdAll(root, open, h, over !== undefined));
       const { say, ...said } = silentReply([...out.held, ...out.joined].filter((b) => silent.has(b)));
       sayAll(root, "Hold all took braids as open", said.unanswered ?? [], say);
       return { ok: true, braids: out.held, kept: out.joined, limit: null, ...said };
@@ -193,12 +199,13 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
       }
       // Under its programme's hold it may still get a hold of its own, which then outlives the programme's release.
       const old = holds.get(target.braid);
-      if (old !== undefined && old.via === undefined && !again) {
+      if (old !== undefined && old.via === undefined && over === undefined) {
         throw new UsageError(`Hold: ${target.braid} is already held by ${holderOf(old)}; Go releases it`);
       }
       // Refused under the pauses lock too: two Holds at once can't overwrite each other.
-      const { record, done } = clickStep("hold", () => holdBraid(root, target.braid, h, { refuseHeld: !again }));
-      if (done === "held") {
+      const despite = over?.only === undefined ? null : switchesBut(root, target.braid, plans, new Set(over.only), at);
+      const { record, done: how } = clickStep("hold", () => holdBraid(root, target.braid, h, { refuseHeld: over === undefined, despite }));
+      if (how === "held") {
         throw new UsageError(`Hold: ${target.braid} is already held by ${holderOf(record)}; Go releases it`);
       }
       return { ok: true, braids: [target.braid], kept: [], limit: record.limit?.provider ?? null, ...silentReply([...silent]) };
@@ -214,7 +221,9 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
     if (openBraids(read.plan, read.sprinters).length === 0) {
       throw new UsageError(`Hold: programme ${slug} has no open braid to hold`);
     }
-    const out = clickStep("hold", () => holdProgramme(root, slug, h, { refuseHeld: !again, plans: [read], gh: hold }));
+    const t3 = snapshot();
+    const anew = over === undefined ? undefined : { first: over.first, runs: (b: string) => t3?.status.state === "ok" && runningOf(b, t3).length > 0 };
+    const out = clickStep("hold", () => holdProgramme(root, slug, h, { refuseHeld: over === undefined, anew, plans: [read], gh: hold }));
     await primeHolds(root);
     if (out.done === "already") {
       throw new UsageError(`Hold: programme ${slug} is already held; Go releases it`);
@@ -391,15 +400,18 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
     }
     const at = now();
     const b = bodyOf(body);
-    if (b["yields"] === "keep") {
-      return NOTHING; // a later Hold passed it, and stays
+    const later = laterOf(b);
+    if ("programme" in target && later.has(`pm/${target.programme}`)) {
+      return NOTHING; // the later Hold of it took its place in the line's change too
     }
     const plans = await readPlans(root).catch(() => []);
     const records = recordsFor(root, "all" in target ? "Go all" : "Go");
     const data = board === undefined ? null : await board();
     const open = "braid" in target ? [target.braid] : (data?.braids ?? []).filter((c) => c.lane !== "Done" && !finished(c.status)).map((c) => c.id);
     const holds = holdsOf(records, plans, at, factsIn(root, open));
-    const frees = [...holds.values()].filter((p) => ("all" in target ? p.via === "all" : "braid" in target ? p.braid === target.braid && (b["only"] === true || p.heldAll === undefined) : p.via === "programme" && p.programme === target.programme && p.heldAll === undefined));
+    // Under a later Hold nobody is free.
+    const stays = "braid" in target ? later.size > 0 : later.has("all");
+    const frees = [...holds.values()].filter((p) => !stays && ("all" in target ? p.via === "all" : "braid" in target ? p.braid === target.braid && (b["only"] === true || p.heldAll === undefined) : p.via === "programme" && p.programme === target.programme && p.heldAll === undefined));
     const undo = oweAll(root, frees, snapshot(), data, "programme" in target ? (data?.programmes.find((p) => p.slug === target.programme)?.thread ?? null) : null);
     // The running board leaves the go texts of these to this action; its claim ends with it (0190/L).
     const claim = claimOwed(root, "braid" in target ? [target.braid] : null);
@@ -417,9 +429,16 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
       if ("all" in target) {
         // Who was held by it, with whom the board told, as it was before: some have no record of their own.
         const under = [...holds.values()].filter((p) => p.via === "all" || p.heldAll !== undefined);
+        const place = (which: (p: Pause) => boolean): readonly GoPlace[] => lineFirst(root, under.filter((p) => which(p) && switchesOver(root, p.braid, plans, at)?.programme == null).map((p) => p.braid), gh);
+        if (later.has("all")) {
+          // Held anew by a later Hold all: only the places of those it freed; one let run despite it had none to come back to.
+          const ran = factsIn(root, open).despite;
+          place((p) => p.via === "all" && ran.get(p.braid)?.has(HOLD_ALL) !== true);
+          return NOTHING;
+        }
         knowsHeads(root, under.map((p) => p.braid), snapshot(), "Go all");
         decidable(root, under.map((p) => p.braid), gh);
-        const placed = under.length === 0 ? [] : lineFirst(root, under.filter((p) => p.via === "all" && switchesOver(root, p.braid, plans, at)?.programme == null).map((p) => p.braid), gh);
+        const placed = place((p) => p.via === "all" || later.has(p.braid));
         if (!clickStep("release", () => goAll(root)).on) {
           throw new UsageError("Go all: no hold made by Hold all here");
         }
@@ -433,9 +452,18 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
         if (h === undefined) {
           throw new UsageError(`Go: ${target.braid} is not held${records.some((p) => p.braid === target.braid && reasonOf(p) === "limit") ? "; it is paused for a limit (Resume now)" : ""}`);
         }
+        if (later.has(target.braid)) {
+          // A later Hold of the braid stays: what is left is its place, or that it has none (that Hold wrote what an "Only" lets it run despite).
+          if (b["only"] === true) {
+            clickStep("line", () => dropFromLine(root, target.braid));
+          } else if (switchesBut(root, target.braid, plans, later, at) === null) {
+            lineFirst(root, [target.braid], gh);
+          }
+          return NOTHING;
+        }
         knowsHeads(root, [target.braid], snapshot(), "Go");
         if (b["only"] === true) {
-          const out = letOnly(root, target.braid, at, gh);
+          const out = letOnly(root, target.braid, at, gh, later);
           await primeHolds(root);
           // It runs now: no place in the line for its go text.
           return sendGo(t3, root, [out.gone], null, snapshot(), data, null, [], stillHeld(root, [out.gone], readPlansSync(root), at), gh, false, []);
@@ -446,7 +474,7 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
           throw new UsageError(`Go: ${askWhich(target.braid, over)}`);
         }
         // Placed only when this Go frees it: another hold over it keeps it where it is.
-        const placed = switchesOver(root, target.braid, plans, at) === null ? lineFirst(root, [target.braid], gh) : [];
+        const placed = switchesBut(root, target.braid, plans, later, at) === null ? lineFirst(root, [target.braid], gh) : [];
         // Nothing to place: its PRs still decide what it is told. A place's own read has refused already.
         if (placed.length === 0) {
           decidable(root, [target.braid], gh);
@@ -458,13 +486,12 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
         return sendGo(t3, root, [gone], null, snapshot(), data, null, [], stillHeld(root, [gone], readPlansSync(root), at), gh, false, placed);
       }
       const slug = target.programme;
-      // The braid it puts first has a hold of its own since (0204/C).
-      const first = b["yields"] === "first" ? undefined : b["first"];
+      const first = b["first"];
       if (first !== undefined && (typeof first !== "string" || !/^\d{4}$/.test(first))) {
         throw new UsageError("Go: first is a braid number like 0310");
       }
       const t3Now = snapshot();
-      const out = clickStep("release", () => releaseProgramme(root, slug, { t3: t3Now, first, gh, now: at }));
+      const out = clickStep("release", () => releaseProgramme(root, slug, { t3: t3Now, first, gh, now: at, since: later }));
       await primeHolds(root);
       if (out === null) {
         throw new UsageError(`Go: programme ${slug} is not held`);

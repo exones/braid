@@ -16,8 +16,8 @@ import type { Good } from "./feed.js";
 import { targetOf, WORDS_MAX } from "./holding.js";
 import { idOf } from "./lane-moves.js";
 import type { BoardData, BraidCard } from "./model.js";
-import { braidOf, moveLabel, MOVES, VERB, type MoveName } from "./move-words.js";
-import { LINE, LINE_ALL, yielded, type Click, type ClickKind, type Shown, type Yields } from "./outgoing.js";
+import { braidOf, cardOf, moveLabel, MOVES, VERB, type MoveName } from "./move-words.js";
+import { laterHolds, LINE, LINE_ALL, type Click, type ClickKind, type Over, type Shown } from "./outgoing.js";
 import { holderOf } from "./pause.js";
 import { readPlans, type PlanRead } from "./plans.js";
 import { sendOwed } from "./released.js";
@@ -77,33 +77,74 @@ function shaped(root: string, name: MoveName, raw: unknown): Record<string, unkn
   return { id: idOf(b, VERB[name], name === "unqueue"), ...(name === "queue" && at !== undefined ? { at } : {}), ...((name === "queue" || name === "backlog") && b["release"] === true ? { release: true } : {}) };
 }
 
-type Made = Pick<Click, "action" | "body">;
+type Made = Pick<Click, "action" | "body" | "passed">;
 
 /**
- * A Hold passes the clicks before it that can't go out (`Several.passes`). One that would end a hold it covers leaves that hold on; the
- * others do all they were made for, as the braid stays held whatever they do. It stays behind an earlier Hold of the same thing, and behind
- * the Undo drop of its braid: a dropped one can't be held.
+ * A Hold passes the clicks before it that can't go out (`Several.passes`). The end is what the clicks give one after the other: over one that
+ * would have ended the hold it is of, it is a new hold (`Over`); one that touches a braid it holds goes out later and leaves the Hold on
+ * (`later`). It stays behind an earlier Hold of the same thing, and behind the Undo drop of its braid: a dropped one can't be held.
  */
-export function passes(hold: Made, earlier: Made): Yields | "wait" | null {
+export function passes(hold: Made, earlier: Made): Over | "wait" | "later" | null {
   const { action, body: b } = earlier;
-  const [id, slug] = [braidOf(hold.body), slugOf(hold.body)];
+  const [id, slug, of] = [braidOf(hold.body), slugOf(hold.body), braidOf(b)];
   const go = action === "go";
   const lifts = (action === "queue" || action === "backlog") && b["release"] === true;
   if (action === "hold") {
-    return braidOf(b) === id && slugOf(b) === slug ? "wait" : null;
+    return cardOf(b) === cardOf(hold.body) ? "wait" : null;
   }
   if (id !== null) {
-    return braidOf(b) === id && action === "undrop" ? "wait" : braidOf(b) === id && (go || lifts) ? "keep" : go && b["first"] === id ? "first" : null;
+    if (of === id) {
+      return action === "undrop" ? "wait" : go ? (b["only"] === true ? { only: [...laterHolds(earlier)] } : {}) : lifts ? {} : null;
+    }
+    // A Release of its programme, or Go all, puts it in the line as if it were free: only this Hold is on it.
+    const over = slugOf(b);
+    return go && (b["all"] === true || (over !== null && (b["first"] === id || [over, undefined].includes(hold.body["line"] as string | undefined)))) ? "later" : null;
   }
-  const only = go && b["only"] === true;
   if (slug !== null) {
-    return (go && slugOf(b) === slug) || (only && (b["line"] === slug || b["line"] === undefined)) ? "keep" : null;
+    if (action === "queue" && b["at"] !== undefined && b["line"] === slug) {
+      return "later"; // this Hold puts the braids that work before its place
+    }
+    return go && slugOf(b) === slug ? (typeof b["first"] === "string" ? { first: b["first"] } : {}) : go && of !== null && (b["line"] === slug || b["line"] === undefined) ? "later" : null;
   }
-  return only || (go && b["all"] === true) ? "keep" : lifts ? "under" : null;
+  return go && b["all"] === true ? {} : (go && of !== null) || lifts ? "later" : null;
+}
+
+/** Whether a click ends the hold that `hold` makes, were it made after it. */
+const ends = (x: Made, hold: Made): boolean => {
+  const how = passes(hold, x);
+  return typeof how === "object" ? how !== null : how === "later" && x.body["only"] === true;
+};
+
+/**
+ * A click that waited in a browser is as old as the user's press (`clicked`), not as its arrival: a Release that comes after a later Hold of
+ * the same thing is refused. That Hold is known by its own press, or, once this board has forgotten its click, by the hold's time.
+ */
+function overtaken(name: MoveName, b: Body, { good, going, out }: Shown): string | null {
+  const pressed = typeof b["clicked"] === "string" ? Date.parse(b["clicked"]) : null;
+  const me: Made = { action: name, body: b };
+  if (pressed === null || name === "hold") {
+    return null;
+  }
+  const [id, slug] = [braidOf(b), slugOf(b)];
+  const what = b["all"] === true ? "everything" : (slug ?? id ?? "it");
+  const clicks = [...out, ...going].filter((c) => c.action === "hold" && ends(me, c)).map((c) => Date.parse(typeof c.body["clicked"] === "string" ? c.body["clicked"] : c.at));
+  const card = good?.board.braids.find((c) => c.id === id);
+  const only = b["only"] === true;
+  const lifts = name === "go" || b["release"] === true;
+  const all = b["all"] === true || only ? good?.sig.holdFacts?.all?.hold.at : undefined;
+  const plan = slug !== null || only ? good?.board.programmes.find((p) => p.slug === (slug ?? card?.programme))?.held?.since : undefined;
+  const own = lifts && card?.pause?.hold !== undefined && card.pause.record.via === undefined ? card.pause.record.at : undefined;
+  const times = clicks.length > 0 ? clicks : [all, plan, own].flatMap((at) => (at == null ? [] : [Date.parse(at)]));
+  return times.some((at) => at > pressed) ? `${what} was held again after this click` : null;
 }
 
 /** What the board already knows against a click, in the words of its action. */
-function refuse(name: MoveName, b: Body, { good, going }: Shown): void {
+function refuse(name: MoveName, b: Body, shown: Shown): void {
+  const { good, going } = shown;
+  const late = overtaken(name, b, shown);
+  if (late !== null) {
+    throw new UsageError(`${VERB[name]}: ${late}; nothing changed`);
+  }
   if (good === undefined) {
     return;
   }
@@ -114,7 +155,10 @@ function refuse(name: MoveName, b: Body, { good, going }: Shown): void {
   // of them counts, and a Hold after a Go that can't go out is for the braid as it is, still held.
   const latest = going.filter((c) => (c.action === "hold" || c.action === "go") && braidOf(c.body) === id && slugOf(c.body) === slug && c.body["all"] === b["all"]).at(-1)?.action;
   const holding = latest === "hold";
-  const lifting = name === "hold" && going.some((c) => passes({ action: name, body: b }, c) === "keep");
+  const lifting = name === "hold" && going.some((c) => {
+    const how = passes({ action: name, body: b }, c);
+    return typeof how === "object" && how !== null;
+  });
   const no = (why: string): never => {
     throw new UsageError(`${VERB[name]}: ${why}; nothing changed`);
   };
@@ -223,23 +267,23 @@ const moved = (sig: ReadSignals, id: string, at: string): ReadSignals => {
 const started = (sig: ReadSignals, id: string): boolean => [...(sig.lifecycle ?? new Map<string, { events: readonly LifeEvent[] }>())].some(([k, l]) => (k === id || k.startsWith(`${id}/`)) && l.events.some((e) => e.kind === "started"));
 
 /** A braid let run while its programme's hold and Hold all stay on. */
-function despite(sig: ReadSignals, id: string, at: string): ReadSignals {
+function despite(sig: ReadSignals, id: string, at: string, but: ReadonlySet<string>): ReadSignals {
   const facts = sig.holdFacts;
   if (facts === undefined) {
     return sig;
   }
-  const by = [...(sig.plans ?? []).filter(inRows(id)).map((p) => p.slug), ...(facts.all === null ? [] : [HOLD_ALL])];
+  const by = [...(sig.plans ?? []).filter((p) => inRows(id)(p) && !but.has(`pm/${p.slug}`)).map((p) => p.slug), ...(facts.all === null || but.has("all") ? [] : [HOLD_ALL])];
   const mine = new Map([...(facts.despite.get(id) ?? []), ...by.map((s) => [s, Date.parse(at)] as const)]);
   return { ...sig, holdFacts: { ...facts, despite: new Map([...facts.despite, [id, mine]]) } };
 }
 
 function shownWith(name: MoveName, sig: ReadSignals, c: Click): ReadSignals | null {
-  const how = yielded(c);
-  if (how === "keep" && name === "go") {
-    return null;
+  // A later Hold of the same thing passed it: it moves, and frees nothing.
+  const stays = laterHolds(c).has(cardOf(c.body));
+  if (stays && name === "go") {
+    return c.body["only"] === true ? without(sig, braidOf(c.body) ?? "") : null;
   }
-  // A later Hold passed it: it moves, and frees nothing.
-  const b: Body = how === "keep" ? { ...c.body, release: false } : how === "first" ? { ...c.body, first: undefined } : c.body;
+  const b: Body = stays ? { ...c.body, release: false } : c.body;
   const id = braidOf(b) ?? "";
   const joins = (s: ReadSignals, at: number | undefined, again: boolean): ReadSignals | null =>
     withLine(s, inRows(id), (q) => (q.some(has(id)) && !again ? q : insertAt(q, q.find(has(id)) ?? { braid: id, since: c.at }, at)));
@@ -257,7 +301,7 @@ function shownWith(name: MoveName, sig: ReadSignals, c: Click): ReadSignals | nu
     case "order":
       return withLine(sig, (p) => p.plan?.queue.some((e) => orderOf(b).some((x) => isEntry(e, x))) === true, (q) => reordered(q, orderOf(b)));
     case "backlog":
-      return moved(b["release"] === true ? freed(without(sig, id), c.at, itsOwn(id)) : how === "keep" ? without(sig, id) : sig, id, c.at);
+      return moved(b["release"] === true ? freed(without(sig, id), c.at, itsOwn(id)) : stays ? without(sig, id) : sig, id, c.at);
     case "undrop":
       return moved(sig, id, c.at);
     case "hold":
@@ -286,7 +330,7 @@ function shownWith(name: MoveName, sig: ReadSignals, c: Click): ReadSignals | nu
         return freed({ ...sig, plans }, c.at, (p) => p.programme === slug);
       }
       if (b["only"] === true) {
-        return despite(freed(without(sig, id), c.at, itsOwn(id)), id, c.at);
+        return despite(freed(without(sig, id), c.at, itsOwn(id)), id, c.at, laterHolds(c));
       }
       const free = freed(sig, c.at, itsOwn(id));
       // As a Go puts it back: a started braid at the front, one that has a place keeps it.
@@ -356,13 +400,15 @@ export function moveKinds(root: string, runs: MoveRuns): Readonly<Record<MoveNam
   const kind = (name: MoveName): ClickKind => {
     const plan = (c: Click): boolean => {
       const inLine = c.body["line"] !== "";
-      // A Go that yields to a later Hold writes nothing any more.
-      return name === "go" && yielded(c) === "keep" ? false : name === "hold" ? slugOf(c.body) !== null : name === "backlog" ? c.body["release"] === true && inLine : name === "undrop" ? false : name !== "go" || inLine;
+      // The later Hold of the programme made its Go's change of the line too.
+      return name === "go" && slugOf(c.body) !== null && laterHolds(c).has(cardOf(c.body)) ? false : name === "hold" ? slugOf(c.body) !== null : name === "backlog" ? c.body["release"] === true && inLine : name === "undrop" ? false : name !== "go" || inLine;
     };
     const frees = name === "go" || name === "queue" || name === "backlog";
     return {
-      checked: (raw, _at, _known, shown) => {
-        const body = shaped(root, name, raw);
+      checked: (raw, at, _known, shown) => {
+        // How long the page kept it: a time of this board's clock, whatever the page's says.
+        const age = isObj(raw) && typeof raw["age"] === "number" && raw["age"] > 0 ? raw["age"] : 0;
+        const body = { ...shaped(root, name, raw), ...(age === 0 ? {} : { clicked: new Date(at.getTime() - age).toISOString() }) };
         refuse(name, body, shown);
         const line = lineOf(body, shown.good?.board);
         return { ...body, ...(line === undefined ? {} : { line }) };
@@ -391,12 +437,13 @@ export function moveKinds(root: string, runs: MoveRuns): Readonly<Record<MoveNam
         },
         plan,
         heardFirst: name === "hold",
+        card: cardOf,
         ...(name === "hold" ? { passes } : {}),
       },
       record: async (c, good) => {
-        const { line: _line, moved: _moved, ...body } = c.body;
-        const how = yielded(c);
-        const made = await runs.act(name)({ ...body, ...(how === null ? {} : { yields: how }), ...(c.over === true ? { over: true } : {}) }, () => Promise.resolve(good?.board ?? null), undefined, c.id);
+        const { line: _line, moved: _moved, clicked: _clicked, ...body } = c.body;
+        const later = [...laterHolds(c)];
+        const made = await runs.act(name)({ ...body, ...(later.length === 0 ? {} : { later }), ...(c.over === undefined ? {} : { over: c.over }) }, () => Promise.resolve(good?.board ?? null), undefined, c.id);
         if (name === "hold") {
           runs.steer()?.();
         }
@@ -406,7 +453,7 @@ export function moveKinds(root: string, runs: MoveRuns): Readonly<Record<MoveNam
         if (name === "hold" && runs.steer() !== null) {
           return good === undefined ? "queued" : untold(root, c.body, good.read ?? good);
         }
-        return !frees || yielded(c) === "keep" || (name !== "go" && c.body["release"] !== true) ? null : good === undefined ? "queued" : tellGo(root, c.body, good.read ?? good, runs.t3);
+        return !frees || laterHolds(c).has(cardOf(c.body)) || (name !== "go" && c.body["release"] !== true) ? null : good === undefined ? "queued" : tellGo(root, c.body, good.read ?? good, runs.t3);
       },
       apply: (sig, c) => shownWith(name, sig, c),
       // Only the runner knows whether all of its writes are made (`Steps`).

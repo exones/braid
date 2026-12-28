@@ -13,6 +13,7 @@ import { board, CO, done, fakeT3, heldHere, heldThere, lastEvent, lineOf, lock, 
 const Holds: any = await load("../../dist/braids/holds.js");
 const Requests: any = await load("../../dist/braids/requests.js");
 const HoldRecord: any = await load("../../dist/braids/holdrecord.js");
+const Switch: any = await load("../../dist/board/switch.js");
 
 /** Origin refuses every push, or those whose commits name `click`. */
 function refused(w: World, click?: string): () => void {
@@ -24,6 +25,10 @@ function refused(w: World, click?: string): () => void {
 const allHere = async (w: World): Promise<void> => {
   await HoldRecord.primeHolds(w.root);
   Holds.holdAll(w.root, ["0001", "0003", "0004", "0005", "0006", "0007", "0008"], { words: "first", who: "user", waitsFor: null, thread: "", at: new Date() });
+};
+const allButOne = async (w: World): Promise<void> => {
+  await allHere(w);
+  Switch.letOnly(w.root, "0001", new Date(), () => ({ status: 0, stdout: "[]", stderr: "" }));
 };
 const kinds = (sent: { thread: string; text: string }[], thread: string): string[] => sent.filter((m) => m.thread === thread).map((m) => /^(Hold|Go) from/.exec(m.text)?.[1] ?? m.text);
 const holds = { braid: (id: string) => ({ braid: id, words: "stop now" }), all: { all: true, words: "stop now" }, demo: { programme: "demo", words: "stop now" } };
@@ -38,9 +43,11 @@ const cases: readonly [name: string, prepare: ((w: World) => Promise<void>) | nu
   ["a waiting Queue off Held, then Hold all", (w) => heldHere(w, "0004"), ["queue", { id: "0004", release: true, at: 1 }], holds.all, CO, async (w, b) => assert.deepEqual([(await heldThere(w)).includes("0004"), b.card("0004").heldWith?.by, lineOf(w)], [true, "all", ["0004", "0003"]])],
   ["a waiting To backlog off Held, then a Hold of the same braid", (w) => heldHere(w, "0003"), ["backlog", { id: "0003", release: true }], holds.braid("0003"), PM, async (w) => assert.deepEqual([await heldThere(w), lineOf(w), lastEvent(w, "0003")], [["0003"], [], "backlog"])],
   ["a waiting Go all, then Hold all", allHere, ["go", { all: true }], holds.all, "", async (w, b) => assert.deepEqual([(await heldThere(w)).includes("0001"), b.card("0001").heldWith?.by], [true, "all"])],
+  ["a waiting Go all with one braid let run before, then Hold all", allButOne, ["go", { all: true }], { ...holds.all, waitsFor: "the fix" }, CO, async (w, b) => assert.deepEqual([(await heldThere(w)).includes("0001"), b.card("0001").heldWith?.by, ...[Holds.factsIn(w.root, []).all.hold].map((h: any) => [h.words, h.waitsFor])], [true, "all", ["stop now", "the fix"]])],
 ];
 for (const [how, block] of [["offline", offline], ["with a push that origin refuses", refused]] as const) {
-  for (const [name, prepare, [action, body], hold, thread, end] of cases) {
+  // With one let run before, this Go all has no place to write: it needs no push, and is out at once unless origin is away.
+  for (const [name, prepare, [action, body], hold, thread, end] of cases.filter(([, p]) => p !== allButOne || block === offline)) {
     test(`${how}: ${name}: the agents are told at once, and it stays held`, async () => {
       const w = moves(["0003"]);
       await prepare?.(w);
@@ -88,7 +95,7 @@ test("a programme's Hold passes a waiting Queue, which then goes to its place in
   await done(w, b);
   await b.stop();
   assert.match(planOf(w).hold?.words, /^stop now/);
-  assert.equal(lineOf(w)[0], "0004");
+  assert.deepEqual(lineOf(w), ["0001", "0004", "0003"], "first after the one that works, which the Hold put there");
 });
 
 test("offline: a programme's Hold can't be made, and goes before the clicks that waited once origin is back; a waiting Release of it frees nobody", async () => {
@@ -125,7 +132,7 @@ test("a Hold taken back gives the click it passed its release again", async () =
   await until("the first was tried", () => b.rows()[0]?.error != null);
   await b.click("hold", holds.demo, clickId(2));
   await until("the hold was tried", () => b.rows()[1]?.error != null);
-  assert.deepEqual(fileOf(w).passed, [{ by: clickId(2), how: "keep" }]);
+  assert.deepEqual(fileOf(w).passed, [{ by: clickId(2), card: "pm/demo" }]);
   // Between two of its tries: one that runs can't be taken back.
   for (let taken = false; !taken; ) {
     taken = await b.src.outgoing.takeBack(clickId(2)).then(() => true, () => new Promise<boolean>((end) => setTimeout(() => end(false), 25)));
@@ -267,4 +274,49 @@ test("Hold all: no card reads Held before it is on the record, nor before the ag
   (stuck as unknown as () => void)();
   await done(w, b);
   await b.stop();
+});
+
+test("a click that a page kept, and that would end a hold made after it, is refused: also by a board that has forgotten the Hold's click", async () => {
+  const w = moves(["0003"]);
+  await programmeHeldHere(w, "side");
+  let b = board(w, fakeT3());
+  b.run();
+  await b.read();
+  // Both were kept, and come in order: as old as their presses, the Release is the later one.
+  await b.click("hold", { ...holds.braid("0005"), age: 9000 }, clickId(1));
+  await b.click("go", { braid: "0005", age: 5000 }, clickId(2));
+  await done(w, b);
+  assert.deepEqual(await heldThere(w), []);
+  for (const [i, hold] of [holds.braid("0003"), holds.demo, holds.all].entries()) {
+    await b.click("hold", hold, clickId(3 + i));
+  }
+  const late = async (when: string): Promise<void> => {
+    for (const [action, body, what] of [
+      ["go", { braid: "0003" }, "0003"],
+      ["queue", { id: "0003", release: true }, "0003"],
+      ["backlog", { id: "0003", release: true }, "0003"],
+      ["go", { programme: "demo" }, "demo"],
+      ["go", { all: true }, "everything"],
+      ["go", { braid: "0004", only: true }, "0004"],
+      ["go", { braid: "0007", only: true }, "0007"],
+    ] as const) {
+      await assert.rejects(b.click(action, { ...body, age: 600_000 }, clickId(9)), new RegExp(`: ${what} was held again after this click; nothing changed`), `${when}: ${JSON.stringify(body)}`);
+    }
+  };
+  await late("on their way");
+  await done(w, b);
+  await b.read();
+  await late("just out");
+  await b.stop();
+  b = board(w, fakeT3());
+  b.run();
+  await b.read();
+  await late("after a restart");
+  // Its own hold is older than none of these: a Queue that lifts nothing, and a Release pressed since.
+  await b.click("queue", { id: "0004", age: 600_000 }, clickId(10));
+  await b.click("go", { all: true }, clickId(11));
+  await b.click("go", { braid: "0003" }, clickId(12));
+  await done(w, b);
+  await b.stop();
+  assert.deepEqual([await heldThere(w), lineOf(w).includes("0004"), planOf(w).hold?.words.slice(0, 8)], [[], true, "stop now"]);
 });

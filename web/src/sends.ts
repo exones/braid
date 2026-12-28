@@ -199,6 +199,8 @@ export const useOpened = (): string | null => useSyncExternalStore(subscribe, op
 
 /** How long a click waits for the reply to the one before it. */
 const TURN_MS = 10_000;
+/** From this age on a move tells the board how long ago it was pressed (ms). */
+const AGED_MS = 1000;
 /** After this many rounds of sending it again without a reply a kept move no longer keeps back the later ones of its project. */
 const GIVE_WAY = 3;
 /** The end of the last click sent in turn, by project: the board makes clicks in the order it gets them. */
@@ -246,7 +248,9 @@ async function deliver(send: Send, refresh: () => void, from?: From, again = fal
     }
     const body = bodyOf(base);
     if (base.action !== undefined) {
-      await postAction(base.action, { project: base.project, ...body, click: base.id });
+      // One that was kept says how long: a Hold made since is not undone by it.
+      const age = Date.now() - base.started;
+      await postAction(base.action, { project: base.project, ...body, ...(age < AGED_MS ? {} : { age }), click: base.id });
     } else if (isSnooze(base)) {
       await snoozeAction(base.project, base.handle.startsWith("pm/") ? { programme: base.handle.slice(3) } : { handle: base.handle }, base.until ?? null, base.id);
     } else if (typeof body["close"] === "string") {
@@ -348,7 +352,8 @@ export function sendAgain(id: string, refresh: () => void): void {
   sync();
   const send = list.find((s) => s.id === id);
   if (send !== undefined) {
-    void deliver(send, refresh);
+    // Pressed now: a move isn't as old as its first press any more.
+    void deliver(send.action === undefined ? send : { ...send, started: Math.max(Date.now(), ...list.map((s) => s.started + 1)) }, refresh);
   }
 }
 

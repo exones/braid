@@ -6,7 +6,7 @@
 import { loadKnownBraids } from "../braids/branches.js";
 import type { Braid } from "../braids/store.js";
 import { finished, statusWord } from "../braids/brief.js";
-import { checkHoldText, clearTagged, factsIn, heldItself, holdLine, holdsAt, holdsOf, letRun, markEnded, copiesOf, NO_TIME, openBraids, programmeHold, stillHeld, switchOver, type HoldInput, type SwitchHold } from "../braids/holds.js";
+import { checkHoldText, clearTagged, factsIn, goBraid, heldItself, holdLine, holdsAt, holdsOf, letRun, markEnded, copiesOf, NO_TIME, openBraids, programmeHold, stillHeld, switchOver, type Despite, type HoldInput, type SwitchHold } from "../braids/holds.js";
 import { readablePauses, type Pause } from "../braids/pauses.js";
 import { entryId, parsePlan, planPath, type Plan, type QueueEntry } from "../braids/plan.js";
 import { clickMade, clickStep, git } from "../braids/gitbranch.js";
@@ -59,16 +59,18 @@ export interface HeldProgramme {
 /**
  * Holds a programme with one commit on `pm/<slug>`: the `hold:` line, and its started braids at the front of the line with the hold's time,
  * so each goes there when its step ends. Held already: the same words change nothing, other words change the line and keep its time;
- * `refuseHeld` (the board) leaves it as it is (`already`).
+ * `refuseHeld` (the board) leaves it as it is (`already`). `anew`: a new hold in place of the one there, as if that had been released (`runs`: whose
+ * agents run, so they left the line) with `first` before the others.
  */
-export function holdProgramme(root: string, slug: string, h: HoldInput, o: { readonly refuseHeld?: boolean; readonly gh?: GhRunner; readonly plans?: readonly PlanRead[] } = {}): HeldProgramme {
+export function holdProgramme(root: string, slug: string, h: HoldInput, o: { readonly refuseHeld?: boolean; readonly gh?: GhRunner; readonly plans?: readonly PlanRead[]; readonly anew?: { readonly first?: string | undefined; readonly runs: (braid: string) => boolean } | undefined } = {}): HeldProgramme {
   checkHoldText(root, h, undefined, `pm/${slug}`);
   const read = planFor(o.plans ?? readPlansSync(root), slug);
   const open = openBraids(read.plan, read.sprinters);
   const records = readablePauses(root);
   const facts = factsIn(root, open);
   const now = programmeHold(slug, records, [read], facts, h.at);
-  const held = now === null || now.unknown !== null ? null : now;
+  const old = now === null || now.unknown !== null ? null : now;
+  const held = o.anew === undefined ? old : null;
   const state = (plan: PlanRead): Pick<HeldProgramme, "braids" | "own"> => {
     const holds = holdsOf(readablePauses(root), [plan], h.at, factsIn(root, open));
     const mine = [...holds.values()].filter((p) => p.via === "programme" && p.programme === slug);
@@ -79,7 +81,7 @@ export function holdProgramme(root: string, slug: string, h: HoldInput, o: { rea
   }
   // Later than everything it must cover, whatever the clock of the machine that wrote that says: a braid let run despite the last hold is held again.
   const past = [...facts.despite.values()].map((by) => by.get(slug) ?? 0);
-  let start = Math.max(h.at.getTime(), ...past.map((x) => x + 1));
+  let start = Math.max(h.at.getTime(), ...[...past, ...(old === null ? [] : [Date.parse(old.since)])].map((x) => x + 1));
   // Never the time of a line a release here ended: that line reads as let go.
   while (facts.ended(slug).lines.has(start)) {
     start += 1;
@@ -98,15 +100,27 @@ export function holdProgramme(root: string, slug: string, h: HoldInput, o: { rea
   let placed: string[] = [];
   try {
     editHold(root, slug, (plan) => {
-      placed = started.filter((b) => plan.rows.some((r) => r.braid === b) && !plan.queue.some((e) => e.braid === b));
+      const anew = old === null ? undefined : o.anew;
+      const left = plan.queue.flatMap((e) => (e.braid !== null && e.since === plan.hold?.since && anew?.runs(e.braid) === true ? [e.braid] : []));
+      let queue: readonly QueueEntry[] = plan.queue.filter((e) => e.braid === null || !left.includes(e.braid));
+      const first = anew?.first;
+      if (first !== undefined && anew?.runs(first) !== true && plan.rows.some((r) => r.braid === first)) {
+        queue = insertAt(queue, queue.find((e) => e.braid === first) ?? { braid: first, since: h.at.toISOString() }, 1);
+      }
+      placed = [...new Set([...started, ...left])].sort().filter((b) => plan.rows.some((r) => r.braid === b) && !queue.some((e) => e.braid === b));
       const front = placed.map((braid): QueueEntry => ({ braid, since: since.toISOString() }));
-      return { hold: holdLine({ ...h, at: since }), queue: [...front, ...plan.queue], message: `held${placed.length === 0 ? "" : `, queue ${placed.join(",")} at the front`}` };
+      return { hold: holdLine({ ...h, at: since }), queue: [...front, ...queue], message: `held${placed.length === 0 ? "" : `, queue ${placed.join(",")} at the front`}` };
     });
   } catch (error) {
     throw saidAs(error, `programme ${slug}: nothing was held: ${firstLine(error)}`);
   }
   if (placed.length > 0) {
     liftInLine(root, slug, placed, h.who);
+  }
+  if (old !== null && held === null) {
+    // What a release of the old one ends: no copy of the plan that still has it holds, and no record of it is left.
+    clickStep("records", () => clearTagged(root, slug));
+    markEnded(root, slug, copiesOf(read));
   }
   // As this commit left it: the plan read above with the new line.
   // A copy with a new line: no longer the text a release here may have ended.
@@ -141,8 +155,9 @@ export const askAgain = (braids: readonly string[]): string => `T3 has to be ask
  * whose agents still run leave it, the other started ones stay first for the PM's continue, and `first` goes before them. Then the
  * records from before 0180 go. T3 unread: who runs isn't known, so nobody leaves the line.
  * T3 not asked about every thread of one of the braids (`sureOf`, the running board's snapshot only): refused before anything is written.
+ * `since`: the braids with a hold of their own made after this release was asked for (0204/C): they get their place, and stay held.
  */
-export function releaseProgramme(root: string, slug: string, o: { readonly t3?: T3 | undefined; readonly first?: string | undefined; readonly gh?: GhRunner | undefined; readonly now?: Date } = {}): ReleasedProgramme | null {
+export function releaseProgramme(root: string, slug: string, o: { readonly t3?: T3 | undefined; readonly first?: string | undefined; readonly gh?: GhRunner | undefined; readonly now?: Date; readonly since?: ReadonlySet<string> } = {}): ReleasedProgramme | null {
   const now = o.now ?? new Date();
   const plans = readPlansSync(root);
   const records = readablePauses(root);
@@ -173,7 +188,7 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
       const braid = liveDeciding(root, loadKnownBraids(root, first), gh).find((b) => b.number === first);
       const status = braid === undefined ? "not found" : (statusWord(braid.brief.status) ?? braid.brief.status);
       const own = holds.get(first);
-      const why = !plan.rows.some((r) => r.braid === first) ? `it has no row in the plan of pm/${slug}` : status !== "Planned" && status !== "Working" ? `it is ${status}` : own !== undefined && own.via === undefined ? `it has a hold of its own (braid release ${first})` : null;
+      const why = !plan.rows.some((r) => r.braid === first) ? `it has no row in the plan of pm/${slug}` : status !== "Planned" && status !== "Working" ? `it is ${status}` : own !== undefined && own.via === undefined && o.since?.has(first) !== true ? `it has a hold of its own (braid release ${first})` : null;
       if (why !== null) {
         throw new UsageError(`${first} can't go first: ${why}; nothing was released`);
       }
@@ -190,9 +205,10 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
       sure([b]);
       return t3 !== undefined && runningOf(b, t3).length > 0;
     };
-    const stopped = before.filter((p) => p.limit === undefined && !runs(p.braid)).map((p) => p.braid);
+    const placing = [...before, ...[...holds.values()].filter((p) => p.via === undefined && o.since?.has(p.braid) === true && open.includes(p.braid))];
+    const stopped = placing.filter((p) => p.limit === undefined && !runs(p.braid)).map((p) => p.braid);
     // Every braid the release frees is read, so GitHub refuses before anything is written, not under the go texts.
-    const freed = planRuns(plan) ? liveDeciding(root, loadKnownBraids(root).filter((b) => before.some((p) => p.braid === b.number)), gh) : [];
+    const freed = planRuns(plan) ? liveDeciding(root, loadKnownBraids(root).filter((b) => placing.some((p) => p.braid === b.number)), gh) : [];
     // A finished one has nothing to start: it gets no place, and one it had is given up.
     const over = new Set(freed.filter((b) => finished(b.brief.status)).map((b) => b.number));
     over.forEach((b) => ended.add(b));
@@ -291,11 +307,21 @@ export function switchesOver(root: string, braid: string, plans: readonly PlanRe
   return { programme: p.via === "programme" && p.programme !== undefined ? programmeHold(p.programme, records, plans, facts, now) : null, all: p.via === "all" ? p.at : (p.heldAll?.at ?? null) };
 }
 
+/** The switches over a braid but for those of `later` (`pm/<slug>`, `all`), as a braid is let run despite them; null when no other is. */
+export function switchesBut(root: string, braid: string, plans: readonly PlanRead[], later: ReadonlySet<string>, now: Date): Despite | null {
+  const on = switchesOver(root, braid, plans, now);
+  const programme = on?.programme == null || later.has(`pm/${on.programme.slug}`) ? null : on.programme;
+  const all = later.has("all") ? null : (on?.all ?? null);
+  const since = [programme?.since, all].filter((x) => x != null).sort().at(-1);
+  return since === undefined ? null : { programme: programme?.slug ?? null, all: all !== null, since };
+}
+
 /**
  * "Only <n>": the braid runs while its programme (and Hold all) stays held; it leaves the line. It returns the braid as it was held, for the
- * go texts, and the go for its coordinator (`next`). Run again after a step failed, it finishes what is missing.
+ * go texts, and the go for its coordinator (`next`). Run again after a step failed, it finishes what is missing. `later`: the switches turned
+ * on after it was asked for (0204/C, `pm/<slug>`, `all`), which it leaves on over the braid.
  */
-export function letOnly(root: string, braid: string, now: Date = new Date(), gh: GhRunner = runGh): { readonly gone: Pause; readonly programme: string | null; readonly all: boolean; readonly over: boolean; readonly next: string } {
+export function letOnly(root: string, braid: string, now: Date = new Date(), gh: GhRunner = runGh, later: ReadonlySet<string> = new Set()): { readonly gone: Pause; readonly programme: string | null; readonly all: boolean; readonly over: boolean; readonly next: string } {
   const plans = readPlansSync(root);
   const over = switchesOver(root, braid, plans, now);
   if (over === null) {
@@ -306,7 +332,9 @@ export function letOnly(root: string, braid: string, now: Date = new Date(), gh:
     }
     throw new UsageError(`${braid} is held by no programme and not by Hold all, so --only has nothing to leave on (braid release ${braid} lifts its own hold); nothing changed`);
   }
-  const { programme: hold, all } = over;
+  const again = over.programme !== null && later.has(`pm/${over.programme.slug}`);
+  const hold = again ? null : over.programme;
+  const all = later.has("all") ? null : over.all;
   if (hold?.unknown != null) {
     throw new UsageError(`${braid}: ${hold.unknown}: whether pm/${hold.slug} is held isn't known, so no braid of it is let run; repair the plan first; nothing changed`);
   }
@@ -324,11 +352,12 @@ export function letOnly(root: string, braid: string, now: Date = new Date(), gh:
   }
   const since = [hold?.since, all ?? undefined].filter((x) => x !== undefined).sort().at(-1) ?? now.toISOString();
   // Out of the line while it is still held, so nobody who sees it free reads it as queued (0190/L).
-  if (clickMade(root, "line") === null) {
+  // The later Hold of its programme keeps the place of one that started.
+  if (clickMade(root, "line") === null && !(again && known !== undefined && startedOf([known]).length > 0)) {
     clickStep("line", () => dropFromLine(root, braid));
   }
   try {
-    clickStep("release", () => letRun(root, braid, { programme: hold?.slug ?? null, all: all !== null, since }));
+    clickStep("release", () => (hold === null && all === null ? void goBraid(root, braid, plans) : letRun(root, braid, { programme: hold?.slug ?? null, all: all !== null, since })));
   } catch (error) {
     throw saidAs(error, `${braid}: it was not let run and is still held, though it may be out of its programme's line by now: ${firstLine(error)}. Run braid release ${braid} --only again (braid queue ${braid} puts it back in the line instead)`);
   }

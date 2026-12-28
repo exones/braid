@@ -75,6 +75,23 @@ Files: `gitbranch.ts` (the step line, `clickMade`), `planqueue.ts`, `queue.ts`, 
 
 A Hold after a click that can't go out (P, `test/board-moves-passed.test.ts`, each offline and with a refused push): after a Queue, a Release, Go all, or a Queue or To backlog off Held, a Hold of the braid and Hold all are told at once and the end is held, the move at its place. A programme's Hold passes a Queue whose push is refused; offline it waits and goes first. A Release cut off between its line and its release stops there. A Hold taken back gives the release back. A hold and a release on their own offline (P).
 
+**Pairs.** An earlier click that ends a hold and can't go out, against a later Hold that passes it. The end must be the one the same clicks give when each goes out before the next is made. T = `test/board-moves-pairs.test.ts`: it plays both and compares each braid's lane and holds with their words, what is left under its own hold, the line, and the last text its agents got. P = `test/board-moves-passed.test.ts`.
+
+| Earlier click | Hold of the braid | Its programme's Hold | Hold all |
+|---|---|---|---|
+| Release of a braid | new hold with its own words, told; the Release still gives the braid its place (T, P) | both; the Release then lifts the braid's own hold, the programme's stays (T) | as beside (T, P) |
+| Release of its programme | the programme is released, the braid gets its place and stays held; also when it was to go first (T) | new hold, later than every "Only", own words, all told; the line as the Release leaves it, with its `first` (T, P) | the programme is released under Hold all (T) |
+| Go all | the others go; the braid gets its place and stays held (T) | Go all goes, the programme stays held (T) | new hold, later than every "Only", own words, all told; the places Go all gives are made (T, P) |
+| Only this braid | held on its own, and under that let run despite the older switch; out of the line (T) | under Hold all: let run despite that only, held by the programme (T) | under its programme's hold: let run despite that only, held by Hold all (T) |
+| Queue off Held | new hold, told; the move is made (T, P) | the move is made, after the working braids the Hold put first; own hold lifted (T) | the move is made, own hold lifted (T, P) |
+| To backlog off Held | as Queue (T, P) | as Queue (T) | as Queue (T) |
+
+- A hold already on underneath: Release and Hold of a braid under its programme's hold (T); Hold all over a braid's own hold (T). A second Hold of a programme, or a second Hold all, after only an "Only" is refused as "already held", as when all goes out at once: the switch never went off.
+- With an earlier "Only": under the programme's Release (T), under Go all (T; P, offline too), under a braid's Release (T); an "Only" that waits too, before a programme's Release and before Go all (T).
+- The Hold taken back: the earlier click does all of its work again. T: a programme's Release, Go all, "Only"; P: a programme's Release. The other rows use the same mark and are not tested.
+- What may differ, and is left so: agents that a hold held all along don't get a Go and a Hold in between; they hear a Hold made anew, not one that joins or outlives the hold they know. Among braids that work, the order at the front of the line can differ where a braid's Release or its "Only" is passed by its programme's Hold (one with a place keeps it). After Go all and Hold all, a braid once let run despite an earlier Hold all gets its place at the next Go. Not tested.
+- A click older than the Hold that reaches the board after it (kept in a browser): refused, "0412 was held again after this click" (P, V).
+
 An agent that can't be told: the hold's click stays, "Holding: 1 of 3 agents told", tried on; one told late ends it (M). A go the agent can't get ends as today: an FYI names it. With `--no-pause` no board sends hold texts, so a recorded Hold is out at once. Offline order: Queue at a place, a drag, Unqueue leave one line on origin (M). An order that names a taken braid: refused with why, the card back (M).
 
 ## Completion

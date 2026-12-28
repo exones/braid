@@ -229,7 +229,8 @@ function despiteOf(f: HoldFile): ReadonlyMap<string, number> {
     if (e.hold !== null) {
       return;
     }
-    const before = f.events[i - 1]?.hold ?? null;
+    // One that says itself what it is despite leaves the rest on.
+    const before = e.despite !== undefined || e.despiteAll === true ? null : (f.events[i - 1]?.hold ?? null);
     const at = Date.parse(e.at);
     for (const by of [e.despite, before?.programme, e.despiteAll === true || before?.all !== undefined || before?.heldAll !== undefined ? HOLD_ALL : undefined]) {
       if (by !== undefined) {
@@ -378,17 +379,23 @@ export function writtenHolds(view: BranchView, files: ReadonlyMap<string, string
 /** What a write says besides the braids' own holds (0180): Hold all on or off, and the braids let run despite a hold that stays. */
 export interface SwitchChange {
   readonly all?: PublicHold | null;
+  /** Hold all, on already, is turned off before that. */
+  readonly anew?: true;
   readonly despite?: { readonly braid: string; readonly programme: string | null; readonly all: boolean; /** Later than the hold it goes against (ms), whatever this machine's clock says. */ readonly after: number };
 }
 
 /** The files a write changes: one event per braid whose hold changed, appended to its file in the view. */
 export function holdChanges(view: BranchView, changes: ReadonlyMap<string, PublicHold | null>, at: string, more: SwitchChange = {}): Map<string, string> {
   const files = new Map<string, string>();
+  const read = (path: string): string | null => files.get(path) ?? view.read(path);
   const append = (name: string, event: HoldEvent): void => {
     const path = holdPath(name);
-    const text = view.read(path);
+    const text = read(path);
     files.set(path, serialiseHoldFile({ braid: name, events: [...((text === null ? null : parseHoldFile(path, text))?.events ?? []), event] }));
   };
+  if (more.anew === true) {
+    append(ALL, { at, hold: null });
+  }
   if (more.all !== undefined) {
     append(ALL, { at, hold: more.all });
   }
@@ -402,7 +409,7 @@ export function holdChanges(view: BranchView, changes: ReadonlyMap<string, Publi
       continue; // its release is the event above
     }
     const path = holdPath(braid);
-    const text = view.read(path);
+    const text = read(path);
     const old = text === null ? null : parseHoldFile(path, text);
     // A file that can't be parsed is written again whatever the change (its stand-in hold is no hold of the file's).
     if ((text === null || old !== null) && samePublic(holdNow(old), hold)) {

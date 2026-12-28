@@ -188,6 +188,27 @@ test("kept clicks go one after another, in the order they were made; one the boa
   assert.deepEqual(sends().map((s) => [s.body.id, s.phase]), [["0501", "failed"]], "a refused one blocks nothing");
 });
 
+test("a Release that was kept says how old it is, so the board can refuse it after a later Hold; its card says why it is still held", async () => {
+  kept.clear();
+  await app.resendKept([]);
+  server = away;
+  await app.move("go", { project: "shop", braid: "0420" }, () => {});
+  assert.equal(sent.at(-1)?.body.age, undefined, "sent as it was pressed");
+  const id = sends()[0].id;
+  const wait = (): Promise<void> => new Promise((end) => setTimeout(end, 1100));
+  await wait();
+  app.sendAgain(id, () => {});
+  await new Promise((end) => setTimeout(end, 50));
+  assert.deepEqual([sent.at(-1)?.body.click, sent.at(-1)?.body.age, sends()[0].phase], [id, undefined, "kept"], "Send again is a press of now");
+  await wait();
+  server = refuse("Go: 0420 was held again after this click; nothing changed");
+  await app.resendKept([]);
+  const { age, ...body } = sent.at(-1)?.body;
+  assert.deepEqual([body, age >= 1000 && age < 60_000], [{ project: "shop", braid: "0420", click: id }, true]);
+  const mark = marks([], sends()).get("shop/0420");
+  assert.deepEqual([mark.kind, mark.act, mark.text], ["back", "ok", "Not released: 0420 was held again after this click. It is where it was."]);
+});
+
 test("what a click still says once it is out stands on its card with OK, not in red, and as a note in the list", () => {
   const note = "GitHub didn't answer for 0409: held as if open";
   const noted = row("hold", { braid: "0409" }, { label: "Hold 0409", state: "noted", note });

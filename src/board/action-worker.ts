@@ -39,7 +39,7 @@ async function run(): Promise<unknown> {
   const data = board ? () => ask({ ask: "board" }) as Promise<BoardData | null> : undefined;
   if (name === "hold" || name === "go") {
     const { goAction, holdAction } = await import("./holding.js");
-    return (name === "hold" ? holdAction(root) : goAction(root, t3, () => snapshot))(body, data);
+    return (name === "hold" ? holdAction(root, undefined, undefined, () => snapshot) : goAction(root, t3, () => snapshot))(body, data);
   }
   if (name === "resume") {
     return (await import("../commands/board.js")).resumeAction(root)(body, data);
