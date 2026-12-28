@@ -60,6 +60,7 @@ The board's recording has 25 phone taps. The slipped one has the numbers of a no
 - [ ] A tap 56 px lower than the middle of Send sends nothing or sends the picked answer, never another one; a tap at 0 to 56 px lower than any point of Change sends nothing.
   Proof: the measured places of both buttons at 360 x 720 and 360 x 664, and taps at the shifted points in the browser run.
 - [ ] A picture of the confirm card at 360 x 720 is in the PR, on test data without private names.
+  Proof: the picture in the PR.
 - [ ] A wide screen still sends with one click.
   Proof: a test.
 - [ ] `docs/board.md` describes the new rule in place of the old one, its "Reading a slip" part fits it, and `docs/decisions.md` has the reasons.
