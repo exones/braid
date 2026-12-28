@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0204/C: your word on one more round (early-mitten-e8w9), then 0204/D. You: small fixes, 0209/A's flight mode check"
+next: "0204/C's last fix round, then 0204/D. You: free the drive, two small fixes, 0209/A's flight mode check"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1581,3 +1581,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-28 09:13: the sfil-v5 PM names a third braid that can start today: 0027/C (Excel-ready exports and input data downloads), in main by 4 January to be in the release. Asked the user on the board to raise that programme's cap from 2 to 3 until Thursday's reset (recommended).
 - 2026-12-28 16:35: the other project's PM reports that braid clean keeps the checkouts of finished delegated threads (about 130 GB there, as they estimate; its drive fell to 17 GB free, 45 GB now). Written to the inbox with the figures, beside 2026-12-24-dbnf: remove such checkouts, count the submodule copies in --sizes, warn on the board when the disk is low. No braid planned yet.
 - 2026-12-28 18:28: the user is back after a day away and asked for a recap. The drive has 22 GB free, under the user's limit of 30 GB, so no new worktree in any programme until space is freed; asked the user whether the other project's finished, pushed helper folders may go, each checked first. Pace: 54% used, 72% expected (0.28% an hour), one agent at work most of the day with 4 places.
+- 2026-12-28 18:34: the user answered early-mitten-e8w9 with A: one more round for 0204/C (Moves, Hold and Release go out the same way), with the table of every kept click against every later Hold; the coordinator has it. If the next review still blocks there, the simple rule goes to the user instead of a fourth patch. No new checkout for its reviewer while the drive is under 30 GB free.
