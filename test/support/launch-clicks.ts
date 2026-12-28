@@ -31,7 +31,7 @@ export async function startClick(root: string, t3: Fake, o: { check?: () => void
   let good = read();
   const lines: string[] = [];
   const launch = async (plan: { id: string; branch: string }) => {
-    const out = await t3.run(root, ["thread", "start", "proj", "-", "--branch", plan.branch]);
+    const out = await t3.run(root, ["thread", "start", "proj", "-", "--title", `coordinator ${plan.id}`, "--branch", plan.branch]);
     if (out.status !== 0) {
       return out.status === null ? { state: "lost" } : { state: "refused", why: out.stderr };
     }
@@ -46,11 +46,14 @@ export async function startClick(root: string, t3: Fake, o: { check?: () => void
     launch,
     context: () => EXPECTED,
     project: () => "proj",
+    title: (plan: { id: string }) => `coordinator ${plan.id}`,
     // Switched off, the look-up finds nothing: the known bad case.
     t3: o.lookUp === false ? (r: string, a: readonly string[]) => (a[1] === "list" ? Promise.resolve({ status: 0, stdout: "[]", stderr: "" }) : t3.run(r, a)) : t3.run,
     root,
   });
   const merge = mergeKind({ ask: o.merge ?? (async (body: any) => ({ pr: 12, thread: "co-1", message: `Merge #12 at ${body.head}, from the board.` })), refuse: () => {}, t3: t3.run, root });
-  const list = outgoing(root, { start, merge }, { waits: [100], log: (l: string) => void lines.push(l) });
+  // A Hold that never gets on the record, as offline: saved here only.
+  const hold = { checked: (b: any) => b, label: () => "Hold", key: () => "hold", record: () => Promise.reject(new Error("offline")), tell: () => Promise.resolve(null), apply: () => null, recorded: () => false };
+  const list = outgoing(root, { start, merge, hold }, { waits: [100], log: (l: string) => void lines.push(l) });
   return { list, good: () => good, show: (next) => (good = next), lines };
 }

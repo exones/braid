@@ -434,11 +434,13 @@ async function startAsk(src: Sources, root: string, git: GitRunner, body: unknow
   return { id, base, branch, planned: card.start.planned, title: card.title, ctx };
 }
 
+/** The title of a launched coordinator's thread. It goes through cmd.exe on Windows: no quote or shell character may reach it. */
+const coordinatorTitle = (repo: string, id: string, title: string): string => threadTitle(repo, id, "coordinator", title).replace(/["%^&|<>!\s]+/g, " ").trim();
+
 /** `t3 thread start` for a coordinator: `lost` when no reply came (it may have launched), `refused` when T3 said no or there is no `t3`. */
 async function launch(src: Sources, root: string, t3: T3Runner, plan: { id: string; base: string; branch: string; planned: boolean; title: string; ctx: StartContext }): Promise<Answer & { why?: string; lost?: boolean }> {
   const { id, base, branch } = plan;
-  // The title goes through cmd.exe on Windows: no quote or shell character may reach it.
-  const title = threadTitle(src.repo, id, "coordinator", plan.title).replace(/["%^&|<>!\s]+/g, " ").trim();
+  const title = coordinatorTitle(src.repo, id, plan.title);
   const args = ["thread", "start", src.project(), "-", "--title", title, "--worktree", base, "--branch", branch, "--json"];
   const started = await t3(root, args, coordinatorMessage(id, plan));
   if (started.error !== undefined || started.status !== 0) {
@@ -885,7 +887,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     answer: answerKind(root, (body, click) => answerNow(body, undefined, undefined, click), (r) => retryWakes(notices?.direct ?? t3, root, r, new Date(), archivedBy(() => lastT3?.states, root, t3), lastT3)),
     snooze: snoozeKind(root, (body, click) => step("snooze", "record", () => snoozeNow(body, click)), notices?.run ?? t3),
     merge: mergeKind({ ask: (body) => mergeAsk(src, body, undefined, true), refuse: (good, id, head) => refuseKnownClosedPr(good, id, head), t3, root }),
-    start: startKind({ ask: (body) => startAsk(src, root, runGit, body), launch: (plan) => launch(src, root, t3, plan), context: () => src.start(), project: () => src.project(), t3, root }),
+    start: startKind({ ask: (body) => startAsk(src, root, runGit, body), launch: (plan) => launch(src, root, t3, plan), context: () => src.start(), project: () => src.project(), title: (plan) => coordinatorTitle(src.repo, plan.id, plan.title), t3, root }),
     ...moveKinds(root, { act: (name) => threadedAction(root, name, t3, () => lastT3), t3: notices?.run ?? t3, steer: () => steer }),
   }, clicks);
   let steer: (() => void) | null = null;

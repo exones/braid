@@ -53,6 +53,10 @@ export interface Click {
 /** What a Start or a Merge asks T3 for: the branch of the thread to make, or the thread and the message. */
 export interface Ask {
   readonly branch?: string;
+  /** The title the launched thread gets. */
+  readonly title?: string;
+  /** The runs whose user message already said the same before a Merge was asked: not this ask's. */
+  readonly had?: readonly string[];
   readonly base?: string;
   readonly planned?: boolean;
   readonly thread?: string | null;
@@ -72,7 +76,7 @@ export type Sent = Extract<Answer, { state: "sent" }>;
 /** A click that asks T3 for something once (0204/D): Start launches a thread, Merge sends a message. Nothing is written to the record. */
 export interface Once {
   /** Today's checks on fresh reads, right before. A `UsageError` is the refusal; a `NotNow` or a fault leaves nothing sent and is tried again. */
-  readonly prepare: (click: Click, good: Good | undefined) => Promise<Ask>;
+  readonly prepare: (click: Click, good: Good | undefined, holds: () => readonly Click[]) => Promise<Ask>;
   readonly send: (click: Click, ask: Ask) => Promise<Answer>;
   /** Looks for the thread or the message of a try whose reply got lost; null when it can't tell. */
   readonly find: (click: Click, ask: Ask) => Promise<Sent | null>;
@@ -789,6 +793,14 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
   };
 
   const waitFor = (c: Click, ms: number): void => void due.set(c.id, Date.now() + ms);
+  /** The later look-ups of a lost reply: how many there were and when the next is, as the tries of a click are spaced. */
+  const looks = new Map<string, { readonly n: number; readonly next: number }>();
+  const lookedAt = (id: string): void => {
+    const n = (looks.get(id)?.n ?? 0) + 1;
+    looks.set(id, { n, next: Date.now() + (waits[Math.min(n, waits.length) - 1] ?? 0) });
+  };
+  /** The Holds saved here that the record doesn't have yet. */
+  const holdsGoing = (): readonly Click[] => going("hold").filter((c) => !isRecorded(c));
   /** A Start or a Merge as far as it goes now: asked, looked up, or seen to have happened. */
   const workOnce = async (c: Click): Promise<void> => {
     const once = kindOf(c).once as Once;
@@ -822,8 +834,21 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       return true;
     };
     if (c.ask?.sent === true || c.unsure === true) {
-      if (!(await happened(c))) {
-        waitFor(c, waits[0] ?? 0);
+      if (await happened(c)) {
+        looks.delete(c.id);
+        return;
+      }
+      waitFor(c, waits[0] ?? 0);
+      // A lost one is looked up again, read only, so that it settles by itself once T3 answers. It asks nothing.
+      if (c.unsure === true && c.ask !== undefined && (looks.get(c.id)?.next ?? 0) <= Date.now()) {
+        const seen = await once.find(c, c.ask).catch(() => null);
+        lookedAt(c.id);
+        const next = seen === null ? null : await edit(c.id, (x) => (x.unsure !== true || x.retried === true ? null : took(x, seen)));
+        if (next !== null) {
+          said("found, sent");
+          hooks?.refresh();
+          await happened(next);
+        }
       }
       return;
     }
@@ -835,7 +860,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       let ask = mine.ask;
       let sent = ask === undefined ? null : await once.find(mine, ask);
       if (ask === undefined || (sent === null && mine.retried === true)) {
-        const prepared = await once.prepare(mine, hooks?.good());
+        const prepared = await once.prepare(mine, hooks?.good(), holdsGoing);
         // Written before T3 is asked: a board killed from here on looks for it, and never asks a second time by itself.
         mine = stopping ? null : await edit(c.id, (x) => {
           const { retried: _retried, ...rest } = x;
@@ -857,16 +882,14 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
           const { retried: _retried, ...rest } = x;
           return { ...rest, unsure: true, error: null, state: "waiting" };
         });
+        lookedAt(c.id);
         said("may have been sent, not sent again;");
         waitFor(c, waits[0] ?? 0);
         hooks?.refresh();
         return;
       }
-      const { thread, link, warning } = sent;
-      const next = await edit(c.id, (x) => {
-        const { retried: _retried, unsure: _unsure, ...rest } = x;
-        return { ...rest, ask: { ...x.ask, thread, link, sent: true, at: now().toISOString() }, error: null, state: "waiting", ...(warning === null ? {} : { note: warning }) };
-      });
+      const found = sent;
+      const next = await edit(c.id, (x) => took(x, found));
       said("sent");
       waitFor(c, waits[0] ?? 0);
       hooks?.refresh();
@@ -885,6 +908,12 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       said(`failed (${why.slice(0, 200)}), tried again;`);
       hooks?.refresh();
     }
+  };
+
+  /** The click as its file has it once T3 took it. */
+  const took = (x: Click, { thread, link, warning }: Sent): Click => {
+    const { retried: _retried, unsure: _unsure, ...rest } = x;
+    return { ...rest, ask: { ...x.ask, thread, link, sent: true, at: now().toISOString() }, error: null, state: "waiting", ...(warning === null ? {} : { note: warning }) };
   };
 
   const dueAt = (c: Click): number => {
@@ -1047,6 +1076,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
         return { ...rest, lastTry: null, state: c.state === "refused" ? "waiting" : c.state, ...(unsure === true ? { retried: true } : {}) };
       });
       due.delete(id);
+      looks.delete(id);
       hooks?.changed();
       poke();
     },

@@ -73,6 +73,8 @@ export interface CardMark {
   readonly warning?: string;
   /** T3 has it, so nothing is going out any more: the card waits for it to happen, with its own edge (mockups, frame 5). */
   readonly out?: true;
+  /** It is tried again and nothing was asked yet: it can be taken back. */
+  readonly takeBack?: true;
 }
 
 const sentence = (text: string): string => `${text.replace(/[.;\s]+$/, "")}.`;
@@ -107,6 +109,7 @@ function launchMark(o: TaggedOutgoing, name: LaunchName, plain: (error: string) 
   const warning = o.note === undefined ? {} : { warning: o.note };
   const link = o.ask?.link ?? undefined;
   const of = { of: name, ...head };
+  const retried = o.ask === undefined && o.error !== null ? { takeBack: true as const } : {};
   if (o.state === "refused") {
     return { ...of, kind: "back", text: `${not}: ${sentence(o.error ?? "the board refused it")}`, act: "ok" };
   }
@@ -125,9 +128,9 @@ function launchMark(o: TaggedOutgoing, name: LaunchName, plain: (error: string) 
     return { ...of, ...warning, kind: "going", out: true, text, act: late ? "ok" : null, busy: true, ...(late && link !== undefined ? { open: link } : {}) };
   }
   if (o.back) {
-    return { ...of, kind: "back", text: `${what}: not asked yet. ${o.error === null ? "" : `${plain(o.error)} `}The board keeps trying.`, act: "retry", busy: true };
+    return { ...of, ...retried, kind: "back", text: `${what}: not asked yet. ${o.error === null ? "" : `${plain(o.error)} `}The board keeps trying.`, act: "retry", busy: true };
   }
-  return { ...of, kind: "going", text: `${what}: ${name === "start" ? "launching the coordinator…" : "asking the coordinator…"}`, act: null, busy: true };
+  return { ...of, ...retried, kind: "going", text: `${what}: ${name === "start" ? "launching the coordinator…" : "asking the coordinator…"}`, act: null, busy: true };
 }
 
 /** The marks by card (`<project>/<card>`): the latest click of each. `plain`: what went wrong, in the page's words. */

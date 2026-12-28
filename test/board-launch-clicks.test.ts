@@ -3,7 +3,7 @@ import "./support/git-pin.ts";
 // themselves, and what the checks refuse comes back with the reason.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, utimesSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -44,7 +44,8 @@ test("Start and Merge reply at once while T3 hangs, and stay until the read show
   const at = Date.now();
   await r.list.save("start", { id: "0001" }, clickId(1));
   await r.list.save("merge", merge, clickId(2));
-  assert.ok(Date.now() - at < 1000, "the reply doesn't wait for T3");
+  // T3 answers nothing here, so a reply that waited for it would never come; the bound only leaves room for a busy computer.
+  assert.ok(Date.now() - at < 10_000, "the reply doesn't wait for T3");
   await until("the launch is asked", () => existsSync(join(dir, "t3.at")));
   assert.equal(rows(r)[0].ask.sent, undefined);
   // The hung launch is one the board will look up, as after a restart.
@@ -208,4 +209,79 @@ test("what the card of a Start or a Merge says, from the click to an hour after 
   assert.match(unsure.text, /may have started/);
   assert.deepEqual([unsure.act, unsure.busy, unsure.open], ["retry", true, "t3code://"]);
   assert.match(mark(row("start", { state: "refused", error: "no branch" }), "0002").text, /^Not started: no branch\.$/);
+
+  // One that is tried again and was never asked can be taken back on its card too.
+  for (const more of [{ error: "offline" }, { error: "offline", back: true }]) {
+    assert.equal(mark(row("start", more), "0002").takeBack, true);
+    assert.equal(mark(row("merge", more), "0001/B").takeBack, true);
+  }
+  assert.equal(mark(row("start", { error: "offline", ask: {} }), "0002").takeBack, undefined);
+  assert.equal(mark(row("start"), "0002").takeBack, undefined);
 });
+
+/** A fake T3 whose calls of `verb` answer nothing while `off()`. */
+const failing = (t3: ReturnType<typeof fakeT3>, verb: string, off: () => boolean): ReturnType<typeof fakeT3> => ({ ...t3, run: (root, a) => (a[1] === verb && off() ? Promise.resolve({ status: 1, stdout: "", stderr: "not running" }) : t3.run(root, a)) });
+
+test("a launch that may have happened is looked up again by itself once T3 answers, and asks nothing", async () => {
+  const { root, dir } = place();
+  const t3 = fakeT3(dir, () => "lost");
+  let off = true;
+  const r = await rig(root, failing(t3, "list", () => off));
+  go(r);
+  await r.list.save("start", { id: "0001" }, clickId(1));
+  await until("it can't tell", () => row(r)?.unsure === true);
+  off = false;
+  await until("it finds the thread", () => row(r)?.ask?.sent === true);
+  assert.equal(row(r).unsure, undefined);
+  assert.equal(t3.calls("start").length, 1);
+});
+
+test("the look-up takes a thread by its branch too, and no thread made before the click", async () => {
+  const { root, dir } = place();
+  // Of an earlier launch whose branch Git no longer has: the same title and branch, made before this click.
+  writeFileSync(join(dir, "threads.jsonl"), `${JSON.stringify(["old-1", "braid/0001-x", "coordinator 0001", "2020-01-01T00:00:00.000Z"])}\n`);
+  const t3 = fakeT3(dir, () => "before");
+  const r = await rig(root, { ...t3, run: (root_, a) => (a[1] === "start" ? Promise.resolve({ status: null, stdout: "", stderr: "" }) : t3.run(root_, a)) });
+  go(r);
+  await r.list.save("start", { id: "0001" }, clickId(1));
+  await until("it can't tell", () => row(r)?.unsure === true);
+  await new Promise((done) => setTimeout(done, 500));
+  assert.equal(row(r).ask.sent, undefined);
+
+  const other = place();
+  const renamed = fakeT3(other.dir, () => "lost");
+  const s = await rig(other.root, { ...renamed, run: (root_, a) => renamed.run(root_, a[1] === "start" ? a.map((x) => (x === "coordinator 0001" ? "renamed" : x)) : a) });
+  go(s);
+  await s.list.save("start", { id: "0001" }, clickId(2));
+  await until("its branch says it", () => row(s)?.ask?.sent === true);
+});
+
+test("an earlier message that said the same isn't taken for this Merge", async () => {
+  const { root, dir } = place();
+  writeFileSync(join(dir, "sent.jsonl"), `${JSON.stringify(["co-1", `Merge #12 at ${HEAD}, from the board.`])}\n`);
+  const t3 = fakeT3(dir);
+  const r = await rig(root, { ...t3, run: (root_, a) => (a[1] === "send" ? Promise.resolve({ status: null, stdout: "", stderr: "" }) : t3.run(root_, a)) });
+  go(r);
+  await r.list.save("merge", merge, clickId(1));
+  await until("it can't tell", () => row(r)?.unsure === true);
+  await new Promise((done) => setTimeout(done, 500));
+  assert.equal(row(r).ask.sent, undefined);
+});
+
+for (const [name, body] of [["its own", { braid: "0001" }], ["its programme's", { programme: "tools" }]] as const) {
+  test(`a Hold of ${name} that is saved and not on the record stops a Start and a Merge`, async () => {
+    const { root, dir } = place();
+    const t3 = fakeT3(dir);
+    const r = await rig(root, t3);
+    r.show({ ...read(), board: { braids: [{ id: "0001", programme: "tools", strands: [] }], questions: [] } });
+    await r.list.save("hold", body, clickId(1));
+    await r.list.save("start", { id: "0001" }, clickId(2));
+    await r.list.save("merge", merge, clickId(3));
+    go(r);
+    await until("both come back", () => rows(r).filter((x) => x.action !== "hold" && x.state === "refused").length === 2);
+    for (const x of rows(r).filter((c) => c.action !== "hold")) {
+      assert.match(x.error, /Hold is on its way and not on the record yet/);
+    }
+    assert.deepEqual([t3.calls("start").length, t3.calls("send").length], [0, 0]);
+  });
+}

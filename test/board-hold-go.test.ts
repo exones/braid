@@ -366,6 +366,7 @@ test("the seam is the only sender of hold, go, pause and limit-resume texts: eve
   const allowed: Record<string, string> = {
     "board/deliver.ts": "the seam itself",
     "commands/board.ts": "Merge on request: the merge message to a coordinator",
+    "board/launch-clicks.ts": "Merge on request as a click: the same merge message, asked once from the outgoing list (0204/D)",
     "board/wake.ts": "a request's wake",
     "board/remind.ts": "a reminder",
     "board/nudge.ts": "a nudge",

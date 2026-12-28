@@ -3,7 +3,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { CardMark } from "../../src/board/move-words.ts";
 import { t3codeUrl } from "../../src/board/marks.ts";
-import { closeOutgoing, reload, retryOutgoing } from "./api.ts";
+import { closeOutgoing, reload, retryOutgoing, takeBackOutgoing } from "./api.ts";
 import { dropSend } from "./sends.ts";
 
 /** The marks by `<project>/<card>`. */
@@ -34,6 +34,7 @@ export function MarkLine({ mark, children }: { mark: CardMark | undefined; child
     }
     void (mark.act === "retry" ? retryOutgoing : closeOutgoing)(mark.project, mark.id).catch(() => undefined).finally(reload);
   };
+  const takeBack = () => void takeBackOutgoing(mark.project, mark.id).catch(() => undefined).finally(reload);
   return (
     <div data-card-mark={mark.kind} role={mark.kind === "back" ? "alert" : "status"} className={`mt-1.5 break-words rounded-md text-[12.5px] leading-snug ${TONE[mark.kind]}`}>
       {mark.kind === "going" && <span aria-hidden className="mr-1.5 inline-block size-2.5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent align-[-1px]" />}
@@ -46,9 +47,10 @@ export function MarkLine({ mark, children }: { mark: CardMark | undefined; child
         </div>
       )}
       {children}
-      {mark.act !== null && (
-        <div className="mt-1.5">
-          <button type="button" onClick={(e) => { e.stopPropagation(); press(); }} className="cursor-pointer rounded-md border border-slate-300 bg-white px-2.5 py-0.5 text-xs text-slate-800 hover:border-blue-600 max-md:min-h-11 max-md:px-4 max-md:text-sm">{mark.act === "ok" ? "OK" : "Retry now"}</button>
+      {(mark.act !== null || mark.takeBack === true) && (
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {mark.act !== null && <button type="button" onClick={(e) => { e.stopPropagation(); press(); }} className="cursor-pointer rounded-md border border-slate-300 bg-white px-2.5 py-0.5 text-xs text-slate-800 hover:border-blue-600 max-md:min-h-11 max-md:px-4 max-md:text-sm">{mark.act === "ok" ? "OK" : "Retry now"}</button>}
+          {mark.takeBack === true && <button type="button" onClick={(e) => { e.stopPropagation(); takeBack(); }} className="cursor-pointer rounded-md border border-slate-300 bg-white px-2.5 py-0.5 text-xs text-slate-800 hover:border-blue-600 max-md:min-h-11 max-md:px-4 max-md:text-sm">Take back</button>}
         </div>
       )}
     </div>
