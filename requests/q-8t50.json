@@ -17,6 +17,12 @@
       "event": "opened",
       "at": "2026-12-28T23:48:26.956Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-28T23:48:32.851Z",
+      "by": "coordinator",
+      "text": "replaced by wooden-monkey-4act"
     }
   ]
 }
