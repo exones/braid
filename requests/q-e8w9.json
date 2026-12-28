@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-28T06:47:49.912Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-28T06:48:44.969Z",
+      "by": "pm",
+      "text": "A, as the last round: the fault is one comparison in one function, and the table covers the whole group. If the next review still blocks in this area, no fourth patch: use the simple rule instead (a later Hold wins, the older click comes back with the reason, and you press it again)."
     }
   ]
 }
