@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-28T22:57:14.356Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-28T22:58:06.161Z",
+      "by": "pm",
+      "text": "Merge PR #850 at 71df0fd. Review with nothing blocking, both required checks green; the optional macOS check waits for a machine and doesn't count. Your yes also confirms the limit of 0.7 instead of 0.5 seconds for the Send card to appear; the latest run took 0.2 to 0.33 s. Not tried on a real phone. After the install, reload the page once."
     }
   ]
 }
