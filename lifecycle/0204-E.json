@@ -1,0 +1,11 @@
+{
+  "id": "0204/E",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-29T01:35:18.900Z",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
+      "branch": "braid/0204/E-docs-board-clicks-are-instant-and-never"
+    }
+  ]
+}
