@@ -121,6 +121,7 @@ rows:
   - P108 | 0216 | braid reaches its agents through one small interface, with T3 as the first host | backlog
   - P109 | 0217 | On the phone the page scrolls inside itself, so the address bar stays put | done
   - P110 | 0218 | On the phone only the view you look at is drawn | done
+  - P111 | - | How big can a strand be: a test of small strands, one big strand and a plain chat | backlog
 queue:
   - 0088 2026-12-24T08:13:09.833Z
   - 0205 2026-12-26T13:27:18.460Z
@@ -1644,3 +1645,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-29 12:02: the user on bumpy-candle-jhfu: A, one page of savings after 1 January. Due 2027-01-02 10:00 (scheduled): the two trials judged, then three to five savings with gain and cost for the user to pick from. Nothing is built before.
 - 2026-12-29 12:04: the user on wooden-garden-6oj4: 'Could it just mean that we could simply make strands bigger finally if we see that for example a single core cloud code without complex orchestration does the job well. The questions remain like testing and thoroughness of the implementation, etc. I don't know how to measure this.' The test turned to that question and asked again: how big a strand can be, first from past strands, then three runs, with six measures of thoroughness and cost. No strand size changes before the answer.
 - 2026-12-29 12:06: the user on tall-forest-ft1c: 'Do we agree that during the test this is the only thing that should be running or not or we can precisely measure tokens by threads.' Answered: tokens are recorded per model call and thread, so other work can go on when each run has its own project and manager; time is disturbed, so the three runs go at the same time. Asked again with that choice.
+- 2026-12-29 12:10: the user on tidy-pencil-rp53: 'Okay for the test, but do we agree that we should first plan it now, prepare all the prompts, considering that not everyone is following the braid stuff. And plan it and after right after the Thursday reset. Before that I will try the agent orchestrator as well, but I don't know how to measure its stocking consumption. I will have a look.' So: yes to the test; the plan and all prompts are written now by a helper (tool-neutral goal text, hidden tests), shown to the user before Thursday, and the runs start right after the reset 2026-12-31 07:00. New row P111. Agent Orchestrator is tried by the user.
