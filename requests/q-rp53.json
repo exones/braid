@@ -1,0 +1,26 @@
+{
+  "code": "q-rp53",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "How big can a strand be: do the test, three runs at the same time, while other work goes on?",
+  "context": "**Where:** braid, programme Autonomous dev machine. You asked: must the test be the only thing running, or can tokens be measured exactly per thread?\n\n**Tokens: measured per thread, so other work can go on.** braid already records every model call with its thread and its kind of token, helpers included. Each run gets a project and threads of its own, also its own manager, so nothing mixes.\n\n**Time: disturbed by other work.** A busy computer, waiting checks and usage limits slow a run down. So all three runs go at the same time and are disturbed alike, and time counts only as a rough figure.\n\n**Not usable:** the weekly percentage. It is one figure for the whole account.\n\n**One thing to avoid:** a pause at the usage limit in the middle of a run. So the runs start early in a week, with room left.\n\n**The test, as described before:** first our own past strands (size against usage, fix rounds and later faults). Then the same small app three times: braid with small strands, braid with one big strand, one plain Claude Code chat. Thoroughness by hidden tests, planted faults, a blind check of the goal and a late change.\n\n**What your answer unblocks:** the look at our past starts after Thursday's reset; the plan of the three runs comes to you with the usage it needs.",
+  "options": [
+    "Yes, and other work goes on (recommended)",
+    "Yes, but nothing else runs during the three runs",
+    "Only the look at our past work, no new test",
+    "No test: try bigger strands in the next braids and watch"
+  ],
+  "words": "tidy pencil",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T11:05:57.507Z",
+      "by": "pm"
+    }
+  ]
+}
