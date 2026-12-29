@@ -21,6 +21,18 @@
       "event": "opened",
       "at": "2026-12-29T10:57:29.423Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-29T11:03:44.209Z",
+      "by": "user",
+      "text": "Could it just mean that we could simply make strands bigger finally if we see that for example a single core cloud code without complex orchestration does the job well. The questions remain like testing and thoroughness of the implementation, etc. I don't know how to measure this."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-29T11:03:44.209Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
