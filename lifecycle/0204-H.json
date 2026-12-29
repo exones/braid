@@ -6,6 +6,20 @@
       "at": "2026-12-29T12:30:34.273Z",
       "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
       "branch": "braid/0204/H-take-back-stops-a-merge-during-a-try-and"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-29T14:29:29.794Z",
+      "head": "fb992382eed53a13469ab74f43eb29f1e21277f8",
+      "review": "https://github.com/exones/braid/pull/858#issuecomment-8187186722",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-29T14:29:30.896Z",
+      "pr": 858,
+      "merge": "b2c80504cd1bef1655ca9a5fb00a4355e0609046",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282"
     }
   ]
 }
