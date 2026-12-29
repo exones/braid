@@ -1,0 +1,25 @@
+{
+  "code": "q-fmn1",
+  "item": "0088",
+  "kind": "decision",
+  "text": "Should coordinators clean up a reviewer's folder right after each review, as a rule in the skills?",
+  "context": "**What is decided:** you agreed that a reviewer's or checker's folder goes once it has reported. The plan of 0088 (braid tidies up after itself in T3) is ready and waits only for a free place.\n\n**What is missing:** somebody has to start the clean-up. By itself it only runs when a person or an agent calls `braid clean`; the hourly clean is off by default.\n\n**The proposal, two sentences in the skills:**\n- In the braid skill: the coordinator runs `braid clean` for that item after it has read a review.\n- In the braid-pm skill: the PM does the same after a live check.\n\n**What can go wrong:** little. `braid clean` keeps a folder with unsaved work or a commit that isn't on GitHub, and it only touches that one item.\n\n**Why you:** a change to the skills is always yours. You still see and merge it later, with the first part of 0088.\n\n**What your answer unblocks:** whether these sentences are written. The rest of 0088 goes on either way.",
+  "options": [
+    "Yes, add the two sentences (recommended)",
+    "No, turn on the hourly clean for this project instead",
+    "No, I or the PM run the clean by hand"
+  ],
+  "words": "silver piano",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T00:03:21.319Z",
+      "by": "pm"
+    }
+  ]
+}
