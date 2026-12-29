@@ -1,0 +1,27 @@
+{
+  "code": "q-5q0p",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Before Thursday 11:00: install Agent Orchestrator and do the sign-ins for the test (30 minutes)",
+  "context": "**Where:** braid, programme Autonomous dev machine: the test of four ways to build the same small app. The final plan is ready.\n\n**What only you can do (about 30 minutes, before Thursday 11:00):**\n1. Install Agent Orchestrator with its usage data switched off.\n2. Sign in to Claude three times more and to Codex once, each for a clean set-up without braid's instructions.\n\n**The steps** are in the file your-steps.md; the PM gave the link in chat. They are ready to paste.\n\n**Without it:** the test doesn't start on Thursday at 13:00. Without only Agent Orchestrator, the other three start.\n\n**What it unblocks:** the preparation and your \"go\" at 13:00.",
+  "options": [
+    "Done",
+    "Not before Thursday: start later",
+    "Without Agent Orchestrator: the sign-ins are done"
+  ],
+  "words": "busy cloud",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T11:54:17.070Z",
+      "by": "pm",
+      "about": "P111",
+      "beforeStart": true
+    }
+  ]
+}
