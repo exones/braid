@@ -1,0 +1,11 @@
+{
+  "id": "0204/F",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-29T02:16:48.940Z",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
+      "branch": "braid/0204/F-the-tests-leave-no-folder-behind-on"
+    }
+  ]
+}
