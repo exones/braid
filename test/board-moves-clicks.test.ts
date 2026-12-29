@@ -12,6 +12,7 @@ import { board, CO, done, fakeT3, heldHere, heldThere, lastEvent, lineOf, lock, 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const GitIo: any = await load("../../dist/braids/gitio.js");
 const Moves: any = await load("../../dist/commands/moves.js");
+const PlanQueue: any = await load("../../dist/braids/planqueue.js");
 
 /** Origin refuses every push to `ref`, until the result is called. */
 function refusing(w: World, ref: string): () => void {
@@ -162,7 +163,6 @@ const meanwhile: readonly [name: string, line: readonly string[], prepare: ((w: 
   ["a To backlog of what is there already comes back", [], null, "backlog", { id: "0004" }, (w) => Moves.backlogCommand(w.worker, ["0004"], w.opts), /already in the backlog/, (w) => assert.equal(lastEvent(w, "0004"), "backlog")],
   ["a Release of a programme the PM released comes back", ["0003"], (w) => programmeHeld(w, "demo"), "go", { programme: "demo" }, (w) => released(w), /demo is not held/, (w) => assert.equal(planOf(w).hold, null)],
 ];
-const PlanQueue: any = await load("../../dist/braids/planqueue.js");
 const released = (w: World): void => void PlanQueue.editHold(w.worker, "demo", (p: any) => ({ hold: null, queue: p.queue, message: "released" }));
 for (const [name, line, prepare, action, body, change, why, end] of meanwhile) {
   test(`the PM changed it meanwhile: ${name}`, async () => {
