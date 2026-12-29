@@ -1,0 +1,24 @@
+{
+  "code": "q-jhfu",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Shall I bring you one page of ways to save usage in braid after 1 January, for you to pick from?",
+  "context": "**Where:** braid, programme Autonomous dev machine. This was the second half of the earlier question, now on its own.\n\n**Why:** in the week before 28 December, managers and coordinators used about 40% of the Claude usage, over all projects. That is planning, messages and checking, not building.\n\n**How I imagine it:** no big project. After 1 January, when the two trials end (braids decide more themselves, and fewer messages), I bring you one page: what the trials saved, then the three to five next savings, each with what it should save and what it costs to build. You pick.\n\n**Examples:** commands that print less into an agent's chat; fresh sessions earlier, so long chats aren't read again and again; small checks without an agent.\n\n**What changes now:** nothing. The line keeps your order.\n\n**What your answer unblocks:** I prepare that page for the first days of January.",
+  "options": [
+    "Yes, one page after 1 January (recommended)",
+    "No, new features first"
+  ],
+  "words": "bumpy candle",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T10:57:51.276Z",
+      "by": "pm"
+    }
+  ]
+}
