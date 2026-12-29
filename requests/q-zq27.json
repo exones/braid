@@ -12,12 +12,19 @@
   "doneWhen": "pr:855",
   "pr": 855,
   "head": "b783823d09a89e7e8799041db73b298fc5aa3d28",
-  "eta": null,
+  "eta": "2026-12-29T11:54:45.383Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-29T08:52:24.002Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-29T08:54:45.383Z",
+      "by": "pm",
+      "text": "2026-12-29T11:54:45.383Z",
+      "reason": "a new checker tries the board live before the merge"
     }
   ]
 }
