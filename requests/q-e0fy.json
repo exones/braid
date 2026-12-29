@@ -22,6 +22,18 @@
       "by": "pm",
       "about": "P111",
       "beforeStart": true
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-29T11:37:03.685Z",
+      "by": "user",
+      "text": "B. Wide: free chat, light chat, Agent Orchestrator and braid, once each"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-29T11:37:03.686Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
