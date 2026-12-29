@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-29T00:02:14.763Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-29T00:03:17.738Z",
+      "by": "pm",
+      "text": "B. Approve, without skill changes, for now: the two skill sentences are with the user; if they say yes, add them to 0088/F or the early PR. The plan as written: 0088/V, I, W, X, the early PR, then D and F; 0088/L dropped; your three choices are fine. A scratchpad with a git repository or a cited file stays and is named. Yes, the stop on local tests holds: a worker runs at most its one test file, CI runs the suites. Set the strands to Planned and wait for Go: continue 0088.",
+      "reason": "the plan goes ahead, because the user agreed to these three parts on 2026-12-28 and each deletion still waits for their merge, instead of holding the plan for the skill sentences"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-29T00:03:17.739Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
