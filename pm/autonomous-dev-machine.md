@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "Feature stop. 0204: live check runs, then your merge. Thursday: the test (P111), then 0088's drive part"
+next: "Feature stop. 0204: checked live, waits for your merge. Thursday: the test (P111), then 0088's drive part"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1675,3 +1675,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-29 14:40: the user on wild-tomato-8i3t: 'A but survey and pace as needed'. From the reset, Thursday 2026-12-31 07:00: the first other project may have 4 braids at work (those that only wait don't count), a 5th from Monday 2027-01-04 if the forecast stays under 90%; the third project 1; braid's limit goes from 2 to 1. This replaces the return to 2. The PM watches the usage and lowers or raises the number as needed without asking again, never above these numbers.
 - 2026-12-29 14:53: the user on soft-parrot-b0rc: A, done. Checked: Agent Orchestrator 0.16.3 is installed by its own installer, for all users (under Program Files, not where the test's files look: the experimenter corrects start-3-agent-orchestrator.md), and seems never started. The test's folders and the Codex sign-in are missing. Shorter steps written and asked again.
 - 2026-12-29 16:05: 0204 (Board clicks are instant and never lost): PR #855 handed over again at 20e2fce1 (golden-muffin-mjl3), with the two faults of the live check fixed in 0204/H; CI green, review nothing blocking. A new clean live check runs, thread `thread:delegated-task:command%3Amcp%3Aabd7f7a8-7995-4cb4-b189-e91b395face4%3Adelegate-task%3Alive-check-0204-855-20e2fce1`. The merge stays the user's.
+- 2026-12-29 18:13: 0204 (Board clicks are instant and never lost): the second live check passed at 20e2fce1, all four boxes met; decisions read; golden-muffin-mjl3 forwarded to the user, merge recommended. Not blocking: after a git outage a held braid's agent can be told an answer (2026-12-29-lkhl), because it needs an outage and the Hold text tells the agent to wait; also -vykz, -sm5p.
