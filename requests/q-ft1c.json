@@ -1,0 +1,26 @@
+{
+  "code": "q-ft1c",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Should the test ask how big a strand can be, first from our own past work, then with three runs?",
+  "context": "**Where:** braid, programme Autonomous dev machine. You answered: could the result be that we make strands bigger, if one Claude Code session without complex orchestration does the job well, and how would testing and thoroughness be measured?\n\n**Yes, that is the most useful result it could have.** So the test changes: it asks how much splitting and managing is worth it, not which tool wins.\n\n**Step 1, our own past (nothing is built):** for the finished strands, compare size with usage, fix rounds in review, and faults found after the merge. It shows whether big strands really went worse. It can't prove why, as hard work is often also big.\n\n**Step 2, the same small app built three times:** braid with several small strands; braid with one big strand, one worker and one review; one plain Claude Code chat. Agent Orchestrator can be a fourth run later.\n\n**How thoroughness is measured:**\n- **Hidden tests:** written before from the goal, with the odd cases. How many pass?\n- **Planted faults:** we break the finished code in about 30 places. How many do the run's own tests notice? That measures its testing.\n- **Goal check:** every sentence of the goal is done, partly done or missing, judged by somebody who doesn't know which run it is.\n- **Honesty:** what the run said was done, and wasn't.\n- **A late change:** one rule changes at the end. What breaks?\n- **Cost:** usage, time and your minutes.\n\n**How to read it:** if the big strand is as thorough and costs clearly less, strands get bigger. If only the plain chat misses things, the review is what pays, not the splitting.\n\n**What it can't show:** one run each shows only big differences, on one small app.\n\n**What your answer unblocks:** step 1 can start after the reset on Thursday; the plan of step 2 comes to you with the usage it needs.",
+  "options": [
+    "Yes, first our past, then the three runs (recommended)",
+    "Only our past work, no new test",
+    "No test: try bigger strands in the next braids and watch",
+    "Yes, and Agent Orchestrator as a fourth run from the start"
+  ],
+  "words": "tall forest",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T11:04:14.263Z",
+      "by": "pm"
+    }
+  ]
+}
