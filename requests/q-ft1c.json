@@ -21,6 +21,18 @@
       "event": "opened",
       "at": "2026-12-29T11:04:14.263Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-29T11:05:30.777Z",
+      "by": "user",
+      "text": "Do we agree that during the test this is the only thing that should be running or not or we can precisely measure tokens by threads."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-29T11:05:30.777Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
