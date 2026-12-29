@@ -2892,6 +2892,11 @@ function FilterBar({ p, count }: { p: TaggedProgramme; count: number }) {
 }
 
 /** The phone: a strip above the lane tabs that opens like a drawer, then the filter chip. */
+/** What a click on a programme says on its entry of the phone's strip (0204/H): a Hold or a Start is made from there. */
+function ProgrammeMarkLine({ p }: { p: TaggedProgramme }) {
+  return <MarkLine mark={useMark(p.project, `pm/${p.slug}`)} />;
+}
+
 /** `needsYou`: the Needs You lane's count (`needsYouCount`), what its line says needs you (0086/K). */
 export function PhoneProgrammes({ list, needsYou, initiallyOpen = false }: { list: readonly TaggedProgramme[]; needsYou: number; initiallyOpen?: boolean }) {
   const scope = useContext(ScopeContext);
@@ -2932,6 +2937,7 @@ export function PhoneProgrammes({ list, needsYou, initiallyOpen = false }: { lis
                 {p.error === null && p.hold === null && showsNext(p) && <NextLine text={p.status} />}
                 <ProgrammeCardNeed p={p} />
                 {p.error === null && <HeldNote p={p} />}
+                <ProgrammeMarkLine p={p} />
                 {p.autonomy != null && (
                   <div className="mt-1.5">
                     <AutonomyChip p={p} />
@@ -2971,6 +2977,7 @@ export function PhoneProgrammes({ list, needsYou, initiallyOpen = false }: { lis
                       <ProgrammeHoldGo p={p} />
                     </div>
                   )}
+                  <ProgrammeMarkLine p={p} />
                 </div>
               );
             })}
