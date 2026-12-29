@@ -22,6 +22,19 @@
       "by": "pm",
       "about": "P111",
       "beforeStart": true
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-29T12:10:18.005Z",
+      "by": "user",
+      "text": "A. One page in plain words; the exact boxes become the judge's hidden checklist (recommended)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-29T12:10:18.007Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
