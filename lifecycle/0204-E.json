@@ -6,6 +6,20 @@
       "at": "2026-12-29T01:35:18.900Z",
       "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
       "branch": "braid/0204/E-docs-board-clicks-are-instant-and-never"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-29T05:49:41.489Z",
+      "head": "f079b383abcbc8954782fc1255b06967647ede08",
+      "review": "https://github.com/exones/braid/pull/853#issuecomment-8171096853",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-29T05:49:42.537Z",
+      "pr": 853,
+      "merge": "7a17cf45fef6c253e62a61dd1f5ebcb48fb10699",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282"
     }
   ]
 }
