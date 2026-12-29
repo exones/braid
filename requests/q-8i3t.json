@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-29T13:39:06.825Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-29T13:40:48.423Z",
+      "by": "user",
+      "text": "A. 4 at work, a 5th from Monday if usage allows; braid down to 1. The user adds: but watch it and pace as needed"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-29T13:40:48.425Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
