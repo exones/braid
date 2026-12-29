@@ -1,30 +1,56 @@
 ---
 id: '0088/I'
-title: "Half-deleted worktrees: finish them or name them plainly"
+title: "A stopped removal of a checkout with submodules is finished by the next clean"
 status: Backlog
-labels: ["kind:story", "tier:M"]
-dependencies: ['0088/H']
-order: 50
+labels: ["kind:story", "tier:L", "ask:data"]
+dependencies: ['0088/V']
+order: 37
 ---
 
 ## Goal
 
-A worktree folder that a stopped delete left half gone never stays without anyone knowing: `braid clean` finishes it when that is provably safe, and otherwise names it with its size and a reason a person understands. One such folder was about 700 MB.
+A removal that was stopped half way never leaves a folder nobody finishes: the next `braid clean` finishes it, or names it with the true reason. In the largest project, whose checkouts have submodules, 35 removals took over 30 minutes and one was cut off inside a folder.
 
-What works at the end:
+Expected size: about 300 lines in 4 files, half of them tests.
 
-- A removal that stopped with `.git` still in the folder is finished by the next clean, instead of reading as uncommitted changes for good (leftover 2026-12-22-m735; its idea is a marker written before the delete starts, in `src/braids/remove-worktree.ts`).
-- A folder without `.git` whose git record is already gone can't be tied to a repository, so clean never deletes it. Clean lists it under T3's worktree root with its size, and the user deletes it (leftover 2026-12-22-cfys).
-- What is left of leftover 2026-12-22-357t: such a folder shows its size and a plain reason in the run's lines, the cleanup request and `braid doctor`; and git's stale records are pruned only when nothing needs them.
+## Start here
 
-## Already known
+- `src/braids/remove-worktree.ts` and `docs/cli.md`, "Deleting a folder": 0097/G deletes a checked folder in a fixed order, in its own process, and a later run finishes it. A worktree with submodules is still left to `git worktree remove --force`: "a stop in the middle of it isn't finished".
+- `docs/cli.md`, "What it never removes", the row on half-deleted folders: one with submodules is kept.
+- Leftovers 2026-12-22-m735, 2026-12-22-cfys and 2026-12-22-357t, which this strand was made for.
 
-- 0097/B (braid clean ends in seconds, PR #656) already lets a second clean finish a folder without `.git` that a git record still names, and no longer runs `git worktree prune` after a removal, because that dropped the records those folders need. So any pruning here skips a record whose folder still exists.
-- 0097/G (braid clean says what it is doing and stops a stuck step) comes next in the same files: time limits, named steps, `.git` deleted first and the record last. This strand starts after it is in `main`; 0097's coordinator says when. Folders stopped by an older clean or by something else, and probably worktrees with submodules, are what is left for m735. Time limits in clean stay with 0097.
-- A tested fix from 0088/H is commit 0045deffd on branch `wip-0088-h-half-deleted`, written before 0097/B: compare it with `main` first and take only what is still missing.
-- The user, 2026-12-22 (request lazy-forest-nsjl, asked by 0097): "A. Yes, delete ignored files too, as a normal clean does". It covers only this case: `braid clean` finishing a half-deleted worktree that git still has a record of, for a finished item, when everything left in it is committed or ignored. It doesn't cover a folder no repository claims (cfys), nor one with uncommitted or untracked files or a lock: deleting any of those needs its own question to the user.
+## Change
 
-## Open questions
+- braid deletes a checked worktree with submodules the way it deletes any other: resumable, with 0097/G's stop when nothing more is deleted. The submodules' own git folders (under the repository's `worktrees/<name>/modules`) go too, after the checks of today, and last of all git's record.
+- A run after a stop at any point finishes the folder, or names it as half deleted with what keeps it, never as "uncommitted changes" only because files are gone.
+- The 2-minute stop counts progress, not total time, so many folders in one run need no common limit; the run says how many are left when it is stopped by its own limit.
 
-- Is the marker still needed once 0097/G deletes `.git` first?
-- Does this delete anything the user's answer above doesn't cover? Then it is a data case (`ask:data`) and goes to the user before the merge.
+## Already decided
+
+- Done in `main` and not built again: folders whose git record is gone are listed with their size and reason (2026-12-22-cfys), leftovers show size and reason in clean and doctor (2026-12-22-357t), and a checkout without submodules is finished after a stop (0097/G, most of 2026-12-22-m735).
+- The user, 2026-12-22 (lazy-forest-nsjl): finishing a half-deleted worktree of a finished item deletes ignored files too, as a normal clean does. It covers only what is committed or ignored.
+- The checks before a removal don't change: this strand changes how a folder that may go is deleted, not which one may go.
+- No agent runs a real clean of a whole project, removes a real scratchpad or writes to T3's database: tests use scratch repositories, a scratch home and a synthetic store (0088/K's).
+
+## Out of scope
+
+- Worktrees somebody locked, and ones reached through a link: they stay with git's own removal. Speed beyond what the new order brings.
+
+## Failure modes and required tests
+
+A stop right after `.git` went, in the middle of a submodule, between the submodules' git folders and git's record; a submodule with unpushed or uncommitted work; a submodule git folder another worktree uses; a file held open on Windows; a link in the folder, which goes as a link.
+
+## Completion
+
+- [ ] A stopped removal of a checkout with submodules is finished by the next clean
+  Proof: tests on a scratch repository with a submodule, stopped at each point above; the next run leaves no folder, no record and no submodule git folder.
+- [ ] Work in a submodule keeps the folder, before the first removal and after a stop
+  Proof: tests with an unpushed commit, a stash and an uncommitted file; each fails when its check is taken out.
+- [ ] A half-deleted folder that stays is named as half deleted, with what keeps it
+  Proof: a test on the line's text for each kept case.
+- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (docs/cli.md, docs/decisions.md), or report.md says none are affected
+  Proof: report.md lists each doc checked as updated or unchanged.
+- [ ] The worker gate from BRAID.md passes
+  Proof: the type check's output in report.md's Verified section; CI's full suite is the proof of the tests.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.

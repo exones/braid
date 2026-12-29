@@ -3,13 +3,13 @@ id: '0088/D'
 title: "braid prunes T3 checkpoint refs"
 status: Planned
 labels: ["kind:story", "tier:L", "ask:data"]
-dependencies: ['0088/L']
+dependencies: ['0088/X']
 order: 40
 ---
 
 ## Goal
 
-`braid t3 prune-refs` removes the T3 checkpoint refs T3 never prunes, by 0083's rule, so `git for-each-ref` and T3's own `vcs.listRefs` stay fast (0083 part 5: 5,643 refs in agento; listings from up to 1.1 s to under 0.1 s after the PM's prune). Dry run by default; also a `braid clean` step.
+`braid t3 prune-refs` removes the T3 checkpoint refs T3 never prunes, by 0083's rule, so `git for-each-ref` and T3's own `vcs.listRefs` stay fast (0083 part 5: 5,643 refs in agento, 11,407 on 2026-12-29; listings from up to 1.1 s to under 0.1 s after the PM's prune). Dry run by default; also a `braid clean` step.
 
 Expected size: about 400 lines in 6 files.
 

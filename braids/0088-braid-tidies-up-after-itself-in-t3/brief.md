@@ -32,7 +32,13 @@ What a user can try at the end: `braid t3 prune-refs` in dry run lists only safe
 | 0088/N | clean sees new files whatever git is set to (the review of the early PR) | S | M |
 | 0088/O | clean keeps what it can't be sure about: the live check's findings (the early PR) | L | N |
 | 0088/P | clean checks every folder's other users: the second live check's findings (the early PR) | L | O |
-| 0088/F | Docs: braid tidies up after itself in T3 | S | A, D, E, G, H |
+| 0088/V | A reviewer's or checker's folder goes once it has reported, also while its item runs | L | U |
+| 0088/I | A stopped removal of a checkout with submodules is finished by the next clean (what is left of the old 0088/I) | L | V |
+| 0088/W | `braid clean` ends with a table of what is left; the small texts of the last live check | M | I |
+| 0088/X | `braid clean` lists Claude's scratchpads and removes old ones of finished helpers | L | W |
+| 0088/F | Docs: braid tidies up after itself in T3 | S | all |
+
+Proposed 2026-12-29, waiting for approval: V, I, W, X, then an early PR into `main`; then D, F and the final PR. 0088/L is dropped: finished checkers' folders move to 0088/V, the wrong reason text to 0088/W.
 
 Run order: A, G, H, D, E, F (G and H first, as the disk is full); one worker at a time. 0097 (The board never waits on git or t3) works in the board's process-spawning code at the same time: merge `main` into this braid branch before each strand starts, and tell the PM when a strand touches the same files.
 
@@ -71,6 +77,12 @@ Run order: A, G, H, D, E, F (G and H first, as the disk is full); one worker at 
   Proof: 0088/G's tests and its read-only dry run on agento and everix4, in its report.
 - [ ] `braid doctor` and the board show leftover checkouts, artifact and NuGet totals with sizes and warn on low disk, and `braid clean` prunes Done braids' old artifacts, keeping cited files (0088/H)
   Proof: 0088/H's tests and a real `braid doctor` run, in its report.
+- [ ] A reviewer's or checker's folder goes once it has reported, also while its item runs, and a worker's stays until its item is finished (0088/V); a stopped removal is finished or named (0088/I)
+  Proof: 0088/V's and 0088/I's tests, and the PM's live check on scratch projects.
+- [ ] `braid clean` ends with a table of what is left: agent, item, since when, size, why it stays (0088/W)
+  Proof: 0088/W's tests and the PM's live check.
+- [ ] `braid clean` lists Claude's scratchpads and removes only those of finished helpers untouched for 7 days (0088/X)
+  Proof: 0088/X's tests, its read-only listing, and the PM's live check on a scratch folder.
 - [ ] Docs are true as a whole (0088/F)
   Proof: 0088/F's report lists every doc checked.
 
