@@ -238,8 +238,13 @@ export function mergeKind(runs: MergeRuns): ClickKind {
         // One on the record since the press (0204/G): a Hold stops what was pressed before it.
         const late = await heldAfter(runs.root, id.split("/")[0] ?? id, known(), pressedAt(click));
         if (late !== null) {
-          const what = late === "all" ? "everything" : late.startsWith("pm/") ? `programme ${late.slice(3)}` : late;
-          throw new UsageError(`Merge: ${what} was held after you pressed Merge; Go releases it`);
+          const what = late.card === "all" ? "everything" : late.card.startsWith("pm/") ? `programme ${late.card.slice(3)}` : late.card;
+          const words = {
+            after: `${what} was held after you pressed Merge; Go releases it`,
+            untimed: `${what} is held, and when isn't known, so it may have been after you pressed Merge; Go releases it`,
+            unreadable: `the hold record of ${what} can't be read, so it can't be told whether it was held after you pressed Merge; braid release ${late.card === "all" ? "--all" : late.card} clears it`,
+          };
+          throw new UsageError(`Merge: ${words[late.why]}`);
         }
         // One pressed while the checks read.
         refuseHeld("Merge", id, good, holds());

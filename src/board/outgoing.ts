@@ -297,7 +297,7 @@ function writeWhole(dir: string, name: string, click: Click): void {
 const words = (error: unknown): string => (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
 /** A write's warning without the advice for a command's user: the board pushes it itself. */
 const reason = (warning: string): string => warning.split(/; the \w+ is committed to the local /)[0] ?? warning;
-const noRemote = (warning: string): boolean => warning.startsWith("no remote ");
+export const noRemote = (warning: string): boolean => warning.startsWith("no remote ");
 
 export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>>, o: OutgoingOptions = {}): Outgoing {
   const now = o.now ?? (() => new Date());
@@ -546,7 +546,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     const came = now();
     const kept = kind.checked(body, came, known, { good, going: going(), out });
     // A Merge (0204/G) is stopped by a later press, so it needs the presses too.
-    const holds = kind.several?.about === undefined && kind.once === undefined ? [] : [...knownHolds([...out, ...going()]), ...(plain === undefined ? [] : (kind.several?.about?.(kept, plain, came) ?? []))];
+    const holds = kind.several?.about === undefined && action !== "merge" ? [] : [...knownHolds([...out, ...going()]), ...(plain === undefined ? [] : (kind.several?.about?.(kept, plain, came) ?? []))];
     const same = all.filter((c) => c.action === action && thingOf(kind, c.body) === thingOf(kind, kept));
     const first = kind.after?.(kept) == null && kind.again !== undefined ? same.filter((c) => !ended(c)) : [];
     for (const c of first) {
@@ -625,7 +625,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
           await edit(c.id, (x) => {
             const next = { ...x, ...(note === null ? {} : { note }), ...(at === undefined ? {} : { made: at }) };
             // Those that may end a hold learn of it in their files: they may go out after a restart.
-            for (const y of at === undefined ? [] : going().filter((y) => (kinds[y.action]?.several?.about !== undefined || isOnce(y)) && y.id !== x.id)) {
+            for (const y of at === undefined ? [] : going().filter((y) => (kinds[y.action]?.several?.about !== undefined || y.action === "merge") && y.id !== x.id)) {
               put({ ...y, holds: [...(y.holds ?? []), ...knownHolds([next])] });
             }
             return next;
@@ -806,10 +806,11 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
   const workOnce = async (c: Click): Promise<void> => {
     const once = kindOf(c).once as Once;
     const said = (what: string): void => log(`${c.action} ${kinds[c.action]?.name(c.body) ?? ""}: ${what} ${((Date.now() - Date.parse(c.at)) / 1000).toFixed(1)} s after the click`);
-    const over = async (why: string): Promise<void> => {
+    /** `again`: the user's Retry of one that may have been asked: its card doesn't claim it never was. */
+    const over = async (why: string, again = false): Promise<void> => {
       await edit(c.id, (x) => {
         const { ask: _ask, unsure: _unsure, retried: _retried, ...rest } = x;
-        return { ...rest, error: why, state: "refused" };
+        return { ...rest, ...(again ? { retried: true as const } : {}), error: why, state: "refused" };
       });
       said("refused");
       hooks?.refresh();
@@ -857,6 +858,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     if (mine === null) {
       return;
     }
+    const again = mine.retried === true;
     try {
       let ask = mine.ask;
       let sent = ask === undefined ? null : await once.find(mine, ask);
@@ -874,7 +876,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
         ask = prepared;
         const answer = await once.send(mine, ask);
         if (answer.state === "refused") {
-          await over(answer.why);
+          await over(answer.why, again);
           return;
         }
         sent = answer.state === "sent" ? answer : await once.find(mine, ask);
@@ -901,7 +903,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       }
     } catch (error) {
       if (error instanceof UsageError && !(error instanceof NotNow)) {
-        await over(bareRefusal(words(error)));
+        await over(bareRefusal(words(error)), again);
         return;
       }
       const why = bareRefusal(words(error));

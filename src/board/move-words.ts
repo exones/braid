@@ -104,7 +104,8 @@ function rowMark(o: TaggedOutgoing, name: MoveName, plain: (error: string) => st
 function launchMark(o: TaggedOutgoing, name: LaunchName, plain: (error: string) => string, now: number): Omit<CardMark, "project" | "id" | "own"> {
   const pr = typeof o.body["pr"] === "number" ? o.body["pr"] : o.ask?.pr;
   const what = name === "start" ? "Starting" : `Merging PR #${pr ?? "?"}`;
-  const not = name === "start" ? "Not started" : "Not asked to merge";
+  // A Retry of one that may have been asked: the first try may have arrived.
+  const not = name === "start" ? "Not started" : o.retried === true ? "Not asked again" : "Not asked to merge";
   const head = typeof o.body["head"] === "string" ? { head: o.body["head"] } : {};
   const warning = o.note === undefined ? {} : { warning: o.note };
   const link = o.ask?.link ?? undefined;
