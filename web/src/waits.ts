@@ -1,7 +1,7 @@
-// The phone's taps that may still be taken back (src/board/tap.ts): one list, kept outside the cards, so a refresh or
-// another card doesn't end a wait; a page that is hidden or closed sends them at once. Also what a tap records, and whether
-// a tap counts (the buttons must not have just moved).
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+// The phone's picked answers that wait for Send (src/board/tap.ts): one list, kept outside the cards, so a refresh or
+// another card doesn't end a wait; it is only in memory, so a page that is closed or reloaded loses it and sends nothing.
+// Also what a tap records, and whether a tap counts (the buttons must not have just moved).
+import { useCallback, useEffect, useRef, useSyncExternalStore, type MouseEvent } from "react";
 import { closedWords, createGuard, createWaits, sendKey, type Tap, type Wait } from "../../src/board/tap.ts";
 import type { AllBoard } from "../../src/board/combined.ts";
 import { tapBack } from "./api.ts";
@@ -11,7 +11,6 @@ import { areaTop } from "./pageScroll.ts";
 export const isPhone = (): boolean => globalThis.matchMedia?.("(max-width: 767px)").matches === true;
 
 export const waits = createWaits({
-  now: () => Date.now(),
   later: (ms, run) => {
     const timer = setTimeout(run, ms);
     return () => clearTimeout(timer);
@@ -39,25 +38,12 @@ export function useSettleWaits(data: AllBoard | null): void {
   }, [data, taps]);
 }
 
-/** The whole seconds left of a wait, at least 1. */
-export function useSecondsLeft(due: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(timer);
-  }, []);
-  return Math.max(1, Math.ceil((due - now) / 1000));
-}
-
 let shownAt: number | null = null;
 globalThis.document?.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") {
-    waits.flush();
-  } else {
+  if (document.visibilityState !== "hidden") {
     shownAt = performance.now();
   }
 });
-globalThis.addEventListener?.("pagehide", () => waits.flush());
 globalThis.addEventListener?.("pageshow", (event) => {
   if ((event as PageTransitionEvent).persisted) {
     shownAt = performance.now();
@@ -97,7 +83,7 @@ export function tapOf(event: MouseEvent<HTMLElement>, button: string, of?: strin
   }
 }
 
-/** A Take back: the wait ends, and the board's log gets the tap's numbers. */
+/** Change: the wait ends with nothing sent, and the board's log gets the tap's numbers. */
 export function takeBack(wait: Wait, event: MouseEvent<HTMLElement>): void {
   waits.takeBack(wait.key);
   const tap = tapOf(event, "take-back", wait.press);
@@ -135,9 +121,9 @@ function watch(look: () => void): () => void {
 
 /**
  * For a group of buttons that send: put `ref` and `onPointerDown` on it, and ask `allows()` in a click. On the phone a
- * tap is ignored when the buttons moved within the last 400 ms without the user scrolling, or while the finger was down.
+ * tap is ignored when the finger went down within 400 ms of the buttons moving without the user scrolling, or before a move.
  */
-export function useGuard(): { ref: (element: HTMLElement | null) => (() => void) | undefined; onPointerDown: () => void; allows: () => boolean } {
+export function useGuard(): { ref: (element: HTMLElement | null) => (() => void) | undefined; onPointerDown: (event?: { readonly timeStamp: number }) => void; allows: () => boolean } {
   const held = useRef<{ guard: ReturnType<typeof createGuard>; place: () => number } | null>(null);
   const ref = useCallback((element: HTMLElement | null) => {
     if (element === null || !isPhone()) {
@@ -149,14 +135,22 @@ export function useGuard(): { ref: (element: HTMLElement | null) => (() => void)
     held.current = { guard, place };
     guard.see(place());
     const stop = watch(() => guard.see(place()));
+    // The element is in the page before it is on the screen, by much when a whole view is drawn anew: after the next frame.
+    let painted: ReturnType<typeof setTimeout> | undefined;
+    const frame = globalThis.requestAnimationFrame?.(() => (painted = setTimeout(() => guard.shown(), 0)));
     return () => {
+      if (frame !== undefined) {
+        globalThis.cancelAnimationFrame?.(frame);
+      }
+      clearTimeout(painted);
       stop();
       held.current = null;
     };
   }, []);
   return {
     ref,
-    onPointerDown: () => held.current?.guard.down(held.current.place()),
+    // The event's own time: on a busy page this runs long after the finger went down.
+    onPointerDown: (event) => held.current?.guard.down(held.current.place(), Date.now() - (event === undefined ? 0 : Math.max(0, performance.now() - event.timeStamp))),
     allows: () => held.current === null || held.current.guard.allows(held.current.place(), scrolledItself),
   };
 }

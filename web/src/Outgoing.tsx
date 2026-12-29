@@ -134,9 +134,9 @@ export function Outgoing({ rows, refresh }: { rows: readonly TaggedOutgoing[]; r
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [line === null]);
-  // While a tap waits, nothing may stand over its Take back.
+  // While a pick waits, nothing may stand over Send or Change.
   if (waiting) {
-    // The bar's room stays, so the Take back card doesn't move.
+    // The bar's room stays, so the card of a waiting pick doesn't move.
     return line === null ? null : <div aria-hidden className="h-14 md:hidden" />;
   }
   return (

@@ -1,5 +1,5 @@
 import "./support/git-pin.ts";
-// A click on the list and a waiting tap don't draw the whole page again (0204/D): the real App on a DOM of happy-dom, against the demo
+// A phone's pick, its Send and a click on the list don't draw the whole page again (0204/D): the real App on a DOM of happy-dom, against the demo
 // board, with the draws of `App` itself counted.
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
@@ -39,7 +39,7 @@ await build({
     {
       name: "entry",
       resolveId: (id) => (id.endsWith("redraw-entry") ? "\0entry" : null),
-      load: (id) => (id === "\0entry" ? `export { App } from ${src("App.tsx")}; export { waits } from ${src("waits.ts")}; export { act } from ${src("sends.ts")}; export { createElement } from "react"; export { createRoot } from "react-dom/client";` : null),
+      load: (id) => (id === "\0entry" ? `export { App } from ${src("App.tsx")}; export { waits } from ${src("waits.ts")}; export { act, submit } from ${src("sends.ts")}; export { createElement } from "react"; export { createRoot } from "react-dom/client";` : null),
     },
   ],
   ssr: { noExternal: true },
@@ -99,18 +99,25 @@ async function still(): Promise<void> {
   }
 }
 
-test("neither a tap that waits nor a click on the list, nor its clock, draws the whole page again", { timeout: 120_000 }, async () => {
+test("neither a pick, its Send, a click on the list nor the list's clock draws the whole page again", { timeout: 120_000 }, async () => {
   drawn.render(page.createElement(page.App));
   await still();
   assert.match(root.textContent, /Sample themes/, "the board is on the page");
 
   let before = draws();
-  page.waits.start({ project: "demo", handle: "q-d004", press: "A", label: "A", send: () => {} }, true);
+  page.waits.start({ project: "demo", handle: "q-d004", press: "A", label: "A", send: () => void page.submit("demo", "q-d004", "A", "A", () => {}) }, true);
   await sleep(2500);
   assert.equal(page.waits.list().length, 1);
-  assert.equal(draws(), before, "a tap that waits");
+  assert.equal(draws(), before, "a pick that waits for Send");
 
   away = true;
+  before = draws();
+  page.waits.send(page.waits.list()[0].key);
+  await sleep(2500);
+  assert.equal(page.waits.list().length, 0);
+  assert.match(root.textContent, /Outgoing/, "Send put the click on the list");
+  assert.equal(draws(), before, "the Send tap");
+
   before = draws();
   void page.act("demo", "queue", { id: "0012" }, () => {});
   await sleep(3500);

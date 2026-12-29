@@ -1101,7 +1101,7 @@ function actionLog(req: IncomingMessage, listener: Listener): (words: string) =>
 /** `postAction`, logged: arrived, then done, refused (with the reason) or failed, and a page that went away before the reply. */
 async function loggedAction(req: IncomingMessage, res: ServerResponse, url: URL, listener: Listener, pick: Pick): Promise<Reply> {
   const written = actionLog(req, listener);
-  // A Take back writes its one line, the tap's; no "arrived" and "done" around it, and a refusal without its words,
+  // A Change (button=take-back) writes its one line, the tap's; no "arrived" and "done" around it, and a refusal without its words,
   // which could quote what was sent.
   const quiet = url.pathname === "/api/action/tap";
   const log = (words: string): void => {

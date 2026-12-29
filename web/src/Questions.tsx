@@ -249,7 +249,7 @@ function ItemLink({ q }: { q: TaggedQuestion }) {
 }
 
 /**
- * The roomy card: the context (open, can be folded), the question, one button per likely answer that sends at once, and
+ * The roomy card: the context (open, can be folded), the question, one button per likely answer that sends at once (on a phone it picks), and
  * ✎ Custom, which swaps the buttons for a one-line field. A request without options shows the field only.
  */
 export function Opened({ q, onSend, onClose, onDone, refresh, came = null }: { q: TaggedQuestion; onSend: (text: string, tap?: Tap) => void; onClose: () => void; onDone: Close; refresh: () => void; came?: CameBack | null }) {
@@ -435,11 +435,11 @@ function useAnswering(order: readonly string[], came: ReadonlyMap<string, CameBa
       openCard(openedAfter(openedCard(), key, next, waiting));
     }
   };
-  /** A tapped button: on the phone it waits, so it can be taken back. */
+  /** A tapped button: on the phone it is only picked, and waits for Send. */
   const tapped = (q: TaggedQuestion, press: string, label: string, tap: Tap | undefined) => {
     // The order as shown when the answer was given: the next question is the one under it.
     const next = nextAfter(order, keyOf(q));
-    waits.start({ project: q.project, handle: q.handle, press, label, data: q, send: (closing) => go(q, press, label, next, { tap, closing }) }, isPhone());
+    waits.start({ project: q.project, handle: q.handle, press, label, data: q, send: () => void go(q, press, label, next, { tap }) }, isPhone());
   };
   const send = (q: TaggedQuestion, text: string, tap?: Tap) => {
     const letter = OPTION_LETTERS.indexOf(text as (typeof OPTION_LETTERS)[number]);
