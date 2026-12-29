@@ -152,7 +152,8 @@ function rowEntry(o: TaggedOutgoing, before: readonly TaggedOutgoing[], now: num
       if (o.error !== null) {
         acts.push("retry");
       }
-      if (!o.steps.recorded && o.ask === undefined && (o.tries === 0 || o.error !== null)) {
+      // A Start or a Merge: until T3 is asked, also while a try runs. The others: until a record write may have begun.
+      if (!o.steps.recorded && o.ask === undefined && (isOnce(o) ? o.retried !== true : o.tries === 0 || o.error !== null)) {
         acts.push("take-back");
       }
     }
@@ -186,6 +187,23 @@ export const sendLabel = (s: Send): string => {
   }
   return `Answer to ${of}: “${s.label}”`;
 };
+
+/** A click on a card that the board saved and no read lists yet. */
+function savedEntry(s: Send, now: number, phone: boolean): Entry {
+  return {
+    key: `kept ${s.id}`,
+    project: s.project,
+    id: s.id,
+    label: sendLabel(s),
+    age: `${span(now - s.started)}${phone ? "" : " ago"}`,
+    steps: [{ text: phone ? "✓ saved" : "✓ saved here", state: "done" }, { text: "going out…", state: "now" }],
+    error: null,
+    // By the same rule as its row's: the board refuses it once T3 was asked.
+    acts: s.action === "start" || s.action === "merge" ? ["take-back"] : [],
+    failing: false,
+    unsaved: false,
+  };
+}
 
 function keptEntry(s: Send, now: number, alive: boolean, phone: boolean): Entry {
   const kept = stageOf(s, alive) === "kept";
@@ -225,10 +243,11 @@ function refusedEntry(s: Send, now: number, phone: boolean): Entry {
 export function entries(rows: readonly TaggedOutgoing[], sends: readonly Send[], alive: (s: Send) => boolean, now: number, phone: boolean): Entry[] {
   const sorted = [...rows].sort((a, b) => a.at.localeCompare(b.at));
   const have = new Set(rows.map((o) => o.id));
-  const mine = sends.filter((s) => s.phase !== "sent" && !have.has(s.id)).sort((a, b) => a.started - b.started);
+  // Of the saved ones only those on a card: an answer is off its question already.
+  const mine = sends.filter((s) => (s.phase !== "sent" || s.action !== undefined) && !have.has(s.id)).sort((a, b) => a.started - b.started);
   // A Start or a Merge T3 has taken is out: its card says what is left.
   const going = sorted.filter((o) => !(isOnce(o) && o.ask?.sent === true && o.state === "waiting"));
-  return [...going.map((o, i) => rowEntry(o, going.slice(0, i), now, phone)), ...mine.map((s) => (s.phase === "failed" || s.phase === "closed" ? refusedEntry(s, now, phone) : keptEntry(s, now, alive(s), phone)))];
+  return [...going.map((o, i) => rowEntry(o, going.slice(0, i), now, phone)), ...mine.map((s) => (s.phase === "sent" ? savedEntry(s, now, phone) : s.phase === "failed" || s.phase === "closed" ? refusedEntry(s, now, phone) : keptEntry(s, now, alive(s), phone)))];
 }
 
 export interface Line {

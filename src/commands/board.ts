@@ -1518,7 +1518,11 @@ export function startBoardWith(
       }
       // One object of two: what is of this moment, and the kept bytes of the rest without their opening brace.
       const outgoing = chosen.flatMap(([n, f]) => (f.src.outgoing?.rows(f.good()) ?? []).map((row) => ({ ...row, project: n })));
-      const head = JSON.stringify({ missing: (asked ?? []).filter((n) => !feeds.has(n)), t3SignIn: signin?.view() ?? null, outgoing });
+      const landed = chosen.flatMap(([n, f]) => {
+        const good = f.good();
+        return good === undefined ? [] : (f.src.outgoing?.landed(good) ?? []).map(({ id, at, action, body, label }) => ({ id, at, action, body, label, project: n }));
+      });
+      const head = JSON.stringify({ missing: (asked ?? []).filter((n) => !feeds.has(n)), t3SignIn: signin?.view() ?? null, outgoing, ...(landed.length === 0 ? {} : { landed }) });
       return { status: 200, body: Buffer.concat([Buffer.from(`${own},${head.slice(1, -1)},`), bytesOf(combinedOf(all)).subarray(1)]) };
     }
     if (url.pathname === "/api/metrics" || url.pathname === "/api/metrics/drill" || url.pathname === "/api/metrics/trace" || url.pathname === "/api/metrics/control") {

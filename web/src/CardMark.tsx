@@ -1,6 +1,6 @@
 // How a card says that a click on it is going out, holds its agents, came back or left a note (0204/C; 0204 mockups, frame 5). What it says is worked
 // out in src/board/move-words.ts.
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import type { CardMark } from "../../src/board/move-words.ts";
 import { t3codeUrl } from "../../src/board/marks.ts";
 import { closeOutgoing, reload, retryOutgoing, takeBackOutgoing } from "./api.ts";
@@ -27,9 +27,20 @@ const TONE: Readonly<Record<CardMark["kind"], string>> = {
 export function MarkLine({ mark, children }: { mark: CardMark | undefined; children?: ReactNode }) {
   // Retry now sends, and comes onto a card under the finger: the phone's guard (0215).
   const guard = useGuard();
+  // What the board refused of the last press, said where it was pressed. `live`: the click hadn't ended when it was pressed.
+  const [said, setSaid] = useState<{ readonly id: string; readonly live: boolean; readonly words: string } | null>(null);
   if (mark === undefined) {
     return null;
   }
+  const over = mark.kind === "note" || (mark.kind === "back" && mark.act === "ok");
+  const refusal = said !== null && said.id === mark.id && !(said.live && over) ? said.words : null;
+  const run = (what: Promise<unknown>) => {
+    setSaid(null);
+    void what
+      // A TypeError: no reply came.
+      .catch((error: unknown) => setSaid({ id: mark.id, live: !over, words: error instanceof TypeError ? "The board can't be reached; press again when it answers." : error instanceof Error ? error.message : String(error) }))
+      .finally(reload);
+  };
   const press = () => {
     if (mark.act === "retry" && !guard.allows()) {
       return;
@@ -38,9 +49,9 @@ export function MarkLine({ mark, children }: { mark: CardMark | undefined; child
       dropSend(mark.id);
       return;
     }
-    void (mark.act === "retry" ? retryOutgoing : closeOutgoing)(mark.project, mark.id).catch(() => undefined).finally(reload);
+    run((mark.act === "retry" ? retryOutgoing : closeOutgoing)(mark.project, mark.id));
   };
-  const takeBack = () => void takeBackOutgoing(mark.project, mark.id).catch(() => undefined).finally(reload);
+  const takeBack = () => run(takeBackOutgoing(mark.project, mark.id));
   return (
     <div data-card-mark={mark.kind} role={mark.kind === "back" ? "alert" : "status"} className={`mt-1.5 break-words rounded-md text-[12.5px] leading-snug ${TONE[mark.kind]}`}>
       {mark.kind === "going" && <span aria-hidden className="mr-1.5 inline-block size-2.5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent align-[-1px]" />}
@@ -53,6 +64,7 @@ export function MarkLine({ mark, children }: { mark: CardMark | undefined; child
         </div>
       )}
       {children}
+      {refusal !== null && <div role="alert" data-card-refusal className="mt-1 font-semibold text-red-800">{refusal}</div>}
       {(mark.act !== null || mark.takeBack === true) && (
         <div ref={guard.ref} onPointerDown={guard.onPointerDown} className="mt-1.5 flex flex-wrap gap-1.5">
           {mark.act !== null && <button type="button" onClick={(e) => { e.stopPropagation(); press(); }} className="cursor-pointer rounded-md border border-slate-300 bg-white px-2.5 py-0.5 text-xs text-slate-800 hover:border-blue-600 max-md:min-h-11 max-md:px-4 max-md:text-sm">{mark.act === "ok" ? "OK" : "Retry now"}</button>}

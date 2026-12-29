@@ -32,7 +32,7 @@ import { BringBack, SnoozeButton } from "./Snooze.tsx";
 import { untilWords } from "../../src/braids/snooze.ts";
 import { act, isAlive, useSendList, useSettle } from "./sends.ts";
 import { useSettleWaits } from "./waits.ts";
-import type { AllBoard, TaggedOutgoing, TaggedQuestion } from "../../src/board/combined.ts";
+import type { AllBoard, TaggedLanded, TaggedOutgoing, TaggedQuestion } from "../../src/board/combined.ts";
 import { sendKey } from "../../src/board/sends.ts";
 import { afterClicks, cameBack, plainError } from "../../src/board/outgoing-view.ts";
 import { DragScope, Face, HeldDrag, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
@@ -2892,6 +2892,11 @@ function FilterBar({ p, count }: { p: TaggedProgramme; count: number }) {
 }
 
 /** The phone: a strip above the lane tabs that opens like a drawer, then the filter chip. */
+/** What a click on a programme says on its entry of the phone's strip (0204/H): a Hold or a Start is made from there. */
+function ProgrammeMarkLine({ p }: { p: TaggedProgramme }) {
+  return <MarkLine mark={useMark(p.project, `pm/${p.slug}`)} />;
+}
+
 /** `needsYou`: the Needs You lane's count (`needsYouCount`), what its line says needs you (0086/K). */
 export function PhoneProgrammes({ list, needsYou, initiallyOpen = false }: { list: readonly TaggedProgramme[]; needsYou: number; initiallyOpen?: boolean }) {
   const scope = useContext(ScopeContext);
@@ -2932,6 +2937,7 @@ export function PhoneProgrammes({ list, needsYou, initiallyOpen = false }: { lis
                 {p.error === null && p.hold === null && showsNext(p) && <NextLine text={p.status} />}
                 <ProgrammeCardNeed p={p} />
                 {p.error === null && <HeldNote p={p} />}
+                <ProgrammeMarkLine p={p} />
                 {p.autonomy != null && (
                   <div className="mt-1.5">
                     <AutonomyChip p={p} />
@@ -2971,6 +2977,7 @@ export function PhoneProgrammes({ list, needsYou, initiallyOpen = false }: { lis
                       <ProgrammeHoldGo p={p} />
                     </div>
                   )}
+                  <ProgrammeMarkLine p={p} />
                 </div>
               );
             })}
@@ -3166,11 +3173,11 @@ function usePhoneView(ready: boolean, waiting: number): [PhoneView, (view: Phone
  * The clocks of the clicks on their way and of the taps that wait, in a component that draws nothing: the page isn't drawn again for them
  * (0204/D). `data`: the latest read, of every project whatever the filter shows: what a send is checked against.
  */
-function SettleClicks({ data, at }: { data: AllBoard | null; at: number }) {
+function SettleClicks({ data, at, began }: { data: AllBoard | null; at: number; began: number }) {
   useSettle(
     useMemo(
-      () => (data === null ? null : { at, open: new Set(data.questions.map((q) => sendKey(q.project, q.handle))), rows: data.outgoing ?? NO_OUTGOING, closed: closedOf(data.decided) }),
-      [data, at],
+      () => (data === null ? null : { at, began, open: new Set(data.questions.map((q) => sendKey(q.project, q.handle))), rows: data.outgoing ?? NO_OUTGOING, closed: closedOf(data.decided), landed: data.landed ?? NO_LANDED }),
+      [data, at, began],
     ),
   );
   // A tap that waits is not sent once its request is answered or withdrawn elsewhere.
@@ -3179,11 +3186,11 @@ function SettleClicks({ data, at }: { data: AllBoard | null; at: number }) {
 }
 
 /** What this page's own clicks change of the page (0204/B, /C): the requests they took or brought back, and what the cards say. A click draws again only what reads these. */
-function ClickContexts({ questions, rows, children }: { questions: readonly TaggedQuestion[]; rows: readonly TaggedOutgoing[]; children: ReactNode }) {
+function ClickContexts({ questions, rows, landed, children }: { questions: readonly TaggedQuestion[]; rows: readonly TaggedOutgoing[]; landed: readonly TaggedLanded[]; children: ReactNode }) {
   const sends = useSendList();
   return (
     <QuestionsContext value={afterClicks(questions, sends, cameBack(rows, sends))}>
-      <MarksContext value={outgoingMarks(rows, sends, isAlive, plainError)}>{children}</MarksContext>
+      <MarksContext value={outgoingMarks(rows, sends, isAlive, plainError, Date.now(), landed)}>{children}</MarksContext>
     </QuestionsContext>
   );
 }
@@ -3227,6 +3234,7 @@ function StaleMarker({ at }: { at: number }) {
 }
 
 const NO_OUTGOING: readonly TaggedOutgoing[] = [];
+const NO_LANDED: readonly TaggedLanded[] = [];
 
 export function App() {
   const route = useRoute();
@@ -3336,8 +3344,8 @@ export function App() {
   return (
     <RemoteContext value={all.state !== "ready" || all.data.remote}>
     <ScopeContext value={scope}>
-    <SettleClicks data={all.state === "ready" ? all.data : null} at={all.state === "ready" ? all.at : 0} />
-    <ClickContexts questions={readQuestions} rows={rows}>
+    <SettleClicks data={all.state === "ready" ? all.data : null} at={all.state === "ready" ? all.at : 0} began={all.state === "ready" ? (all.began ?? all.at) : 0} />
+    <ClickContexts questions={readQuestions} rows={rows} landed={(all.state === "ready" ? all.data.landed : undefined) ?? NO_LANDED}>
     <StaleReadsContext value={staleReads}>
     <FilterContext value={{ key: programme, set: setProgramme }}>
     <RefreshContext value={refresh}>

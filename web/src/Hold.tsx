@@ -11,7 +11,6 @@ import type { Holding, HoldingThread } from "../../src/board/pause.ts";
 import { useMark } from "./CardMark.tsx";
 import { act } from "./sends.ts";
 import { clock } from "../../src/board/time.ts";
-import { RefreshContext } from "./Close.tsx";
 
 const BUTTON = "flex size-6 items-center justify-center gap-1.5 rounded-md border max-md:size-auto max-md:min-h-11 max-md:min-w-11 max-md:px-4 max-md:text-sm max-md:font-semibold";
 const SKY = "cursor-pointer border-sky-600 bg-sky-600 text-white hover:bg-sky-700";
@@ -65,7 +64,6 @@ export const Alert = ({ children }: { children: ReactNode }) => <p role="alert" 
  * threads"), `title` and `sub` the form's head.
  */
 export function HoldButton({ project, tip, title, sub, body }: { project: string; tip: string; title: string; sub: string; body: object }) {
-  const refresh = useContext(RefreshContext);
   const [open, setOpen] = useState(false);
   const [words, setWords] = useState("");
   const [waits, setWaits] = useState("");
@@ -86,7 +84,6 @@ export function HoldButton({ project, tip, title, sub, body }: { project: string
       setOpen(false);
       setWords("");
       setWaits("");
-      refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -113,6 +110,8 @@ export function HoldButton({ project, tip, title, sub, body }: { project: string
   );
 }
 
+// After a saved click nothing here asks for a whole new read: it would drop the quick one that shows the click (`deliver` asks for that),
+// and can take a minute. The board reads again itself once the click is on the record.
 /** Sends `hold` or `go` (0204/C): resolves once the board has saved it, or once it is kept while the board is away; a refusal is thrown, for the dialog. */
 const post = (name: "hold" | "go") => ({ project, ...body }: { readonly project: string } & Record<string, unknown>): Promise<void> => act(project, name, body, () => undefined, true);
 export const postHold = post("hold");
@@ -124,7 +123,6 @@ export const postGo = post("go");
  * can't reach is named by an FYI.
  */
 export function GoButton({ project, tip, title, sub, rows, body, alt, confirm = "Go" }: { project: string; tip: string; title: string; sub: string; rows: readonly (readonly [string, ReactNode])[]; body: object; alt?: { readonly label: string; readonly body: object }; confirm?: string }) {
-  const refresh = useContext(RefreshContext);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -134,7 +132,6 @@ export function GoButton({ project, tip, title, sub, rows, body, alt, confirm = 
     try {
       await postGo({ project, ...b });
       setOpen(false);
-      refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -348,7 +345,6 @@ export function ContinueChoices({ braid, slug, braids, rows, busy, send, cancel 
 
 /** Continue… on a started braid of a held programme, Start… on one not started: it opens "continue how?". The server decides; a refusal is shown and nothing moves. */
 export function ContinueButton({ braid }: { braid: TaggedCard }) {
-  const refresh = useContext(RefreshContext);
   const { braids, rows } = useContext(LinesContext);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -365,7 +361,6 @@ export function ContinueButton({ braid }: { braid: TaggedCard }) {
     try {
       await postGo({ project: braid.project, ...body });
       setOpen(false);
-      refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

@@ -58,6 +58,9 @@ export type TaggedDecided = Decided & { readonly project: string };
 /** A click on its way out, tagged with its project. */
 export type TaggedOutgoing = OutgoingRow & { readonly project: string };
 
+/** A Hold that is out before the board's read has it, so that its card isn't left without a word of it. */
+export type TaggedLanded = Pick<OutgoingRow, "id" | "at" | "action" | "body" | "label"> & { readonly project: string };
+
 /** `GET /api/all`. */
 export interface AllBoard {
   readonly lanes: readonly Lane[];
@@ -80,6 +83,8 @@ export interface AllBoard {
   readonly t3SignIn?: SignInView | null;
   /** The clicks saved on this computer and not yet recorded, pushed and told (0204/A), in the order they were made; added by the server. */
   readonly outgoing?: readonly TaggedOutgoing[];
+  /** The Holds that are out and the cards' read doesn't have yet. */
+  readonly landed?: readonly TaggedLanded[];
 }
 
 /** One project as the server holds it: its name, its last good board (or none) and how its reads went. */

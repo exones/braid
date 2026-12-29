@@ -50,17 +50,24 @@ Expected size: about 250 lines in 10 files, most of it tests.
 
 ## Completion
 
-- [ ] Take back pressed while a try of a Merge or a Start runs, with nothing asked yet, stops it: T3 is never asked
+- [x] Take back pressed while a try of a Merge or a Start runs, with nothing asked yet, stops it: T3 is never asked
   Proof: tests with a check that hangs (GitHub for a Merge, the fetch or T3's look-up for a Start), Take back during it, then the check answers: no message and no launch, and the click is gone from the list, also with a second board on the same list. They fail before the change. A test where the ask is already written: Take back is refused, and T3 is asked once.
-- [ ] A refused Take back, OK or Retry now on a card is said on that card
+- [x] A refused Take back, OK or Retry now on a card is said on that card
   Proof: a page test per button with a board that refuses; it fails before the change.
-- [ ] After Hold, Release, Go all, Hold all, "continue how?" and a held programme's start the page is never without a sign of the click until it has happened
+- [x] After Hold, Release, Go all, Hold all, "continue how?" and a held programme's start the page is never without a sign of the click until it has happened
   Proof: page tests in which the whole read never answers and the quick one does, and one in which no read has arrived since the save: the mark or the banner and the Outgoing line are there at each step. They fail before the change. Pictures of the page right after Hold, Release, Go all and a programme's start with a whole read that hangs, desktop and phone width, in the item's folder.
-- [ ] A Start or a Merge that only waits makes no open page read again
+- [x] A Start or a Merge that only waits makes no open page read again
   Proof: a test that counts the board's change signals over several passes with nothing new (0), and one that still gets a signal when it is merged; the first fails before the change.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged; `docs/board.md` says when Take back works for a Start and a Merge, in the Outgoing part and in "Start and Merge on their way".
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. `outgoing.ts`: a Start or a Merge counts as begun once `ask` is written (or it may have been asked before: `retried`), not while a try runs; Take back decides that under the list's lock, with words of its own. A pass over one that changed nothing signals nothing.
+2. Take back on the card and in the list by the same rule; the card says what the board refuses.
+3. The page keeps its own mark and list entry of a saved click until a read that began after the save (`settle`), drops the `refresh()` after a saved Hold or Go, and Hold all and Go all stand in a banner. A Hold that is out before any read has it comes in `/api/all` as `landed`, so its card keeps a mark.
+4. Tests, pictures, `docs/board.md`, report.

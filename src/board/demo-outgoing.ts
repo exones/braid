@@ -40,6 +40,7 @@ export function demoOutgoing(started: Date = new Date()): Outgoing {
     rows,
     over: (good) => good,
     going: () => [],
+    landed: () => [],
     retry: async (id) => void retried.add(id),
     takeBack: async (id) => void gone.add(id),
     close: async (id) => void gone.add(id),

@@ -1,6 +1,6 @@
 // What a move, a Hold or a Release is called and how its card says how far it is (0204/C, docs/board.md "Moves on their way"). Pure: the
 // board's list and the page use the same words.
-import type { TaggedOutgoing } from "./combined.js";
+import type { TaggedLanded, TaggedOutgoing } from "./combined.js";
 import { clock } from "./time.js";
 import { stageOf, type Send } from "./sends.js";
 
@@ -73,7 +73,7 @@ export interface CardMark {
   readonly warning?: string;
   /** T3 has it, so nothing is going out any more: the card waits for it to happen, with its own edge (mockups, frame 5). */
   readonly out?: true;
-  /** It is tried again and nothing was asked yet: it can be taken back. */
+  /** A Start or a Merge for which nothing was asked: it can be taken back, also while a try runs. */
   readonly takeBack?: true;
 }
 
@@ -110,7 +110,8 @@ function launchMark(o: TaggedOutgoing, name: LaunchName, plain: (error: string) 
   const warning = o.note === undefined ? {} : { warning: o.note };
   const link = o.ask?.link ?? undefined;
   const of = { of: name, ...head };
-  const retried = o.ask === undefined && o.error !== null ? { takeBack: true as const } : {};
+  // By the board's own rule (`takeBack` of src/board/outgoing.ts): until `ask` is written, unless it may have been asked before.
+  const takeBack = o.ask === undefined && o.retried !== true ? { takeBack: true as const } : {};
   if (o.state === "refused") {
     return { ...of, kind: "back", text: `${not}: ${sentence(o.error ?? "the board refused it")}`, act: "ok" };
   }
@@ -129,17 +130,26 @@ function launchMark(o: TaggedOutgoing, name: LaunchName, plain: (error: string) 
     return { ...of, ...warning, kind: "going", out: true, text, act: late ? "ok" : null, busy: true, ...(late && link !== undefined ? { open: link } : {}) };
   }
   if (o.back) {
-    return { ...of, ...retried, kind: "back", text: `${what}: not asked yet. ${o.error === null ? "" : `${plain(o.error)} `}The board keeps trying.`, act: "retry", busy: true };
+    return { ...of, ...takeBack, kind: "back", text: `${what}: not asked yet. ${o.error === null ? "" : `${plain(o.error)} `}The board keeps trying.`, act: "retry", busy: true };
   }
-  return { ...of, ...retried, kind: "going", text: `${what}: ${name === "start" ? "launching the coordinator…" : "asking the coordinator…"}`, act: null, busy: true };
+  return { ...of, ...takeBack, kind: "going", text: `${what}: ${name === "start" ? "launching the coordinator…" : "asking the coordinator…"}`, act: null, busy: true };
 }
 
-/** The marks by card (`<project>/<card>`): the latest click of each. `plain`: what went wrong, in the page's words. */
-export function cardMarks(rows: readonly TaggedOutgoing[], sends: readonly Send[], alive: (s: Send) => boolean, plain: (error: string) => string, now: number = Date.now()): ReadonlyMap<string, CardMark> {
+/** A click the board saved and no read of the page lists yet, as the row it then has. */
+export const savedRow = (s: Send): TaggedOutgoing => ({ project: s.project, id: s.id, at: new Date(s.started).toISOString(), action: s.action ?? "", body: s.body ?? {}, label: s.label, tries: 0, lastTry: null, error: null, state: "waiting", steps: { recorded: false, pushed: false, told: false }, back: false });
+
+/**
+ * The marks by card (`<project>/<card>`): the latest click of each. `plain`: what went wrong, in the page's words. `landed`: the Holds
+ * that are out before the cards' read has them.
+ */
+export function cardMarks(rows: readonly TaggedOutgoing[], sends: readonly Send[], alive: (s: Send) => boolean, plain: (error: string) => string, now: number = Date.now(), landed: readonly TaggedLanded[] = []): ReadonlyMap<string, CardMark> {
   const all: { readonly at: number; readonly key: string; readonly mark: CardMark }[] = [];
   /** A Start or a Merge of a strand stands on its braid's card too. */
   const keys = (project: string, b: Body): string[] => [...new Set([cardOf(b), (braidOf(b) ?? cardOf(b)).split("/")[0] ?? ""])].map((k) => `${project}/${k}`);
-  for (const o of rows) {
+  const have = new Set(rows.map((o) => o.id));
+  // From the click until it has happened: saved, and no read with its row yet.
+  const saved = sends.filter((s) => s.phase === "sent" && s.action !== undefined && s.onRecord !== true && !have.has(s.id)).map(savedRow);
+  for (const o of [...rows, ...saved]) {
     if (o.unread !== true && isMove(o.action)) {
       all.push({ at: Date.parse(o.at), key: `${o.project}/${cardOf(o.body)}`, mark: { project: o.project, id: o.id, own: false, ...rowMark(o, o.action, plain) } });
     } else if (o.unread !== true && isLaunch(o.action)) {
@@ -147,7 +157,11 @@ export function cardMarks(rows: readonly TaggedOutgoing[], sends: readonly Send[
       all.push(...keys(o.project, o.body).map((key) => ({ at: Date.parse(o.at), key, mark })));
     }
   }
-  const have = new Set(rows.map((o) => o.id));
+  for (const o of landed) {
+    if (!have.has(o.id)) {
+      all.push({ at: Date.parse(o.at), key: `${o.project}/${cardOf(o.body)}`, mark: { project: o.project, id: o.id, own: false, kind: "holding", text: "on the record; the board is reading it…", act: null } });
+    }
+  }
   for (const s of sends) {
     if (s.action === undefined || !(isMove(s.action) || isLaunch(s.action)) || s.phase === "sent" || have.has(s.id)) {
       continue;

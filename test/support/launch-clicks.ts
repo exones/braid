@@ -24,7 +24,7 @@ export interface Rig {
 const EXPECTED = { main: "main", expected: { provider: "Claude_Everix", model: "claude-opus-5-6" } };
 
 /** `merge`: what the checks of a Merge give, run right before the send; `check`: what the start checks do (may throw). */
-export async function startClick(root: string, t3: Fake, o: { check?: () => void; merge?: (body: any) => Promise<any>; lookUp?: boolean } = {}): Promise<Rig> {
+export async function startClick(root: string, t3: Fake, o: { check?: () => void | Promise<void>; merge?: (body: any) => Promise<any>; lookUp?: boolean } = {}): Promise<Rig> {
   const { outgoing } = await load("../../dist/board/outgoing.js");
   const { startKind, mergeKind } = await load("../../dist/board/launch-clicks.js");
   const { coordinatorWarning } = await load("../../dist/board/model.js");
@@ -42,7 +42,7 @@ export async function startClick(root: string, t3: Fake, o: { check?: () => void
   };
   const start = startKind({
     ask: async (body: { id: string }) => {
-      o.check?.();
+      await o.check?.();
       return { id: body.id, base: "origin/main", branch: `braid/${body.id}-x`, planned: true, title: "T", ctx: EXPECTED };
     },
     launch,
