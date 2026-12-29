@@ -5,16 +5,21 @@ import type { TaggedOutgoing } from "../../src/board/combined.ts";
 import { entries, lineOf, type Act, type Entry, type Step } from "../../src/board/outgoing-view.ts";
 import { closeOutgoing, reload, retryOutgoing, takeBackOutgoing } from "./api.ts";
 import { dropSend, isAlive, sendAgain, useSends } from "./sends.ts";
-import { isPhone, useWaits, waits } from "./waits.ts";
+import { isPhone, useGuard, useWaits, waits } from "./waits.ts";
 
 const STEP_TONE: Readonly<Record<Step["state"], string>> = { done: "text-green-700", now: "font-semibold text-blue-700", later: "text-slate-400", failed: "font-semibold text-red-700" };
 const ACT_WORDS: Readonly<Record<Act, string>> = { retry: "Retry now", "take-back": "Take back", close: "OK", send: "Send now", drop: "Don't send", ok: "OK" };
 
-function Row({ e, refresh }: { e: Entry; refresh: () => void }) {
+export function Row({ e, refresh }: { e: Entry; refresh: () => void }) {
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Send now sends, and comes into the list under the finger: the phone's guard (0215).
+  const guard = useGuard();
   const run = async (act: Act) => {
     if (act === "send") {
+      if (!guard.allows()) {
+        return;
+      }
       sendAgain(e.id, refresh);
       return;
     }
@@ -47,7 +52,7 @@ function Row({ e, refresh }: { e: Entry; refresh: () => void }) {
       {e.error !== null && <div className={`my-1 break-words text-[12.5px] ${e.noted === true ? "text-slate-700" : "text-red-800"}`}>{e.error}</div>}
       {said !== null && <div role="alert" className="my-1 break-words text-[12.5px] font-semibold text-red-800">{said}</div>}
       {e.acts.length > 0 && (
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <div ref={guard.ref} onPointerDown={guard.onPointerDown} className="mt-1.5 flex flex-wrap gap-1.5">
           {e.acts.map((a) => (
             <button key={a} type="button" disabled={busy} onClick={() => void run(a)} className={`cursor-pointer whitespace-nowrap rounded-md border bg-white px-2.5 py-0.5 text-[12.5px] font-semibold disabled:cursor-wait disabled:opacity-60 max-md:min-h-11 max-md:px-3.5 max-md:text-sm ${a === "retry" ? "border-red-600 text-red-700" : "border-slate-300 text-slate-800"}`}>
               {ACT_WORDS[a]}
@@ -76,6 +81,21 @@ function List({ list, title, refresh, close }: { list: readonly Entry[]; title: 
   );
 }
 
+/** A kept click the note asks about. */
+export function Asked({ e, refresh }: { e: Entry; refresh: () => void }) {
+  // The note comes up by itself, maybe under a finger: the phone's guard (0215).
+  const guard = useGuard();
+  return (
+    <div data-asks className="mt-1">
+      <b>{e.label}</b>: {e.error}
+      <div ref={guard.ref} onPointerDown={guard.onPointerDown} className="mt-1 flex gap-1.5">
+        <button type="button" className="cursor-pointer rounded-md border border-slate-900 bg-slate-900 px-2.5 py-0.5 text-[12.5px] font-semibold text-white max-md:min-h-11 max-md:px-3.5" onClick={() => void (guard.allows() && sendAgain(e.id, refresh))}>{ACT_WORDS.send}</button>
+        <button type="button" className="cursor-pointer rounded-md border border-slate-300 bg-white px-2.5 py-0.5 text-[12.5px] font-semibold max-md:min-h-11 max-md:px-3.5" onClick={() => dropSend(e.id)}>{ACT_WORDS.drop}</button>
+      </div>
+    </div>
+  );
+}
+
 /** The mockup's note while the board doesn't answer: what is kept here; after ten minutes it asks whether to send it. */
 function Unsaved({ list, refresh }: { list: readonly Entry[]; refresh: () => void }) {
   const kept = list.filter((e) => e.unsaved && e.asks !== true);
@@ -90,13 +110,7 @@ function Unsaved({ list, refresh }: { list: readonly Entry[]; refresh: () => voi
         </div>
       )}
       {asked.map((e) => (
-        <div key={e.key} data-asks className="mt-1">
-          <b>{e.label}</b>: {e.error}
-          <div className="mt-1 flex gap-1.5">
-            <button type="button" className="cursor-pointer rounded-md border border-slate-900 bg-slate-900 px-2.5 py-0.5 text-[12.5px] font-semibold text-white max-md:min-h-11 max-md:px-3.5" onClick={() => sendAgain(e.id, refresh)}>{ACT_WORDS.send}</button>
-            <button type="button" className="cursor-pointer rounded-md border border-slate-300 bg-white px-2.5 py-0.5 text-[12.5px] font-semibold max-md:min-h-11 max-md:px-3.5" onClick={() => dropSend(e.id)}>{ACT_WORDS.drop}</button>
-          </div>
-        </div>
+        <Asked key={e.key} e={e} refresh={refresh} />
       ))}
     </div>
   );
