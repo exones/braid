@@ -7,7 +7,7 @@
 // The coordinator's wait for the PM's go (a slot) is a place in the line since 0171: `braid wait <n> --for pm` (and the old
 // `braid queue <n> "<what>" --for pm`) writes the line, `pmWaitCommand` below. The records it wrote before (a queued request on
 // `braid-records`, `isQueued`) are still read: Queued after the line, taken after it by `--take`, lifted by `--lift` and a launch.
-import { fetchBranch } from "../braids/gitbranch.js";
+import { fetchBranch, onClick } from "../braids/gitbranch.js";
 import { noteOldCopy } from "../trace/nochange.js";
 import { age, isQueued, isWait, liftQueue, loadRecord, loadRequests, REQUESTS, type Request, type Who } from "../braids/requests.js";
 import { loadLifecycle } from "../braids/lifecycle.js";
@@ -284,6 +284,13 @@ export function liftInLine(root: string, slug: string, braids: readonly string[]
   }
 }
 
+/** The waits a board's click still has to lift after its line was written (0204/C): those of every braid in a line, as any line write lifts them. */
+export function liftLines(root: string): void {
+  for (const p of programmes(root, undefined)) {
+    liftInLine(root, p.slug, p.plan.queue.flatMap((e) => (e.braid === null ? [] : [e.braid])), "user");
+  }
+}
+
 const sha = (w: QueueWrite): string => (w.commit === null ? "no change" : w.commit.slice(0, 7));
 
 /** The 1-based place of the item a braid number or row id names; 0 when it isn't in the line. */
@@ -521,6 +528,9 @@ export function placeForGo(root: string, braids: readonly string[], opts: QueueO
           return { queue, message: `queue ${missing.join(",")} at the front${BY_GO}` };
         }, { env: {} }).plan.queue;
       } catch (error) {
+        if (onClick()) {
+          throw error; // the board tries the click again, with nothing released yet
+        }
         failed = error instanceof Error ? (error.message.split("\n")[0] ?? "") : String(error);
       }
     }

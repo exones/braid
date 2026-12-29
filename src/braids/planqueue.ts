@@ -5,7 +5,7 @@
 // readers take the newer of the two (src/board/plans.ts), and the PM pulls before its next plan edit.
 import { gitAsync, gitSync } from "./gitio.js";
 import { GitError } from "./numbers.js";
-import { lockedBranchAsync, writeBranch, writeBranchUnlockedAsync, type BranchChange, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
+import { lockedBranchAsync, onClick, writeBranch, writeBranchUnlockedAsync, type BranchChange, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
 import { addChangeLog, autonomyText, entryId, parsePlan, planPath, setAutonomy, setHold, setQueue, type Hold, type Plan, type PlanAutonomy, type QueueEntry } from "./plan.js";
 
 /** What the commit subject of a queue change the PM made itself ends with: the board wakes nobody for it (0162/H). */
@@ -71,13 +71,16 @@ export function editQueue(root: string, slug: string, op: QueueOp): QueueWrite {
       plan = parsePlan(written, path);
       return { files: new Map([[path, written]]), message: `docs(pm): ${slug} ${next.message}` };
     },
-    { checkedOut: "remote" },
+    // A click of the board waits until its change can reach origin (0204/C); a command keeps it here and says so.
+    { checkedOut: "remote", ...(onClick() ? { mustPush: hasOrigin(root) } : {}) },
   );
   if (plan === null) {
     throw new GitError(`pm/${slug}: the queue change was not made`);
   }
   return { ...result, plan, before };
 }
+
+const hasOrigin = (root: string): boolean => gitSync(root, ["remote", "get-url", "origin"]).status === 0;
 
 export interface AutonomyWrite extends WriteResult {
   /** The value before the change and after it; null: no `autonomy:` key. */
@@ -189,7 +192,7 @@ export function editHold(root: string, slug: string, op: HoldOp): HoldWrite {
       plans = { before, plan };
       return written === text ? { files: new Map(), message: "" } : { files: new Map([[path, written]]), message: `docs(pm): ${slug} ${next.message}${BY_HOLD}` };
     },
-    { checkedOut: "remote", mustPush: gitSync(root, ["remote", "get-url", "origin"]).status === 0 },
+    { checkedOut: "remote", mustPush: hasOrigin(root) },
   );
   if (plans === null) {
     throw new GitError(`pm/${slug}: the hold was not changed`);

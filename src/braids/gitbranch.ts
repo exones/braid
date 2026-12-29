@@ -615,6 +615,8 @@ export interface BranchView {
 export interface BranchChange {
   readonly files: ReadonlyMap<string, string>;
   readonly message: string;
+  /** The id of the board's click this write records (0204/A): a `Braid-Click:` line of the commit, by which a try after a crash finds it (`clickOn`). */
+  readonly click?: string | undefined;
 }
 
 export interface WriteResult {
@@ -1006,9 +1008,77 @@ const tookIt = (stdout: string, ref: string): boolean => stdout.split(/\r?\n/).s
  * under one identity, would otherwise make one commit, and the second would take the first's push for its own. So finding the id on origin
  * proves this write.
  */
-const ownMessage = (message: string): string => `${message}\n\nBraid-Write: ${randomBytes(6).toString("hex")}`;
+const ownMessage = (message: string, click: string | undefined = working === null ? undefined : `${working.id} ${working.step}`): string => `${message}\n\nBraid-Write: ${randomBytes(6).toString("hex")}${click === undefined ? "" : `\n${CLICK_LINE}${click}`}`;
 
-function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: WriteOptions): Gen<WriteResult> {
+/** The line that names the board's click in the commit that records it; a replay keeps it, as it keeps the message. */
+const CLICK_LINE = "Braid-Click: ";
+
+/**
+ * The board's click this thread works on (0204/C), and the step of it that writes now. A click's action runs in a thread of its own
+ * (src/board/action-worker.ts), so every commit it makes, by whichever command, names the click and the step, and a try after a crash
+ * goes on after the last step made (`clickMade`).
+ */
+let working: { readonly id: string; readonly step: string } | null = null;
+
+/** From here on this thread's commits are of this click; null: of none. */
+export const workOnClick = (id: string | null): void => void (working = id === null ? null : { id, step: "more" });
+/** Whether this thread works on a click: then a write that can't be made is tried again later, and none is passed over. */
+export const onClick = (): boolean => working !== null;
+
+/** Runs one step of the click: its commits carry the step's name. */
+export function clickStep<T>(step: string, run: () => T): T {
+  const was = working;
+  working = was === null ? null : { id: was.id, step };
+  try {
+    return run();
+  } finally {
+    working = was;
+  }
+}
+
+/** The commit by which the click this thread works on made `step` in an earlier try, on a plan's branch or the record; null: not made, or no click. */
+export function clickMade(root: string, step: string): string | null {
+  if (working === null) {
+    return null;
+  }
+  const refs = ["refs/heads", `refs/remotes/${REMOTE}`].flatMap((at) => [`--glob=${at}/pm/*`, `--glob=${at}/braid-record[s]`]);
+  const r = git(root, ["log", "-1", "--format=%H", "--fixed-strings", `--grep=${CLICK_LINE}${working.id} ${step}`, ...refs, "--"]);
+  if (r.status !== 0) {
+    throw new GitError(`git log failed: ${firstLine(r.stderr)}`);
+  }
+  return r.stdout.trim() === "" ? null : r.stdout.trim();
+}
+
+/** The commit that records a click, on the local branch or origin's as last fetched, and whether it is on origin's; null: on neither. */
+export async function clickOn(root: string, b: BranchSpec, click: string): Promise<{ readonly commit: string | null; readonly pushed: boolean }> {
+  const on = async (ref: string): Promise<string | null> => {
+    const r = await gitAsync(root, ["log", "-1", "--format=%H", "--fixed-strings", `--grep=${CLICK_LINE}${click}`, ref, "--"]);
+    return r.status === 0 && r.stdout.trim() !== "" ? r.stdout.trim() : null;
+  };
+  const there = await on(tracking(b));
+  return { commit: there ?? (await on(local(b))), pushed: there !== null };
+}
+
+/**
+ * `clickOn` for a click that writes several times, on plans' branches and on the record (0204/C): its latest commit on any of them, and
+ * whether all of them are on origin (a plan's branch is only written there, so the record alone can be behind).
+ */
+export async function clickAnywhere(root: string, click: string): Promise<{ readonly commit: string | null; readonly pushed: boolean }> {
+  const find = async (...refs: string[]): Promise<string | null> => {
+    const r = await gitAsync(root, ["log", "-1", "--format=%H", "--fixed-strings", `--grep=${CLICK_LINE}${click}`, ...refs, "--"]);
+    if (r.status !== 0) {
+      throw new GitError(`git log failed: ${firstLine(r.stderr)}`);
+    }
+    return r.stdout.trim() === "" ? null : r.stdout.trim();
+  };
+  const at = (refs: string): string[] => [`--glob=${refs}/pm/*`, `--glob=${refs}/braid-record[s]`];
+  const late = await find("--glob=refs/heads/braid-record[s]", "--not", `--glob=refs/remotes/${REMOTE}/braid-record[s]`);
+  const commit = late ?? (await find(...at(`refs/remotes/${REMOTE}`))) ?? (await find(...at("refs/heads")));
+  return { commit, pushed: commit !== null && late === null };
+}
+
+/** Without a `change` nothing new is committed: what the local branch has and origin lacks is pushed (`pushBranchUnlockedAsync`). */
+function* writeBranchG(root: string, b: BranchSpec, change: ((current: BranchView) => BranchChange) | null, options: WriteOptions): Gen<WriteResult> {
   const push = options.push !== false;
   // What this write knows of origin: null until it has had to fetch, then `fetchForWriteG`'s last answer. While it is null the write
   // builds on what this clone last saw; only origin taking the push confirms that.
@@ -1034,9 +1104,12 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     const absent = fetched?.state === "absent";
     const { base, takenIn } = yield* baseG(b, l ?? (absent ? remote : null), absent ? null : remote, old);
     const warned = (why: string | null): string | null => (why === null || takenIn === null ? (why ?? takenIn) : `${why}; ${takenIn}`);
-    let next: BranchChange;
+    if (change === null && (base === null || (!absent && base === remote))) {
+      return { commit: null, pushed: true, warning: null };
+    }
+    let next: BranchChange | null;
     try {
-      next = change(yield* viewAtG(root, b, base));
+      next = change === null ? null : change(yield* viewAtG(root, b, base));
     } catch (error) {
       // A refusal ("already answered", "no such request") is only said of what origin has now.
       if (fetched !== null) {
@@ -1048,7 +1121,7 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
       fetched = yield* fetchForWriteG(b, root);
       continue;
     }
-    if (next.files.size === 0) {
+    if (next?.files.size === 0) {
       // So is "nothing to do".
       if (fetched !== null) {
         if (push && fetched.state === "offline") {
@@ -1059,7 +1132,7 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
       fetched = yield* fetchForWriteG(b, root);
       continue;
     }
-    const commit = yield* commitOnG(base, new Map([...next.files].map(([path, text]) => [path, { text }])), ownMessage(next.message));
+    const commit: string = next === null ? (base as string) : yield* commitOnG(base, new Map([...next.files].map(([path, text]) => [path, { text }])), ownMessage(next.message, next.click));
     // A holder that lost its lock to a takeover stops here, before it pushes or moves the branch beside the new holder (moving it is a compare-and-swap).
     checkHeld(`${b.lock}.lock`);
     if (fetched?.state === "offline") {
@@ -1144,6 +1217,14 @@ export function writeBranchUnlocked(root: string, b: BranchSpec, change: (curren
 /** `writeBranchUnlocked` without blocking the process. Call it holding `lockedBranchAsync`. */
 export function writeBranchUnlockedAsync(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: WriteOptions = {}): Promise<WriteResult> {
   return driveAsync(root, writeBranchG(root, b, change, options)).then((result) => said(b, result));
+}
+
+/**
+ * Pushes what the local branch has and origin lacks, by the rules of a write: never forced, and origin's own commits are merged in first.
+ * `pushed` also when there was nothing to push. Call it holding `lockedBranchAsync`.
+ */
+export function pushBranchUnlockedAsync(root: string, b: BranchSpec): Promise<WriteResult> {
+  return driveAsync(root, writeBranchG(root, b, null, {})).then((result) => said(b, result));
 }
 
 /** `writeBranchUnlocked` holding the branch's lock. */

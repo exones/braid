@@ -177,7 +177,25 @@ Recovery. Every clone that wrote or fetched the inbox keeps a copy (`braid-inbox
 
 ## The request record
 
-Requests (D45, D89, D96) live on the branch `braid-records`, kept like [the inbox](#the-inbox) by the same code (`src/braids/gitbranch.ts`): an orphan branch never merged into `main`, written only by braid commands and the running board, without a checkout, pushed at once as a fast-forward on the last seen tip, a refused push fetched and redone on top, offline kept on the local branch until the next write, the lock `requests.lock` in the main checkout's `.braid/`, and a write refused while a worktree has the branch checked out. Commit messages read `docs(requests): <item> <kind> <code>`.
+Requests (D45, D89, D96) live on the branch `braid-records`, kept like [the inbox](#the-inbox) by the same code (`src/braids/gitbranch.ts`): an orphan branch never merged into `main`, written only by braid commands and the running board, without a checkout, pushed at once as a fast-forward on the last seen tip, a refused push fetched and redone on top, offline kept on the local branch until the next write (the running board pushes the commit of a click on its page by itself, [Outgoing clicks](#outgoing-clicks)), the lock `requests.lock` in the main checkout's `.braid/`, and a write refused while a worktree has the branch checked out. Commit messages read `docs(requests): <item> <kind> <code>`. Each ends with a line `Braid-Write: <id>`, by which a write finds its own commit on `origin`; the commit of a click on the board's page also has `Braid-Click: <the click's id>`.
+
+### Outgoing clicks
+
+`.braid/outgoing/` of the main checkout holds the board's clicks that aren't recorded, pushed and told yet (0204/A, [the board](board.md#outgoing-clicks)): one JSON file per click, `<time of the click, with - for :>-<id>.json`, on this machine only and never committed.
+
+```json
+{ "version": 1, "id": "c-4f19a2c07be1", "at": "2026-12-26T14:02:11.120Z", "action": "answer",
+  "body": { "handle": "yellow-bear-7f3k", "text": "A" }, "label": "Answer to 0412: A. Keep both",
+  "tries": 0, "lastTry": null, "error": null, "state": "waiting" }
+```
+
+- `action` is `start` or `merge` (0204/D, [the board](board.md#start-and-merge-on-their-way)), `answer`, `snooze` or a card move (`queue`, `unqueue`, `requeue`, `order`, `backlog`, `undrop`, `hold`, `go`; 0204/C), `body` what the page asked, `label` what the page shows. `state` is `waiting`, `failing` (still tried, over a minute old) `refused` (came back; it waits for the user) or `noted` (out; its `note` waits to be read). `passed` lists the later Holds that passed it (`by`: their ids) and the card each is of (`card`: `0412`, `pm/<slug>`, `all`): what they hold it leaves on. `over` marks a Hold made anew on a hold that such a click would have ended, with the braid that click puts first (`first`) or, after an "Only", the switches that braid is not let run despite (`only`). `clicked` in the `body` is when a click that waited in the browser was pressed. `made` on a Hold that is out is the time its hold has on the record; `holds` on a Release, Go or move off Held lists the holds this board knows the press of, and those on the board when it came (on a Merge, 0204/G, only the holds it knows the press of), with that time (`card`, `made`, `pressed`). How far a click is isn't stored: the record, `origin` and the marks of who was told say it.
+- A Start or a Merge also has `ask`, written before T3 is called: what will be asked (`branch`, `title`, `base`, `message`, `pr`, `thread`, `link`; `had`: the runs whose message already said the same), and once T3 has it `sent: true` with `at`. `unsure: true` says that no reply came and T3 doesn't show it; `retried: true` that the user pressed Retry on that. Nothing of these two goes on the record; a file with `ask` and no `sent` is never asked for again before the board has looked for it.
+- A file is written whole: to a temporary file, flushed to the disk, then renamed. It is deleted once the click is out, or when the user takes it back or closes it.
+- The commit that records a click carries `Braid-Click: <id>`; each commit of a move carries `Braid-Click: <id> <step>` (which write it was: `line`, `hold`, `release`, `records`, `backlog`), on `pm/<slug>` and on `braid-records`, so a second try goes on after the last step made.
+- Locks: `outgoing.lock` (one board works the list), `outgoing-once.lock` (one asks the Starts and Merges) and `outgoing-edit.lock` (one change of a file at a time).
+- A file that can't be parsed, or has another `version`, is never changed or deleted.
+- An update of braid converts nothing: the board takes the files up as they are and goes on from what the record, `origin` and the marks of who was told say, for a Start or a Merge from its file.
 
 Files. One JSON file per request, `requests/<code>.json`. The code is `q-` and four lowercase letters or digits, at least one of them a letter, so it never reads as a braid number; it is random and unique on the branch. A record written before 0078/P may have four digits. The fields are set when the request opens and never change:
 

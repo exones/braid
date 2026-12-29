@@ -5,14 +5,21 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { after, beforeEach } from "node:test";
+import { beforeEach } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { configureRepo, retargetOrigin } from "./git-setup.ts";
 
 // Fixtures shared by done.test.ts and done-merge.test.ts. Each test file runs in its own process,
-// so each gets its own scratch folder (removed after its tests).
+// so each gets its own scratch folder, removed when the process ends. Not in an `after`: node runs those in the order they were added, so
+// this one would run before the file's own, and a board or outgoing list stopped there could make the folder again.
 export const scratch = mkdtempSync(join(tmpdir(), "braid-done-test-"));
-after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+process.on("exit", () => {
+  try {
+    rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  } catch {
+    // a file still held on Windows: the leak check in scripts/Test-Node.ps1 reports the folder
+  }
+});
 // braid worktrees live in `<worktrees>/<repo>/<NNNN>[-<L>]`; a thread shown elsewhere is no worker of an item.
 process.env.BRAID_WORKTREES_DIR = join(scratch, "worktrees");
 // A run inside T3 names its thread; requests in tests name theirs, or none.

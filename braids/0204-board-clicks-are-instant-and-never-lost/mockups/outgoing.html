@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outgoing: mockups on made-up data</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #fff; color: #0f172a; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; width: 1240px; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 0 0 2px; } p { margin: 0; }
+  .why { color: #475569; font-size: 13px; margin-bottom: 10px; }
+  section { margin-top: 28px; }
+  .row { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  .screen { position: relative; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; }
+  .desk { width: 590px; min-height: 430px; padding: 14px 14px 64px; }
+  .phone { width: 285px; min-height: 540px; border-radius: 26px; border: 6px solid #1e293b; padding: 12px 10px 70px; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #f59e0b; border-radius: 8px; padding: 9px 11px; margin-bottom: 8px; }
+  .card.open { border: 1px solid #94a3b8; border-left: 4px solid #f59e0b; padding: 14px; }
+  .card.bad { border-color: #dc2626; }
+  .meta { display: flex; gap: 6px; align-items: center; font-size: 12px; color: #64748b; margin-bottom: 4px; }
+  .meta .r { margin-left: auto; }
+  .id { background: #e2e8f0; color: #0f172a; border-radius: 4px; padding: 0 6px; font: 600 11.5px Consolas, monospace; }
+  .tag { background: #d97706; color: #fff; border-radius: 9px; padding: 0 8px; font-size: 11px; font-weight: 700; }
+  .q { font-size: 15.5px; margin: 6px 0 10px; } .card:not(.open) .q { font-size: 14px; margin: 0; }
+  .opt { display: flex; gap: 9px; border: 1px solid #e2e8f0; border-radius: 6px; padding: 7px 10px; margin-bottom: 6px; background: #fff; }
+  .opt b { border: 1px solid #94a3b8; border-radius: 4px; padding: 0 6px; font-size: 12px; }
+  .opt.mine { border-color: #2563eb; background: #eff6ff; }
+  .btn { display: inline-block; border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 3px 10px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .btn.p { background: #0f172a; border-color: #0f172a; color: #fff; } .btn.red { border-color: #dc2626; color: #b91c1c; }
+  .phone .btn { padding: 10px 14px; font-size: 14px; }
+  .note { border-radius: 6px; padding: 9px 11px; font-size: 13px; margin: 0 0 10px; }
+  .note.red { background: #fef2f2; border: 1px solid #fecaca; color: #7f1d1d; } .note.amber { background: #fffbeb; border: 1px solid #fde68a; color: #78350f; }
+  .note .acts { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill { position: absolute; left: 14px; bottom: 14px; background: #fff; border: 1px solid #94a3b8; border-radius: 18px; padding: 5px 14px; font-size: 13px; font-weight: 600; box-shadow: 0 3px 10px rgba(15,23,42,.16); }
+  .pill.red, .bar.red { background: #dc2626; border-color: #dc2626; color: #fff; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid #94a3b8; padding: 13px 14px 16px; font-size: 14px; font-weight: 600; display: flex; }
+  .bar span:last-child { margin-left: auto; font-weight: 400; }
+  .spin { display: inline-block; width: 11px; height: 11px; border: 2px solid #cbd5e1; border-top-color: #2563eb; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+  .list { position: absolute; left: 14px; bottom: 54px; width: 500px; background: #fff; border: 1px solid #94a3b8; border-radius: 10px; box-shadow: 0 10px 30px rgba(15,23,42,.22); padding: 12px 14px; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid #94a3b8; border-radius: 16px 16px 0 0; padding: 14px 12px 16px; box-shadow: 0 -8px 24px rgba(15,23,42,.22); }
+  .list h3, .sheet h3 { margin: 0 0 8px; font-size: 14px; display: flex; } h3 .x { margin-left: auto; font-weight: 400; color: #64748b; }
+  .e { border-top: 1px solid #e2e8f0; padding: 9px 0; } .e .t { display: flex; gap: 8px; } .e .t span { margin-left: auto; color: #64748b; font-size: 12px; white-space: nowrap; }
+  .steps { display: flex; gap: 12px; font-size: 12px; color: #94a3b8; margin-top: 3px; flex-wrap: wrap; }
+  .steps .d { color: #15803d; } .steps .n { color: #1d4ed8; font-weight: 600; } .steps .f { color: #b91c1c; font-weight: 600; }
+  .err { font-size: 12.5px; color: #991b1b; margin: 4px 0 6px; }
+  .foot { font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 8px; }
+  .lane { width: 178px; background: #e2e8f0; border-radius: 10px; padding: 9px; } .lane h4 { margin: 0 0 8px; font-size: 11.5px; letter-spacing: .06em; color: #475569; }
+  .bc { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px; font-size: 13px; margin-bottom: 8px; }
+  .bc.going { border: 1px dashed #2563eb; } .st { font-size: 12px; margin-top: 6px; color: #1d4ed8; } .st.sky { background: #f0f9ff; border-left: 3px solid #0284c7; padding: 5px 7px; color: #0c4a6e; }
+</style>
+</head>
+<body>
+<h1>Outgoing: what the page shows after a click</h1>
+<p class="why">Mockups for braid 0204, on made-up data. Nothing here is built yet. The colours and the cards are the board's of today.</p>
+
+<section>
+  <h2>1. A click, and you go on</h2>
+  <p class="why">You answered 0412 and snoozed 0398. Both left the list at once and the next question is open. The small line in the corner is the only trace, and it goes away by itself, usually within ten seconds.</p>
+  <div class="row">
+    <div class="screen desk">
+      <p style="font-weight:700;margin-bottom:10px">❓ Questions <span style="color:#64748b;font-weight:400">5</span></p>
+      <div class="card open">
+        <div class="meta"><span class="id">0405</span><span class="tag">DECIDE</span><span class="r">26 min ⏰</span></div>
+        <div class="q">Send the weekly report on Monday or on Friday?</div>
+        <div class="opt"><b>A</b> Monday morning</div><div class="opt"><b>B</b> Friday afternoon</div>
+      </div>
+      <div class="card"><div class="meta"><span class="id">0391/B</span><span class="tag">DECIDE</span><span class="r">1 h ⏰</span></div><div class="q">Keep the old export button for a month?</div></div>
+      <div class="card"><div class="meta"><span class="id">0377</span><span class="tag" style="background:#16a34a">MERGE</span><span class="r">2 h ⏰</span></div><div class="q">Merge PR #88: Saved searches</div></div>
+      <div class="pill"><span class="spin"></span>Outgoing: 2</div>
+    </div>
+    <div class="screen phone">
+      <p style="font-weight:700;margin-bottom:10px">❓ Questions <span style="color:#64748b;font-weight:400">5</span></p>
+      <div class="card open">
+        <div class="meta"><span class="id">0405</span><span class="tag">DECIDE</span><span class="r">26 min</span></div>
+        <div class="q">Send the weekly report on Monday or on Friday?</div>
+        <div class="opt" style="padding:12px 10px"><b>A</b> Monday morning</div><div class="opt" style="padding:12px 10px"><b>B</b> Friday afternoon</div>
+      </div>
+      <div class="card"><div class="meta"><span class="id">0391/B</span><span class="tag">DECIDE</span></div><div class="q">Keep the old export button for a month?</div></div>
+      <div class="bar"><span><span class="spin"></span>Outgoing: 2</span><span>Show ▴</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>2. The list behind the line</h2>
+  <p class="why">A click on the line opens it. Each entry says what you clicked, when, and how far it is. "Take back" is there only while the click is just saved here.</p>
+  <div class="row">
+    <div class="screen desk">
+      <div class="card"><div class="meta"><span class="id">0405</span><span class="tag">DECIDE</span></div><div class="q">Send the weekly report on Monday or on Friday?</div></div>
+      <div class="list">
+        <h3>Outgoing: 3 <span class="x">✕</span></h3>
+        <div class="e"><div class="t"><b>Answer to 0412: “A, keep both”</b><span>8 s ago</span></div><div class="steps"><span class="d">✓ saved here</span><span class="d">✓ on the record</span><span class="d">✓ pushed</span><span class="n">telling the agent…</span></div></div>
+        <div class="e"><div class="t"><b>Snooze 0398 until Mon 4 Jan, 09:00</b><span>5 s ago</span></div><div class="steps"><span class="d">✓ saved here</span><span class="n">writing the record…</span><span>pushed</span><span>agent told</span></div></div>
+        <div class="e"><div class="t"><b>Queue 0420 at position 2</b><span>2 s ago</span></div><div class="steps"><span class="d">✓ saved here</span><span>waits for the one above</span></div><div style="margin-top:6px"><span class="btn">Take back</span></div></div>
+        <div class="foot">They go out in the order you clicked. You can close this page: the board goes on.</div>
+      </div>
+      <div class="pill"><span class="spin"></span>Outgoing: 3</div>
+    </div>
+    <div class="screen phone">
+      <div class="card"><div class="meta"><span class="id">0405</span><span class="tag">DECIDE</span></div><div class="q">Send the weekly report on Monday or on Friday?</div></div>
+      <div class="sheet">
+        <h3>Outgoing: 2 <span class="x">✕</span></h3>
+        <div class="e"><div class="t"><b>Answer to 0412: “A, keep both”</b><span>8 s</span></div><div class="steps"><span class="d">✓ saved</span><span class="d">✓ record</span><span class="d">✓ pushed</span><span class="n">telling…</span></div></div>
+        <div class="e"><div class="t"><b>Queue 0420 at position 2</b><span>2 s</span></div><div class="steps"><span class="d">✓ saved</span><span>waits for the one above</span></div><div style="margin-top:8px"><span class="btn">Take back</span></div></div>
+        <div class="foot">You can close this page: the board goes on.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>3. It can't go out</h2>
+  <p class="why">The line turns red after a minute of failed tries. The board keeps trying by itself. After ten minutes your phone gets one push.</p>
+  <div class="row">
+    <div class="screen desk">
+      <div class="card"><div class="meta"><span class="id">0405</span><span class="tag">DECIDE</span></div><div class="q">Send the weekly report on Monday or on Friday?</div></div>
+      <div class="list">
+        <h3>Outgoing: 2, 1 failing <span class="x">✕</span></h3>
+        <div class="e"><div class="t"><b>Answer to 0412: “A, keep both”</b><span>3 min ago</span></div><div class="steps"><span class="d">✓ saved here</span><span class="d">✓ on the record here</span><span class="f">✕ not pushed</span><span class="d">✓ agent told</span></div><div class="err">GitHub can't be reached from this computer. Tried 5 times, next try in 40 s. Your answer is safe and the agent works with it.</div><span class="btn red">Retry now</span></div>
+        <div class="e"><div class="t"><b>Snooze 0398 until Mon 4 Jan, 09:00</b><span>1 min ago</span></div><div class="steps"><span class="d">✓ saved here</span><span class="d">✓ on the record here</span><span>pushed: waits with the one above</span></div></div>
+      </div>
+      <div class="pill red">⚠ Outgoing: 2, 1 failing</div>
+    </div>
+    <div class="screen phone">
+      <div class="card"><div class="meta"><span class="id">0405</span><span class="tag">DECIDE</span></div><div class="q">Send the weekly report on Monday or on Friday?</div></div>
+      <div class="note amber"><b>The board doesn't answer.</b> Your answer to 0412 (“A, keep both”) is kept on this phone and goes as soon as the board is back.</div>
+      <p class="why">When the phone can't reach the board at all, the page says so, and the click waits on the phone.</p>
+      <div class="bar red"><span>⚠ Outgoing: 1, not saved yet</span><span>Show ▴</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>4. It comes back</h2>
+  <p class="why">On top: a minute of tries and the answer still isn't on the record. The question is back at the top of the list, with your answer kept. Below: somebody else was first.</p>
+  <div class="row">
+    <div class="screen desk" style="min-height:0;padding-bottom:14px">
+      <div class="card open bad">
+        <div class="meta"><span class="id">0412</span><span class="tag">DECIDE</span><span class="tag" style="background:#dc2626">CAME BACK</span></div>
+        <div class="q">Keep both export formats, or only the new one?</div>
+        <div class="note red"><b>Your answer didn't go out.</b> Another program holds the record on this computer. Nothing was sent; the board keeps trying.<div class="acts"><span class="btn p">Send “A, keep both” again</span><span class="btn">Answer something else</span></div></div>
+        <div class="opt mine"><b>A</b> Keep both <span style="margin-left:auto;color:#1d4ed8;font-size:12px">your answer</span></div><div class="opt"><b>B</b> Only the new one</div>
+      </div>
+      <div class="card open">
+        <div class="meta"><span class="id">0398</span><span class="tag">DECIDE</span><span class="tag" style="background:#475569">ALREADY ANSWERED</span></div>
+        <div class="q">Show prices with or without tax?</div>
+        <div class="note amber" style="margin-bottom:0"><b>The PM answered 20 s before you: “B, without tax”.</b> Yours was “A, with tax”. The agent works with the PM's.<div class="acts"><span class="btn p">Keep the PM's</span><span class="btn">Change it to mine</span></div></div>
+      </div>
+    </div>
+    <div class="screen phone" style="min-height:0;padding-bottom:12px">
+      <div class="card open bad">
+        <div class="meta"><span class="id">0412</span><span class="tag" style="background:#dc2626">CAME BACK</span></div>
+        <div class="q">Keep both export formats, or only the new one?</div>
+        <div class="note red"><b>Your answer didn't go out.</b> Another program holds the record on this computer. Nothing was sent; the board keeps trying.<div class="acts"><span class="btn p">Send “A” again</span></div></div>
+        <div class="opt mine" style="padding:12px 10px"><b>A</b> Keep both</div><div class="opt" style="padding:12px 10px"><b>B</b> Only the new one</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>5. The cards</h2>
+  <p class="why">A move shows at once, with a dashed edge until it is out. Merge, Start and Hold say "under way" until they have really happened.</p>
+  <div class="row">
+    <div class="lane"><h4>QUEUED</h4><div class="bc going"><b>0420</b> Offline mode<div class="st"><span class="spin"></span>going out: position 2</div></div><div class="bc"><b>0424</b> Bulk edit</div></div>
+    <div class="lane"><h4>WORKING</h4><div class="bc"><b>0377</b> Saved searches<div class="st"><span class="spin"></span>Merging PR #88: asked at 14:02, not merged yet</div></div></div>
+    <div class="lane"><h4>NOT STARTED</h4><div class="bc"><b>0431</b> Usage export<div class="st"><span class="spin"></span>Starting: its agent isn't running yet</div></div></div>
+    <div class="lane"><h4>HELD</h4><div class="bc"><b>0409</b> Audit trail<div class="st sky"><b>Holding:</b> 1 of 3 agents told</div></div></div>
+    <div class="lane"><h4>QUEUED, CAME BACK</h4><div class="bc" style="border-color:#dc2626"><b>0433</b> Themes<div class="err">Not queued: it has no programme. It is back where it was.</div><span class="btn">OK</span></div></div>
+  </div>
+</section>
+</body>
+</html>

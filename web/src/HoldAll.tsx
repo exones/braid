@@ -6,6 +6,7 @@ import { Dialog } from "radix-ui";
 import type { ProjectInfo, TaggedProgramme } from "./api.ts";
 import { clock } from "../../src/board/time.ts";
 import { RefreshContext } from "./Close.tsx";
+import { MarkLine, MarksContext } from "./CardMark.tsx";
 import { Alert, IconButton, PauseIcon, PlayIcon, postGo, postHold, Shell, ThreadLink } from "./Hold.tsx";
 
 const HoldAllIcon = () => (
@@ -76,11 +77,12 @@ export function HoldAllButton({ infos, onHeld }: { infos: readonly ProjectInfo[]
     setBusy(true);
     setError(null);
     const failed = await perProject(chosen.map((i) => i.name), async (project) => {
-      await postHold({ project, all: true, words, ...(waits.trim() === "" ? {} : { waitsFor: waits }) }, project);
+      await postHold({ project, all: true, words, ...(waits.trim() === "" ? {} : { waitsFor: waits }) });
     });
     setBusy(false);
-    refresh();
     if (failed.length > 0) {
+      // What was refused says the page is behind; what was saved shows without this read.
+      refresh();
       setError(failed.join(" · "));
       return;
     }
@@ -149,15 +151,8 @@ export function goAllRows(infos: readonly ProjectInfo[], programmes: readonly Ta
   ];
 }
 
-/** Go all, project by project: shows what each says, and returns what failed or wasn't told, in words. */
-export async function goAllProjects(names: readonly string[]): Promise<string[]> {
-  const untold: string[] = [];
-  const failed = await perProject(names, async (project) => {
-    const out = await postGo({ project, all: true }, { label: project });
-    untold.push(...(out.failed ?? []).map((f) => `${f.item} ${f.kind} (${f.reason})`));
-  });
-  return [...failed, ...(untold.length === 0 ? [] : [`released, but not told: ${untold.join(", ")}. Tell them from their threads.`])];
-}
+/** Go all, project by project; returns what was refused, in words. */
+export const goAllProjects = (names: readonly string[]): Promise<string[]> => perProject(names, (project) => postGo({ project, all: true }));
 
 /** Go all's button and its one confirmation: it ends Hold all; every other hold stays. */
 function GoAllButton({ infos, programmes }: { infos: readonly ProjectInfo[]; programmes: readonly TaggedProgramme[] }) {
@@ -172,10 +167,10 @@ function GoAllButton({ infos, programmes }: { infos: readonly ProjectInfo[]; pro
     setBusy(true);
     const problems = await goAllProjects(names);
     setBusy(false);
-    refresh();
     if (problems.length === 0) {
       setOpen(false);
     } else {
+      refresh();
       setResult(problems);
     }
   };
@@ -267,14 +262,36 @@ function Progress({ infos, programmes, onClose }: { infos: readonly ProjectInfo[
 /** The banner above the lanes while a Hold all is on (frame 6e), or while a hold file can't be read; Show opens the progress. */
 export function HoldAllBanner({ infos, programmes, open, setOpen }: { infos: readonly ProjectInfo[]; programmes: readonly TaggedProgramme[]; open: boolean; setOpen: (on: boolean) => void }) {
   const s = summaryOf(infos);
+  const marks = useContext(MarksContext);
+  // A Hold all or a Go all has no card: while one is on its way, or came back, it stands here.
+  const going = infos.flatMap((i) => {
+    const mark = marks.get(`${i.name}/all`);
+    return mark === undefined ? [] : [{ name: i.name, mark }];
+  });
+  const way = going.length === 0 ? null : (
+    <div data-all-on-its-way className="border-b border-sky-300 bg-sky-50 px-5 py-1.5 text-[13px] text-sky-900">
+      {going.map(({ name, mark }) => (
+        <div key={name} className="flex flex-wrap items-center gap-2">
+          <b>{mark.kind === "holding" ? "Hold all" : mark.kind === "going" ? "Go all" : "Hold all / Go all"}{infos.length > 1 ? ` · ${name}` : ""}</b>
+          <MarkLine mark={mark} />
+        </div>
+      ))}
+    </div>
+  );
   if (s.on.length === 0 && s.unreadable.length === 0) {
-    return open ? <Progress infos={infos} programmes={programmes} onClose={() => setOpen(false)} /> : null;
+    return (
+      <>
+        {way}
+        {open && <Progress infos={infos} programmes={programmes} onClose={() => setOpen(false)} />}
+      </>
+    );
   }
   const tone = s.unreadable.length > 0 ? "border-red-300 bg-red-50 text-red-900" : s.all ? "border-green-300 bg-green-50 text-green-900" : "border-sky-300 bg-sky-50 text-sky-900";
   const first = s.on[0]?.on;
   const words = first?.words ?? null;
   return (
     <>
+      {way}
       <div role="status" aria-label="Hold all" className={`flex flex-wrap items-center gap-2 border-b px-5 py-2 text-[13px] ${tone}`}>
         {s.on.length > 0 && s.since !== null && (
           <span>

@@ -4,7 +4,7 @@
 // runs, unchanged. What it needs from the board (its last read, the `t3` runner) is asked for over messages, and what it asks of the
 // board's next T3 read (`askNext`) comes back with its answer.
 import { Worker } from "node:worker_threads";
-import { UsageError } from "../commands/usage-error.js";
+import { NotNow, UsageError } from "../commands/usage-error.js";
 import { refreshHolds } from "../braids/holdrecord.js";
 import { PublicTextError } from "../braids/private-text.js";
 import type { BoardData } from "./model.js";
@@ -17,6 +17,8 @@ export interface ActionData {
   readonly root: string;
   readonly body: unknown;
   readonly snapshot: T3 | undefined;
+  /** The click of the board's list this is a try of (0204/C): its commits name it. */
+  readonly click?: string | undefined;
   /** Whether the action was given a board to ask for. */
   readonly board: boolean;
 }
@@ -25,7 +27,7 @@ export type FromThread =
   | { readonly ask: "board"; readonly id: number }
   | { readonly ask: "t3"; readonly id: number; readonly root: string; readonly args: readonly string[]; readonly input?: string | undefined }
   | { readonly done: unknown; readonly asked: readonly string[] }
-  | { readonly failed: string; readonly refused?: "usage" | "private"; readonly asked: readonly string[] };
+  | { readonly failed: string; readonly refused?: "usage" | "private" | "later"; readonly asked: readonly string[] };
 
 export interface ToThread {
   readonly id: number;
@@ -35,9 +37,9 @@ export interface ToThread {
 
 /** The board action `name` of `root`, run in a thread; `t3` and `snapshot` are the board's. */
 export function threadedAction(root: string, name: ThreadedName, t3: T3Runner, snapshot: () => T3 | undefined) {
-  return (body: unknown, board?: () => Promise<BoardData | null>): Promise<unknown> =>
+  return (body: unknown, board?: () => Promise<BoardData | null>, _known?: unknown, click?: string): Promise<unknown> =>
     new Promise((done, fail) => {
-      const data: ActionData = { name, root, body, snapshot: snapshot(), board: board !== undefined };
+      const data: ActionData = { name, root, body, snapshot: snapshot(), click, board: board !== undefined };
       const worker = new Worker(new URL("./action-worker.js", import.meta.url), { workerData: data });
       const reply = (id: number, run: () => Promise<unknown>): void =>
         void run().then(
@@ -69,7 +71,7 @@ export function threadedAction(root: string, name: ThreadedName, t3: T3Runner, s
               done(m.done);
               return;
             }
-            fail(m.refused === "usage" ? new UsageError(m.failed) : m.refused === "private" ? new PublicTextError(m.failed) : new Error(m.failed));
+            fail(m.refused === "later" ? new NotNow(m.failed) : m.refused === "usage" ? new UsageError(m.failed) : m.refused === "private" ? new PublicTextError(m.failed) : new Error(m.failed));
           });
       });
       worker.once("error", fail);

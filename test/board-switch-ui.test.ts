@@ -108,7 +108,7 @@ test("Queued: a held braid dragged in front of 0320 takes its place and stays he
   const visible = braids.filter((b: any) => b.lane === "Queued" && b.queue.programme === "mobile");
   const held = braids.find((b: any) => b.id === "0327");
   const ask = app.dropInQueued({ card: held, from: "fold" }, visible, braids, 1, "shop/mobile");
-  assert.deepEqual(ask, { verb: "Order", name: "order", body: { project: "shop", order: ["0318", "0323", "0327", "0325", "0320", "0322"] } }, "0327 at place 3, the other held braids where they were");
+  assert.deepEqual(ask, { verb: "Order", name: "order", body: { project: "shop", order: ["0318", "0323", "0327", "0325", "0320", "0322"], moved: "0327" } }, "0327 at place 3, the other held braids where they were");
   assert.ok(!("release" in ask.body), "the move lifts no hold");
   const moved = app.dropInQueued({ card: visible[2], from: "queued" }, visible, braids, 0, "shop/mobile");
   assert.deepEqual(moved.body.order, ["0322", "0323", "0318", "0325", "0327", "0320"], "0322 first; 0323, 0325 and 0327 keep places 2, 4 and 5");
@@ -256,7 +256,7 @@ test("Start and Go all say what goes on, what stays held and who is told", () =>
   // Start asks the same and sends what the banner's Release sent.
   const question = app.startQuestion({ project: "shop", slug: "revamp", held: { who: "you", since: SINCE, words: "usage pause", waitsFor: null, braids: [] } }, coordinated, []);
   assert.deepEqual([question.title, question.confirm, question.tip], ["Start revamp?", "Start", "Start: end the hold of revamp"]);
-  assert.deepEqual([question.body, question.sentKey], [{ programme: "revamp" }, "shop/programme/revamp"]);
+  assert.deepEqual(question.body, { programme: "revamp" });
   assert.match(question.sub, /^Held since .*: “usage pause”\.$/);
   assert.equal(question.rows.length, 3);
   const on = { since: "2026-12-20T15:10:00Z", who: "you", words: "T3 restarts", waitsFor: null, braids: ["0231"], limited: [], asked: 6, answered: 5, still: [], failed: [], also: [], planHeld: ["0231"], told: 3, state: "working" };
@@ -339,15 +339,11 @@ test("0200: a held programme's card and details say its hold, cut to two lines, 
   assert.equal(count(wrap(h(app.ProgrammeCard, { p: programme({ braids: [] }) })), START), 1);
 });
 
-test("0200: a hold with no start time blames nobody, and the card says a start is under way", () => {
+test("0200: a hold with no start time blames nobody", () => {
   const p = programme({ held: { who: "the PM of old", since: null, words: null, waitsFor: null, braids: [] } });
   const note = wrap(h(app.HeldNote, { p }));
   assert.match(note.replace(/<[^>]*>/g, ""), /On hold \(start time not recorded\)/);
-  assert.doesNotMatch(note, /the PM of old|aria-expanded|Starting/);
-  app.markStarting("shop/programme/revamp", true);
-  assert.match(wrap(h(app.HeldNote, { p })), /role="status"[^>]*>Starting…</);
-  app.markStarting("shop/programme/revamp", false);
-  assert.doesNotMatch(wrap(h(app.HeldNote, { p })), /Starting/);
+  assert.doesNotMatch(note, /the PM of old|aria-expanded/);
 });
 
 test("0200: on a phone a held programme's entry has its hold and Start; no banner of one programme stands above the lanes", () => {

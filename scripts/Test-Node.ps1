@@ -9,7 +9,7 @@
 # on Windows, nice 10 elsewhere), and node runs at most 6 test files at once, half the cores under 12. A CI runner (`CI` set)
 # runs only its own tests and keeps node's default.
 # Every run gets its own empty temp folder (TEMP/TMP/TMPDIR); a test that leaves a `braid-*` item in it fails the
-# run (the leak check), and the folder is removed. Git settings are pinned for every test (test/support/git-pin.ts).
+# run (the leak check), which lists what such a folder holds, and the folder is removed. Git settings are pinned for every test (test/support/git-pin.ts).
 #Requires -Version 7.6
 param(
   [Parameter(ValueFromRemainingArguments)][string[]]$Files
@@ -171,7 +171,18 @@ $leaks = @(Get-ChildItem -LiteralPath $tempRoot -Force -Filter 'braid-*' -ErrorA
 if ($leaks.Count -gt 0) {
   if ($code -eq 0) {
     Write-Host "leak check: the tests left $($leaks.Count) braid-* item(s) in their temp folder:"
-    $leaks | Select-Object -First 20 | ForEach-Object { Write-Host "  $($_.Name)" }
+    foreach ($leak in $leaks | Select-Object -First 20) {
+      Write-Host "  $($leak.Name)"
+      if ($leak.PSIsContainer) {
+        # What stayed names the cause: the files and empty folders, relative to it.
+        $inside = @(Get-ChildItem -LiteralPath $leak.FullName -Recurse -Force -ErrorAction SilentlyContinue |
+            Where-Object { -not $_.PSIsContainer -or -not (Get-ChildItem -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue | Select-Object -First 1) } |
+            ForEach-Object { [System.IO.Path]::GetRelativePath($leak.FullName, $_.FullName) -replace '\\', '/' } | Sort-Object)
+        if (-not $inside) { Write-Host '    (empty)' }
+        $inside | Select-Object -First 20 | ForEach-Object { Write-Host "    $_" }
+        if ($inside.Count -gt 20) { Write-Host "    ... $($inside.Count - 20) more" }
+      }
+    }
     $code = 1
   }
   else {
