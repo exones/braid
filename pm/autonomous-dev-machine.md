@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0204/E (docs), then 0204's final PR and my live check. You: 0088's skill rule, the flight mode check (0209/A)"
+next: "0204/G (a waiting Merge and a later Hold), then #855 and my live check. You: third slot for 0088, 0209/A"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1633,3 +1633,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-29 02:33: 0204/D (Merge and Start show under way until they have happened) merged into its braid branch (#852 at 8a174b05, with 0215, 0217 and 0218 in it). Fresh session started for 0204/E (docs) and the final PR. My live check of it needs one real Merge and one real Start, two tabs and a phone-sized page. Found on the way: braid usage --json gives no T3 thread ids any more, so nobody can read its own context size (leftover 2026-12-29-jjiu). 0088 is parked with a hand-off, first in the line.
 - 2026-12-29 05:45: 0204/F (The tests leave no folder behind on Ubuntu) added by its coordinator: a small fix of scripts/Test-Node.ps1; 0204's docs PR #853 (reviewed clean, CI red on Ubuntu from that folder) and the final PR wait for it. Noted too: the board's Merge doesn't refuse a held braid (leftover).
 - 2026-12-29 05:45: pace: 63% used, forecast at the reset 88% (86 to 90), so there is room. Asked the user on the board for a third slot until Thursday 2026-12-31 07:00, so 0088 (braid tidies up after itself in T3) can start now. The limit stays 2 until the answer.
+- 2026-12-29 07:01: 0204 (Board clicks are instant and never lost): final PR #855 is open, its review has nothing blocking, but it waits for 0204/G (A Merge that waits doesn't go out after a later Hold), a fault the reviewer reproduced and that main doesn't have. No merge and no live check of #855 before its handover. 0204/F was accepted by its coordinator on 3 green Ubuntu runs where its box asks for 5; a fourth is green since. Before the merge: check that there are 5, else the changed box goes to the user. Merge on an already held braid stays as it is (leftover 2026-12-29-ap3l, the user's choice).
