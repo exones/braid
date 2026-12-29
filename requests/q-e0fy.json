@@ -1,0 +1,27 @@
+{
+  "code": "q-e0fy",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "The test after the research: fewer methods run twice, or all four once?",
+  "context": "**Where:** braid, programme Autonomous dev machine: the test of how much splitting and managing is worth it. The draft plan and a search for guidance on such comparisons are done.\n\n**What the research changes:** the same method, run twice, gives results that differ by about 7 points on average (measured by others on their own tasks). So one run each shows only big differences, over about 17 points. Two runs each show about 12.\n\n**Focused (A):** first one bare Claude Code chat with light instructions, as a trial. If it already does nearly everything right, that is an answer: braid could only cost more on a goal of this size. If not, braid runs twice and the light chat once more. The free chat and Agent Orchestrator come later, if still wanted. About 7 to 14% of a week, much less if the trial settles it.\n\n**Wide (B):** free chat, light chat, Agent Orchestrator and braid, once each. Shows how each one works, but close results stay undecided. About 6 to 12% of a week.\n\n**On real work (C):** no test app. The next 4 to 6 real goals are done in turn with one big strand or normal strands, by lot. Costs almost nothing extra and takes weeks.\n\n**The figures** are estimates and could double.\n\n**What your answer unblocks:** the final plan before Thursday 07:00.",
+  "options": [
+    "Focused: light chat first as a trial, then braid twice and the light chat again (recommended)",
+    "Wide: free chat, light chat, Agent Orchestrator and braid, once each",
+    "No test app: big and normal strands in turn on the next real goals"
+  ],
+  "words": "jolly lantern",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T11:32:50.185Z",
+      "by": "pm",
+      "about": "P111",
+      "beforeStart": true
+    }
+  ]
+}
