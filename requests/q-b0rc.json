@@ -1,0 +1,27 @@
+{
+  "code": "q-b0rc",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Before Thursday 11:00: install Agent Orchestrator and sign in to Codex for the test (10 minutes)",
+  "context": "**Where:** braid, programme Autonomous dev machine: the test of four ways to build the same small app.\n\n**Your question was:** how and why connect three Claudes? **Answer:** not needed any more. There is no Claude sign-in left; the test uses the one you have, in empty folders that don't know braid's instructions.\n\n**What is left, about 10 minutes, before Thursday 11:00:**\n1. Paste one block that installs Agent Orchestrator, then switch off three settings in it.\n2. Sign in to Codex once more, for the GPT judge.\n\n**The steps** are in the file your-steps.md; the PM gave the link in chat.\n\n**Without it:** the other three ways can still start on Thursday; Agent Orchestrator and the GPT judge can't.",
+  "options": [
+    "Done",
+    "Without Agent Orchestrator",
+    "Something looked different: I'll say what"
+  ],
+  "words": "soft parrot",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T12:35:00.765Z",
+      "by": "pm",
+      "about": "P111",
+      "beforeStart": true
+    }
+  ]
+}
