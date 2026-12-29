@@ -6,6 +6,20 @@
       "at": "2026-12-29T02:16:48.940Z",
       "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
       "branch": "braid/0204/F-the-tests-leave-no-folder-behind-on"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-29T05:23:01.712Z",
+      "head": "8d669a5939c8e2c875becd2e19f6c38768642332",
+      "review": "https://github.com/exones/braid/pull/854#issuecomment-8175335500",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-29T05:23:02.687Z",
+      "pr": 854,
+      "merge": "a1d96fa7673e6dd8a75f675fac540def5c3da59f",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282"
     }
   ]
 }
