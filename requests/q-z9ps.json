@@ -21,6 +21,12 @@
       "by": "pm",
       "about": "0088",
       "beforeStart": true
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-29T08:01:14.255Z",
+      "by": "pm",
+      "text": "The usage rose faster since last evening, so the spare room is no longer certain; the limit stays 2 and 0088 starts at the next free slot."
     }
   ]
 }
