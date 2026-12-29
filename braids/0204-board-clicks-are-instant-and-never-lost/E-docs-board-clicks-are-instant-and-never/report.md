@@ -6,7 +6,7 @@
 - Three screenshots from the demo board (made-up data): [the list](../../../docs/design/board-screenshots/209-outgoing-list.png), [a card that came back](../../../docs/design/board-screenshots/210-came-back.png), [the phone](../../../docs/design/board-screenshots/211-phone-outgoing-list.png).
 - The cases that don't hold, from the reports of 0204/C and 0204/D, stand where a reader meets them: an old click against a later hold, the order after a passed Hold, a lost note, "may have started" when T3 isn't running, a Start after Hold and Go, Merge and a recorded hold.
 - Fixed statements that were untrue: a board answer "replies once the answer is recorded" (Wakes), the step log's `merge: send`, D0204.3's last sentence, and D0097.7 (the reply now comes before the record).
-- Which clicks wait for a failing one, what two computers give, and which wakes a board with `--no-pause` sends are said as the code does them (the review's three findings and five suggestions).
+- Which clicks wait for a failing one, what two computers give, and which wakes a board with `--no-pause` sends are said as the code does them (the review's findings and suggestions, two rounds), and statements that held only for some kinds of click are limited to them.
 - `docs/decisions.md`: why the click is saved first, why the agent isn't told before the record has it, why one list.
 
 ## Why

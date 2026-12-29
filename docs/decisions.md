@@ -380,9 +380,9 @@ The user, 2026-12-28: "When scrolling around at some point everything gets shift
 
 The user, 2026-12-25: "sending questions fast, board processes git paperwork. if issue, it returns to the board with error and retry", "there should be robust not to lose answers and not leave them unsent in any case", and "we need some kind of "outgoiing" queur". How it works: [the board](board.md#outgoing-clicks).
 
-- **The click is saved first**, before any `git`, `gh` or `t3`. A record write and its push take seconds and can fail, and the page used to wait for them: a snooze was measured at 8.5 s, and a killed board or a lost network could lose a click. A file on the board's computer is written at once and outlives both.
-- **The agent isn't told before the record on this computer has the click.** Its own `braid` commands would still read the question as open. It doesn't wait for the push, which can fail for long.
-- **One list** for every kind of click, so that retries, order and what comes back are decided in one place. It doesn't note how far a click is: that is read from the record, `origin` and the marks of who is still to be told, so after a crash nothing rests on what was remembered.
+- **The click is saved first**, before any `git`, `gh` or `t3` (one exception, a second answer after failed tries of the first, [the board](board.md#answer-from-the-board)). A record write and its push take seconds and can fail, and the page used to wait for them: a snooze was measured at 8.5 s, and a killed board or a lost network could lose a click. A file on the board's computer is written at once and outlives both.
+- **The agent isn't told before the record on this computer has a click that is written there.** Its own `braid` commands would still read the question as open. It doesn't wait for the push, which can fail for long.
+- **One list** for every kind of click, so that retries, order and what comes back are decided in one place. For a click that writes the record, the file doesn't note how far it is: that is read from the record, `origin` and the marks of who is still to be told, so after a crash nothing rests on what was remembered. Nothing of a Start or a Merge goes on the record, so its file notes what is to be asked of T3, whether T3 took it and whether that is unsure.
 
 ## One tap never sends on the phone (0215)
 
