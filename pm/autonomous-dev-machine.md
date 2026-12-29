@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0204/G (a waiting Merge and a later Hold), then #855 and my live check. You: third slot for 0088, 0209/A"
+next: "0204/G (a waiting Merge and a later Hold), then #855 and my live check. You: 0088's skill rule, 0209/A"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1634,3 +1634,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-29 05:45: 0204/F (The tests leave no folder behind on Ubuntu) added by its coordinator: a small fix of scripts/Test-Node.ps1; 0204's docs PR #853 (reviewed clean, CI red on Ubuntu from that folder) and the final PR wait for it. Noted too: the board's Merge doesn't refuse a held braid (leftover).
 - 2026-12-29 05:45: pace: 63% used, forecast at the reset 88% (86 to 90), so there is room. Asked the user on the board for a third slot until Thursday 2026-12-31 07:00, so 0088 (braid tidies up after itself in T3) can start now. The limit stays 2 until the answer.
 - 2026-12-29 07:01: 0204 (Board clicks are instant and never lost): final PR #855 is open, its review has nothing blocking, but it waits for 0204/G (A Merge that waits doesn't go out after a later Hold), a fault the reviewer reproduced and that main doesn't have. No merge and no live check of #855 before its handover. 0204/F was accepted by its coordinator on 3 green Ubuntu runs where its box asks for 5; a fourth is green since. Before the merge: check that there are 5, else the changed box goes to the user. Merge on an already held braid stays as it is (leftover 2026-12-29-ap3l, the user's choice).
+- 2026-12-29 09:05: daily pacing check: 65% used, +13 in 24 hours; forecast at the reset 90% from the last 24 hours, but 88 to 103% by the speed of the last 4 to 13 hours, as the work picked up at 19:10 last evening. Method 3 and 4 places stay. PM decision: the question about a third slot for 0088 (round-violin-z9ps) is withdrawn; the limit stays 2 and 0088 starts at the next free slot.
