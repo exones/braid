@@ -1,0 +1,26 @@
+{
+  "code": "q-sojl",
+  "item": "0088",
+  "kind": "plan",
+  "text": "Approve the plan for the three clean-up parts and what is left of 0088",
+  "context": "**Where.** braid, programme pm/autonomous-dev-machine, braid 0088 (braid tidies up after itself in T3).\n\n**What this is about.** The user agreed on 2026-12-29 to three clean-up parts. This is the plan for them, plus what becomes of the strands left from before. Nothing starts before `Go: continue 0088`.\n\n**The plan, in order**\n- 0088/V (a reviewer's or checker's folder goes once it has reported): also while its item runs, also for helpers braid has no record of. A commit at or behind a pull request's head counts as on the remote.\n- 0088/I (a stopped removal of a checkout with submodules is finished by the next clean): kept, but cut down to this; the rest is in `main`.\n- 0088/W (braid clean ends with a table of what is left): agent, item, since when, size, why it stays; plus the small texts of the last live check.\n- 0088/X (braid clean lists Claude's scratchpads): removes only those of braid's finished helpers, untouched for 7 days.\n- Then one early PR into `main`, so these don't wait for the rest.\n- 0088/D (prune T3 checkpoint refs): kept. The refs doubled since November, to 11,407. Then 0088/F (docs) and the final PR.\n- 0088/L (clean lets go of a folder only finished records hold): dropped; its two useful pieces are in 0088/V and 0088/W.\n\n**What was checked.** Today's `main` is merged into the braid branch. Clean in `main` already ignores a moved submodule pointer when the submodule is clean and pushed. Claude's scratchpads were measured in one read-only pass: 42.5 GB, of which 3.7 GB fit the 7-day rule today.\n\n**What your answer unblocks.** All of it. The four new parts delete or change what is deleted, so the early PR goes to the user.",
+  "options": [
+    "Approve, with the two skill sentences",
+    "Approve, without skill changes",
+    "Change something"
+  ],
+  "words": "proud anchor",
+  "by": "coordinator",
+  "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T00:02:14.763Z",
+      "by": "coordinator"
+    }
+  ]
+}
