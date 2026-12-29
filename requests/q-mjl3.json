@@ -31,6 +31,25 @@
       "at": "2026-12-29T17:13:01.667Z",
       "by": "pm",
       "text": "**Recommended: A, merge PR #855 at 20e2fce1.** The second live check passed, and all four boxes are met."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-29T17:58:14.718Z",
+      "by": "user",
+      "text": "Merge #855 at 20e2fce1fbd6291ec93f9f83c644e8b63745b62d, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-29T17:58:14.719Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-29T17:58:14.719Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
