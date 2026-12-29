@@ -36,17 +36,23 @@ Expected size: about 100 lines in 6 files, most of it tests.
 
 - The leftovers of 0204, `braid accept`, and what a coordinator does with a merge message under a hold.
 
+## Plan
+
+1. Merge: after the checks, before T3 is asked, look on a fetched record for a hold in force made after the press, with the comparison of 0204/C (`move-clicks.ts`); the Merge click keeps the holds' presses as a Go does, and takes the browser's `age` as a move does.
+2. Send now: `useGuard` on the list's row and on the note.
+3. Start: a test with a launch that is held open while Hold is pressed.
+
 ## Completion
 
-- [ ] A waiting Merge isn't sent after a later Hold of its braid, its programme or everything; one pressed on a braid that is already held still goes out
+- [x] A waiting Merge isn't sent after a later Hold of its braid, its programme or everything; one pressed on a braid that is already held still goes out
   Proof: tests in `test/board-launch-clicks.test.ts` with a GitHub that can't be read, then the Hold recorded, then GitHub back: no message to T3, and the card says why. The three kinds of hold, and a Merge kept by the browser. They fail on the code before the fix.
-- [ ] A tap already on its way doesn't press Send now on a phone
+- [x] A tap already on its way doesn't press Send now on a phone
   Proof: a page test beside those of the other guarded buttons, red before the change.
-- [ ] It is known whether a coordinator still launching is told of a Hold pressed meanwhile
+- [x] It is known whether a coordinator still launching is told of a Hold pressed meanwhile
   Proof: a test that presses Hold during the launch; report.md says what happens, and what was fixed if anything.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged; `docs/board.md`, "Start and Merge on their way", says what a later Hold does to a waiting Merge.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

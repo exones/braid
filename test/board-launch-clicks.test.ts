@@ -11,7 +11,7 @@ import { git, load, scratch } from "./support/done-fixtures.ts";
 import { clickId, until } from "./support/outgoing.ts";
 import { read, startClick, type Rig } from "./support/launch-clicks.ts";
 import { fakeT3 } from "./support/launch-t3.ts";
-import { heldHere, moves, programmeHeldHere } from "./support/moves.ts";
+import { board as movesBoard, fakeT3 as movesT3, heldHere, moves, programmeHeldHere, type FakeT3 } from "./support/moves.ts";
 import type { World } from "./support/outgoing.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -19,6 +19,7 @@ const { UsageError, NotNow }: any = await load("../../dist/commands/usage-error.
 const Board: any = await load("../../dist/commands/board.js");
 const Holds: any = await load("../../dist/braids/holds.js");
 const HoldRecord: any = await load("../../dist/braids/holdrecord.js");
+const Pauses: any = await load("../../dist/braids/pauses.js");
 
 const HEAD = "a".repeat(12);
 const merge = { id: "0001/B", head: HEAD, pr: 12 };
@@ -357,6 +358,7 @@ const holding: Readonly<Record<string, (w: World) => Promise<unknown>>> = {
     Holds.holdAll(w.root, ["0001", "0003"], stop());
   },
 };
+const heldPause = (w: World, braid: string): any => (Pauses.knownPauses(w.root).pauses ?? []).find((p: any) => p.braid === braid && p.reason === "hold");
 const later = () => new Promise((done) => setTimeout(done, 20));
 
 /** A board whose GitHub can be taken away, over a record with two programmes. */
@@ -410,3 +412,51 @@ for (const [name, hold] of Object.entries(holding)) {
     assert.equal(t3.calls("send").length, 1);
   });
 }
+
+test("a Hold pressed while a Start's launch runs, before the thread exists, is told to the coordinator once it does", async () => {
+  const w = moves();
+  const base = movesT3();
+  let release = (): void => {};
+  const launching = new Promise<void>((done) => (release = done));
+  let made: { threadId: string; title: string } | null = null;
+  let asked = false;
+  // T3 has no thread of 0005 until the launch ends.
+  const t3: FakeT3 = {
+    ...base,
+    run: async (root, args, input) => {
+      if (args[1] === "start") {
+        asked = true;
+        await launching;
+        made = { threadId: "c0000005-f696-4f45-8e45-f35a4a90cf9b", title: args[args.indexOf("--title") + 1] as string };
+        return { status: 0, stdout: JSON.stringify({ threadId: made.threadId }), stderr: "" };
+      }
+      const out = await base.run(root, args, input);
+      if (args[1] !== "list" || made === null) {
+        return out;
+      }
+      return { ...out, stdout: JSON.stringify([...JSON.parse(out.stdout), { ...made, projectId: "p1", status: "running", updatedAt: new Date().toISOString(), settled: false, relationshipToParent: null, pendingBackgroundTasks: [] }]) };
+    },
+  };
+  const b = movesBoard(w, t3);
+  try {
+    await b.read();
+    b.run();
+    await b.click("start", { id: "0005" }, clickId(1));
+    await until("T3 is asked to launch", () => asked);
+    await b.click("hold", { braid: "0005", words: "stop now" }, clickId(2));
+    // Recorded and acted on with no thread of the braid yet.
+    // One read at a time: queued ones would outlive a failure.
+    const readUntil = async (what: string, cond: () => boolean): Promise<void> => {
+      for (const end = Date.now() + 90_000; !cond(); await b.read()) {
+        assert.ok(Date.now() < end, `waited in vain: ${what}`);
+      }
+    };
+    await readUntil("the Hold is on the record", () => heldPause(w, "0005")?.replies !== undefined);
+    assert.equal(base.sent.filter((s) => s.text.includes("Hold from")).length, 0);
+    release();
+    await readUntil("the new coordinator is told", () => base.sent.some((s) => s.thread === made?.threadId && s.text.includes("Hold from")));
+  } finally {
+    release();
+    await b.stop();
+  }
+});
