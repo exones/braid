@@ -6,6 +6,20 @@
       "at": "2026-12-28T22:37:30.709Z",
       "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
       "branch": "braid/0204/D-merge-and-start-show-under-way-until"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-29T01:29:00.256Z",
+      "head": "8a174b051bd791340d59ebe2cd18f477eaedb031",
+      "review": "https://github.com/exones/braid/pull/852#issuecomment-8169687675",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-29T01:29:02.047Z",
+      "pr": 852,
+      "merge": "766f5e78f38e69bc01cf27f1187a06a1face29c3",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282"
     }
   ]
 }
