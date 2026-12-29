@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "Feature stop. 0204: checked live, waits for your merge. Thursday: the test (P111), then 0088's drive part"
+next: "Feature stop. 0204: merged; install, then watch it. Thursday: the test (P111), then 0088's drive part"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -110,7 +110,7 @@ rows:
   - P97 | 0201 | The usage figures can be trusted | done
   - P98 | 0202 | The question stands above its context, easy to read | done
   - P99 | 0203 | A request on the board shows its pictures and full text | dropped
-  - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | running
+  - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | done
   - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | queued
   - P102 | 0206 | A braid's plan is checked against today before it starts | backlog
   - P103 | 0209 | braid on the phone as an app: a notification opens its question | running
@@ -1676,3 +1676,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-29 14:53: the user on soft-parrot-b0rc: A, done. Checked: Agent Orchestrator 0.16.3 is installed by its own installer, for all users (under Program Files, not where the test's files look: the experimenter corrects start-3-agent-orchestrator.md), and seems never started. The test's folders and the Codex sign-in are missing. Shorter steps written and asked again.
 - 2026-12-29 16:05: 0204 (Board clicks are instant and never lost): PR #855 handed over again at 20e2fce1 (golden-muffin-mjl3), with the two faults of the live check fixed in 0204/H; CI green, review nothing blocking. A new clean live check runs, thread `thread:delegated-task:command%3Amcp%3Aabd7f7a8-7995-4cb4-b189-e91b395face4%3Adelegate-task%3Alive-check-0204-855-20e2fce1`. The merge stays the user's.
 - 2026-12-29 18:13: 0204 (Board clicks are instant and never lost): the second live check passed at 20e2fce1, all four boxes met; decisions read; golden-muffin-mjl3 forwarded to the user, merge recommended. Not blocking: after a git outage a held braid's agent can be told an answer (2026-12-29-lkhl), because it needs an outage and the Hold text tells the agent to wait; also -vykz, -sm5p.
+- 2026-12-29 19:00: the user merged 0204 (Board clicks are instant and never lost) from the board: PR #855 at 20e2fce1, merge commit 2057d99d. The install from main runs; then the first real Start and Merge are watched. The feature stop holds: nothing is taken from the line.
