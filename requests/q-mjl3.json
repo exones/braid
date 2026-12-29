@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-29T18:05:23.242Z",
       "reason": "a new clean live check of the two fixes is running"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-29T17:13:01.667Z",
+      "by": "pm",
+      "text": "**Recommended: A, merge PR #855 at 20e2fce1.** The second live check passed, and all four boxes are met."
     }
   ]
 }
