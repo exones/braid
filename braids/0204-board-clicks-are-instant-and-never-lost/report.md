@@ -19,13 +19,15 @@ A click on the board is saved on this computer first, and the page goes on at on
 3. An answer, a snooze and a Hold with its Release: the page goes on at once, and the board's log shows the reply times (the first Completion box asks for them). Before this braid a snooze took 8.5 s and an answer 3.7 s.
 4. On a phone: tapping stays smooth while an answer goes out.
 
-**Cases that don't hold.** No answer is lost in any of them. The second is the one that matters most: there a hold can end too early.
+**Cases that don't hold.** No answer is lost in any of them. The second and third matter most: there a hold can end too early, or a Merge can go out under one.
 
 - A Release pressed after a Hold that the board has forgotten (a restart) can be refused; the braid stays held, and the click has to be made again.
 - A hold made on another computer with a wrong clock, not on this board yet when the click came: with that clock behind, an older click can end the hold and a waiting Merge can go out; with it ahead, a newer click can be refused.
+- Read in the code, not run: a programme made on another computer whose branch this computer never fetched can be held there, and a waiting Merge here still goes out (2026-12-29-umea). 0204/G's report says that such a hold is on the fetched record; that is wrong.
+- Not proved: a Hold recorded in the moment between a Merge's two hold checks may be missed (2026-12-29-7f8n).
 - A Start pressed after Hold and then Go, both still going out, is refused; pressing it again later works.
 - Not proved, read in the code: when a Start's reply was lost, T3 fails to show one thread and that thread was renamed, a Retry by the user can start a second coordinator (2026-12-29-xee5).
-- As before this braid: a Merge pressed on a braid that is already held goes out (2026-12-29-ap3l, the user's choice). A Hold pressed after the Merge stops it (0204/G).
+- As before this braid: a Merge pressed on a braid that is already held goes out (2026-12-29-ap3l, the user's choice). A Hold pressed later stops a Merge that still waits, unless a Go has released that hold (0204/G).
 
 "May have started" also shows when T3 isn't running: the board can't tell, asks nothing again by itself and keeps looking.
 
@@ -33,7 +35,7 @@ A click on the board is saved on this computer first, and the page goes on at on
 
 **Size:** 0204/A 2846 changed lines against 800 expected, 0204/C 4108 against 700, 0204/D about 2000 against 400. The goal and the boxes didn't grow; most of it is tests of crashes and of clicks that cross each other.
 
-For later items: leftovers 2026-12-27-hq7p, 2026-12-28-c4bh, 2026-12-28-yrvl, 2026-12-29-cjmw, 2026-12-29-r3r1, 2026-12-29-sutr, 2026-12-29-xee5, 2026-12-29-ap3l, 2026-12-29-ozgi, 2026-12-29-rfq3, 2026-12-29-83h7, 2026-12-29-5xgd, 2026-12-29-rudh, 2026-12-29-broh.
+For later items: leftovers 2026-12-27-hq7p, 2026-12-28-c4bh, 2026-12-28-yrvl, 2026-12-29-cjmw, 2026-12-29-r3r1, 2026-12-29-sutr, 2026-12-29-xee5, 2026-12-29-ap3l, 2026-12-29-ozgi, 2026-12-29-rfq3, 2026-12-29-83h7, 2026-12-29-5xgd, 2026-12-29-rudh, 2026-12-29-broh, 2026-12-29-umea, 2026-12-29-7f8n.
 
 Needs the user:
 - process: `test/board-hold-toasts.test.ts` is deleted, because the toasts it tested are gone from the page; the card says it instead (0204/C).
@@ -54,7 +56,7 @@ Needs the user:
 - An action replies within 1 s while `git`, `gh` and `t3` never answer: timed in `test/board-outgoing.test.ts`; `test/board-moves-clicks.test.ts` shows that the moves reply with all three hanging, without timing it. Both failed on the code before their change (reports of 0204/A and 0204/C).
 - A board killed after each step ends with the click once on the record: `test/board-outgoing-kill.test.ts` (7), `test/board-moves-kill.test.ts` (12), and for a Start `test/board-launch-clicks.test.ts`; a Merge is covered there by the test of a lost reply, which takes the same look-up, not by a kill. With the look-ups switched off the kill tests fail.
 - What fails comes back with the answer kept, the reason and Retry: `test/board-outgoing-page.test.ts` (16), and the screenshots in the folders of 0204/B, 0204/C and 0204/D.
-- A waiting Merge isn't sent after a later Hold, nor while the holds can't be read: `test/board-launch-clicks.test.ts` (31, report of 0204/G).
+- A waiting Merge isn't sent after a later Hold, nor while the holds can't be read, but for the cases above: `test/board-launch-clicks.test.ts` (31, report of 0204/G).
 - An older click never ends a later hold, but for the clock case above: `test/board-moves-late.test.ts` (148 cases), `test/board-moves-pairs.test.ts` (34).
 - CI on the last code, d9f84386: `verify (ubuntu-latest)`, `verify (windows-latest)` and the other tests green; the macOS first run was cancelled, no machine was free. `main` had nothing newer when this was written.
 - Every strand had an independent review with nothing blocking at the end; the links are in the braid's log.
