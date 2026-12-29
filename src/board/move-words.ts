@@ -148,7 +148,7 @@ export function cardMarks(rows: readonly TaggedOutgoing[], sends: readonly Send[
   const keys = (project: string, b: Body): string[] => [...new Set([cardOf(b), (braidOf(b) ?? cardOf(b)).split("/")[0] ?? ""])].map((k) => `${project}/${k}`);
   const have = new Set(rows.map((o) => o.id));
   // From the click until it has happened: saved, and no read with its row yet.
-  const saved = sends.filter((s) => s.phase === "sent" && s.action !== undefined && !have.has(s.id)).map(savedRow);
+  const saved = sends.filter((s) => s.phase === "sent" && s.action !== undefined && s.onRecord !== true && !have.has(s.id)).map(savedRow);
   for (const o of [...rows, ...saved]) {
     if (o.unread !== true && isMove(o.action)) {
       all.push({ at: Date.parse(o.at), key: `${o.project}/${cardOf(o.body)}`, mark: { project: o.project, id: o.id, own: false, ...rowMark(o, o.action, plain) } });

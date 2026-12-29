@@ -214,7 +214,7 @@ export interface Outgoing {
   over(good: Good): Good;
   /** The clicks of an action on their way, oldest first; a refused one isn't. */
   going(action: string): Click[];
-  /** The Holds that are out and this read doesn't have yet: their cards keep a mark until a read does. */
+  /** The Holds that are out, that no later click ended and that this read doesn't have yet: their cards keep a mark until a read does. */
   landed(good: Good): Click[];
   /** Tries again now, a refused one too. */
   retry(id: string): Promise<void>;
@@ -463,6 +463,11 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
   const isRecorded = (c: Click): boolean => steps.get(c.id)?.recorded === true;
   const isOnce = (c: Pick<Click, "action">): boolean => kinds[c.action]?.once !== undefined;
   const recordedIn = (good: Good | undefined, c: Click): boolean => c.ask?.sent === true || steps.get(c.id)?.recorded === true || (good !== undefined && kinds[c.action]?.recorded((good.read ?? good).sig, c) === true);
+  /** Whether click `x`, made after the Hold `hold`, ended its hold: by `Several.passes`, when it would have it made anew over `x`. */
+  const lifted = (x: Click, hold: Click): boolean => {
+    const how = kinds[hold.action]?.several?.passes?.(hold, x) ?? null;
+    return how !== null && typeof how === "object";
+  };
   /** Finished clicks the read doesn't have yet. */
   const ahead = (good: Good, sure = false): Click[] => [...done.values()].filter((d) => d.at >= (good.began ?? 0) && (d.sure || !sure)).map((d) => d.click);
   const going = (action?: string): Click[] => clicks().filter((c) => !ended(c) && (action === undefined || c.action === action));
@@ -1097,7 +1102,11 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       return shown.over;
     },
     going,
-    landed: (good) => ahead(good, true).filter((c) => c.action === "hold"),
+    // Without those a later click ended, or their mark would come back after the Release is out.
+    landed: (good) => {
+      const out = [...done.values()].flatMap((d) => (d.sure ? [d.click] : []));
+      return ahead(good, true).filter((c) => c.action === "hold" && !out.some((x) => x.at > c.at && lifted(x, c)));
+    },
     retry: async (id) => {
       found(id);
       await edit(id, (c) => {
@@ -1126,7 +1135,11 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       if (isOnce(was)) {
         let removed = false;
         await edit(id, (c) => {
-          if (!ended(c) && askedOnce(c)) {
+          // By the file as it is now: it may have turned `noted` since `found`, which is after T3 was asked.
+          if (c.state === "noted") {
+            throw new UsageError(HAPPENED);
+          }
+          if (c.state !== "refused" && askedOnce(c)) {
             throw new UsageError(askedWords(c));
           }
           remove(c);

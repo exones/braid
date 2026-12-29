@@ -3176,7 +3176,7 @@ function usePhoneView(ready: boolean, waiting: number): [PhoneView, (view: Phone
 function SettleClicks({ data, at, began }: { data: AllBoard | null; at: number; began: number }) {
   useSettle(
     useMemo(
-      () => (data === null ? null : { at, began, open: new Set(data.questions.map((q) => sendKey(q.project, q.handle))), rows: data.outgoing ?? NO_OUTGOING, closed: closedOf(data.decided) }),
+      () => (data === null ? null : { at, began, open: new Set(data.questions.map((q) => sendKey(q.project, q.handle))), rows: data.outgoing ?? NO_OUTGOING, closed: closedOf(data.decided), landed: data.landed ?? NO_LANDED }),
       [data, at, began],
     ),
   );

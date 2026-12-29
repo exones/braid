@@ -2,15 +2,16 @@ import "./support/git-pin.ts";
 // 0204/H: Take back stops a Start or a Merge while a try runs, as long as T3 wasn't asked, and says so when it can't; a Merge that only
 // waits makes no open page read again. The outgoing list over a fake T3, with checks that hang.
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { git, scratch } from "./support/done-fixtures.ts";
+import { git, load, scratch } from "./support/done-fixtures.ts";
 import { read, startClick, type Rig } from "./support/launch-clicks.ts";
 import { fakeT3 } from "./support/launch-t3.ts";
 import { clickId, until } from "./support/outgoing.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+const { lockedAsync }: any = await load("../../dist/braids/state.js");
 const HEAD = "a".repeat(12);
 const merge = { id: "0001/B", head: HEAD, pr: 12 };
 
@@ -83,6 +84,24 @@ test("a click that may have been asked is never taken back as if nothing had bee
   await r.list.save("merge", merge, clickId(1));
   await until("it can't tell", () => rows(r)[0]?.unsure === true);
   await assert.rejects(r.list.takeBack(clickId(1)), /may have been asked already/);
+});
+
+test("a Take back pressed as the click turns noted is refused, by the file as it is under the list's lock", async () => {
+  const { root, dir } = place();
+  const r = await rig(root, fakeT3(dir));
+  // Not started, so that only this test writes the file.
+  await r.list.save("merge", merge, clickId(1));
+  const lock = join(root, ".braid", "outgoing-edit");
+  let pressed: Promise<unknown> = Promise.resolve();
+  await lockedAsync(lock, async () => {
+    // The press reads the click as waiting, then stands at the lock.
+    pressed = assert.rejects(r.list.takeBack(clickId(1)), /happened already/);
+    const file = join(root, ".braid", "outgoing", readdirSync(join(root, ".braid", "outgoing"))[0] as string);
+    const click = JSON.parse(readFileSync(file, "utf8"));
+    writeFileSync(file, JSON.stringify({ ...click, ask: { pr: 12, sent: true }, state: "noted", note: "Said on the way" }));
+  }, "the outgoing list");
+  await pressed;
+  assert.equal(rows(r)[0]?.state, "noted");
 });
 
 test("a Merge that only waits signals no change over several passes, and one does when it is merged", async () => {
