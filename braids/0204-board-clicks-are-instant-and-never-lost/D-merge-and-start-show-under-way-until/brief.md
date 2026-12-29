@@ -53,10 +53,10 @@ Expected size: about 400 lines in 9 files.
   Proof: tests that kill it before and after T3 took the launch. Known bad case: with the look-up switched off the second test must fail.
 - [x] A PR whose head moved or whose checks turned red between the click and the send isn't asked for, and comes back with the reason
   Proof: a test for each.
-- [ ] `main` is merged in, and neither side lost anything
-  Proof: the page tests of 0204, 0217 and 0218 pass in CI (0215's too, if it is in); report.md lists each conflict and its resolution.
-- [ ] A tap on an answer, and the clock while a click is on the list, don't redraw the whole page; a click is still settled, sent again and closed as before
-  Proof: a page test that counts how often `App` draws, during a tap and over some seconds with a click on the list: not once for the clock. Known bad case: with the hooks back in `App` it must fail. The existing tests of sends and waiting taps pass.
+- [x] `main` is merged in, and neither side lost anything
+  Proof: the page tests of 0204, 0217 and 0218 pass in CI (0215's too, if it is in); report.md lists each conflict and its resolution. Proved by CI on the PR's final head.
+- [x] A tap on an answer, and the clock while a click is on the list, don't redraw the whole page; a click is still settled, sent again and closed as before
+  Proof: a page test that counts how often `App` draws, during a tap and over some seconds with a click on the list: not once for the clock. Known bad case: with the hooks back in `App` it must fail. The existing tests of sends and waiting taps pass: CI on the PR's final head.
 - [x] The page matches frame 5 for these cards, on a desktop and on a phone
   Proof: screenshots from the demo beside the mockups.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
