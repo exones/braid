@@ -1,0 +1,23 @@
+{
+  "code": "q-zq27",
+  "item": "0204",
+  "kind": "review",
+  "text": "review PR #855 at b783823",
+  "context": "**Where:** project braid, programme Autonomous dev machine; braid 0204 (Board clicks are instant and never lost: the git work happens behind them).\n\n**What this is about:** the final PR of the braid, #855, into `main`. A click on the board (answer, snooze, queue, hold, release, start, merge) is saved on the computer first and the page goes on at once. The git work, the push and the message to the agent follow behind it, are tried again by themselves, and what is refused comes back on its card with the reason. Before, a snooze took 8.5 s and an answer 3.7 s.\n\n**What was checked:**\n- Both required checks are green at the PR's head, and the last review found nothing blocking.\n- Tests with a git, GitHub and T3 that never answer, and tests that kill the board in the middle of a step.\n- T3 and GitHub were fakes in all tests. No real Start and no real Merge was made.\n\n**What the live check must try after the install:**\n1. One real Start: the coordinator runs, once.\n2. One real Merge of a PR that may be merged: the coordinator gets the message once, and the PR merges.\n3. An answer, a snooze, and a Hold with its Release: the page goes on at once; the board's log gives the reply times.\n4. On a phone: tapping stays smooth while an answer goes out.\n\n**For the user to see:**\n- A deleted test: `test/board-hold-toasts.test.ts`, gone with the messages it tested.\n- Two test tables run only in part on CI's Windows machines (11 of 34 and 8 of 148 cases); Ubuntu runs all.\n- A new dependency for tests only, `happy-dom`.\n\n**Known gaps, all rare:** a hold made on another computer can be missed when that computer's clock is behind, or when this one never fetched the programme's branch. The braid's report lists every case.\n\n**What your answer unblocks:** the merge into `main`, the install and the live check; then 0205 (The board has no Needs You lane) can start.",
+  "words": "busy monkey",
+  "by": "coordinator",
+  "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:855",
+  "pr": 855,
+  "head": "b783823d09a89e7e8799041db73b298fc5aa3d28",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T08:52:24.002Z",
+      "by": "coordinator"
+    }
+  ]
+}
