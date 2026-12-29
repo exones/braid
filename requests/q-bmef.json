@@ -1,0 +1,27 @@
+{
+  "code": "q-bmef",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "How precise should the goal be in the test?",
+  "context": "**Where:** braid, programme Autonomous dev machine: the test of four ways to build the same small app. You said the completion boxes are too detailed, and something less precise would compare how well each way plans.\n\n**The problem with today's text:** 44 exact boxes do the planning beforehand. The runs only have to build, and planning is what braid claims to do well.\n\n**With A:** every run gets about one page: what you want in plain words, a few firm rules (sums always right, nothing lost), the look in a few lines, and a small technical part so that tests can run. Everything else is theirs to think of: rounding, double imports, wrong input, the end of a month. The detailed boxes stay hidden and become the judge's checklist: what did each run think of, ask about, or miss?\n\n**Fair:** where several answers are sensible, any clear and consistent one counts. Only what a careful person must have thought of counts as missed.\n\n**The price:** the apps will differ more, fewer tests can be automatic, and the judges matter more. So close results stay undecided even more often.\n\n**With B:** everybody builds nearly the same. It compares building and checking, not planning.\n\n**What your answer unblocks:** the texts are changed before Thursday.",
+  "options": [
+    "One page in plain words; the exact boxes become the judge's hidden checklist (recommended)",
+    "Keep the exact boxes for everyone",
+    "Very vague: a few sentences only"
+  ],
+  "words": "thirsty turtle",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T12:07:36.899Z",
+      "by": "pm",
+      "about": "P111",
+      "beforeStart": true
+    }
+  ]
+}
