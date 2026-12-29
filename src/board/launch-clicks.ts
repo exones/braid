@@ -3,7 +3,8 @@
 // that got lost is looked up, never sent again by itself.
 import { NotNow, UsageError } from "../commands/usage-error.js";
 import { coordinatorWarning, type StartContext } from "./model.js";
-import type { Answer, Ask, Click, ClickKind, Once, Sent, Shown } from "./outgoing.js";
+import { heldAfter } from "./move-clicks.js";
+import { pressedAt, type Answer, type Ask, type Click, type ClickKind, type Once, type Sent, type Shown } from "./outgoing.js";
 import type { T3Runner } from "./t3.js";
 import type { Good } from "./feed.js";
 import { notInstalled } from "./timeout.js";
@@ -39,14 +40,14 @@ function refuseHeld(what: "Start" | "Merge", id: string, good: Good | undefined,
 }
 
 /** `again`: what a second press says while the first is on its way. */
-function once(name: "start" | "merge", checked: (body: Record<string, unknown>, shown: Shown) => Record<string, unknown>, again: (first: Click) => string, label: (body: Body) => string, run: Once): ClickKind {
+function once(name: "start" | "merge", checked: (body: Record<string, unknown>, shown: Shown, at: Date) => Record<string, unknown>, again: (first: Click) => string, label: (body: Body) => string, run: Once): ClickKind {
   return {
-    checked: (raw, _at, _known, shown) => {
+    checked: (raw, at, _known, shown) => {
       const b = isObj(raw) ? raw : {};
       if (str(b["id"]) === null) {
         throw new UsageError(name === "start" ? "start needs { id }: the braid to start" : "merge needs { id, head }: the item and the head commit the confirmation showed");
       }
-      const body = checked(b, shown);
+      const body = checked(b, shown, at);
       const first = shown.going.find((c) => c.action === name && c.body["id"] === body["id"] && c.body["head"] === body["head"]);
       if (first !== undefined) {
         throw new UsageError(again(first));
@@ -209,7 +210,7 @@ async function arrived(runs: MergeRuns, ask: Ask): Promise<Sent | "unread" | nul
 export function mergeKind(runs: MergeRuns): ClickKind {
   return once(
     "merge",
-    (b, { good }) => {
+    (b, { good }, at) => {
       const id = String(b["id"]);
       const head = str(b["head"]);
       if (head === null || !/^[0-9a-f]{7,40}$/.test(head)) {
@@ -219,18 +220,26 @@ export function mergeKind(runs: MergeRuns): ClickKind {
       const card = good?.board.braids.flatMap((c) => [c, ...c.strands]).find((c) => c.id === id);
       const question = good?.board.questions?.find((q) => q.id === id && q.merge !== null);
       const pr = card?.merge?.pr ?? question?.merge?.pr;
-      return { id, head, ...(pr === undefined ? {} : { pr }) };
+      // How long the browser kept it: a time of this board's clock, as of a move.
+      const age = typeof b["age"] === "number" && b["age"] > 0 ? b["age"] : 0;
+      return { id, head, ...(pr === undefined ? {} : { pr }), ...(age === 0 ? {} : { clicked: new Date(at.getTime() - age).toISOString() }) };
     },
     (first) => (first.unsure === true ? "Merge: it may have been asked already; look at the coordinator's thread, or press Retry on its card" : "Merge: the coordinator is already being asked, or has been"),
     (body) => (typeof body["pr"] === "number" ? `Merge PR #${body["pr"]}` : `Merge ${String(body["id"])}`),
     {
-      prepare: async (click, good, holds) => {
+      prepare: async (click, good, holds, known) => {
         const id = String(click.body["id"]);
         refuseHeld("Merge", id, good, holds());
         const asked = await runs.ask(click.body);
         const before = await shownThread(runs, asked.thread);
         if (before === null) {
           throw new NotNow("Merge: T3 couldn't be read");
+        }
+        // One on the record since the press (0204/G): a Hold stops what was pressed before it.
+        const late = await heldAfter(runs.root, id.split("/")[0] ?? id, known(), pressedAt(click));
+        if (late !== null) {
+          const what = late === "all" ? "everything" : late.startsWith("pm/") ? `programme ${late.slice(3)}` : late;
+          throw new UsageError(`Merge: ${what} was held after you pressed Merge; Go releases it`);
         }
         // One pressed while the checks read.
         refuseHeld("Merge", id, good, holds());

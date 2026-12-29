@@ -11,10 +11,14 @@ import { git, load, scratch } from "./support/done-fixtures.ts";
 import { clickId, until } from "./support/outgoing.ts";
 import { read, startClick, type Rig } from "./support/launch-clicks.ts";
 import { fakeT3 } from "./support/launch-t3.ts";
+import { heldHere, moves, programmeHeldHere } from "./support/moves.ts";
+import type { World } from "./support/outgoing.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const { UsageError }: any = await load("../../dist/commands/usage-error.js");
+const { UsageError, NotNow }: any = await load("../../dist/commands/usage-error.js");
 const Board: any = await load("../../dist/commands/board.js");
+const Holds: any = await load("../../dist/braids/holds.js");
+const HoldRecord: any = await load("../../dist/braids/holdrecord.js");
 
 const HEAD = "a".repeat(12);
 const merge = { id: "0001/B", head: HEAD, pr: 12 };
@@ -340,5 +344,69 @@ for (const [name, body] of [["its own", { braid: "0001" }], ["its programme's", 
       assert.match(x.error, /Hold is on its way and not on the record yet/);
     }
     assert.deepEqual([t3.calls("start").length, t3.calls("send").length], [0, 0]);
+  });
+}
+
+// 0204/G: a Merge that waits stops at a Hold pressed after it.
+const stop = () => ({ words: "stop", who: "user", waitsFor: null, thread: "", at: new Date() });
+const holding: Readonly<Record<string, (w: World) => Promise<unknown>>> = {
+  "its own": (w) => heldHere(w, "0001"),
+  "its programme's": (w) => programmeHeldHere(w, "demo"),
+  "Hold all": async (w) => {
+    await HoldRecord.primeHolds(w.root);
+    Holds.holdAll(w.root, ["0001", "0003"], stop());
+  },
+};
+const later = () => new Promise((done) => setTimeout(done, 20));
+
+/** A board whose GitHub can be taken away, over a record with two programmes. */
+async function waiting(): Promise<{ w: World; r: Rig; t3: ReturnType<typeof fakeT3>; github: { down: boolean } }> {
+  const w = moves();
+  const t3 = fakeT3(mkdtempSync(join(scratch, "launch-t3-")));
+  const github = { down: true };
+  const r = await rig(w.root, t3, {
+    merge: async (body) => {
+      if (github.down) {
+        throw new NotNow("Merge: GitHub couldn't be read");
+      }
+      return { pr: 12, thread: "co-1", message: `Merge #12 at ${body.head}, from the board.` };
+    },
+  });
+  return { w, r, t3, github };
+}
+
+for (const [name, hold] of Object.entries(holding)) {
+  for (const kept of [false, true]) {
+    test(`a Merge ${kept ? "the browser kept" : "that waits for GitHub"} isn't sent after a later Hold: ${name}`, async () => {
+      const { w, r, t3, github } = await waiting();
+      if (kept) {
+        await hold(w);
+        await later();
+        await r.list.save("merge", { ...merge, age: 60_000 }, clickId(1));
+      } else {
+        await r.list.save("merge", merge, clickId(1));
+      }
+      go(r);
+      if (!kept) {
+        await until("GitHub was asked", () => row(r)?.error !== null);
+        await later();
+        await hold(w);
+      }
+      github.down = false;
+      await until("it comes back", () => row(r)?.state === "refused");
+      assert.match(row(r).error, /was held after you pressed Merge/);
+      assert.equal(t3.calls("send").length, 0, "nothing was asked");
+    });
+  }
+
+  test(`a Merge pressed on a braid already held goes out: ${name}`, async () => {
+    const { w, r, t3, github } = await waiting();
+    await hold(w);
+    await later();
+    github.down = false;
+    await r.list.save("merge", merge, clickId(1));
+    go(r);
+    await until("it is asked", () => row(r)?.ask?.sent === true);
+    assert.equal(t3.calls("send").length, 1);
   });
 }

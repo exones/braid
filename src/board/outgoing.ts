@@ -76,7 +76,7 @@ export type Sent = Extract<Answer, { state: "sent" }>;
 /** A click that asks T3 for something once (0204/D): Start launches a thread, Merge sends a message. Nothing is written to the record. */
 export interface Once {
   /** Today's checks on fresh reads, right before. A `UsageError` is the refusal; a `NotNow` or a fault leaves nothing sent and is tried again. */
-  readonly prepare: (click: Click, good: Good | undefined, holds: () => readonly Click[]) => Promise<Ask>;
+  readonly prepare: (click: Click, good: Good | undefined, holds: () => readonly Click[], known: () => readonly KnownHold[]) => Promise<Ask>;
   readonly send: (click: Click, ask: Ask) => Promise<Answer>;
   /** Looks for the thread or the message of a try whose reply got lost; null when it isn't there, `unread` when T3 couldn't be read. */
   readonly find: (click: Click, ask: Ask) => Promise<Sent | "unread" | null>;
@@ -545,7 +545,8 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     const out = [...all.filter((c) => c.state === "noted"), ...[...done.values()].flatMap((d) => (d.sure ? [d.click] : []))];
     const came = now();
     const kept = kind.checked(body, came, known, { good, going: going(), out });
-    const holds = kind.several?.about === undefined ? [] : [...knownHolds([...out, ...going()]), ...(plain === undefined ? [] : kind.several.about(kept, plain, came))];
+    // A Merge (0204/G) is stopped by a later press, so it needs the presses too.
+    const holds = kind.several?.about === undefined && kind.once === undefined ? [] : [...knownHolds([...out, ...going()]), ...(plain === undefined ? [] : (kind.several?.about?.(kept, plain, came) ?? []))];
     const same = all.filter((c) => c.action === action && thingOf(kind, c.body) === thingOf(kind, kept));
     const first = kind.after?.(kept) == null && kind.again !== undefined ? same.filter((c) => !ended(c)) : [];
     for (const c of first) {
@@ -624,7 +625,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
           await edit(c.id, (x) => {
             const next = { ...x, ...(note === null ? {} : { note }), ...(at === undefined ? {} : { made: at }) };
             // Those that may end a hold learn of it in their files: they may go out after a restart.
-            for (const y of at === undefined ? [] : going().filter((y) => kinds[y.action]?.several?.about !== undefined && y.id !== x.id)) {
+            for (const y of at === undefined ? [] : going().filter((y) => (kinds[y.action]?.several?.about !== undefined || isOnce(y)) && y.id !== x.id)) {
               put({ ...y, holds: [...(y.holds ?? []), ...knownHolds([next])] });
             }
             return next;
@@ -860,7 +861,8 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       let ask = mine.ask;
       let sent = ask === undefined ? null : await once.find(mine, ask);
       if (ask === undefined || (sent === null && mine.retried === true)) {
-        const prepared = await once.prepare(mine, hooks?.good(), holdsGoing);
+        // Read from the file as it is now: a Hold made meanwhile adds its press there.
+        const prepared = await once.prepare(mine, hooks?.good(), holdsGoing, () => clicks().find((x) => x.id === c.id)?.holds ?? []);
         // Written before T3 is asked: a board killed from here on looks for it, and never asks a second time by itself.
         mine = stopping ? null : await edit(c.id, (x) => {
           const { retried: _retried, ...rest } = x;
