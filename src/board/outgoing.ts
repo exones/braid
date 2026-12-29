@@ -78,8 +78,8 @@ export interface Once {
   /** Today's checks on fresh reads, right before. A `UsageError` is the refusal; a `NotNow` or a fault leaves nothing sent and is tried again. */
   readonly prepare: (click: Click, good: Good | undefined, holds: () => readonly Click[]) => Promise<Ask>;
   readonly send: (click: Click, ask: Ask) => Promise<Answer>;
-  /** Looks for the thread or the message of a try whose reply got lost; null when it can't tell. */
-  readonly find: (click: Click, ask: Ask) => Promise<Sent | null>;
+  /** Looks for the thread or the message of a try whose reply got lost; null when it isn't there, `unread` when T3 couldn't be read. */
+  readonly find: (click: Click, ask: Ask) => Promise<Sent | "unread" | null>;
   /** True once this read shows it happened; a string: why it can't any more; false: not yet. */
   readonly done: (click: Click, good: Good) => boolean | string;
 }
@@ -841,9 +841,9 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       waitFor(c, waits[0] ?? 0);
       // A lost one is looked up again, read only, so that it settles by itself once T3 answers. It asks nothing.
       if (c.unsure === true && c.ask !== undefined && (looks.get(c.id)?.next ?? 0) <= Date.now()) {
-        const seen = await once.find(c, c.ask).catch(() => null);
+        const seen = await once.find(c, c.ask).catch(() => "unread" as const);
         lookedAt(c.id);
-        const next = seen === null ? null : await edit(c.id, (x) => (x.unsure !== true || x.retried === true ? null : took(x, seen)));
+        const next = seen === null || seen === "unread" ? null : await edit(c.id, (x) => (x.unsure !== true || x.retried === true ? null : took(x, seen)));
         if (next !== null) {
           said("found, sent");
           hooks?.refresh();
@@ -877,7 +877,8 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
         }
         sent = answer.state === "sent" ? answer : await once.find(mine, ask);
       }
-      if (sent === null) {
+      // A Retry doesn't ask again while T3 can't say whether the first try got there.
+      if (sent === null || sent === "unread") {
         await edit(c.id, (x) => {
           const { retried: _retried, ...rest } = x;
           return { ...rest, unsure: true, error: null, state: "waiting" };

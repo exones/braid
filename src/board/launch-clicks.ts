@@ -155,10 +155,7 @@ export function startKind(runs: StartRuns): ClickKind {
         const seen = await launched(runs, click, ask);
         return seen === "unread" ? { state: "lost" } : (seen ?? { state: "refused", why: `Not started: ${out.why ?? "t3 failed"}` });
       },
-      find: async (click, ask) => {
-        const seen = ask.branch === undefined ? null : await launched(runs, click, ask);
-        return seen === "unread" ? null : seen;
-      },
+      find: async (click, ask) => (ask.branch === undefined ? null : launched(runs, click, ask)),
       done: (click, good: Good) => {
         const id = String(click.body["id"]);
         if (good.board.braids.find((c) => c.id === id)?.lane === "Done") {
@@ -194,13 +191,16 @@ async function shownThread(runs: MergeRuns, thread: string): Promise<{ readonly 
 }
 
 /** Whether the thread has the message of this ask; null when T3 doesn't show it, which says nothing: it may wait in the queue. */
-async function arrived(runs: MergeRuns, ask: Ask): Promise<Sent | null> {
+async function arrived(runs: MergeRuns, ask: Ask): Promise<Sent | "unread" | null> {
   const { thread, message } = ask;
   if (thread === undefined || thread === null || message === undefined) {
     return null;
   }
   const shown = await shownThread(runs, thread);
-  if (shown === null || !shown.said.some((m) => m.text.includes(message) && ask.had?.includes(m.run) !== true)) {
+  if (shown === null) {
+    return "unread";
+  }
+  if (!shown.said.some((m) => m.text.includes(message) && ask.had?.includes(m.run) !== true)) {
     return null;
   }
   return { state: "sent", thread, link: str(shown.thread["link"]), warning: null };
@@ -244,7 +244,11 @@ export function mergeKind(runs: MergeRuns): ClickKind {
         const why = (sent.stderr.trim().split("\n")[0] ?? "") || sent.error?.message || "t3 failed";
         // No exit status: it was killed or timed out, so T3 may have taken it. No `t3` at all: it didn't.
         const lost = sent.status === null && !/ENOENT/.test(sent.error?.message ?? "");
-        return lost ? { state: "lost" } : ((await arrived(runs, ask)) ?? { state: "refused", why: `Not asked: ${why}` });
+        if (lost) {
+          return { state: "lost" };
+        }
+        const seen = await arrived(runs, ask);
+        return (seen === "unread" ? null : seen) ?? { state: "refused", why: `Not asked: ${why}` };
       },
       find: async (_click, ask) => arrived(runs, ask),
       done: (click, good) => {

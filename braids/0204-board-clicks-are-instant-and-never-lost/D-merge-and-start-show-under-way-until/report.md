@@ -55,6 +55,14 @@ The second, e1b27ef42, brings 0215 (on the phone one tap never sends an answer, 
 - Suggestion 5: nothing removed. `postAction`'s `closing` has a caller: `tapBack` passes `true`, so a Change's line for the log outlives a page that is closed.
 - Suggestions 3 and 4 are left for later.
 
+## After the CI run and the re-check of 0a4adcc2
+
+- CI at 0a4adcc2 (the Ubuntu and Windows `verify` jobs) failed one and the same test: `test/board-outgoing-page.test.ts` called `waits.flush()`, which 0215 removed. It now taps Send and lets the page go away: with the board away, and with a request that never gets a reply. Both clicks are sent once when the page is open again, and a pick without Send isn't sent. The page already kept that: a click is in the browser's store before its request leaves. No page change. No other test or page file calls anything 0215 removed.
+- Retry while T3 can't be read keeps **may have started** (or the Merge's unsure line) and asks nothing: the look-up now says "unread" apart from "not there".
+- **Retry now** on a card has 0215's guard on the phone.
+- The launch test's last assertion now counts the starts after a look-up could run.
+- Suggestion 4 is left for later.
+
 ## Validation
 
 See Verified. Screenshots from the demo board, beside [frame 5 of the mockups](../mockups/outgoing.png):
@@ -96,10 +104,11 @@ Needs the user: none.
 - Worker gate, `npm run typecheck`, on the final code: exit 0, no errors (both `tsc` runs).
 - A Start and a Merge reply within 1 s on the real route with git, gh and t3 hanging: `node --test test/board-outgoing.test.ts`, 29 pass, 0 fail.
 - The docs check, `scripts/Test-DocsGate.ps1`, on the final docs: passed. `braid check`: nothing about this item.
-- A slow GitHub and T3, a moved head, red checks, a lost reply, a board killed before and after T3 took the launch, the look-up by title and branch, an earlier identical message, a Hold on its way, Take back and the card's words: `node --test test/board-launch-clicks.test.ts`, 15 pass, 0 fail. The test of a failed launch with an unreadable list fails on 0c114b24's `launch-clicks.ts`.
+- A slow GitHub and T3, a moved head, red checks, a lost reply, a board killed before and after T3 took the launch, the look-up by title and branch, an earlier identical message, a Hold on its way, Take back and the card's words: `node --test test/board-launch-clicks.test.ts`, 16 pass, 0 fail. The test of a failed launch with an unreadable list fails on 0c114b24's `launch-clicks.ts`; the test of Retry while T3 can't be read fails on 0a4adcc2's `launch-clicks.ts` and `outgoing.ts`.
 - Known bad case of the kill test: with the look-up switched off, "a board killed after T3 took the launch" failed ("waited 90000 ms in vain: it finds the thread"); then restored. Run on a5c36354f's code.
 - `node --test test/board-page-redraw.test.ts`: 1 pass; `App` draws neither for a pick that waits (2.5 s), nor for its Send tap, nor for a click on the list with its clock (3.5 s). Known bad case: with `useSettleWaits(null)` or `useSettle(null)` put back into `App` it fails (on e1b27ef42).
-- `node --test test/board-tap.test.ts`: 24 pass, 0 fail.
+- `node --test test/board-tap.test.ts`: 25 pass, 0 fail.
+- `node --test test/board-outgoing-page.test.ts`: 16 pass; `node --test test/board-moves-view.test.ts`: 9 pass.
 - `node --test test/board-hold-go.test.ts`: 25 pass; `node --test test/board-questions.test.ts`: 17 pass (on a5c36354f).
 - `node --test test/board-async.test.ts`: 5 pass, 0 fail; `node --test test/board-action-threads.test.ts`: 18 pass, 0 fail (on 8296b49db).
 - The demo's phone screenshot after the second merge differs from `screens/phone-merging.png` only in the time, so the screenshots stand.

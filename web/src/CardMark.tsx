@@ -5,6 +5,7 @@ import type { CardMark } from "../../src/board/move-words.ts";
 import { t3codeUrl } from "../../src/board/marks.ts";
 import { closeOutgoing, reload, retryOutgoing, takeBackOutgoing } from "./api.ts";
 import { dropSend } from "./sends.ts";
+import { useGuard } from "./waits.ts";
 
 /** The marks by `<project>/<card>`. */
 export const MarksContext = createContext<ReadonlyMap<string, CardMark>>(new Map());
@@ -24,10 +25,15 @@ const TONE: Readonly<Record<CardMark["kind"], string>> = {
 };
 
 export function MarkLine({ mark, children }: { mark: CardMark | undefined; children?: ReactNode }) {
+  // Retry now sends, and comes onto a card under the finger: the phone's guard (0215).
+  const guard = useGuard();
   if (mark === undefined) {
     return null;
   }
   const press = () => {
+    if (mark.act === "retry" && !guard.allows()) {
+      return;
+    }
     if (mark.own) {
       dropSend(mark.id);
       return;
@@ -48,7 +54,7 @@ export function MarkLine({ mark, children }: { mark: CardMark | undefined; child
       )}
       {children}
       {(mark.act !== null || mark.takeBack === true) && (
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <div ref={guard.ref} onPointerDown={guard.onPointerDown} className="mt-1.5 flex flex-wrap gap-1.5">
           {mark.act !== null && <button type="button" onClick={(e) => { e.stopPropagation(); press(); }} className="cursor-pointer rounded-md border border-slate-300 bg-white px-2.5 py-0.5 text-xs text-slate-800 hover:border-blue-600 max-md:min-h-11 max-md:px-4 max-md:text-sm">{mark.act === "ok" ? "OK" : "Retry now"}</button>}
           {mark.takeBack === true && <button type="button" onClick={(e) => { e.stopPropagation(); takeBack(); }} className="cursor-pointer rounded-md border border-slate-300 bg-white px-2.5 py-0.5 text-xs text-slate-800 hover:border-blue-600 max-md:min-h-11 max-md:px-4 max-md:text-sm">Take back</button>}
         </div>

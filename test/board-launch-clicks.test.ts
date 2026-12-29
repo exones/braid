@@ -13,6 +13,7 @@ import { read, startClick, type Rig } from "./support/launch-clicks.ts";
 import { fakeT3 } from "./support/launch-t3.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+const { UsageError }: any = await load("../../dist/commands/usage-error.js");
 const Board: any = await load("../../dist/commands/board.js");
 
 const HEAD = "a".repeat(12);
@@ -149,15 +150,54 @@ test("a Start that T3 fails and then can't list its threads may have started; wi
     const { root, dir } = place();
     let down = true;
     const t3 = fakeT3(dir);
+    let starts = 0;
     const none = missing ? Object.assign(new Error("spawn t3 ENOENT"), { code: "ENOENT" }) : undefined;
-    const r = await rig(root, { ...t3, run: (root_, a) => (down && (a[1] === "start" || a[1] === "list") ? failed(none) : t3.run(root_, a)) });
+    const r = await rig(root, { ...t3, run: (root_, a) => ((starts += a[1] === "start" ? 1 : 0), down && (a[1] === "start" || a[1] === "list") ? failed(none) : t3.run(root_, a)) });
     go(r);
     await r.list.save("start", { id: "0001" }, clickId(1));
     await until("the try ends", () => row(r)?.unsure === true || row(r)?.state === "refused");
     assert.deepEqual([row(r).unsure === true, row(r).state === "refused"], [!missing, missing]);
     down = false;
-    assert.equal(t3.calls("start").length, 0, "it isn't asked again by itself");
+    // A look-up or two pass.
+    await new Promise((done) => setTimeout(done, 500));
+    assert.equal(starts, 1, "it isn't asked again by itself");
   }
+});
+
+test("Retry while T3 still can't be read keeps a Start or a Merge as one that may have happened, and asks nothing", async () => {
+  const { root, dir } = place();
+  let down = false;
+  const t3 = fakeT3(dir);
+  const lost = { status: null, stdout: "", stderr: "" };
+  let asks = 0;
+  const run = (root_: string, a: readonly string[]) => {
+    if (a[1] === "start" || a[1] === "send") {
+      asks++;
+      down = true;
+      return Promise.resolve(lost);
+    }
+    return down && (a[1] === "list" || a[1] === "show") ? Promise.resolve({ status: 1, stdout: "", stderr: "T3 isn't running" }) : t3.run(root_, a);
+  };
+  const r = await rig(root, { ...t3, run }, {
+    // The checks of a Retry read T3 too.
+    check: () => {
+      if (down) {
+        throw new UsageError("T3 isn't reachable");
+      }
+    },
+  });
+  go(r);
+  await r.list.save("start", { id: "0001" }, clickId(1));
+  await until("it can't tell", () => row(r)?.unsure === true);
+  down = false;
+  await r.list.save("merge", merge, clickId(2));
+  await until("nor of the Merge", () => rows(r)[1]?.unsure === true);
+  for (const id of [clickId(1), clickId(2)]) {
+    await r.list.retry(id);
+  }
+  await new Promise((done) => setTimeout(done, 800));
+  assert.deepEqual(rows(r).map((x) => [x.state, x.unsure === true]), [["waiting", true], ["waiting", true]]);
+  assert.equal(asks, 2, "nothing is asked again");
 });
 
 /** The locks a killed board left are made old, as they are half a minute later. */
@@ -257,7 +297,7 @@ test("the look-up takes a thread by its branch too, and no thread made before th
   const { root, dir } = place();
   // Of an earlier launch whose branch Git no longer has: the same title and branch, made before this click.
   writeFileSync(join(dir, "threads.jsonl"), `${JSON.stringify(["old-1", "braid/0001-x", "coordinator 0001", "2020-01-01T00:00:00.000Z"])}\n`);
-  const t3 = fakeT3(dir, () => "before");
+  const t3 = fakeT3(dir);
   const r = await rig(root, { ...t3, run: (root_, a) => (a[1] === "start" ? Promise.resolve({ status: null, stdout: "", stderr: "" }) : t3.run(root_, a)) });
   go(r);
   await r.list.save("start", { id: "0001" }, clickId(1));

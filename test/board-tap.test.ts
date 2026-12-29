@@ -27,7 +27,7 @@ await build({
     {
       name: "entry",
       resolveId: (id) => (id.endsWith("tap-entry") ? "\0entry" : null),
-      load: (id) => (id === "\0entry" ? `export { QuestionsPanel } from ${src("Questions.tsx")}; export { CardActions, WaitCard } from ${src("Close.tsx")}; export { BackNote } from ${src("CameBack.tsx")}; export { tapOf, waits } from ${src("waits.ts")}; export { submit } from ${src("sends.ts")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
+      load: (id) => (id === "\0entry" ? `export { QuestionsPanel } from ${src("Questions.tsx")}; export { CardActions, WaitCard } from ${src("Close.tsx")}; export { BackNote } from ${src("CameBack.tsx")}; export { MarkLine } from ${src("CardMark.tsx")}; export { tapOf, waits } from ${src("waits.ts")}; export { submit } from ${src("sends.ts")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
     },
   ],
   ssr: { noExternal: true },
@@ -387,6 +387,40 @@ test("a card that came back takes no tap just after it appeared on its Send agai
     };
     await tap();
     assert.equal(posts, 0, "a tap that was on its way when the card appeared");
+    await new Promise((done) => setTimeout(done, Tap.STILL_MS + 50));
+    await tap();
+    assert.equal(posts, 1);
+  } finally {
+    gone?.();
+    delete (globalThis as any).matchMedia;
+    delete (globalThis as any).window;
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("Retry now on a card takes no tap just after it appeared", async () => {
+  let posts = 0;
+  session.setItem("braid-token", "t0ken");
+  globalThis.fetch = (() => {
+    posts++;
+    return new Promise(() => {});
+  }) as typeof fetch;
+  const mark = { id: "c-000000000002", project: "demo", kind: "going", text: "Starting: may have started.", act: "retry" };
+  let drawn: any;
+  page.renderToStaticMarkup(page.createElement(() => (drawn = page.MarkLine({ mark }))));
+  const row = [drawn.props.children].flat().find((c: any) => c?.type === "div" && c.props.onPointerDown !== undefined);
+  const retry = [row.props.children].flat().find((c: any) => c?.type === "button");
+  Object.assign(globalThis, { matchMedia: () => ({ matches: true }), window: { scrollY: 0 } });
+  let gone: (() => void) | undefined;
+  try {
+    gone = row.props.ref?.({ getBoundingClientRect: () => ({ top: 300 }) });
+    const tap = async (): Promise<void> => {
+      row.props.onPointerDown();
+      retry.props.onClick({ stopPropagation: () => {} });
+      await new Promise((done) => setTimeout(done, 20));
+    };
+    await tap();
+    assert.equal(posts, 0, "a tap that was on its way when the button appeared");
     await new Promise((done) => setTimeout(done, Tap.STILL_MS + 50));
     await tap();
     assert.equal(posts, 1);
