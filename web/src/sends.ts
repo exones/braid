@@ -366,6 +366,8 @@ export const dropSend = (id: string): void => write(list.filter((s) => s.id !== 
 export interface Read {
   /** When it arrived (ms): a new one sends the kept clicks again. */
   readonly at: number;
+  /** When it was asked (ms): one asked before a click was saved says nothing of that click. */
+  readonly began?: number;
   readonly open: ReadonlySet<string>;
   readonly rows: readonly TaggedOutgoing[];
   readonly closed: ReadonlyMap<string, Closed>;
@@ -394,7 +396,7 @@ export function useSettle(read: Read | null): void {
     if (read === null) {
       return;
     }
-    const next = settle(sends, read.open, now, new Set(read.rows.map((o) => o.id)), read.closed);
+    const next = settle(sends, read.open, now, new Set(read.rows.map((o) => o.id)), read.closed, read.began);
     if (next.length !== sends.length || next.some((s, i) => s !== sends[i])) {
       write(next);
     }

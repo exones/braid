@@ -135,12 +135,16 @@ export const openedAfter = (opened: string | null, key: string, next: string | n
  * The list as the board's read shows it now. `open`: the keys of the open requests; `listed`: the ids on the board's outgoing list (what
  * it has, it says itself: the page drops its own entry); `closed`: the decided requests by key.
  */
-export function settle(sends: readonly Send[], open: ReadonlySet<string>, now: number, listed: ReadonlySet<string> = new Set(), closed: ReadonlyMap<string, Closed> = new Map()): Send[] {
+export function settle(sends: readonly Send[], open: ReadonlySet<string>, now: number, listed: ReadonlySet<string> = new Set(), closed: ReadonlyMap<string, Closed> = new Map(), began: number = Number.POSITIVE_INFINITY): Send[] {
   return sends.flatMap((s) => {
     if (listed.has(s.id)) {
       return [];
     }
     const key = sendKey(s.project, s.handle);
+    // A click on a card shows until a read that began after it was saved: an earlier read says nothing of it, however late it comes.
+    if (s.phase === "sent" && s.action !== undefined) {
+      return began >= (s.saved ?? s.started) ? [] : [s];
+    }
     if (s.phase === "sent") {
       const read = !isSnooze(s) && !open.has(key);
       return read || now - (s.saved ?? s.started) >= SENT_MS ? [] : [s];

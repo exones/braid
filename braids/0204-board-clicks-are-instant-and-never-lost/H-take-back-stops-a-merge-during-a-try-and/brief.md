@@ -64,3 +64,10 @@ Expected size: about 250 lines in 10 files, most of it tests.
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. `outgoing.ts`: a Start or a Merge counts as begun once `ask` is written (or it may have been asked before: `retried`), not while a try runs; Take back decides that under the list's lock, with words of its own. A pass over one that changed nothing signals nothing.
+2. Take back on the card and in the list by the same rule; the card says what the board refuses.
+3. The page keeps its own mark and list entry of a saved click until a read that began after the save (`settle`), drops the `refresh()` after a saved Hold or Go, and Hold all and Go all stand in a banner. A Hold that is out before any read has it comes in `/api/all` as `landed`, so its card keeps a mark.
+4. Tests, pictures, `docs/board.md`, report.

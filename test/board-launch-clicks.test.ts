@@ -272,13 +272,13 @@ test("what the card of a Start or a Merge says, from the click to an hour after 
   assert.deepEqual([unsure.act, unsure.busy, unsure.open], ["retry", true, "t3code://"]);
   assert.match(mark(row("start", { state: "refused", error: "no branch" }), "0002").text, /^Not started: no branch\.$/);
 
-  // One that is tried again and was never asked can be taken back on its card too.
-  for (const more of [{ error: "offline" }, { error: "offline", back: true }]) {
+  // One that was never asked can be taken back on its card too, also while a try runs.
+  for (const more of [{}, { tries: 0, lastTry: null }, { error: "offline" }, { error: "offline", back: true }]) {
     assert.equal(mark(row("start", more), "0002").takeBack, true);
     assert.equal(mark(row("merge", more), "0001/B").takeBack, true);
   }
   assert.equal(mark(row("start", { error: "offline", ask: {} }), "0002").takeBack, undefined);
-  assert.equal(mark(row("start"), "0002").takeBack, undefined);
+  assert.equal(mark(row("start", { retried: true }), "0002").takeBack, undefined, "it may have been asked before");
 });
 
 /** A fake T3 whose calls of `verb` answer nothing while `off()`. */

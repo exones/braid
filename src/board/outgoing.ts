@@ -214,6 +214,8 @@ export interface Outgoing {
   over(good: Good): Good;
   /** The clicks of an action on their way, oldest first; a refused one isn't. */
   going(action: string): Click[];
+  /** The Holds that are out and this read doesn't have yet: their cards keep a mark until a read does. */
+  landed(good: Good): Click[];
   /** Tries again now, a refused one too. */
   retry(id: string): Promise<void>;
   takeBack(id: string): Promise<void>;
@@ -250,6 +252,20 @@ const clash = (a: string, b: string): boolean => a === b || (a === LINE_ALL && b
 const ID = /^c-[0-9a-f]{12}$/;
 const SENT = "It was already sent, so it can't be taken back; change the answer or bring the question back instead";
 const NONE: Steps = { recorded: false, pushed: false, told: false };
+/** Whether T3 was asked for a Start or a Merge, or may have been: a Retry of one that may have says so until its `ask` is written again. */
+const askedOnce = (c: Pick<Click, "ask" | "retried">): boolean => c.ask !== undefined || c.retried === true;
+/** Why such a one can't be taken back; a Start and a Merge write no record. */
+function askedWords(c: Click): string {
+  if (c.unsure === true || c.retried === true) {
+    return "It may have been asked already, so it can't be taken back; look in T3";
+  }
+  const sent = c.ask?.sent === true;
+  if (c.action === "start") {
+    return `${sent ? "Its coordinator was launched" : "Its coordinator is being launched"} already, so it can't be taken back`;
+  }
+  return `The coordinator ${sent ? "was" : "is being"} asked to merge already, so it can't be taken back`;
+}
+const HAPPENED = "It has happened already, so it can't be taken back";
 
 type Read = { readonly click: Click } | { readonly unread: string };
 
@@ -459,8 +475,9 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
    * whether one runs (or was cut off), the record how the tries ended, whichever board made them. `unknown`: origin may have it and can't be asked.
    */
   const begun = async (c: Click): Promise<"yes" | "no" | "unknown"> => {
+    // A Start or a Merge is begun once its `ask` is written; a try that runs before that reads the list again before it asks.
     if (isOnce(c)) {
-      return c.ask !== undefined || (c.tries > 0 && c.error === null) ? "yes" : "no";
+      return askedOnce(c) ? "yes" : "no";
     }
     if (c.tries === 0) {
       return "no";
@@ -484,7 +501,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     return out;
   };
   /** Whether no board has touched the click's file since it read `c`: what `begun` said of `c` then still holds. Asked under the list's lock. */
-  const untouched = (c: Click, then: Click | undefined): boolean => then !== undefined && then.tries === c.tries && then.lastTry === c.lastTry && then.error === c.error && then.state === c.state;
+  const untouched = (c: Click, then: Click | undefined): boolean => then !== undefined && then.tries === c.tries && then.lastTry === c.lastTry && then.error === c.error && then.state === c.state && askedOnce(then) === askedOnce(c);
 
   const MOMENT = "Not saved: the first click of this request is being worked on; try again in a moment";
   /** Puts `click` in the place of `old` (`seen`: the list as the save read it, to tell what came since), under the list's lock. One rename decides it, so never both of two answers go out, and none is lost. */
@@ -808,10 +825,13 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     const said = (what: string): void => log(`${c.action} ${kinds[c.action]?.name(c.body) ?? ""}: ${what} ${((Date.now() - Date.parse(c.at)) / 1000).toFixed(1)} s after the click`);
     /** `again`: the user's Retry of one that may have been asked: its card doesn't claim it never was. */
     const over = async (why: string, again = false): Promise<void> => {
-      await edit(c.id, (x) => {
+      const gone = (await edit(c.id, (x) => {
         const { ask: _ask, unsure: _unsure, retried: _retried, ...rest } = x;
         return { ...rest, ...(again ? { retried: true as const } : {}), error: why, state: "refused" };
-      });
+      })) === null;
+      if (gone) {
+        return; // taken back while this try ran
+      }
       said("refused");
       hooks?.refresh();
     };
@@ -909,7 +929,9 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       const why = bareRefusal(words(error));
       const old = now().getTime() - Date.parse(c.at) >= BACK_AFTER_MS;
       waitFor(c, waits[Math.min(c.tries + 1, waits.length) - 1] ?? 0);
-      await edit(c.id, (x) => ({ ...x, error: why, state: old ? "failing" : "waiting" }));
+      if ((await edit(c.id, (x) => ({ ...x, error: why, state: old ? "failing" : "waiting" }))) === null) {
+        return; // taken back while this try ran
+      }
       said(`failed (${why.slice(0, 200)}), tried again;`);
       hooks?.refresh();
     }
@@ -997,8 +1019,12 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     }
     asking = lockedAsync(join(braid, "outgoing-once"), async () => {
       for (let c = onceDue(); c !== undefined && !stopping; c = onceDue()) {
+        const before = JSON.stringify(c);
         await workOnce(c);
-        hooks?.changed();
+        // A pass that only looked, as at a Merge that waits, makes no open page read again.
+        if (JSON.stringify(clicks().find((x) => x.id === c.id)) !== before) {
+          hooks?.changed();
+        }
       }
     }, "the outgoing list", ensureStateDir, 0)
       .catch((error: unknown) => {
@@ -1071,6 +1097,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       return shown.over;
     },
     going,
+    landed: (good) => ahead(good, true).filter((c) => c.action === "hold"),
     retry: async (id) => {
       found(id);
       await edit(id, (c) => {
@@ -1087,12 +1114,31 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     },
     takeBack: async (id) => {
       // One that left before the press is gone from the list: the record says whether it was sent.
-      if (!clicks().some((c) => c.id === id) && (done.get(id)?.sure === true || (await clickAnywhere(root, id).catch(() => null))?.commit != null)) {
-        throw new UsageError(SENT);
+      const out = done.get(id);
+      if (!clicks().some((c) => c.id === id) && (out?.sure === true || (await clickAnywhere(root, id).catch(() => null))?.commit != null)) {
+        throw new UsageError(out !== undefined && isOnce(out.click) ? HAPPENED : SENT);
       }
       const was = found(id);
       if (was.state === "noted") {
-        throw new UsageError(SENT);
+        throw new UsageError(isOnce(was) ? HAPPENED : SENT);
+      }
+      // A Start or a Merge: under the list's lock either this comes first and T3 is never asked, or the running try wrote `ask` first.
+      if (isOnce(was)) {
+        let removed = false;
+        await edit(id, (c) => {
+          if (!ended(c) && askedOnce(c)) {
+            throw new UsageError(askedWords(c));
+          }
+          remove(c);
+          removed = true;
+          forget(id);
+          return null;
+        });
+        hooks?.changed();
+        if (!removed) {
+          throw new UsageError("This click is no longer on the outgoing list");
+        }
+        return;
       }
       const state = was.state === "refused" ? "no" : await begun(was);
       if (state !== "no") {

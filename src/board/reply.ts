@@ -32,7 +32,7 @@ export async function readReply<T>(response: ReplyLike): Promise<T> {
   throw new Error(`${response.status} ${detail}`.trim());
 }
 
-export type Loaded<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: T; at: number };
+export type Loaded<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: T; at: number; /** When the read that gave this was asked. */ began?: number };
 /** What a URL last gave. */
 export type Shown<T> = { url: string; value: Loaded<T> };
 

@@ -235,8 +235,9 @@ function useLoad<T>(url: string | null, tick: Tick): Loaded<T> {
       return;
     }
     let live = true;
+    const began = Date.now();
     get<T>(tick.fresh ? `${url}${url.includes("?") ? "&" : "?"}fresh=1` : url).then(
-      (data) => live && setResult({ url, value: { state: "ready", data, at: Date.now() } }),
+      (data) => live && setResult({ url, value: { state: "ready", data, at: Date.now(), began } }),
       (error: unknown) => live && setResult((shown) => failedRead(shown, url, error)),
     );
     return () => {
