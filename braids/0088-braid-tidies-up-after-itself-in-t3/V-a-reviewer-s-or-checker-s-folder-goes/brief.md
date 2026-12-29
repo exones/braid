@@ -1,8 +1,8 @@
 ---
 id: '0088/V'
 title: "A reviewer's or checker's folder goes once it has reported"
-status: Backlog
-labels: ["kind:story", "tier:L", "ask:data", "ask:process"]
+status: Planned
+labels: ["kind:story", "tier:L", "ask:data"]
 dependencies: ['0088/U']
 order: 36
 ---
@@ -28,7 +28,6 @@ Expected size: about 450 lines in 7 files, half of them tests.
 - **What may go.** Its own `t3-*` checkout of this repository, when no other thread, record or item has it, by every check clean makes today. Its commit must be on the remote: on a remote branch, or at or behind the head of a pull request, read once per run from the remote (`refs/pull/*/head`). It need not be merged. A commit whose relation to a pull request's head can't be told keeps the folder and says so.
 - **Where.** `braid clean <id>` and `braid clean <number>` for a running item remove only these folders of the item; the whole-project run also removes the unrecorded ones and the programme checkers'.
 - The record of a removed reviewer goes when its item is finished, as today; until then the board still shows the reviewer. Check what else reads the record's folder.
-- **Who runs it (only if the user agrees, see the plan's question):** one sentence in the braid skill (coordinator: `braid clean <id> --yes` after a reviewer's report is read) and one in the braid-pm skill (the same after a check). Without the user's yes no skill is touched, and drop `ask:process`.
 - Shared: `folderHeld` and `childGoesOn`, also used by the board's archiving of orphaned subagents, whose behaviour must not change.
 
 ## Already decided
@@ -41,6 +40,7 @@ Expected size: about 450 lines in 7 files, half of them tests.
 
 ## Out of scope
 
+- Any skill change. Whether coordinators and PMs run `braid clean` after each review or check is with the user; a yes goes into 0088/F or the early PR.
 - Folders of workers, sprinters, coordinators and PMs of running items; T3's own archiving; the hourly clean's switch (stays off by default).
 
 ## Failure modes and required tests

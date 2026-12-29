@@ -1,7 +1,7 @@
 ---
 id: '0088/W'
 title: "braid clean ends with a table of what is left"
-status: Backlog
+status: Planned
 labels: ["kind:story", "tier:M"]
 dependencies: ['0088/I']
 order: 38

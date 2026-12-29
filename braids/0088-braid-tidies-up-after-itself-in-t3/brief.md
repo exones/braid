@@ -38,7 +38,7 @@ What a user can try at the end: `braid t3 prune-refs` in dry run lists only safe
 | 0088/X | `braid clean` lists Claude's scratchpads and removes old ones of finished helpers | L | W |
 | 0088/F | Docs: braid tidies up after itself in T3 | S | all |
 
-Proposed 2026-12-29, waiting for approval: V, I, W, X, then an early PR into `main`; then D, F and the final PR. 0088/L is dropped: finished checkers' folders move to 0088/V, the wrong reason text to 0088/W.
+Approved by the PM on 2026-12-29 (proud-anchor-sojl): V, I, W, X, then an early PR into `main`; then D, F and the final PR. 0088/L is dropped: finished checkers' folders move to 0088/V, the wrong reason text to 0088/W.
 
 Run order: A, G, H, D, E, F (G and H first, as the disk is full); one worker at a time. 0097 (The board never waits on git or t3) works in the board's process-spawning code at the same time: merge `main` into this braid branch before each strand starts, and tell the PM when a strand touches the same files.
 

@@ -1,7 +1,7 @@
 ---
 id: '0088/I'
 title: "A stopped removal of a checkout with submodules is finished by the next clean"
-status: Backlog
+status: Planned
 labels: ["kind:story", "tier:L", "ask:data"]
 dependencies: ['0088/V']
 order: 37

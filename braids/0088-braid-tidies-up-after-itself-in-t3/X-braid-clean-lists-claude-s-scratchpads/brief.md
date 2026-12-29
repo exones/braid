@@ -1,7 +1,7 @@
 ---
 id: '0088/X'
 title: "braid clean lists Claude's scratchpads and removes old ones of finished helpers"
-status: Backlog
+status: Planned
 labels: ["kind:story", "tier:L", "ask:data"]
 dependencies: ['0088/W']
 order: 39
