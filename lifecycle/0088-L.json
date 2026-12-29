@@ -1,0 +1,11 @@
+{
+  "id": "0088/L",
+  "events": [
+    {
+      "kind": "dropped",
+      "at": "2026-12-29T00:04:03.893Z",
+      "why": "Its useful pieces are in 0088/V (finished checkers' folders) and 0088/W (the reason text of unowned folders); the rest frees little and makes clean delete more",
+      "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb"
+    }
+  ]
+}
