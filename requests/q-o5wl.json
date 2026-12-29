@@ -1,0 +1,26 @@
+{
+  "code": "q-o5wl",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Two small steps are still missing for the test: first start of Agent Orchestrator, and the Codex sign-in (5 minutes)",
+  "context": "**Where:** braid, programme Autonomous dev machine: the test of four ways to build the same small app.\n\n**What is there:** Agent Orchestrator 0.16.3 is installed, by its own installer. It hasn't been started yet, as far as the PM can see.\n\n**What is missing, about 5 minutes, before Thursday 11:00:**\n1. Start it once with the block in your-steps.md, which switches its usage data off first, and check three switches.\n2. Sign in to Codex once more, for the GPT judge. No sign-in was found.\n\n**The steps** are shorter now; the PM gave the link in chat.",
+  "options": [
+    "Done",
+    "Something looked different: I'll say what"
+  ],
+  "words": "fluffy lion",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T13:52:58.883Z",
+      "by": "pm",
+      "about": "P111",
+      "beforeStart": true
+    }
+  ]
+}
