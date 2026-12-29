@@ -467,7 +467,7 @@ braid inbox         # the open leftovers and ideas; braid inbox show <id> prints
 braid clean 0008    # dry run: worktrees and local branches of merged items; --yes removes them
 braid board         # open the board in the browser (127.0.0.1, free port)
 braid board --url   # the running board's address with its token (a board started at login)
-braid board --demo  # the same board on built-in sample data: no repository, gh or t3 is read; its outgoing list has a click on its way, a failing one and one that came back
+braid board --demo  # the same board on built-in sample data: no repository, gh or t3 is read; its outgoing list has clicks on their way, failing ones and ones that came back
 braid board --host tailscale --port 8765   # same, on a fixed port so the phone bookmark keeps working
 braid board --host tailscale   # also on http://<MagicDNS name>:<port>/ for your phone, your own Tailscale devices only
 ```

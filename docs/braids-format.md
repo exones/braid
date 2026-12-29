@@ -195,6 +195,7 @@ Requests (D45, D89, D96) live on the branch `braid-records`, kept like [the inbo
 - The commit that records a click carries `Braid-Click: <id>`; each commit of a move carries `Braid-Click: <id> <step>` (which write it was: `line`, `hold`, `release`, `records`, `backlog`), on `pm/<slug>` and on `braid-records`, so a second try goes on after the last step made.
 - Locks: `outgoing.lock` (one board works the list), `outgoing-once.lock` (one asks the Starts and Merges) and `outgoing-edit.lock` (one change of a file at a time).
 - A file that can't be parsed, or has another `version`, is never changed or deleted.
+- An update of braid converts nothing: the board takes the files up as they are and goes on from what the record, `origin` and the marks of who was told say, for a Start or a Merge from its file.
 
 Files. One JSON file per request, `requests/<code>.json`. The code is `q-` and four lowercase letters or digits, at least one of them a letter, so it never reads as a braid number; it is random and unique on the branch. A record written before 0078/P may have four digits. The fields are set when the request opens and never change:
 
