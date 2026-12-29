@@ -1,12 +1,19 @@
 // What a move, a Hold or a Release is called and how its card says how far it is (0204/C, docs/board.md "Moves on their way"). Pure: the
 // board's list and the page use the same words.
 import type { TaggedOutgoing } from "./combined.js";
+import { clock } from "./time.js";
 import { stageOf, type Send } from "./sends.js";
 
 /** The actions that go out as clicks besides answers and snoozes. */
 export const MOVES = ["queue", "unqueue", "requeue", "order", "backlog", "undrop", "hold", "go"] as const;
 export type MoveName = (typeof MOVES)[number];
 const isMove = (name: string): name is MoveName => (MOVES as readonly string[]).includes(name);
+
+/** Start and Merge (0204/D): clicks that ask T3 once, and stay on the card until it happened. */
+export type LaunchName = "start" | "merge";
+const isLaunch = (name: string): name is LaunchName => name === "start" || name === "merge";
+/** How long after T3 took it the card says that it didn't happen. */
+export const LATE_MS = 60 * 60_000;
 
 export const VERB: Readonly<Record<MoveName, string>> = { queue: "Queue", unqueue: "Unqueue", requeue: "Back to the queue", order: "Order", backlog: "To backlog", undrop: "Undo drop", hold: "Hold", go: "Go" };
 const NOT: Readonly<Record<MoveName, string>> = { queue: "Not queued", unqueue: "Not unqueued", requeue: "Not back in the queue", order: "Not moved", backlog: "Not moved to the backlog", undrop: "Drop not undone", hold: "Not held", go: "Not released" };
@@ -25,8 +32,14 @@ export function cardOf(b: Body): string {
 }
 
 /** What the list calls it: `Queue 0420 at position 2`; `place`: where it comes to stand, when that is known. */
-export function moveLabel(name: MoveName, b: Body, place: number | null = typeof b["at"] === "number" ? b["at"] : null): string {
+export function moveLabel(name: MoveName | LaunchName, b: Body, place: number | null = typeof b["at"] === "number" ? b["at"] : null): string {
   const id = braidOf(b);
+  if (name === "start") {
+    return `Start ${id ?? ""}`;
+  }
+  if (name === "merge") {
+    return typeof b["pr"] === "number" ? `Merge PR #${b["pr"]}` : `Merge ${id ?? ""}`;
+  }
   if (name === "order") {
     const moved = str(b["moved"]);
     return moved === null ? `Order ${orderOf(b).join(", ")}` : `Move ${moved} to position ${orderOf(b).indexOf(moved) + 1}`;
@@ -52,6 +65,16 @@ export interface CardMark {
   readonly act: "ok" | "retry" | null;
   /** Only the page has it: the board refused it as it was sent, or doesn't have it yet. */
   readonly own: boolean;
+  /** A Start or a Merge. `busy`: its button stays off; `head`: the head a Merge was asked for; `open`: the thread to look at; `warning`: what T3 runs it on. */
+  readonly of?: LaunchName;
+  readonly busy?: boolean;
+  readonly head?: string;
+  readonly open?: string;
+  readonly warning?: string;
+  /** T3 has it, so nothing is going out any more: the card waits for it to happen, with its own edge (mockups, frame 5). */
+  readonly out?: true;
+  /** It is tried again and nothing was asked yet: it can be taken back. */
+  readonly takeBack?: true;
 }
 
 const sentence = (text: string): string => `${text.replace(/[.;\s]+$/, "")}.`;
@@ -77,23 +100,65 @@ function rowMark(o: TaggedOutgoing, name: MoveName, plain: (error: string) => st
   return { kind: "going", text: `going out: ${/position \d+$/.exec(o.label)?.[0] ?? GOING[name]}`, act: null };
 }
 
+/** What the card of a Start or a Merge says (mockups, frame 5). `now`: when the page reads it. */
+function launchMark(o: TaggedOutgoing, name: LaunchName, plain: (error: string) => string, now: number): Omit<CardMark, "project" | "id" | "own"> {
+  const pr = typeof o.body["pr"] === "number" ? o.body["pr"] : o.ask?.pr;
+  const what = name === "start" ? "Starting" : `Merging PR #${pr ?? "?"}`;
+  const not = name === "start" ? "Not started" : "Not asked to merge";
+  const head = typeof o.body["head"] === "string" ? { head: o.body["head"] } : {};
+  const warning = o.note === undefined ? {} : { warning: o.note };
+  const link = o.ask?.link ?? undefined;
+  const of = { of: name, ...head };
+  const retried = o.ask === undefined && o.error !== null ? { takeBack: true as const } : {};
+  if (o.state === "refused") {
+    return { ...of, kind: "back", text: `${not}: ${sentence(o.error ?? "the board refused it")}`, act: "ok" };
+  }
+  if (o.state === "noted") {
+    return { ...of, kind: "note", text: sentence(o.note ?? "It is done"), act: "ok" };
+  }
+  if (o.unsure === true) {
+    const text = name === "start" ? "Starting: it may have started. T3 didn't answer, so look there before you press Retry." : `${what}: the coordinator may have been asked. T3 didn't answer, so look there before you press Retry.`;
+    return { ...of, kind: "back", text, act: "retry", busy: true, ...(link === undefined ? { open: "t3code://" } : { open: link }) };
+  }
+  if (o.ask?.sent === true) {
+    const at = Date.parse(o.ask.at ?? o.at);
+    const late = now - at >= LATE_MS;
+    const asked = `asked at ${clock(new Date(at).toISOString(), new Date(now))}`;
+    const text = name === "start" ? `Starting: its agent isn't running ${late ? "an hour later" : "yet"}` : `${what}: ${asked}, not merged ${late ? "an hour later" : "yet"}`;
+    return { ...of, ...warning, kind: "going", out: true, text, act: late ? "ok" : null, busy: true, ...(late && link !== undefined ? { open: link } : {}) };
+  }
+  if (o.back) {
+    return { ...of, ...retried, kind: "back", text: `${what}: not asked yet. ${o.error === null ? "" : `${plain(o.error)} `}The board keeps trying.`, act: "retry", busy: true };
+  }
+  return { ...of, ...retried, kind: "going", text: `${what}: ${name === "start" ? "launching the coordinator…" : "asking the coordinator…"}`, act: null, busy: true };
+}
+
 /** The marks by card (`<project>/<card>`): the latest click of each. `plain`: what went wrong, in the page's words. */
-export function cardMarks(rows: readonly TaggedOutgoing[], sends: readonly Send[], alive: (s: Send) => boolean, plain: (error: string) => string): ReadonlyMap<string, CardMark> {
+export function cardMarks(rows: readonly TaggedOutgoing[], sends: readonly Send[], alive: (s: Send) => boolean, plain: (error: string) => string, now: number = Date.now()): ReadonlyMap<string, CardMark> {
   const all: { readonly at: number; readonly key: string; readonly mark: CardMark }[] = [];
+  /** A Start or a Merge of a strand stands on its braid's card too. */
+  const keys = (project: string, b: Body): string[] => [...new Set([cardOf(b), (braidOf(b) ?? cardOf(b)).split("/")[0] ?? ""])].map((k) => `${project}/${k}`);
   for (const o of rows) {
     if (o.unread !== true && isMove(o.action)) {
       all.push({ at: Date.parse(o.at), key: `${o.project}/${cardOf(o.body)}`, mark: { project: o.project, id: o.id, own: false, ...rowMark(o, o.action, plain) } });
+    } else if (o.unread !== true && isLaunch(o.action)) {
+      const mark = { project: o.project, id: o.id, own: false, ...launchMark(o, o.action, plain, now) };
+      all.push(...keys(o.project, o.body).map((key) => ({ at: Date.parse(o.at), key, mark })));
     }
   }
   const have = new Set(rows.map((o) => o.id));
   for (const s of sends) {
-    if (s.action === undefined || !isMove(s.action) || s.phase === "sent" || have.has(s.id)) {
+    if (s.action === undefined || !(isMove(s.action) || isLaunch(s.action)) || s.phase === "sent" || have.has(s.id)) {
       continue;
     }
     const refused = s.phase === "failed" || s.phase === "closed";
     const kept = stageOf(s, alive(s)) === "kept";
-    const text = refused ? `${NOT[s.action]}: ${sentence(s.note ?? "the board refused it")} It is where it was.` : kept ? `${s.label}: not saved yet, the board doesn't answer` : "saving…";
-    all.push({ at: s.started, key: `${s.project}/${cardOf(s.body ?? {})}`, mark: { project: s.project, id: s.id, own: true, kind: refused ? "back" : s.action === "hold" ? "holding" : "going", text, act: refused ? "ok" : null } });
+    const action = s.action;
+    const not = isMove(action) ? NOT[action] : action === "start" ? "Not started" : "Not asked to merge";
+    const text = refused ? `${not}: ${sentence(s.note ?? "the board refused it")}${isMove(action) ? " It is where it was." : ""}` : kept ? `${s.label}: not saved yet, the board doesn't answer` : "saving…";
+    const head = typeof s.body?.["head"] === "string" ? { head: s.body["head"] } : {};
+    const mark: CardMark = { project: s.project, id: s.id, own: true, kind: refused ? "back" : action === "hold" ? "holding" : "going", text, act: refused ? "ok" : null, ...(isLaunch(action) ? { of: action, busy: !refused, ...head } : {}) };
+    all.push(...(isLaunch(action) ? keys(s.project, s.body ?? {}) : [`${s.project}/${cardOf(s.body ?? {})}`]).map((key) => ({ at: s.started, key, mark })));
   }
   return new Map(all.sort((a, b) => a.at - b.at).map((m) => [m.key, m.mark]));
 }

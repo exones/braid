@@ -1,5 +1,5 @@
 import "./support/git-pin.ts";
-// The page's side of the outgoing list (0204/B): a click leaves its question at once, nothing covers the phone's Take back, a click the
+// The page's side of the outgoing list (0204/B): a click leaves its question at once, nothing covers the phone's Send and Change, a click the
 // board didn't confirm arrives once, a failed save comes back on its question, and the phone hears once of a list that stays unsent. The
 // page's own modules against a real board server.
 import assert from "node:assert/strict";
@@ -166,17 +166,27 @@ test("on a phone the Outgoing bar is hidden while a tap waits, and back once it 
   assert.match(bar(page, rows), /Outgoing: 1/);
 });
 
-test("a click sent by a page being hidden while the board is away is sent once when the page is open again, also by a board started anew", async () => {
+test("a click sent by a page that then goes away while the board is away is sent once when the page is open again, also by a board started anew; a pick without Send isn't", async () => {
   local.clear();
   const w = world();
-  const q = ask(w, "First question?");
+  const [q, cut, picked] = [ask(w, "First question?"), ask(w, "Second question?"), ask(w, "Third question?")];
   const first = await served(w);
   await first.close();
   connect(first);
   const hidden = await openPage();
-  hidden.waits.start({ project: NOW, handle: q.handle, press: "A", label: "A · Now", send: () => void hidden.submit(NOW, q.handle, "A", "A · Now", () => {}) }, true);
-  hidden.waits.flush();
+  const tap = (asked: { handle: string }, send: boolean): void => {
+    hidden.waits.start({ project: NOW, handle: asked.handle, press: "A", label: "A · Now", send: () => void hidden.submit(NOW, asked.handle, "A", "A · Now", () => {}) }, true);
+    if (send) {
+      hidden.waits.send(`${NOW}/${asked.handle}`);
+    }
+  };
+  tap(q, true);
   await until("kept in the browser", () => (local.getItem("braid-sends") ?? "").includes('"kept"'));
+  // The page is closed before this one has any reply: its request never ends.
+  globalThis.fetch = (() => new Promise(() => {})) as typeof fetch;
+  tap(cut, true);
+  tap(picked, false);
+  assert.equal(JSON.parse(local.getItem("braid-sends") as string).length, 2, "on the device from the tap on Send, and not for a pick");
   assert.deepEqual(saved(w), []);
 
   const next = await served(w);
@@ -186,19 +196,20 @@ test("a click sent by a page being hidden while the board is away is sent once w
     // The old tab's token: refused, said so, and the click stays.
     connect(next, first.token);
     const again = await openPage();
-    assert.deepEqual(await again.resendKept([]), [false]);
+    assert.deepEqual(await again.resendKept([]), [false, false]);
     assert.match(local.getItem("braid-sends") ?? "", /Open the board again/);
     assert.deepEqual(saved(w), []);
 
     connect(next);
     const opened = await openPage();
-    assert.deepEqual(await opened.resendKept([]), [true]);
-    assert.equal(saved(w).length, 1);
+    assert.deepEqual(await opened.resendKept([]), [true, true]);
+    assert.equal(saved(w).length, 2);
     assert.equal(local.getItem("braid-sends"), "[]", "the store is cleared when the board confirms");
     assert.deepEqual(await opened.resendKept([]), []);
     pre.end(0);
     await until("the click is out", () => saved(w).length === 0);
-    assert.equal(recordOf(w.root, q.code).events.filter((e: any) => e.event === "answered").length, 1);
+    const answered = (asked: { code: string }): number => recordOf(w.root, asked.code).events.filter((e: any) => e.event === "answered").length;
+    assert.deepEqual([answered(q), answered(cut), answered(picked)], [1, 1, 0]);
   } finally {
     pre.end(0);
     await next.close();

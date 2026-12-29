@@ -28,6 +28,10 @@ export function demoOutgoing(started: Date = new Date()): Outgoing {
       row({ id: "c-00000000d006", action: "hold", body: { braid: "0001", words: "Freeze for the T3 restart: nothing may write" }, label: "Hold 0001", at: ago(170), lastTry: ago(3), error: "not told yet: T3 didn't take the text for 1 of 5 agents", steps: { ...NONE, recorded: true, pushed: true } }),
       row({ id: "c-00000000d007", action: "queue", body: { id: "0012" }, label: "Queue 0012", at: ago(30), error: "0012 is in the rows of pm/inbox-sweep and pm/ios-beta", state: "refused", back: true }),
       row({ id: "c-00000000d008", action: "hold", body: { braid: "0009", words: "Freeze for the T3 restart" }, label: "Hold 0009", at: ago(65), state: "noted", note: "GitHub didn't answer for 0009: held as if open", steps: { recorded: true, pushed: true, told: true } }),
+      // A Merge and a Start T3 has taken, and a Start whose reply was lost (0204/D): on their cards, not in the list unless the user is needed.
+      row({ id: "c-00000000d009", action: "merge", body: { id: "0010/A", head: "0000013".padEnd(40, "0"), pr: 19 }, label: "Merge PR #19", at: ago(120), ask: { sent: true, at: ago(118), pr: 19, thread: "demo-coordinator", link: null } }),
+      row({ id: "c-00000000d010", action: "start", body: { id: "0037" }, label: "Start 0037", at: ago(50), ask: { sent: true, at: ago(45), thread: "demo-co-0037", link: null } }),
+      row({ id: "c-00000000d011", action: "start", body: { id: "0035" }, label: "Start 0035", at: ago(200), error: null, ask: {}, unsure: true }),
     ];
     return all.filter((o) => !gone.has(o.id)).map((o) => (retried.has(o.id) ? { ...o, error: null, state: "waiting", lastTry: new Date().toISOString() } : o));
   };

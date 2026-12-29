@@ -1,0 +1,29 @@
+--- before, 360 x 720
+Board, scrolled: area at 1500; document 720/720 at 0; board-page clipped by #root clip
+to Requests, first time: area at 1500; document 720/720 at 0; board-page clipped by #root clip
+to Board (left at 1500): area at 260; document 720/720 at 0; board-page clipped by #root clip
+to Requests (left at 260): area at 260; document 720/720 at 0; board-page clipped by #root clip
+Board at 1500, inbox, Back: area at 1500; document 720/720 at 0; board-page clipped by #root clip
+Requests at 900, inbox, Back: area at 900; document 720/720 at 0; board-page clipped by #root clip
+--- after, 360 x 720
+Board, scrolled: area at 1500; document 720/720 at 0; board-page clipped by #root clip
+to Requests, first time: area at 1500; document 720/720 at 0; board-page clipped by #root clip
+to Board (left at 1500): area at 1500; document 720/720 at 0; board-page clipped by #root clip
+to Requests (left at 260): area at 260; document 720/720 at 0; board-page clipped by #root clip
+Board at 1500, inbox, Back: area at 1500; document 720/720 at 0; board-page clipped by #root clip
+Requests at 900, inbox, Back: area at 900; document 720/720 at 0; board-page clipped by #root clip
+--- before, 360 x 664
+Board, scrolled: area at 1500; document 664/664 at 0; board-page clipped by #root clip
+to Requests, first time: area at 1500; document 664/664 at 0; board-page clipped by #root clip
+to Board (left at 1500): area at 260; document 664/664 at 0; board-page clipped by #root clip
+to Requests (left at 260): area at 260; document 664/664 at 0; board-page clipped by #root clip
+Board at 1500, inbox, Back: area at 1500; document 664/664 at 0; board-page clipped by #root clip
+Requests at 900, inbox, Back: area at 900; document 664/664 at 0; board-page clipped by #root clip
+--- after, 360 x 664
+Board, scrolled: area at 1500; document 664/664 at 0; board-page clipped by #root clip
+to Requests, first time: area at 1500; document 664/664 at 0; board-page clipped by #root clip
+to Board (left at 1500): area at 1500; document 664/664 at 0; board-page clipped by #root clip
+to Requests (left at 260): area at 260; document 664/664 at 0; board-page clipped by #root clip
+Board at 1500, inbox, Back: area at 1500; document 664/664 at 0; board-page clipped by #root clip
+Requests at 900, inbox, Back: area at 900; document 664/664 at 0; board-page clipped by #root clip
+page errors: none

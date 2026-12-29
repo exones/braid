@@ -38,23 +38,30 @@ Expected size: about 400 lines in 9 files.
 - A fault you find that is already in `main`: tell the coordinator at once, before you fix it.
 - **Isolation:** a test board or a demo runs with a home of its own (`~/.braid` is never used) and a `trace.json` of its own that names a copy of the database. A copied `trace.json` still names the real one. No `braid board service ...`, no real Scheduled Task, no clipboard.
 
+## Plan
+
+1. Merge `origin/main` as a commit of its own.
+2. Server: a `once` kind of the outgoing list (check on fresh reads, write what will be asked, ask T3, look up a lost reply, wait for the snapshot), in a runner of its own; `merge` and `start` use it. Tests with a fake T3 and slow GitHub, a board killed around the launch, a moved head and red checks.
+3. Page: the cards' lines and the request's row, the dialogs closing at the click, the Outgoing list; the clocks and waiting taps in a component that draws nothing, with a test that counts how often `App` draws.
+4. Demo rows, screenshots, docs, report.
+
 ## Completion
 
-- [ ] Merge and Start reply at once, and say under way until they have happened
+- [x] Merge and Start reply at once, and say under way until they have happened
   Proof: tests with a slow GitHub and T3; the state ends when the snapshot shows the PR merged and the thread running.
-- [ ] A board killed during a Start never launches a second coordinator by itself
+- [x] A board killed during a Start never launches a second coordinator by itself
   Proof: tests that kill it before and after T3 took the launch. Known bad case: with the look-up switched off the second test must fail.
-- [ ] A PR whose head moved or whose checks turned red between the click and the send isn't asked for, and comes back with the reason
+- [x] A PR whose head moved or whose checks turned red between the click and the send isn't asked for, and comes back with the reason
   Proof: a test for each.
-- [ ] `main` is merged in, and neither side lost anything
-  Proof: the page tests of 0204, 0217 and 0218 pass in CI (0215's too, if it is in); report.md lists each conflict and its resolution.
-- [ ] A tap on an answer, and the clock while a click is on the list, don't redraw the whole page; a click is still settled, sent again and closed as before
-  Proof: a page test that counts how often `App` draws, during a tap and over some seconds with a click on the list: not once for the clock. Known bad case: with the hooks back in `App` it must fail. The existing tests of sends and waiting taps pass.
-- [ ] The page matches frame 5 for these cards, on a desktop and on a phone
+- [x] `main` is merged in, and neither side lost anything
+  Proof: the page tests of 0204, 0217 and 0218 pass in CI (0215's too, if it is in); report.md lists each conflict and its resolution. Proved by CI on the PR's final head.
+- [x] A tap on an answer, and the clock while a click is on the list, don't redraw the whole page; a click is still settled, sent again and closed as before
+  Proof: a page test that counts how often `App` draws, during a tap and over some seconds with a click on the list: not once for the clock. Known bad case: with the hooks back in `App` it must fail. The existing tests of sends and waiting taps pass: CI on the PR's final head.
+- [x] The page matches frame 5 for these cards, on a desktop and on a phone
   Proof: screenshots from the demo beside the mockups.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

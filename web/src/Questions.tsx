@@ -12,14 +12,16 @@ import { afterClicks, cameBack, type CameBack } from "../../src/board/outgoing-v
 import { AlreadyCard, BackNote, CameMark } from "./CameBack.tsx";
 import { ANSWER_MAX, type From } from "./api.ts";
 import { CloseButton, SendLine, TakenBack, Undelivered, WaitCard, useRequestSend } from "./Close.tsx";
+import { useKept } from "./kept.ts";
 import { isPhone, scrollSelf, tapOf, useGuard, useWait, useWaits, waits } from "./waits.ts";
 import type { Tap, Wait } from "../../src/board/tap.ts";
-import { openCard, openedCard, submit, useOpened, useSends } from "./sends.ts";
+import { openCard, openedCard, submit, useOpened, useSendList } from "./sends.ts";
 import { openedAfter, refusedText, sendKey, type Closed } from "../../src/board/sends.ts";
 import { ContextMd } from "./Md.tsx";
 import { t3codeUrl } from "../../src/board/marks.ts";
 import { clock } from "../../src/board/time.ts";
 import { OPEN_IN_T3 } from "../../src/board/question-list.ts";
+import { MarkLine, useMark } from "./CardMark.tsx";
 import { AskingLink, BlockLine, CodeChip, MergeButton, ProjectContext, ProjectTag, go, goProgramme, useRemembered } from "./App.tsx";
 import { BackMark, SnoozeButton, SnoozedGroup, SnoozedLine, kindOf } from "./Snooze.tsx";
 
@@ -121,13 +123,17 @@ export function aboutLine(q: Pick<TaggedQuestion, "programme" | "about">): strin
 
 /** A review request's PR link and the card's Merge button, with its confirmation. */
 function MergeLine({ q }: { q: TaggedQuestion }) {
+  const mark = useMark(q.project, q.id);
   if (q.pr === null) {
     return null;
   }
   return (
-    <div className="mt-1.5 flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-      {q.pr.url === null ? <span className="text-xs">PR #{q.pr.number}</span> : <a href={q.pr.url} target="_blank" rel="noreferrer" className="text-xs text-blue-700 hover:underline">PR #{q.pr.number} ↗</a>}
-      <MergeButton id={q.id} merge={q.merge} />
+    <div onClick={(e) => e.stopPropagation()}>
+      <div className="mt-1.5 flex items-center gap-2">
+        {q.pr.url === null ? <span className="text-xs">PR #{q.pr.number}</span> : <a href={q.pr.url} target="_blank" rel="noreferrer" className="text-xs text-blue-700 hover:underline">PR #{q.pr.number} ↗</a>}
+        <MergeButton id={q.id} merge={q.merge} />
+      </div>
+      {mark?.of === "merge" && <MarkLine mark={mark} />}
     </div>
   );
 }
@@ -243,12 +249,12 @@ function ItemLink({ q }: { q: TaggedQuestion }) {
 }
 
 /**
- * The roomy card: the context (open, can be folded), the question, one button per likely answer that sends at once, and
+ * The roomy card: the context (open, can be folded), the question, one button per likely answer that sends at once (on a phone it picks), and
  * ✎ Custom, which swaps the buttons for a one-line field. A request without options shows the field only.
  */
 export function Opened({ q, onSend, onClose, onDone, refresh, came = null }: { q: TaggedQuestion; onSend: (text: string, tap?: Tap) => void; onClose: () => void; onDone: Close; refresh: () => void; came?: CameBack | null }) {
   const { send: pending, at, disabled: busy, done } = useRequestSend(q.project, q.handle);
-  const [context, setContext] = useState(true);
+  const [context, setContext] = useKept(`context:${q.project}/${q.handle}`, true);
   const wait = useWait(q.project, q.handle);
   // A tap that sends is ignored on the phone when its buttons have just moved.
   const answers = useGuard();
@@ -256,8 +262,8 @@ export function Opened({ q, onSend, onClose, onDone, refresh, came = null }: { q
   const sendTap = useRef<Tap | undefined>(undefined);
   // A refused answer stays in its box, also when the card opens again (before the refusal came, too) or the page was reloaded (0093/B).
   // Both are null until the user acts on this card: what they typed or pressed since is never replaced.
-  const [draft, setDraft] = useState<string | null>(null);
-  const [pressed, setPressed] = useState<boolean | null>(null);
+  const [draft, setDraft] = useKept<string | null>(`draft:${q.project}/${q.handle}`, null);
+  const [pressed, setPressed] = useKept<boolean | null>(`custom:${q.project}/${q.handle}`, null);
   // What came back keeps its answer: marked on its option, or in the box.
   const kept = came === null || came.snooze || came.close ? null : came.text;
   const mine = kept === null ? -1 : OPTION_LETTERS.findIndex((l) => l === kept.toUpperCase());
@@ -429,11 +435,11 @@ function useAnswering(order: readonly string[], came: ReadonlyMap<string, CameBa
       openCard(openedAfter(openedCard(), key, next, waiting));
     }
   };
-  /** A tapped button: on the phone it waits, so it can be taken back. */
+  /** A tapped button: on the phone it is only picked, and waits for Send. */
   const tapped = (q: TaggedQuestion, press: string, label: string, tap: Tap | undefined) => {
     // The order as shown when the answer was given: the next question is the one under it.
     const next = nextAfter(order, keyOf(q));
-    waits.start({ project: q.project, handle: q.handle, press, label, data: q, send: (closing) => go(q, press, label, next, { tap, closing }) }, isPhone());
+    waits.start({ project: q.project, handle: q.handle, press, label, data: q, send: () => void go(q, press, label, next, { tap }) }, isPhone());
   };
   const send = (q: TaggedQuestion, text: string, tap?: Tap) => {
     const letter = OPTION_LETTERS.indexOf(text as (typeof OPTION_LETTERS)[number]);
@@ -497,8 +503,8 @@ function NotActive({ list, open, onToggle, item }: { list: readonly TaggedQuesti
 }
 
 function List({ a, came, grouped, notActive, notActiveOpen, toggleNotActive, snoozed, snoozedOpen, toggleSnoozed, refresh, shut, toggle, twoLines, decided, filtered, idle, clear, present }: { present: ReadonlySet<string>; a: Answering; came: ReadonlyMap<string, CameBack>; grouped: ReturnType<typeof groupQuestions<TaggedQuestion>>; notActive: readonly TaggedQuestion[]; notActiveOpen: boolean; toggleNotActive: () => void; snoozed: readonly TaggedQuestion[]; snoozedOpen: boolean; toggleSnoozed: () => void; refresh: () => void; shut: ReadonlySet<string>; toggle: (key: string) => void; twoLines: boolean; decided: readonly TaggedDecided[]; filtered: boolean; idle: boolean; clear: () => void }) {
-  const [decidedOpen, setDecidedOpen] = useState(false);
-  const [shown, setShown] = useState(CLOSED_PAGE);
+  const [decidedOpen, setDecidedOpen] = useKept("decided-open", false);
+  const [shown, setShown] = useKept("decided-shown", CLOSED_PAGE);
   const taps = useWaits();
   // Each question acts in its own project (Merge reads it from the context).
   const item = (q: TaggedQuestion, pinned: boolean) => (
@@ -645,7 +651,7 @@ const SNOOZED_KEY = "braid-questions-snoozed";
  * (`phone`), with no rail, no edge and no collapsing. `projects`: the projects the board shows, for the filters.
  */
 export function QuestionsPanel({ questions: read, outgoing = [], decided, open, setOpen, refresh, phone, width, projects }: { outgoing?: readonly TaggedOutgoing[]; questions: readonly TaggedQuestion[]; decided: readonly TaggedDecided[]; open: boolean; setOpen: (open: boolean) => void; refresh: () => void; phone: boolean; width: PanelWidth; projects: readonly string[] }) {
-  const { sends } = useSends();
+  const sends = useSendList();
   const cameList = cameBack(outgoing, sends);
   const came = new Map(cameList.map((c) => [c.key, c]));
   const questions = afterClicks(read, sends, cameList);
@@ -662,13 +668,13 @@ export function QuestionsPanel({ questions: read, outgoing = [], decided, open, 
   const snoozedOpen = snoozedKept === "1";
   const grouped = groupQuestions(shown, control.by);
   // The folded groups (0183/B, leftover d1u8): kept here, so the next question after an answer is taken only from what shows.
-  const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
-  const toggle = (key: string) => setShut((now) => (now.has(key) ? new Set([...now].filter((k) => k !== key)) : new Set([...now, key])));
+  const [shut, setShut] = useKept<ReadonlySet<string>>("shut", new Set());
+  const toggle = (key: string) => setShut(shut.has(key) ? new Set([...shut].filter((k) => k !== key)) : new Set([...shut, key]));
   // Not active unfolds by itself when a braid's chip filters the panel to braids with such questions (decision 9), or a programme's
   // chip to one that has nothing else, until folded again.
   const [kept, keep] = useRemembered(NOT_ACTIVE_KEY, "0");
   const braids = f.braids.join(",");
-  const [foldedFor, setFoldedFor] = useState<string | null>(null);
+  const [foldedFor, setFoldedFor] = useKept<string | null>("folded-for", null);
   const filtered = braids === "" ? f.programmes.join(",") : braids;
   const auto = filtered !== "" && foldedFor !== filtered && shownNotActive.length > 0 && (braids !== "" || shown.length === 0);
   const notActiveOpen = kept === "1" || auto;

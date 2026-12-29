@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { after, mock, test } from "node:test";
 import { brief, git, load, scratch, world } from "./support/done-fixtures.ts";
-import { sendAll } from "./support/outgoing.ts";
+import { sendAll, until } from "./support/outgoing.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const gitio: any = await load("../../dist/braids/gitio.js");
@@ -86,11 +86,15 @@ test("a full board read, the wake, the reminders, the nudges and an action start
     await reminder(t3)({ root: w.root, good: snap }, at, warn);
     await nudger(t3)({ root: w.root, good: snap }, at, warn);
     await src.inbox(true);
-    await src.action("start")({ id: "0003" });
     const answered = await src.action("answer")({ handle: question, text: "a" });
     assert.match(answered.saved, /^c-[0-9a-f]{12}$/);
     await sendAll(src);
     assert.ok(sent.length > 0, "the wake sent something, so the record write ran");
+    // The launch goes out behind the click, and stays on the list until a read shows the coordinator.
+    await src.action("start")({ id: "0003" });
+    src.outgoing.start({ changed: () => {}, refresh: () => {}, good: () => undefined });
+    await until("the coordinator is launched or refused", () => src.outgoing.rows(undefined).some((r: any) => r.ask?.sent === true || r.state === "refused"));
+    await src.outgoing.stop();
   } finally {
     watch.stop();
   }

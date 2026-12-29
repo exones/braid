@@ -43,7 +43,9 @@ import { queuesWhile, t3QueueSource, t3RunsSource, waitingIn, type QueueSource, 
 import { snoozeTeller } from "../board/snoozetell.js";
 import { snoozeAction } from "./snooze.js";
 import { answerAsk, answerKind, listAction, savedAction, snoozeKind, withAnswers } from "./clicks.js";
-import { ended, outgoing, type Outgoing, type OutgoingOptions } from "../board/outgoing.js";
+import { mergeKind, startKind } from "../board/launch-clicks.js";
+import { notInstalled } from "../board/timeout.js";
+import { ended, outgoing, type Answer, type Outgoing, type OutgoingOptions } from "../board/outgoing.js";
 import { demoOutgoing } from "../board/demo-outgoing.js";
 import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
@@ -82,7 +84,7 @@ import { factsIn, holdsOf } from "../braids/holds.js";
 import { gitDirsByFiles } from "../braids/repo.js";
 import { FIRST_SHOWS, IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type PrChecks, type T3, type T3Runner } from "../board/t3.js";
 import { readTailnet, runTailscale, TailscaleNotReady, tailnetAddress, tailnetHostPlausible, tailnetHosts, whoisGate, type Gate, type Tailnet, type TailscaleRunner } from "../board/tailnet.js";
-import { normaliseId, UsageError } from "./usage-error.js";
+import { NotNow, normaliseId, UsageError } from "./usage-error.js";
 import { notifyLine } from "./notify.js";
 import { readConfig, tokenOf } from "../notify/config.js";
 import { ntfySender } from "../notify/sender.js";
@@ -244,39 +246,48 @@ export const mergeMessage = (pr: number, head: string): string => `Merge #${pr} 
  */
 export function mergeAction(src: Sources, root: string, t3: T3Runner): Action {
   return async (body, _board, known) => {
-    const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
-    if (typeof b["id"] !== "string" || typeof b["head"] !== "string" || !MERGE_BODY.test(b["head"])) {
-      throw new UsageError("merge needs { id, head }: the item and the head commit the confirmation showed");
-    }
-    const id = normaliseId(b["id"]);
-    const shown = b["head"];
-    refuseKnownClosedPr(known?.(), id, shown);
-    const { github, t3: read, sig } = await step("merge", "read", () => readInputs(src));
-    // The review itself: a question asked after it hides it from the card, not from the Questions panel's Merge.
-    const review = openItemRequests(sig).find((r) => r.id === id && r.kind === "review" && askerOf(r) === "coordinator");
-    const merge = mergeOf(id, github, sig, read, review);
-    if (merge === null) {
-      throw new UsageError(`Merge: ${id} has no open review request`);
-    }
-    if (merge.reason !== null) {
-      throw new UsageError(`Merge: ${merge.reason}`);
-    }
-    const current = [...github.prs.values()].find((p) => p.number === merge.pr)?.head ?? merge.head;
-    if (current === undefined || current === null || !current.startsWith(shown)) {
-      throw new UsageError(`Not merged: the PR head moved. You confirmed ${shown.slice(0, 7)}, the PR is now ${(current ?? "unknown").slice(0, 7)}. Check the new commit, then ask again.`);
-    }
-    const thread = review?.thread ?? null;
-    if (thread === null) {
-      throw new UsageError("Merge: no coordinator thread on the review request");
-    }
-    const message = mergeMessage(merge.pr, current);
-    const sent = await step("merge", "send", () => t3(root, ["thread", "send", thread, message]));
+    const ask = await mergeAsk(src, body, known);
+    const sent = await step("merge", "send", () => t3(root, ["thread", "send", ask.thread, ask.message]));
     if (sent.error !== undefined || sent.status !== 0) {
       const first = (sent.stderr.trim().split("\n")[0] ?? "") || sent.error?.message || "t3 failed";
       throw new UsageError(`Not asked: ${first}`);
     }
-    return { ok: true, id, pr: merge.pr, head: current, message };
+    return { ok: true, id: ask.id, pr: ask.pr, head: ask.head, message: ask.message };
   };
+}
+
+/** Every check of a Merge on fresh reads, and whom to ask what: nothing is sent. */
+export async function mergeAsk(src: Sources, body: unknown, known?: () => Good | undefined, later = false) {
+  const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+  if (typeof b["id"] !== "string" || typeof b["head"] !== "string" || !MERGE_BODY.test(b["head"])) {
+    throw new UsageError("merge needs { id, head }: the item and the head commit the confirmation showed");
+  }
+  const id = normaliseId(b["id"]);
+  const shown = b["head"];
+  refuseKnownClosedPr(known?.(), id, shown);
+  const { github, t3: read, sig } = await step("merge", "read", () => readInputs(src));
+  // Behind a click nothing is refused for what GitHub didn't say: it is tried again (0204/D).
+  if (later && github.status.state !== "ok") {
+    throw new NotNow("Merge: GitHub couldn't be read");
+  }
+  // The review itself: a question asked after it hides it from the card, not from the Questions panel's Merge.
+  const review = openItemRequests(sig).find((r) => r.id === id && r.kind === "review" && askerOf(r) === "coordinator");
+  const merge = mergeOf(id, github, sig, read, review);
+  if (merge === null) {
+    throw new UsageError(`Merge: ${id} has no open review request`);
+  }
+  if (merge.reason !== null) {
+    throw new UsageError(`Merge: ${merge.reason}`);
+  }
+  const current = [...github.prs.values()].find((p) => p.number === merge.pr)?.head ?? merge.head;
+  if (current === undefined || current === null || !current.startsWith(shown)) {
+    throw new UsageError(`Not merged: the PR head moved. You confirmed ${shown.slice(0, 7)}, the PR is now ${(current ?? "unknown").slice(0, 7)}. Check the new commit, then ask again.`);
+  }
+  const thread = review?.thread ?? null;
+  if (thread === null) {
+    throw new UsageError("Merge: no coordinator thread on the review request");
+  }
+  return { id, pr: merge.pr, head: current, thread, message: mergeMessage(merge.pr, current) };
 }
 
 /** The reads are REFRESH_MS apart: one older than two of them missed its turn. */
@@ -359,78 +370,97 @@ async function takenBranches(git: GitRunner, root: string, who = "Start"): Promi
  */
 export function startAction(src: Sources, root: string, t3: T3Runner, git: GitRunner = runGit): Action {
   return async (body) => {
-    const raw = typeof body === "object" && body !== null ? (body as Record<string, unknown>)["id"] : undefined;
-    if (typeof raw !== "string") {
-      throw new UsageError("start needs { id }: the braid to start");
+    const plan = await startAsk(src, root, git, body);
+    const out = await launch(src, root, t3, plan);
+    if (out.state !== "sent") {
+      throw new UsageError(`Not started: ${out.why}`);
     }
-    const id = normaliseId(raw);
-    const { braids, github, t3: read, sig, start: ctx } = await readInputs(src);
-    // The board's card, not the braid's alone: Hold all turns Start off for the whole project (0086/F).
-    const card = deriveBoard(src.repo, braids, github, read, sig, ctx).board.braids.find((c) => c.id === id);
-    if (card === undefined) {
-      throw new UsageError(`Start: no braid ${id}`);
-    }
-    // A hold needs no PR, so it is said before GitHub's silence.
-    const held = card.pause?.hold !== undefined ? `${id} is held; Go releases it` : card.heldWith !== undefined && (card.lane === "To Do" || card.lane === "Queued") ? card.start.reason : null;
-    if (held !== null) {
-      throw new UsageError(`Start: ${held}`);
-    }
-    // Start decides from the PRs of the braid and of what it depends on: one GitHub didn't answer for isn't read as stored here.
-    const mine = braids.find((b) => b.number === id);
-    const about = new Set([id, ...(mine === undefined ? [] : [mine, ...mine.strands]).flatMap((i) => i.brief.dependencies.map((d) => d.slice(0, 4)))]);
-    const ids = github.unread?.ids.filter((x) => about.has(x.slice(0, 4))) ?? [];
-    const { unread, ...whole } = github;
-    try {
-      requireAnswered(ids.length === 0 ? whole : { ...whole, unread: { ids, reason: unread?.reason ?? "" } });
-    } catch (e) {
-      throw e instanceof Unanswered ? new UsageError(`Start: ${e.message.replace(/nothing changed$/, "nothing was started")}`) : e;
-    }
-    if (card.start.reason !== null) {
-      throw new UsageError(`Start: ${card.start.reason}`);
-    }
-    const fetched = await git(root, ["fetch", "origin"]);
-    if (fetched.status !== 0) {
-      throw new UsageError(`Start: git fetch failed (${firstLine(fetched)})`);
-    }
-    // A braid branch only this checkout has can't come from origin; the main branch must.
-    let base = card.start.base;
-    if ((await git(root, ["rev-parse", "--verify", "--quiet", base])).status !== 0) {
-      const local = base.replace(/^origin\//, "");
-      if (!card.start.planned || (await git(root, ["rev-parse", "--verify", "--quiet", local])).status !== 0) {
-        throw new UsageError(`Start: ${base} not found after the fetch`);
-      }
-      base = local;
-    }
-    const taken = await takenBranches(git, root);
-    let branch = card.start.branch;
-    for (let n = 2; taken.has(branch); n++) {
-      branch = `${card.start.branch}-${n}`;
-    }
-    if (!/^[\w./-]+$/.test(base) || !/^[\w./-]+$/.test(branch)) {
-      throw new UsageError(`Start: the branch names ${base} and ${branch} are not plain`);
-    }
-    // The title goes through cmd.exe on Windows: no quote or shell character may reach it.
-    const title = threadTitle(src.repo, id, "coordinator", card.title).replace(/["%^&|<>!\s]+/g, " ").trim();
-    const args = ["thread", "start", src.project(), "-", "--title", title, "--worktree", base, "--branch", branch, "--json"];
-    const started = await t3(root, args, coordinatorMessage(id, { ...card.start, base, branch }));
-    if (started.error !== undefined || started.status !== 0) {
-      const first = (started.stderr.trim().split("\n")[0] ?? "") || started.error?.message || "t3 failed";
-      throw new UsageError(`Not started: ${first}`);
-    }
-    const out = jsonOf(started.stdout);
-    const thread = strOf(out?.["threadId"]) ?? strOf(out?.["id"]) ?? strOf(asObj(out?.["thread"])?.["threadId"]);
-    let warning: string | null = null;
-    let link: string | null = strOf(out?.["link"]);
-    if (thread !== null) {
-      const shown = jsonOf((await t3(root, ["thread", "show", thread, "--json"])).stdout);
-      const t = asObj(shown?.["thread"]) ?? shown;
-      if (t !== null) {
-        link = strOf(t["link"]) ?? link;
-        warning = coordinatorWarning({ provider: strOf(t["providerInstanceId"]), model: strOf(t["model"]) }, ctx);
-      }
-    }
-    return { ok: true, id, thread, link, base, branch, planned: card.start.planned, warning };
+    return { ok: true, id: plan.id, thread: out.thread, link: out.link, base: plan.base, branch: plan.branch, planned: plan.planned, warning: out.warning };
   };
+}
+
+/** Every check of a Start on fresh reads, the fetch and a free branch name: nothing is launched. */
+async function startAsk(src: Sources, root: string, git: GitRunner, body: unknown) {
+  const raw = typeof body === "object" && body !== null ? (body as Record<string, unknown>)["id"] : undefined;
+  if (typeof raw !== "string") {
+    throw new UsageError("start needs { id }: the braid to start");
+  }
+  const id = normaliseId(raw);
+  const { braids, github, t3: read, sig, start: ctx } = await readInputs(src);
+  // The board's card, not the braid's alone: Hold all turns Start off for the whole project (0086/F).
+  const card = deriveBoard(src.repo, braids, github, read, sig, ctx).board.braids.find((c) => c.id === id);
+  if (card === undefined) {
+    throw new UsageError(`Start: no braid ${id}`);
+  }
+  // A hold needs no PR, so it is said before GitHub's silence.
+  const held = card.pause?.hold !== undefined ? `${id} is held; Go releases it` : card.heldWith !== undefined && (card.lane === "To Do" || card.lane === "Queued") ? card.start.reason : null;
+  if (held !== null) {
+    throw new UsageError(`Start: ${held}`);
+  }
+  // Start decides from the PRs of the braid and of what it depends on: one GitHub didn't answer for isn't read as stored here.
+  const mine = braids.find((b) => b.number === id);
+  const about = new Set([id, ...(mine === undefined ? [] : [mine, ...mine.strands]).flatMap((i) => i.brief.dependencies.map((d) => d.slice(0, 4)))]);
+  const ids = github.unread?.ids.filter((x) => about.has(x.slice(0, 4))) ?? [];
+  const { unread, ...whole } = github;
+  try {
+    requireAnswered(ids.length === 0 ? whole : { ...whole, unread: { ids, reason: unread?.reason ?? "" } });
+  } catch (e) {
+    throw e instanceof Unanswered ? new NotNow(`Start: ${e.message.replace(/nothing changed$/, "nothing was started")}`) : e;
+  }
+  if (card.start.reason !== null) {
+    throw new UsageError(`Start: ${card.start.reason}`);
+  }
+  const fetched = await git(root, ["fetch", "origin"]);
+  if (fetched.status !== 0) {
+    throw new NotNow(`Start: git fetch failed (${firstLine(fetched)})`);
+  }
+  // A braid branch only this checkout has can't come from origin; the main branch must.
+  let base = card.start.base;
+  if ((await git(root, ["rev-parse", "--verify", "--quiet", base])).status !== 0) {
+    const local = base.replace(/^origin\//, "");
+    if (!card.start.planned || (await git(root, ["rev-parse", "--verify", "--quiet", local])).status !== 0) {
+      throw new UsageError(`Start: ${base} not found after the fetch`);
+    }
+    base = local;
+  }
+  const taken = await takenBranches(git, root);
+  let branch = card.start.branch;
+  for (let n = 2; taken.has(branch); n++) {
+    branch = `${card.start.branch}-${n}`;
+  }
+  if (!/^[\w./-]+$/.test(base) || !/^[\w./-]+$/.test(branch)) {
+    throw new UsageError(`Start: the branch names ${base} and ${branch} are not plain`);
+  }
+  return { id, base, branch, planned: card.start.planned, title: card.title, ctx };
+}
+
+/** The title of a launched coordinator's thread. It goes through cmd.exe on Windows: no quote or shell character may reach it. */
+const coordinatorTitle = (repo: string, id: string, title: string): string => threadTitle(repo, id, "coordinator", title).replace(/["%^&|<>!\s]+/g, " ").trim();
+
+/** `t3 thread start` for a coordinator: `lost` when no reply came (it may have launched), `refused` when T3 said no or there is no `t3`. */
+async function launch(src: Sources, root: string, t3: T3Runner, plan: { id: string; base: string; branch: string; planned: boolean; title: string; ctx: StartContext }): Promise<Answer & { why?: string; lost?: boolean }> {
+  const { id, base, branch } = plan;
+  const title = coordinatorTitle(src.repo, id, plan.title);
+  const args = ["thread", "start", src.project(), "-", "--title", title, "--worktree", base, "--branch", branch, "--json"];
+  const started = await t3(root, args, coordinatorMessage(id, plan));
+  if (started.error !== undefined || started.status !== 0) {
+    const why = (started.stderr.trim().split("\n")[0] ?? "") || started.error?.message || "t3 failed";
+    // No exit status: it was killed or timed out, so T3 may have taken it.
+    return started.status === null && !(started.error !== undefined && notInstalled(started.error)) ? { state: "lost", why } : { state: "refused", why };
+  }
+  const out = jsonOf(started.stdout);
+  const thread = strOf(out?.["threadId"]) ?? strOf(out?.["id"]) ?? strOf(asObj(out?.["thread"])?.["threadId"]);
+  let warning: string | null = null;
+  let link: string | null = strOf(out?.["link"]);
+  if (thread !== null) {
+    const shown = jsonOf((await t3(root, ["thread", "show", thread, "--json"])).stdout);
+    const t = asObj(shown?.["thread"]) ?? shown;
+    if (t !== null) {
+      link = strOf(t["link"]) ?? link;
+      warning = coordinatorWarning({ provider: strOf(t["providerInstanceId"]), model: strOf(t["model"]) }, plan.ctx);
+    }
+  }
+  return { state: "sent", thread, link, warning };
 }
 
 /** The first message of a coordinator launched by Promote to Braid: plan a braid from this idea, nothing more. */
@@ -856,11 +886,13 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
   const list = outgoing(root, {
     answer: answerKind(root, (body, click) => answerNow(body, undefined, undefined, click), (r) => retryWakes(notices?.direct ?? t3, root, r, new Date(), archivedBy(() => lastT3?.states, root, t3), lastT3)),
     snooze: snoozeKind(root, (body, click) => step("snooze", "record", () => snoozeNow(body, click)), notices?.run ?? t3),
+    merge: mergeKind({ ask: (body) => mergeAsk(src, body, undefined, true), refuse: (good, id, head) => refuseKnownClosedPr(good, id, head), t3, root }),
+    start: startKind({ ask: (body) => startAsk(src, root, runGit, body), launch: (plan) => launch(src, root, t3, plan), context: () => src.start(), project: () => src.project(), title: (plan) => coordinatorTitle(src.repo, plan.id, plan.title), t3, root }),
     ...moveKinds(root, { act: (name) => threadedAction(root, name, t3, () => lastT3), t3: notices?.run ?? t3, steer: () => steer }),
   }, clicks);
   let steer: (() => void) | null = null;
   const saveAnswer = savedAction(list, "answer");
-  const actions: Readonly<Record<string, Action>> = { "pace-goes-back": goesBackAction(() => sharedPace.clear()), merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), ...threaded(["resume", "close", "autonomy", "drop"]), ...Object.fromEntries(MOVES.map((name) => [name, savedAction(list, name, "click")])), answer: (body) => ((body as { facts?: unknown } | null)?.facts === true ? answerNow(body) : saveAnswer(body)), snooze: savedAction(list, "snooze"), "outgoing-retry": listAction(list.retry), "outgoing-take-back": listAction(list.takeBack), "outgoing-close": listAction(list.close), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3) };
+  const actions: Readonly<Record<string, Action>> = { "pace-goes-back": goesBackAction(() => sharedPace.clear()), merge: savedAction(list, "merge", "click"), start: savedAction(list, "start", "click"), promote: promoteAction(src, root, t3), open: openAction(src), ...threaded(["resume", "close", "autonomy", "drop"]), ...Object.fromEntries(MOVES.map((name) => [name, savedAction(list, name, "click")])), answer: (body) => ((body as { facts?: unknown } | null)?.facts === true ? answerNow(body) : saveAnswer(body)), snooze: savedAction(list, "snooze"), "outgoing-retry": listAction(list.retry), "outgoing-take-back": listAction(list.takeBack), "outgoing-close": listAction(list.close), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3) };
   return Object.assign(src, { outgoing: list, steered: (poke: () => void) => void (steer = poke) });
 }
 
@@ -1069,7 +1101,7 @@ function actionLog(req: IncomingMessage, listener: Listener): (words: string) =>
 /** `postAction`, logged: arrived, then done, refused (with the reason) or failed, and a page that went away before the reply. */
 async function loggedAction(req: IncomingMessage, res: ServerResponse, url: URL, listener: Listener, pick: Pick): Promise<Reply> {
   const written = actionLog(req, listener);
-  // A Take back writes its one line, the tap's; no "arrived" and "done" around it, and a refusal without its words,
+  // A Change (button=take-back) writes its one line, the tap's; no "arrived" and "done" around it, and a refusal without its words,
   // which could quote what was sent.
   const quiet = url.pathname === "/api/action/tap";
   const log = (words: string): void => {
@@ -1424,7 +1456,8 @@ export function startBoardWith(
     if (list === undefined || notify?.outgoing === undefined) {
       return;
     }
-    const at = list.rows(entry.feed.good()).filter((o) => !ended(o) && o.unread !== true).map((o) => o.at);
+    // A Start or a Merge that T3 has is out: the card says what it waits for.
+    const at = list.rows(entry.feed.good()).filter((o) => !ended(o) && o.unread !== true && o.ask?.sent !== true).map((o) => o.at);
     notify.outgoing(entry.feed.src.repo, at);
   };
   const refreshAll = (): void => {

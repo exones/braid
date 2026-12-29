@@ -181,12 +181,12 @@ export const ANSWER_MAX = 500;
  * once with no confirmation (D118). A request the board knows as answered, withdrawn or met is refused: the promise rejects with the
  * board's reason, which the page shows; what the record refuses later comes back on the board's list. Text that isn't one line, or is longer than `ANSWER_MAX`, is refused here without a call.
  */
-export async function answerRequest(project: string, handle: string, text: string, id: string, { tap, closing }: From = {}, change?: string): Promise<Saved> {
+export async function answerRequest(project: string, handle: string, text: string, id: string, { tap }: From = {}, change?: string): Promise<Saved> {
   const answer = text.trim();
   if (answer === "" || /[\r\n]/.test(answer) || answer.length > ANSWER_MAX) {
     throw new Error(`An answer is an option letter or one line of text, at most ${ANSWER_MAX} characters`);
   }
-  return postAction<Saved>("answer", { project, id, handle, text: answer, ...(change === undefined ? {} : { change }), ...(tap === undefined ? {} : { tap }) }, closing);
+  return postAction<Saved>("answer", { project, id, handle, text: answer, ...(change === undefined ? {} : { change }), ...(tap === undefined ? {} : { tap }) });
 }
 
 /** What is known of a closed request's answer before it is changed (0194): `closed` and the lines in words. */
@@ -202,17 +202,16 @@ export function snoozeAction(project: string, target: { readonly handle: string 
 }
 
 /** Closes an open request without an answer (0084/C): `ack` (an FYI, seen) or `dismiss`. */
-export function closeRequest(project: string, handle: string, close: "ack" | "dismiss", id: string, { tap, closing }: From = {}): Promise<Saved> {
-  return postAction<Saved>("answer", { project, id, handle, close, ...(tap === undefined ? {} : { tap }) }, closing);
+export function closeRequest(project: string, handle: string, close: "ack" | "dismiss", id: string, { tap }: From = {}): Promise<Saved> {
+  return postAction<Saved>("answer", { project, id, handle, close, ...(tap === undefined ? {} : { tap }) });
 }
 
-/** A send from the phone: the tap's numbers for the board's log, and whether the page is being closed. */
+/** A send from the phone: the tap's numbers for the board's log. */
 export interface From {
   readonly tap?: Tap | undefined;
-  readonly closing?: boolean;
 }
 
-/** A Take back's numbers, for the board's log; nothing is recorded anywhere else. */
+/** A Change's numbers, for the board's log; nothing is recorded anywhere else. */
 export function tapBack(project: string, handle: string, tap: Tap): Promise<unknown> {
   return postAction("tap", { project, handle, tap }, true);
 }

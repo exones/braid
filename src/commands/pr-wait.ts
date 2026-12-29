@@ -8,7 +8,7 @@
 import { runGh, type GhResult, type GhRunner } from "../board/github.js";
 import { noGithub, rateLimited } from "../board/ghfailure.js";
 import { normaliseId, UsageError } from "./usage-error.js";
-import { braidIdHint, itemBranch, ownRepo, parsePrRef, repoArgs, wrongItem } from "./pr-ref.js";
+import { braidIdHint, itemBranch, itemPr, ownRepo, parsePrRef, repoArgs } from "./pr-ref.js";
 import { ciChecks } from "./coordinate.js";
 import { parse, str } from "./args.js";
 
@@ -135,6 +135,13 @@ const line = (c: Check) => `${c.name}: ${c.shown}${c.url === "" ? "" : ` ${c.url
 const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export async function prWaitCommand(root: string, args: readonly string[], opts: PrWaitOptions = {}): Promise<PrWaitResult> {
+  // The line for a PR taken for `--item` by its URL alone follows the verdict.
+  const notes = new Set<string>();
+  const result = await waitForChecks(root, args, opts, notes);
+  return { ...result, stdout: `${result.stdout}${[...notes].map((n) => `${n}\n`).join("")}` };
+}
+
+async function waitForChecks(root: string, args: readonly string[], opts: PrWaitOptions, notes: Set<string>): Promise<PrWaitResult> {
   const { positionals, values } = parse("braid pr wait", args, { head: { type: "string" }, timeout: { type: "string" }, item: { type: "string" } });
   const ref = positionals.length === 1 ? parsePrRef(positionals[0] ?? "") : null;
   if (ref === null) {
@@ -167,9 +174,12 @@ export async function prWaitCommand(root: string, args: readonly string[], opts:
     const refused = r.error !== undefined || r.status !== 0;
     const view = refused ? null : viewOf(r.stdout);
     if (view !== null && expect !== null) {
-      const why = wrongItem(ref, { number: ref.number, url: view.url ?? "", headRefName: view.headRefName ?? "" }, expect.id, expect.branch, ref.repo === null ? null : ownRepo(root));
-      if (why !== null) {
-        return { code: 2, stdout: `no answer: ${why}\n` };
+      const { refusal, note } = itemPr(ref, { number: ref.number, url: view.url ?? "", headRefName: view.headRefName ?? "" }, expect.id, expect.branch, ref.repo === null ? null : ownRepo(root));
+      if (refusal !== null) {
+        return { code: 2, stdout: `no answer: ${refusal}\n` };
+      }
+      if (note !== null) {
+        notes.add(note);
       }
     }
     if (view === null) {

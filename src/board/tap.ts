@@ -1,4 +1,4 @@
-// A tap on the phone that may be taken back (docs/board.md, "On a phone: taking a tap back"). Pure, so tests can check it
+// A tap on the phone that only picks an answer (docs/board.md, "On a phone: one tap never sends"). Pure, so tests can check it
 // with a fake clock; web/src/waits.ts runs it in the browser.
 import { sendKey, type Closed } from "./sends.js";
 
@@ -8,9 +8,7 @@ export { sendKey };
 export const closedWords = (closed: Closed | undefined): string =>
   closed === undefined ? "it was withdrawn or is no longer open" : closed.outcome !== null ? `${closed.outcome} by you` : `answered by ${closed.by === "pm" ? "the PM" : "you"}: ${closed.answer}`;
 
-/** How long a tap may be taken back before it is sent. */
-export const TAKE_BACK_MS = 5_000;
-/** A tap is ignored when its buttons moved this recently without the user scrolling. */
+/** A tap is ignored when the finger went down this soon after its buttons moved without the user scrolling. */
 export const STILL_MS = 400;
 /** How long "nothing was sent" stays on a card. */
 export const NOTE_MS = 30_000;
@@ -23,8 +21,7 @@ export interface Wait {
   readonly press: string;
   /** What will go out: `A · Build it now`, `Dismiss`. */
   readonly label: string;
-  readonly due: number;
-  /** `waiting`: not sent yet; `back`: taken back; `closed`: answered or withdrawn elsewhere, so not sent. */
+  /** `waiting`: not sent yet; `back`: the user chose Change; `closed`: answered or withdrawn elsewhere, so not sent. */
   readonly state: "waiting" | "back" | "closed";
   readonly why: string | null;
   /** What the card was drawn from, so a request that left the list can still say why. */
@@ -37,12 +34,10 @@ export interface Start {
   readonly press: string;
   readonly label: string;
   readonly data?: unknown;
-  /** Sends; `closing` when the page is being hidden or closed. */
-  readonly send: (closing: boolean) => void;
+  readonly send: () => void;
 }
 
 export interface Clock {
-  readonly now: () => number;
   /** Runs `run` after `ms`; returns what cancels it. */
   readonly later: (ms: number, run: () => void) => () => void;
 }
@@ -50,11 +45,11 @@ export interface Clock {
 export interface Waits {
   readonly list: () => readonly Wait[];
   readonly subscribe: (listener: () => void) => () => void;
-  /** On a phone the tap waits; elsewhere it is sent at once. A request already waiting is left as it is. */
+  /** On a phone the tap waits for `send`, without a time limit; elsewhere it is sent at once. A request already waiting is left as it is. */
   readonly start: (tap: Start, phone: boolean) => void;
+  /** Sends a waiting tap, once; nothing else does. */
+  readonly send: (key: string) => void;
   readonly takeBack: (key: string) => void;
-  /** Sends every waiting tap now: the page is being hidden or closed. */
-  readonly flush: () => void;
   /** Stops the waits whose request `why` says is closed: nothing is sent. */
   readonly settle: (why: (wait: Wait) => string | null) => void;
   /** Drops a note that nothing was sent. */
@@ -64,7 +59,7 @@ export interface Waits {
 export function createWaits(clock: Clock): Waits {
   let list: readonly Wait[] = [];
   const listeners = new Set<() => void>();
-  /** By key: what cancels its timer, and how its tap is sent. */
+  /** By key: what cancels the note's timer, and how its tap is sent. */
   const timers = new Map<string, () => void>();
   const sends = new Map<string, Start["send"]>();
   const write = (next: readonly Wait[]): void => {
@@ -81,12 +76,6 @@ export function createWaits(clock: Clock): Waits {
   const remove = (key: string): void => {
     stop(key);
     write(list.filter((w) => w.key !== key));
-  };
-  /** The entry is gone before the send starts, so it goes out once. */
-  const send = (key: string, closing: boolean): void => {
-    const run = sends.get(key);
-    remove(key);
-    run?.(closing);
   };
   /** Keeps the card's note that nothing was sent, for a while. */
   const note = (wait: Wait, state: "back" | "closed", why: string | null): void => {
@@ -106,7 +95,7 @@ export function createWaits(clock: Clock): Waits {
     },
     start: (tap, phone) => {
       if (!phone) {
-        tap.send(false);
+        tap.send();
         return;
       }
       const key = sendKey(tap.project, tap.handle);
@@ -115,19 +104,22 @@ export function createWaits(clock: Clock): Waits {
       }
       stop(key);
       sends.set(key, tap.send);
-      timers.set(key, clock.later(TAKE_BACK_MS, () => send(key, false)));
       const { project, handle, press, label, data } = tap;
-      write([...list.filter((w) => w.key !== key), { key, project, handle, press, label, data, due: clock.now() + TAKE_BACK_MS, state: "waiting", why: null }]);
+      write([...list.filter((w) => w.key !== key), { key, project, handle, press, label, data, state: "waiting", why: null }]);
+    },
+    send: (key) => {
+      if (!waiting().some((w) => w.key === key)) {
+        return;
+      }
+      // The entry is gone before the send starts, so it goes out once.
+      const run = sends.get(key);
+      remove(key);
+      run?.();
     },
     takeBack: (key) => {
       const wait = waiting().find((w) => w.key === key);
       if (wait !== undefined) {
         note(wait, "back", null);
-      }
-    },
-    flush: () => {
-      for (const w of waiting()) {
-        send(w.key, true);
       }
     },
     settle: (why) => {
@@ -149,8 +141,11 @@ export function createWaits(clock: Clock): Waits {
 /** Whether a tap on a group of buttons counts: `top` is their place in the page (scrolling doesn't change it). */
 export interface Guard {
   readonly see: (top: number) => void;
-  readonly down: (top: number) => void;
-  /** `scrolledItself`: when the page last scrolled by itself. */
+  /** The buttons have only now been painted: the time counts from here. A busy page paints long after it adds them. */
+  readonly shown: () => void;
+  /** `at`: when the finger went down, which a busy page hears later. */
+  readonly down: (top: number, at?: number) => void;
+  /** Counted from when the finger went down; from now for a click no finger made. `scrolledItself`: when the page last scrolled by itself. */
   readonly allows: (top: number, scrolledItself?: number) => boolean;
 }
 
@@ -167,16 +162,20 @@ export function createGuard(now: () => number): Guard {
   };
   return {
     see,
-    down: (at) => {
+    shown: () => {
+      movedAt = now();
+    },
+    down: (at, when = now()) => {
       see(at);
-      downAt = now();
+      downAt = when;
     },
     allows: (at, scrolledItself = -Infinity) => {
       see(at);
       const moved = Math.max(movedAt, scrolledItself);
-      const whileDown = downAt !== null && moved >= downAt;
+      // A move while the finger was down makes this negative.
+      const began = downAt ?? now();
       downAt = null;
-      return now() - moved >= STILL_MS && !whileDown;
+      return began - moved >= STILL_MS;
     },
   };
 }
@@ -190,7 +189,7 @@ const FIELDS = { pageX: PX, pageY: PX, screenX: PX, screenY: PX, top: PX, height
 /** A request's handle (braids/words.ts, `handleOf`): words and a code, never a sentence. */
 const HANDLE = /^[a-z]{1,20}(-[a-z]{1,20})?-[a-z0-9]{3,8}$/;
 
-/** What a phone tap sends with it: the button, for a Take back what it took back, and the numbers. */
+/** What a phone tap sends with it: the button, for a Change (`take-back`) what was picked, and the numbers. */
 export type Tap = { readonly button: string; readonly of?: string } & { readonly [field in keyof typeof FIELDS]?: number };
 
 /**

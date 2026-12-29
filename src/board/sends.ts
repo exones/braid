@@ -92,7 +92,7 @@ export const snoozing = (sends: readonly Send[]): ReadonlyMap<string, Send> =>
 /** Whether a kept click is sent again by itself now. */
 export const resendable = (s: Send, now: number, alive: boolean): boolean => stageOf(s, alive) === "kept" && now - s.started < KEEP_MS;
 
-const LEAD = /^(?:Answer|Snooze|Queue|Unqueue|Back to the queue|Order|To backlog|Undo drop|Hold all|Hold|Go all|Go): /;
+const LEAD = /^(?:Start|Merge|Not started|Not asked|Not merged|Answer|Snooze|Queue|Unqueue|Back to the queue|Order|To backlog|Undo drop|Hold all|Hold|Go all|Go): /;
 export const bareRefusal = (message: string): string => message.replace(LEAD, "").replace(/; nothing changed$/, "");
 /** A refusal's words without the action's lead; `closed` when the request is already answered, withdrawn or met. */
 export function refusal(message: string): { readonly phase: "failed" | "closed"; readonly note: string } {

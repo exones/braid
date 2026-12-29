@@ -96,7 +96,8 @@ export function limitsCommand(root: string, args: readonly string[], options: Li
     kind: { type: "string" },
     json: { type: "boolean" },
   });
-  const role = str(values, "role") ?? null;
+  // `braid launch` calls BRAID.md's `reviewer` role `review`, so both names are taken (0214).
+  const role = str(values, "role") === "review" ? "reviewer" : (str(values, "role") ?? null);
   const tier = str(values, "tier") ?? null;
   const kind = str(values, "kind") ?? null;
   if (positionals.length > 1 || ((tier !== null || kind !== null) && role === null) || (positionals.length === 1 && role !== null)) {
