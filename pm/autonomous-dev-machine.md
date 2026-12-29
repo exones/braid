@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "Live check of #855 (0204) runs, then your merge. You: 0088's skill rule, the flight mode check (0209/A)"
+next: "0204: two fixes, a new live check, then your merge. Thursday: the test (P111). You: its setup, 0209/A"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1663,3 +1663,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-29 13:08: the user in chat on P111: doesn't like the very detailed boxes; maybe something less precise, to compare the planning abilities. PM proposal, asked on the board: one page in plain words for the runs, the exact boxes become the judge's hidden checklist.
 - 2026-12-29 13:10: the user in chat on thirsty-turtle-bmef: A, one page in plain words for every run; the exact boxes become the judge's hidden checklist (P111). The helper rewrites the goal, the tests and the judge's text; the user sees the new page before Thursday.
 - 2026-12-29 13:20: P111: the one page goal is written, with 37 hidden points a careful person must think of, 52 automatic tests and a measure of planning (when each run thought of each point). Only gaps of 20 points count now. Estimate 6 to 13% of a week. Shown to the user in chat.
+- 2026-12-29 13:24: live check of #855 (0204, Board clicks are instant and never lost) at b783823d: doesn't pass. (1) Take back on a card during a try is refused without a word and the Merge still goes out, 2 of 2; (2) after Hold, Release and Go all the page shows nothing for 5 to 60 s. PM decision on busy-monkey-zq27: back for two fixes, then a new clean check. All else held: 35 kills without a lost or doubled click, replies under 0.6 s.
