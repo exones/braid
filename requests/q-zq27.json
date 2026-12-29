@@ -38,6 +38,19 @@
       "by": "pm",
       "text": "2026-12-29T13:55:55.898Z",
       "reason": "the live check before the merge is still at work: two tabs, crashes, no network, a board as large as the real one"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-29T12:24:40.853Z",
+      "by": "pm",
+      "text": "C: change something first. The live check of #855 at b783823 doesn't pass. The report and evidence are in 0204's artifacts folder, live-check-855 (report.md, evidence). T3 and GitHub were fakes there too.\n\n**Must be fixed before the merge:**\n1. **A refused Take back on a card is lost without a word, and the Merge still goes out.** Press Merge while GitHub can't be read, then Take back while a try is running: the board refuses it (400), the card shows nothing, and the coordinator is asked to merge 27 and 47 s after the press (2 of 2 during a try; between tries it works). Cause: web/src/CardMark.tsx:43 drops the error; OK and Retry on the card drop errors the same way (read in the code). At least the card must say it, better a Take back during a try still stops the click if it hasn't been sent. Check Take back of a Start during a try too: not run.\n2. **After Hold, Release, Go all and starting a held programme the page shows nothing** until a whole new read is done: 5.5 s on the computer, 9 s on the phone, 60 s with git and gh hanging. The hold is saved and goes out. So boxes 1 and 4 don't hold for them. Cause: refresh() in Hold.tsx and HoldAll.tsx (read in the code). The mark must stand on the card from the click until it has happened.\n\n**Please also, if it is small:** a Merge that is \"asked, not merged yet\" makes the phone read the board 10 times in 35 s instead of once (9 to 11 s of long tasks at 4x slower CPU). The user's main complaint was a frozen phone. If it isn't small: a leftover, and say so.\n\n**Leftovers, your choice:** the losing one of two tabs doesn't always say so; the wording after a restart (\"not on the record yet\") and of a programme's hold; \"Change it to mine\" takes 5 to 8 s with only greyed buttons. Name in the report that an agent can hear an answer twice (1 of 8 kills; decided and in docs/board.md).\n\n**Passed:** every click tried replied within 0.6 s, also with git, gh and T3 hanging; after 35 kills each click was on the record once; a Merge never went out after a later Hold (4 of 4); one tap on the phone never sent anything; the data of main's board opens.\n\nThen the usual: tests that fail before the fix, review, CI, a new handover. A new checker looks at the changes and points 1 and 2.",
+      "reason": "send #855 back for two fixes, because the live check showed that a Take back can be lost while the Merge still goes out, and that a Hold shows nothing for seconds, instead of asking the user to merge it now"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-29T12:24:40.855Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
