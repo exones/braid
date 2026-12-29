@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "You: the practice question on the phone, the flight mode check (0209/A). 0204/D runs, 0088 is being planned"
+next: "0204/E (docs), then 0204's final PR and my live check. You: 0088's skill rule, the flight mode check (0209/A)"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1630,3 +1630,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-29 00:55: the user in chat on merging and installing 0215 (On the phone one tap never sends an answer): 'yes'. #850 merged by the PM at 71df0fd, merge commit 9db6c97f; done, installed, the board is back. All three phone fixes are in. A practice question on the board lets the user try it and shows whether taps still land too low.
 - 2026-12-29 01:03: the user: no tap has landed too low since the address bar stays ('so far no'), explained why it stays.
 - 2026-12-29 01:03: PM decision on proud-anchor-sojl: the plan of 0088 (braid tidies up after itself in T3) is approved: 0088/V (reviewers' folders), I (finish a stopped removal), W (the table), X (scratchpads), an early PR for the user, then D (checkpoint refs) and F (docs); L dropped. The skill sentences for the clean after a review are the user's: asked on the board. Finding to tell the user: the 7 day rule frees only 3.7 of 42.5 GB of scratchpads now; it stops the growth. It starts at its Go, when a slot is free.
+- 2026-12-29 02:33: 0204/D (Merge and Start show under way until they have happened) merged into its braid branch (#852 at 8a174b05, with 0215, 0217 and 0218 in it). Fresh session started for 0204/E (docs) and the final PR. My live check of it needs one real Merge and one real Start, two tabs and a phone-sized page. Found on the way: braid usage --json gives no T3 thread ids any more, so nobody can read its own context size (leftover 2026-12-29-jjiu). 0088 is parked with a hand-off, first in the line.
