@@ -72,6 +72,9 @@ test("the reply comes once the click is on disk, though git, gh and t3 never ans
       ["answer", { handle: b.handle, close: "dismiss", id: clickId(2) }],
       ["snooze", { handle: c.handle, until: new Date(Date.now() + DAY).toISOString(), id: clickId(3) }],
       ["snooze", { handle: c.handle, lift: true, id: clickId(4) }],
+      // A Start's and a Merge's `id` is the braid's, so the click's own goes as `click`.
+      ["start", { id: "0001", click: clickId(5) }],
+      ["merge", { id: "0002", head: "a".repeat(40), click: clickId(6) }],
     ];
     for (const [i, [name, body]] of bodies.entries()) {
       const from = performance.now();
@@ -79,7 +82,7 @@ test("the reply comes once the click is on disk, though git, gh and t3 never ans
       assert.ok(performance.now() - from < 1000, `${name} took ${performance.now() - from} ms`);
       assert.deepEqual(reply, { status: 200, body: { ok: true, saved: clickId(i + 1) } });
     }
-    assert.equal(saved(w).length, 4);
+    assert.equal(saved(w).length, 6);
     const file = fileOf(w);
     assert.deepEqual(Object.keys(file), ["version", "id", "at", "action", "body", "label", "tries", "lastTry", "error", "state"]);
     assert.deepEqual([file.version, file.id, file.action, file.body], [1, clickId(1), "answer", { handle: a.handle, text: "a" }]);

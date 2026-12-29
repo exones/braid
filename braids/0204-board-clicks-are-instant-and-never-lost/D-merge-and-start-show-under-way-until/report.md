@@ -32,6 +32,7 @@ The second, e1b27ef42, brings 0215 (on the phone one tap never sends an answer, 
 - `test/board-tap.test.ts`: `main`'s tests; this braid's test of sending as the page closes is gone with that behaviour.
 - `docs/board.md`: this braid's text with 0215's phone rule in it, and `main`'s "one tap never sends" section, which now also says that Send puts the click on the outgoing list.
 - `test/board-page-redraw.test.ts` (no conflict) now counts a pick, the Send tap and a click on the list.
+- `docs/board.md`, found by CI's docs check after the merge: the Outgoing line's sentence still linked to 0215's removed section and spoke of Take back. It now says what is hidden while a pick waits for Send.
 
 ## Fix round 1 (review of ad24510c)
 
@@ -42,7 +43,9 @@ The second, e1b27ef42, brings 0215 (on the phone one tap never sends an answer, 
 - Tests changed and why:
   - `test/board-hold-go.test.ts`: `board/launch-clicks.ts` is on the list of files that send to a thread; it sends only the Merge message.
   - `test/board-questions.test.ts`: the phone tab's count is still `shownCount`, now read in `PhoneSwitch`; the match follows it and still refuses a count taken by length.
-  - `test/board-launch-clicks.test.ts`: five tests for findings 1 to 4 and the card's Take back; the bound on the reply time is 10 s (was 1 s: one run took 2.2 s beside other work, and the check is that the reply does not wait for the slow GitHub and T3).
+  - `test/board-launch-clicks.test.ts`: five tests for findings 1 to 4 and the card's Take back; its bound on the reply time is 10 s and only says that the reply doesn't wait for T3. The 1 s promise is proved in the next test.
+  - `test/board-outgoing.test.ts`: "the reply comes once the click is on disk, though git, gh and t3 never answer" now posts a Start and a Merge too, under 1000 ms each on the real route.
+- The unit test once took 2.2 s for its two clicks, beside other work. A save starts no `git` process: the list's folder is placed when the board is set up, from the files under `.git`, so `mainCheckoutOf` in `save` runs only for a folder that is no repository. Probed in three runs: no `git` call, 29 to 45 ms. The cause of the one slow run isn't known.
   - `test/support/launch-t3.ts`: rows and messages shaped as real T3's.
 
 ## Validation
@@ -83,7 +86,9 @@ Needs the user: none.
 
 ## Verified
 
-- Worker gate, `npm run typecheck`, on the final code (e1b27ef42): exit 0, no errors (both `tsc` runs).
+- Worker gate, `npm run typecheck`, on the final code: exit 0, no errors (both `tsc` runs).
+- A Start and a Merge reply within 1 s on the real route with git, gh and t3 hanging: `node --test test/board-outgoing.test.ts`, 29 pass, 0 fail.
+- The docs check, `scripts/Test-DocsGate.ps1`, on the final docs: passed. `braid check`: nothing about this item.
 - A slow GitHub and T3, a moved head, red checks, a lost reply, a board killed before and after T3 took the launch, the look-up by title and branch, an earlier identical message, a Hold on its way, Take back and the card's words: `node --test test/board-launch-clicks.test.ts`, 14 pass, 0 fail (on e1b27ef42).
 - Known bad case of the kill test: with the look-up switched off, "a board killed after T3 took the launch" failed ("waited 90000 ms in vain: it finds the thread"); then restored. Run on a5c36354f's code.
 - `node --test test/board-page-redraw.test.ts`: 1 pass; `App` draws neither for a pick that waits (2.5 s), nor for its Send tap, nor for a click on the list with its clock (3.5 s). Known bad case: with `useSettleWaits(null)` or `useSettle(null)` put back into `App` it fails (on e1b27ef42).
