@@ -27,7 +27,7 @@ await build({
     {
       name: "entry",
       resolveId: (id) => (id.endsWith("tap-entry") ? "\0entry" : null),
-      load: (id) => (id === "\0entry" ? `export { QuestionsPanel } from ${src("Questions.tsx")}; export { CardActions, WaitCard } from ${src("Close.tsx")}; export { tapOf, waits } from ${src("waits.ts")}; export { submit } from ${src("sends.ts")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
+      load: (id) => (id === "\0entry" ? `export { QuestionsPanel } from ${src("Questions.tsx")}; export { CardActions, WaitCard } from ${src("Close.tsx")}; export { BackNote } from ${src("CameBack.tsx")}; export { tapOf, waits } from ${src("waits.ts")}; export { submit } from ${src("sends.ts")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
     },
   ],
   ssr: { noExternal: true },
@@ -360,6 +360,41 @@ test("Send counts its 400 ms from when the card is painted, not from when it is 
     }
     page.waits.takeBack("demo/calm-otter-7k2m");
     page.waits.dismiss("demo/calm-otter-7k2m");
+  }
+});
+
+test("a card that came back takes no tap just after it appeared on its Send again", async () => {
+  let posts = 0;
+  session.setItem("braid-token", "t0ken");
+  globalThis.fetch = (() => {
+    posts++;
+    return new Promise(() => {});
+  }) as typeof fetch;
+  const came = { id: "c-000000000001", project: "demo", handle: "calm-otter-7k2m", kind: "refused", text: "A", words: "A · Build it now", why: "No.", at: 0, own: false, close: false, snooze: false };
+  // The card drawn by hand, as for Send above.
+  let drawn: any;
+  page.renderToStaticMarkup(page.createElement(() => (drawn = page.BackNote({ came, refresh: () => {} }))));
+  const row = [drawn.props.children].flat().find((c: any) => c?.type === "div" && c.props.onPointerDown !== undefined);
+  const again = [row.props.children].flat().find((c: any) => c?.type === "button");
+  Object.assign(globalThis, { matchMedia: () => ({ matches: true }), window: { scrollY: 0 } });
+  let gone: (() => void) | undefined;
+  try {
+    gone = row.props.ref?.({ getBoundingClientRect: () => ({ top: 300 }) });
+    const tap = async (): Promise<void> => {
+      row.props.onPointerDown();
+      again.props.onClick();
+      await new Promise((done) => setTimeout(done, 20));
+    };
+    await tap();
+    assert.equal(posts, 0, "a tap that was on its way when the card appeared");
+    await new Promise((done) => setTimeout(done, Tap.STILL_MS + 50));
+    await tap();
+    assert.equal(posts, 1);
+  } finally {
+    gone?.();
+    delete (globalThis as any).matchMedia;
+    delete (globalThis as any).window;
+    globalThis.fetch = realFetch;
   }
 });
 

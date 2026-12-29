@@ -6,6 +6,7 @@ import { coordinatorWarning, type StartContext } from "./model.js";
 import type { Answer, Ask, Click, ClickKind, Once, Sent, Shown } from "./outgoing.js";
 import type { T3Runner } from "./t3.js";
 import type { Good } from "./feed.js";
+import { notInstalled } from "./timeout.js";
 
 type Body = Click["body"];
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -92,12 +93,14 @@ const SHOWN = 20;
 /**
  * The thread this launch made: one made since the click that has its title, or else its branch, which only `thread show` says (the rows of
  * `thread list` have none). Its branch was free before the launch in Git, but a thread of an older, deleted branch may still name it, so the
- * time counts too; and a coordinator switches its checkout to the braid branch, so the title counts first.
+ * time counts too; and a coordinator switches its checkout to the braid branch, so the title counts first. `unread`: T3 couldn't list its
+ * threads, so it isn't known whether there is one.
  */
-async function launched(runs: StartRuns, click: Click, ask: Ask): Promise<Sent | null> {
+async function launched(runs: StartRuns, click: Click, ask: Ask): Promise<Sent | "unread" | null> {
   const listed = await runs.t3(runs.root, ["thread", "list", "--project", runs.project(), "--json"]);
   if (listed.error !== undefined || listed.status !== 0) {
-    return null;
+    // With no `t3` at all nothing was launched either.
+    return listed.error !== undefined && notInstalled(listed.error) ? null : "unread";
   }
   const raw = jsonOf(listed.stdout);
   const rows: unknown = Array.isArray(raw) ? raw : isObj(raw) ? raw["threads"] : [];
@@ -149,9 +152,13 @@ export function startKind(runs: StartRuns): ClickKind {
           return out.state === "sent" ? out : { state: "lost" };
         }
         // T3 can fail after it has made the thread.
-        return (await launched(runs, click, ask)) ?? { state: "refused", why: `Not started: ${out.why ?? "t3 failed"}` };
+        const seen = await launched(runs, click, ask);
+        return seen === "unread" ? { state: "lost" } : (seen ?? { state: "refused", why: `Not started: ${out.why ?? "t3 failed"}` });
       },
-      find: async (click, ask) => (ask.branch === undefined ? null : launched(runs, click, ask)),
+      find: async (click, ask) => {
+        const seen = ask.branch === undefined ? null : await launched(runs, click, ask);
+        return seen === "unread" ? null : seen;
+      },
       done: (click, good: Good) => {
         const id = String(click.body["id"]);
         if (good.board.braids.find((c) => c.id === id)?.lane === "Done") {

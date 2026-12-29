@@ -2,6 +2,7 @@
 // answer kept and one button to send it again; and the card of a question somebody else answered first.
 import { useState, type ReactNode } from "react";
 import { useKept } from "./kept.ts";
+import { useGuard } from "./waits.ts";
 import type { TaggedDecided, TaggedQuestion } from "../../src/board/combined.ts";
 import { span, type CameBack } from "../../src/board/outgoing-view.ts";
 import { answerFactsOf, closeOutgoing, reload, retryOutgoing, type Facts } from "./api.ts";
@@ -59,6 +60,8 @@ export function BackNote({ came, refresh, onElse }: { came: CameBack; refresh: (
   // While a second answer goes, the first can't be sent again.
   const { sends } = useSends();
   const busy = running || sends.some((s) => s.phase === "sending" && s.project === came.project && s.handle === came.handle);
+  // On the phone a tap that was on its way when the card appeared must not send (0215).
+  const guard = useGuard();
   const what = came.snooze ? "The snooze" : came.close ? `Your ${came.text === "ack" ? "Acknowledge" : "Dismiss"}` : "Your answer";
   // A refusal of the page's own answer is said under the buttons; a snooze has nothing there.
   if (came.kind === "local" && !came.snooze) {
@@ -69,8 +72,8 @@ export function BackNote({ came, refresh, onElse }: { came: CameBack; refresh: (
     <div data-came-back role="alert" className="my-2 rounded-md border border-red-200 bg-red-50 px-2.5 py-2 text-[13px] text-red-900">
       <b>{what} didn't go out.</b> {came.why ?? "It isn't on the record yet."}
       {came.kind === "unrecorded" && " Nothing was sent; the board keeps trying."}
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        <button type="button" disabled={busy} className={primary} onClick={() => void run(again)}>
+      <div ref={guard.ref} onPointerDown={guard.onPointerDown} className="mt-2 flex flex-wrap gap-1.5">
+        <button type="button" disabled={busy} className={primary} onClick={() => void (guard.allows() && run(again))}>
           {came.snooze ? "Try again" : came.close ? (came.text === "ack" ? "Acknowledge again" : "Dismiss again") : <>Send <Words words={came.words} /> again</>}
         </button>
         {!came.snooze && onElse !== undefined && <button type="button" className={`${plain} max-md:hidden`} onClick={onElse}>Answer something else</button>}
@@ -86,6 +89,7 @@ function Already({ came, decided, refresh, of }: { came: CameBack; decided: Tagg
   const { busy, said, run } = useRun();
   // Kept across a view switch (0218): the facts the user is reading before "Yes, change it".
   const [facts, setFacts] = useKept<Facts | null>(`facts:${came.id}`, null);
+  const guard = useGuard();
   const pm = decided?.by === "pm";
   const gap = decided === undefined ? 0 : came.at - Date.parse(decided.at);
   const theirs = decided === undefined ? null : (decided.outcome ?? decided.answer);
@@ -113,12 +117,12 @@ function Already({ came, decided, refresh, of }: { came: CameBack; decided: Tagg
           ))}
         </ul>
       )}
-      <div className="mt-2 flex flex-wrap gap-1.5">
+      <div ref={guard.ref} onPointerDown={guard.onPointerDown} className="mt-2 flex flex-wrap gap-1.5">
         <button type="button" disabled={busy} className={facts === null ? primary : plain} onClick={() => void run(() => drop(came))}>
           {pm ? "Keep the PM's" : came.close ? "OK" : "Keep theirs"}
         </button>
         {!came.close && !came.snooze && (
-          <button type="button" disabled={busy} className={facts === null ? plain : primary} onClick={() => void run(() => (facts === null ? change() : confirm(facts.closed.at)))}>
+          <button type="button" disabled={busy} className={facts === null ? plain : primary} onClick={() => void ((facts === null || guard.allows()) && run(() => (facts === null ? change() : confirm(facts.closed.at))))}>
             {facts === null ? "Change it to mine" : "Yes, change it"}
           </button>
         )}

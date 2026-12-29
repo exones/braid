@@ -33,7 +33,9 @@ export async function startClick(root: string, t3: Fake, o: { check?: () => void
   const launch = async (plan: { id: string; branch: string }) => {
     const out = await t3.run(root, ["thread", "start", "proj", "-", "--title", `coordinator ${plan.id}`, "--branch", plan.branch]);
     if (out.status !== 0) {
-      return out.status === null ? { state: "lost" } : { state: "refused", why: out.stderr };
+      // As the board's `launch`: no reply means it may have launched, and no `t3` at all that it didn't.
+      const missing = /ENOENT/.test((out as { error?: Error }).error?.message ?? "");
+      return out.status === null && !missing ? { state: "lost" } : { state: "refused", why: out.stderr };
     }
     const thread = JSON.parse(out.stdout).threadId;
     return { state: "sent", thread, link: null, warning: coordinatorWarning({ provider: "Claude_Everix", model: "other-model" }, EXPECTED) };

@@ -143,6 +143,23 @@ test("a reply that got lost is looked up, never sent again by itself: Retry look
   assert.deepEqual(rows(s), []);
 });
 
+test("a Start that T3 fails and then can't list its threads may have started; with no `t3` at all it wasn't", async () => {
+  const failed = (error?: Error) => Promise.resolve({ status: error === undefined ? 1 : null, stdout: "", stderr: "boom", ...(error === undefined ? {} : { error }) });
+  for (const missing of [false, true]) {
+    const { root, dir } = place();
+    let down = true;
+    const t3 = fakeT3(dir);
+    const none = missing ? Object.assign(new Error("spawn t3 ENOENT"), { code: "ENOENT" }) : undefined;
+    const r = await rig(root, { ...t3, run: (root_, a) => (down && (a[1] === "start" || a[1] === "list") ? failed(none) : t3.run(root_, a)) });
+    go(r);
+    await r.list.save("start", { id: "0001" }, clickId(1));
+    await until("the try ends", () => row(r)?.unsure === true || row(r)?.state === "refused");
+    assert.deepEqual([row(r).unsure === true, row(r).state === "refused"], [!missing, missing]);
+    down = false;
+    assert.equal(t3.calls("start").length, 0, "it isn't asked again by itself");
+  }
+});
+
 /** The locks a killed board left are made old, as they are half a minute later. */
 function agingLocks(root: string): void {
   for (const name of readdirSync(join(root, ".braid")).filter((n) => n.endsWith(".lock"))) {
