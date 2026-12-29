@@ -1,0 +1,25 @@
+{
+  "code": "q-8i3t",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "How many braids may the release project run from Thursday's reset?",
+  "context": "**Where:** the weekly Claude usage shared by all projects, paced by braid's PM. You asked whether the release project can get more slots when braid's own work in flight is finished.\n\n**Yes.** This week braid's own programme used about 20% of the weekly allowance (measured). With the feature stop most of that is free from Thursday's reset.\n\n**What the release project uses:** about 7.5% a day on average this week, 13% in the last 24 hours with six braids at work. Thirteen a day would use up a whole week alone.\n\n**Next week, estimated:** 95% to spend, minus about 10 for the test, 10 for braid's clean-up and upkeep, and 14 for the third project. That leaves about 60 for the release project, enough for about four braids at work all week.\n\n**With A:** it keeps 4 instead of going back to 2 on Thursday 07:00, counted as braids at work. braid goes from 2 to 1. A fifth from Monday if the forecast stays under 90%.\n\n**With B:** 2 from Thursday, as agreed before.\n\n**With C:** 6 at work. Fast before the release, but the week would probably be used up around Tuesday or Wednesday.\n\n**What your answer unblocks:** what its PM may start on Thursday.",
+  "options": [
+    "4 at work, a 5th from Monday if usage allows; braid down to 1 (recommended)",
+    "Back to 2, as agreed",
+    "6 at work until the release"
+  ],
+  "words": "wild tomato",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T13:39:06.825Z",
+      "by": "pm"
+    }
+  ]
+}
