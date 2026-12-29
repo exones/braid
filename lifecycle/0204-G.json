@@ -1,0 +1,11 @@
+{
+  "id": "0204/G",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-29T06:01:09.715Z",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
+      "branch": "braid/0204/G-a-merge-that-waits-doesn-t-go-out-after"
+    }
+  ]
+}
