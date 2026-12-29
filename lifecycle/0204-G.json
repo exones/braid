@@ -6,6 +6,20 @@
       "at": "2026-12-29T06:01:09.715Z",
       "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
       "branch": "braid/0204/G-a-merge-that-waits-doesn-t-go-out-after"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-29T08:10:00.628Z",
+      "head": "d9f84386342bcf84c731c1b1b3f6f38cc7f08c3f",
+      "review": "https://github.com/exones/braid/pull/856#issuecomment-8178677348",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-29T08:10:04.559Z",
+      "pr": 856,
+      "merge": "f1ddabee78780eadc64951b0c3eac23f4c21883b",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282"
     }
   ]
 }
