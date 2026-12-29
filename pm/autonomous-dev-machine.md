@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0204: two fixes, a new live check, then your merge. Thursday: the test (P111). You: its setup, 0209/A"
+next: "Feature stop. 0204: two fixes, live check, your merge. Thursday: the test (P111), then 0088's drive part"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1669,3 +1669,5 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-29 13:46: the user in chat asks for a thorough look at the documents and code of Agent Orchestrator and an honest word on whether there is a reason to have braid. Two researchers work on it, without the PM's opinion, as the PM isn't neutral. Nothing about braid's direction changes before the user decides.
 - 2026-12-29 13:54: the first of the two researches is in and told to the user (artifacts, consulting-credential/report.md). The one on braid's reason beside Agent Orchestrator still runs.
 - 2026-12-29 14:02: the second research is in (artifacts, reason-for-braid/report.md): a reason for a small part of braid (lasting plan, decisions, pacing, independent live check), none to go on building it at this rate; about a third of two weeks' usage went into braid itself. Recommendation there: freeze. Asked the user on the board: stop new features until the test's result is in.
+- 2026-12-29 14:10: the user on fresh-anchor-xj0h: A, stop new features in braid until the test's result is in (about 3 January): finish 0204 (Board clicks are instant and never lost) and the drive part of 0088 (braid tidies up after itself in T3), then only fix faults. So: 0209 (braid on the phone as an app) is held by the user's word. 0088 on its Go: only 0088/V (reviewers' folders), 0088/I (finish a stopped removal) and 0088/X (scratchpads), with quieter output (2026-12-29-97gb) if small; 0088/W, 0088/D and 0088/F wait. After 0088 nothing is taken from the line, and 0212 isn't launched, until the user decides; the line keeps its order.
+- 2026-12-29 14:10: PM decision: 0088 starts after the reset on Thursday, not now: 71% used, forecast 104% (102 to 105) at 0.79% an hour, over the pause at 98%; the drive has 94 GB free. Sooner if it falls under 50 GB.
