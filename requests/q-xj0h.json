@@ -1,0 +1,25 @@
+{
+  "code": "q-xj0h",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Stop building new features in braid until the test's result is in?",
+  "context": "**Where:** braid itself, programme Autonomous dev machine. You asked for an honest word on whether there is a reason to have braid beside Agent Orchestrator.\n\n**The answer:** for a small part, yes: a plan that outlives the chat, a record of your decisions, pacing to the weekly limit, and an independent live check. There is no good reason to keep building it as now: about a third of the usage of the last two weeks went into braid itself.\n\n**What stays open:** nobody has measured the same work with and without braid. The test at the end of this week does that on a small app.\n\n**With A:** 0204 (Board clicks are instant and never lost) is finished, as its last two faults are being fixed. From 0088 (braid tidies up after itself in T3) only the part that keeps the drive from filling up is done. Everything else in the line waits until you have seen the test's result. Real faults are still fixed.\n\n**With B:** the line goes on as planned: clean-up, the board without its Needs You lane, updates, the phone app and the rest.\n\n**With C:** as A, and also a trial of Agent Orchestrator on one small new project of yours, after the test.\n\n**Nothing is deleted** in any case, and the other programmes keep working with braid as it is.\n\n**What your answer unblocks:** what this programme does after 0204.",
+  "options": [
+    "Yes: finish 0204 and the drive clean-up, then only fix faults (recommended)",
+    "No: go on with the line as planned",
+    "Yes, and also try Agent Orchestrator on a small new project"
+  ],
+  "words": "fresh anchor",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T13:01:46.341Z",
+      "by": "pm"
+    }
+  ]
+}
