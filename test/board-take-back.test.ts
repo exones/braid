@@ -94,8 +94,8 @@ test("a Merge that only waits signals no change over several passes, and one doe
   await until("T3 has it", () => rows(r)[0]?.ask?.sent === true);
   await sleep(200);
   signals = 0;
-  // The waits of this list are 100 ms.
-  await sleep(1200);
+  // Nothing wakes the runner sooner than its look at the folder, every 5 s: two or three passes.
+  await sleep(12_000);
   assert.equal(signals, 0);
   r.show(read({ prs: [{ number: 12, state: "merged" }] }));
   await until("it is gone", () => rows(r).length === 0);

@@ -25,7 +25,7 @@ Pictures of the page right after each click, with a whole read that never answer
 
 Docs: `docs/board.md` updated (Moves on their way, the Outgoing line, the list behind it, Start and Merge on their way). Checked and unchanged: `README.md`, `docs/getting-started.md`, `docs/cli.md`, `docs/autonomy.md`, the CLI's help text, `docs/development.md`, `docs/decisions.md` (nothing the user decided), `docs/braids-format.md` (no stored format changed), `docs/roadmap.md`, `docs/npm-distribution.md`.
 
-The new tests were not run against the old code. That they fail there is inferred from the code they cover.
+Both new test files were run against the old code too: all 7 board tests and all 5 page tests fail there.
 
 For later items:
 
@@ -49,11 +49,11 @@ Shared changes, searched with `rg`: `settle` has one caller (`web/src/sends.ts`)
 - Take back during a try, a written `ask`, one that may have been asked, and no signal from a waiting Merge: `npm run test -- test/board-take-back.test.ts`, 7 of 7.
 - The page after each click, the refusals and `landed`: `npm run test -- test/board-click-shows.test.ts`, 5 of 5.
 - `npm run test -- test/board-launch-clicks.test.ts`: 30 of 31, the one failure passing alone (log, Measured 2026-12-29).
+- The new tests fail before the change: `src` (and `web`) of b013ded4 checked out, rebuilt, each file run: 7 of 7 and 5 of 5 fail; the waiting Merge signalled 27 changes against 0.
 - Pictures: the files above.
 - The whole suite: CI on the PR's final head.
 
 ## Assumed or not checked
 
 - assumed: the other suites pass; only the files above were run here.
-- inferred: the new tests fail before the change (they were not run against the old code).
 - assumed: the timing on a real project with a slow GitHub is as in the tests; the PM's live check can show it.
