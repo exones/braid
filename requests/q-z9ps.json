@@ -1,0 +1,26 @@
+{
+  "code": "q-z9ps",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Start 0088 (braid tidies up after itself in T3) now, with a third slot until Thursday 07:00?",
+  "context": "**Project and programme:** braid, autonomous-dev-machine.\n\n  **Where it stands:** 63% of the week's Claude usage is used. At the speed of the last 24 hours it ends near 88% (86 to 90) at the reset on Thursday 2026-12-31 07:00, below the 95% aimed for.\n\n  **What waits:** 0088 (braid tidies up after itself in T3) is first in the line with an approved plan. Both slots of this programme are taken: 0204 (Board clicks are instant and never lost) is finishing, and 0209 only waits for the flight mode check on the phone.\n\n  **What the answer changes:** with a third slot until Thursday 07:00, 0088 starts now. Without it, 0088 starts when 0204 is merged or the flight mode check is done. After Thursday the limit is 2 again.\n\n  **Risk:** more agents at once on this PC. 0088's merges into main stay yours, as it deletes files.\nasked by the PM; for the user; done when answered; thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b; about 0088\n2026-12-29 04:41Z  opened     the PM",
+  "options": [
+    "Yes, a third slot until Thursday 07:00 (recommended)",
+    "No, keep two and wait for a free slot"
+  ],
+  "words": "round violin",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T04:42:11.021Z",
+      "by": "pm",
+      "about": "0088",
+      "beforeStart": true
+    }
+  ]
+}
