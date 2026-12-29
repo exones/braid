@@ -1,0 +1,27 @@
+{
+  "code": "q-mrjo",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "May the second judge of each test app be a GPT model through Codex?",
+  "context": "**Where:** braid, programme Autonomous dev machine: the test of four ways to build the same small app.\n\n**What:** each app is judged by two judges that don't know who made it. All four apps are written by Claude. The second judge could be a GPT model through the Codex that is already set up here.\n\n**Why:** studies found that model judges favour text from their own family. Here that can't favour one run over another much, as Claude writes them all, but a Claude judge may overlook the same faults as a Claude builder.\n\n**What is sent to the other provider:** only the made-up test app and its goal text. No project of yours.\n\n**Cost:** some of the Codex allowance, not Claude's.\n\n**With no:** both judges are Claude.",
+  "options": [
+    "Yes, one Claude judge and one GPT judge (recommended)",
+    "No, two Claude judges"
+  ],
+  "words": "orange donkey",
+  "key": "outward",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T11:37:42.902Z",
+      "by": "pm",
+      "about": "P111",
+      "beforeStart": true
+    }
+  ]
+}
