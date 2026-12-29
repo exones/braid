@@ -42,17 +42,17 @@ Expected size: about 80 lines in 4 files.
 
 ## Completion
 
-- [ ] The cause is known and fixed, and the tests leave no folder behind
+- [x] The cause is known and fixed, and the tests leave no folder behind
   Proof: report.md names what wrote or stayed, shown by the printed contents of a red run or by a test that makes it happen on purpose; then the `verify (ubuntu-latest)` job is green in 5 runs in a row on the PR's code (with a red rate of one in two, 5 greens by chance are about 3%). One leak in them fails it.
-- [ ] The leak check prints what a left folder holds
+- [x] The leak check prints what a left folder holds
   Proof: its Pester test in CI, red before the change.
-- [ ] No test file of this braid has a top-level `await` below its first test
+- [x] No test file of this braid has a top-level `await` below its first test
   Proof: the search and its output in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
