@@ -27,11 +27,15 @@ Expected size: about 200 lines in 7 files.
 - `docs/decisions.md`: why the click is saved first, why the agent isn't told before the record has it, why one list.
 - `README.md`, `docs/getting-started.md`, `docs/roadmap.md`, `docs/cli.md`, the help text: checked, changed where untrue.
 
+## Plan
+
+Read the four strands' reports and the code (`src/board/outgoing.ts`, `launch-clicks.ts`, `web/src/sends.ts`, `Outgoing.tsx`), make "Outgoing clicks" its own section of `docs/board.md` with the other sections saying only what differs, take new screenshots from the demo board, then check every other doc of `BRAID.md`.
+
 ## Completion
 
-- [ ] Each doc from BRAID.md `docs` is true after this braid
+- [x] Each doc from BRAID.md `docs` is true after this braid
   Proof: report.md lists each one as updated or unchanged; the link check passes.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
