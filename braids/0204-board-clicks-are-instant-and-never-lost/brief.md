@@ -92,11 +92,11 @@ What only the user can answer (how something should look or behave for them) goe
 
 ## Completion
 
-- [ ] A click on Answer, Acknowledge, Dismiss, Snooze, Queue, the order, Hold or Release shows its result without waiting for `git`, `gh` or `t3` (one exception, the user, 2026-12-27, soft-bridge-cell: a second answer after a failed try of the first may wait up to 10 s for `git`)
+- [x] A click on Answer, Acknowledge, Dismiss, Snooze, Queue, the order, Hold or Release shows its result without waiting for `git`, `gh` or `t3` (one exception, the user, 2026-12-27, soft-bridge-cell: a second answer after a failed try of the first may wait up to 10 s for `git`)
   Proof: tests with a `git`, `gh` and `t3` that never answer: each action still replies within 1 s and the page's data shows the result; they fail on `main`. After the install, the board's log of the PM's live check shows the reply times.
-- [ ] No click is lost, left unsent or done twice when the board stops, crashes or is updated at any step
+- [x] No click is lost, left unsent or done twice when the board stops, crashes or is updated at any step
   Proof: 0204/A's and 0204/C's tests that stop the board after each step and start it again; the record then has the click once.
-- [ ] What fails comes back with the answer kept, the reason in words and Retry, and the Outgoing line shows what is owed
+- [x] What fails comes back with the answer kept, the reason in words and Retry, and the Outgoing line shows what is owed
   Proof: 0204/B's page tests and screenshots beside the approved mockups, desktop and phone.
-- [ ] Merge, Start and Hold show under way until they have happened
+- [x] Merge, Start and Hold show under way until they have happened
   Proof: 0204/C's and 0204/D's tests and screenshots.
