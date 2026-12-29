@@ -1,0 +1,23 @@
+{
+  "code": "q-mjl3",
+  "item": "0204",
+  "kind": "review",
+  "text": "review PR #855 at 20e2fce",
+  "context": "**Where:** the project braid, programme autonomous-dev-machine, braid 0204 (Board clicks are instant and never lost: the git work happens behind them).\n\n**What this is about:** PR #855 brings the braid into `main`. A click on the board is saved first and the page goes on at once; the git work and the message to the agent follow behind it. The PM sent it back after a live check. Both faults are fixed in 0204/H (Take back stops a Merge during a try, and a Hold shows from the click):\n\n- Take back stops a Merge or a Start also while a try runs, as long as T3 was not asked. A refusal is said on the card.\n- Hold, Release, Go all and the start of a held programme show from the click until a later read has them.\n- A Merge that only waits no longer makes the page read again every 5 seconds.\n\n**What was checked:**\n\n- Every fix has tests that fail on the code before it, but for one part of the second.\n- Two rounds of review of the fix and a new review of the whole: nothing blocking.\n- Both required checks are green at 20e2fce1. The fix's own CI needed a second attempt: one older test failed once on Windows, not explained.\n- Not checked: the two fixes in a running board, a real Start and a real Merge, a real phone.\n\n**What your answer unblocks:** the merge into `main`, the install, and 0205 (The board has no Needs You lane), which starts after it.",
+  "words": "golden muffin",
+  "by": "coordinator",
+  "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:855",
+  "pr": 855,
+  "head": "20e2fce1fbd6291ec93f9f83c644e8b63745b62d",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T15:04:08.668Z",
+      "by": "coordinator"
+    }
+  ]
+}
