@@ -1,0 +1,27 @@
+{
+  "code": "q-iziv",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "May I create up to four private GitHub repositories for the test?",
+  "context": "**Where:** braid, programme Autonomous dev machine: the test of how much splitting and managing is worth it.\n\n**What:** up to four private repositories on your GitHub account, named tab-a to tab-d, one per run, with a small automatic test run.\n\n**Why:** braid's reviews, checks and merges go through GitHub, so it can't work without one. The other runs get the same, to be fair.\n\n**Safe:** they hold only the made-up test app. Nobody else sees them. They can be deleted afterwards, by you or on your word. The automatic tests use minutes of your GitHub plan; how many isn't measured.\n\n**Only needed** if a test app is built at all.",
+  "options": [
+    "Yes, private, only for the test (recommended)",
+    "No"
+  ],
+  "words": "sticky chair",
+  "key": "outward",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T11:33:21.500Z",
+      "by": "pm",
+      "about": "P111",
+      "beforeStart": true
+    }
+  ]
+}
