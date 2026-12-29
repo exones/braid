@@ -3,18 +3,23 @@ import "./support/git-pin.ts";
 // themselves, and what the checks refuse comes back with the reason.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { git, load, scratch } from "./support/done-fixtures.ts";
-import { clickId, until } from "./support/outgoing.ts";
+import { clickId, offline, until } from "./support/outgoing.ts";
 import { read, startClick, type Rig } from "./support/launch-clicks.ts";
 import { fakeT3 } from "./support/launch-t3.ts";
+import { board as movesBoard, fakeT3 as movesT3, heldHere, moves, pmHold, programmeHeld, programmeHeldHere, type FakeT3 } from "./support/moves.ts";
+import type { World } from "./support/outgoing.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const { UsageError }: any = await load("../../dist/commands/usage-error.js");
+const { UsageError, NotNow }: any = await load("../../dist/commands/usage-error.js");
 const Board: any = await load("../../dist/commands/board.js");
+const Holds: any = await load("../../dist/braids/holds.js");
+const HoldRecord: any = await load("../../dist/braids/holdrecord.js");
+const Pauses: any = await load("../../dist/braids/pauses.js");
 
 const HEAD = "a".repeat(12);
 const merge = { id: "0001/B", head: HEAD, pr: 12 };
@@ -342,3 +347,186 @@ for (const [name, body] of [["its own", { braid: "0001" }], ["its programme's", 
     assert.deepEqual([t3.calls("start").length, t3.calls("send").length], [0, 0]);
   });
 }
+
+// 0204/G: a Merge that waits stops at a Hold pressed after it.
+const stop = () => ({ words: "stop", who: "user", waitsFor: null, thread: "", at: new Date() });
+const holding: Readonly<Record<string, (w: World) => Promise<unknown>>> = {
+  "its own": (w) => heldHere(w, "0001"),
+  "its programme's": (w) => programmeHeldHere(w, "demo"),
+  "Hold all": async (w) => {
+    await HoldRecord.primeHolds(w.root);
+    Holds.holdAll(w.root, ["0001", "0003"], stop());
+  },
+};
+const heldPause = (w: World, braid: string): any => (Pauses.knownPauses(w.root).pauses ?? []).find((p: any) => p.braid === braid && p.reason === "hold");
+const later = () => new Promise((done) => setTimeout(done, 20));
+
+/** A board whose GitHub can be taken away, over a record with two programmes. */
+async function waiting(): Promise<{ w: World; r: Rig; t3: ReturnType<typeof fakeT3>; github: { down: boolean } }> {
+  const w = moves();
+  const t3 = fakeT3(mkdtempSync(join(scratch, "launch-t3-")));
+  const github = { down: true };
+  const r = await rig(w.root, t3, {
+    merge: async (body) => {
+      if (github.down) {
+        throw new NotNow("Merge: GitHub couldn't be read");
+      }
+      return { pr: 12, thread: "co-1", message: `Merge #12 at ${body.head}, from the board.` };
+    },
+  });
+  return { w, r, t3, github };
+}
+
+for (const [name, hold] of Object.entries(holding)) {
+  for (const kept of [false, true]) {
+    test(`a Merge ${kept ? "the browser kept" : "that waits for GitHub"} isn't sent after a later Hold: ${name}`, async () => {
+      const { w, r, t3, github } = await waiting();
+      if (kept) {
+        await hold(w);
+        await later();
+        await r.list.save("merge", { ...merge, age: 60_000 }, clickId(1));
+      } else {
+        await r.list.save("merge", merge, clickId(1));
+      }
+      go(r);
+      if (!kept) {
+        await until("GitHub was asked", () => row(r)?.error !== null);
+        await later();
+        await hold(w);
+      }
+      github.down = false;
+      await until("it comes back", () => row(r)?.state === "refused");
+      assert.match(row(r).error, /was held after you pressed Merge/);
+      assert.equal(t3.calls("send").length, 0, "nothing was asked");
+    });
+  }
+
+  test(`a Merge pressed on a braid already held goes out: ${name}`, async () => {
+    const { w, r, t3, github } = await waiting();
+    await hold(w);
+    await later();
+    github.down = false;
+    await r.list.save("merge", merge, clickId(1));
+    go(r);
+    await until("it is asked", () => row(r)?.ask?.sent === true);
+    assert.equal(t3.calls("send").length, 1);
+  });
+}
+
+test("a Hold pressed while a Start's launch runs, before the thread exists, is told to the coordinator once it does", async () => {
+  const w = moves();
+  const base = movesT3();
+  let release = (): void => {};
+  const launching = new Promise<void>((done) => (release = done));
+  let made: { threadId: string; title: string } | null = null;
+  let asked = false;
+  // T3 has no thread of 0005 until the launch ends.
+  const t3: FakeT3 = {
+    ...base,
+    run: async (root, args, input) => {
+      if (args[1] === "start") {
+        asked = true;
+        await launching;
+        made = { threadId: "c0000005-f696-4f45-8e45-f35a4a90cf9b", title: args[args.indexOf("--title") + 1] as string };
+        return { status: 0, stdout: JSON.stringify({ threadId: made.threadId }), stderr: "" };
+      }
+      const out = await base.run(root, args, input);
+      if (args[1] !== "list" || made === null) {
+        return out;
+      }
+      return { ...out, stdout: JSON.stringify([...JSON.parse(out.stdout), { ...made, projectId: "p1", status: "running", updatedAt: new Date().toISOString(), settled: false, relationshipToParent: null, pendingBackgroundTasks: [] }]) };
+    },
+  };
+  const b = movesBoard(w, t3);
+  try {
+    await b.read();
+    b.run();
+    await b.click("start", { id: "0005" }, clickId(1));
+    await until("T3 is asked to launch", () => asked);
+    await b.click("hold", { braid: "0005", words: "stop now" }, clickId(2));
+    // Recorded and acted on with no thread of the braid yet.
+    // One read at a time: queued ones would outlive a failure.
+    const readUntil = async (what: string, cond: () => boolean): Promise<void> => {
+      for (const end = Date.now() + 90_000; !cond(); await b.read()) {
+        assert.ok(Date.now() < end, `waited in vain: ${what}`);
+      }
+    };
+    await readUntil("the Hold is on the record", () => heldPause(w, "0005")?.replies !== undefined);
+    assert.equal(base.sent.filter((s) => s.text.includes("Hold from")).length, 0);
+    release();
+    await readUntil("the new coordinator is told", () => base.sent.some((s) => s.thread === made?.threadId && s.text.includes("Hold from")));
+  } finally {
+    release();
+    await b.stop();
+  }
+});
+
+for (const [name, hold] of [["its own", (w: World) => pmHold(w, "0001")], ["its programme's", async (w: World) => programmeHeld(w, "demo")]] as const) {
+  test(`a Hold that is only on origin stops a waiting Merge, and with a fetch that fails nothing is asked: ${name}`, async () => {
+    const { w, r, t3, github } = await waiting();
+    await r.list.save("merge", merge, clickId(1));
+    go(r);
+    await until("GitHub was asked", () => row(r)?.error !== null);
+    await later();
+    await hold(w);
+    const back = offline(w);
+    github.down = false;
+    await until("the fetch fails", () => row(r)?.error !== null && !/GitHub/.test(row(r).error));
+    // A try or two pass.
+    await new Promise((done) => setTimeout(done, 500));
+    assert.equal(row(r).state, "waiting");
+    assert.equal(t3.calls("send").length, 0, "nothing was asked unchecked");
+    back();
+    await until("it comes back", () => row(r)?.state === "refused");
+    assert.match(row(r).error, /was held after you pressed Merge/);
+    assert.equal(t3.calls("send").length, 0);
+  });
+}
+
+test("a hold file that can't be read stops a waiting Merge: which came first can't be told", async () => {
+  const { w, r, t3, github } = await waiting();
+  await r.list.save("merge", merge, clickId(1));
+  git(w.worker, "fetch", "-q", "origin");
+  git(w.worker, "checkout", "-q", "-B", "damaged", "origin/braid-records");
+  mkdirSync(join(w.worker, "holds"), { recursive: true });
+  writeFileSync(join(w.worker, "holds", "0001.json"), "not a hold file");
+  git(w.worker, "add", "-A");
+  git(w.worker, "commit", "-q", "-m", "damaged");
+  git(w.worker, "push", "-q", "origin", "HEAD:braid-records");
+  github.down = false;
+  go(r);
+  await until("it comes back", () => row(r)?.state === "refused");
+  assert.match(row(r).error, /the hold record of 0001 can't be read/);
+  assert.equal(t3.calls("send").length, 0);
+});
+
+test("a programme's hold that says no time stops a Merge, and says that its time isn't known", async () => {
+  const { w, r, t3, github } = await waiting();
+  git(w.worker, "checkout", "-q", "-B", "pm/demo", "origin/pm/demo");
+  const file = join(w.worker, "pm", "demo.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace("state: running", "state: held"));
+  git(w.worker, "commit", "-q", "-a", "-m", "held");
+  git(w.worker, "push", "-q", "origin", "pm/demo");
+  await later();
+  github.down = false;
+  await r.list.save("merge", merge, clickId(1));
+  go(r);
+  await until("it comes back", () => row(r)?.state === "refused");
+  assert.match(row(r).error, /programme demo is held, and when isn't known/);
+  assert.equal(t3.calls("send").length, 0);
+});
+
+test("a Retry of a Merge that may have been asked, after a later Hold: the card says it isn't asked again", async () => {
+  const Words: any = await load("../../dist/board/move-words.js");
+  const w = moves();
+  const t3 = fakeT3(mkdtempSync(join(scratch, "launch-t3-")));
+  const r = await rig(w.root, { ...t3, run: (root, a) => (a[1] === "send" ? Promise.resolve({ status: null, stdout: "", stderr: "" }) : t3.run(root, a)) });
+  go(r);
+  await r.list.save("merge", merge, clickId(1));
+  await until("it can't tell", () => row(r)?.unsure === true);
+  await later();
+  await heldHere(w, "0001");
+  await r.list.retry(clickId(1));
+  await until("it comes back", () => row(r)?.state === "refused");
+  assert.match(Words.cardMarks([{ ...row(r), project: "p" }], [], () => false, (e: string) => e).get("p/0001/B").text, /^Not asked again: .*was held after you pressed Merge/);
+});

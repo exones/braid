@@ -46,6 +46,15 @@ function readFile(file: string): ReviewRecord[] {
   }
 }
 
+/** For a decision a missed record would turn wrong: false while the file is there and can't be read (`loadReviews` gives none then). */
+export function reviewsReadable(root: string): boolean {
+  try {
+    return Array.isArray(JSON.parse(readFileSync(reviewsFile(root), "utf8")));
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT";
+  }
+}
+
 function update(file: string, change: (list: ReviewRecord[]) => ReviewRecord[] | null): void {
   locked(
     file,

@@ -2,22 +2,23 @@
 // saved, with which clicks it goes in order, whom it still has to tell, and what the board shows until the record has it. The action itself
 // is today's (src/board/lane-moves.ts, holding.ts), run by the list's runner in its own thread; its commits name the click and their step.
 import { clickAnywhere, fetchBranchAsync, type BranchSpec, type FetchResult } from "../braids/gitbranch.js";
-import { HOLD_ALL, primeHolds } from "../braids/holdrecord.js";
+import { HOLD_ALL, loadPublicHolds, primeHolds, UNREADABLE_RUN } from "../braids/holdrecord.js";
 import { checkHoldText, factsIn, holdsOf, NO_FACTS, NO_TIME, programmeHold, release, type HoldFacts } from "../braids/holds.js";
 import type { LifeEvent } from "../braids/lifecycle.js";
 import { knownPauses, owedGoes, type Pause } from "../braids/pauses.js";
 import { isEntry, type QueueEntry } from "../braids/plan.js";
 import { insertAt, planBranch } from "../braids/planqueue.js";
 import { REQUESTS } from "../braids/requests.js";
+import { reviewsReadable } from "../braids/reviews.js";
 import { planRuns } from "../braids/sprinters.js";
 import { finished } from "../braids/brief.js";
-import { UsageError } from "../commands/usage-error.js";
+import { NotNow, UsageError } from "../commands/usage-error.js";
 import type { Good } from "./feed.js";
 import { targetOf, WORDS_MAX } from "./holding.js";
 import { idOf } from "./lane-moves.js";
 import type { BoardData, BraidCard } from "./model.js";
 import { braidOf, cardOf, moveLabel, MOVES, VERB, type MoveName } from "./move-words.js";
-import { laterHolds, LINE, LINE_ALL, pressedAt, type Click, type ClickKind, type KnownHold, type Over, type Shown } from "./outgoing.js";
+import { laterHolds, LINE, LINE_ALL, noRemote, pressedAt, type Click, type ClickKind, type KnownHold, type Over, type Shown } from "./outgoing.js";
 import { holderOf } from "./pause.js";
 import { readPlans, type PlanRead } from "./plans.js";
 import { sendOwed } from "./released.js";
@@ -139,8 +140,11 @@ function wouldEnd(name: MoveName, b: Body, { pauses, plans, facts }: HoldsFrom):
  * whichever came first.
  */
 function overtaken(name: MoveName, b: Body, on: HoldsFrom, holds: readonly KnownHold[], pressed: number, passed: ReadonlySet<string> = new Set()): string | null {
-  const late = wouldEnd(name, b, on).some(({ card, at }) => !passed.has(card) && Date.parse(holds.find((h) => h.card === card && Date.parse(h.made) === Date.parse(at))?.pressed ?? at) > pressed);
-  return late ? heldAgain(b) : null;
+  return lateHold(name, b, on, holds, pressed, passed) === undefined ? null : heldAgain(b);
+}
+/** The card of the first such hold. */
+function lateHold(name: MoveName, b: Body, on: HoldsFrom, holds: readonly KnownHold[], pressed: number, passed: ReadonlySet<string> = new Set()): string | undefined {
+  return wouldEnd(name, b, on).find(({ card, at }) => !passed.has(card) && Date.parse(holds.find((h) => h.card === card && Date.parse(h.made) === Date.parse(at))?.pressed ?? at) > pressed)?.card;
 }
 const heldAgain = (b: Body): string => `${b["all"] === true ? "everything" : (slugOf(b) ?? braidOf(b) ?? "it")} was held again after this click`;
 /** The holds as a read of the board has them. */
@@ -181,6 +185,61 @@ async function goesLate(root: string, name: MoveName, c: Click, good: Good): Pro
   if (late !== null && (await clickAnywhere(root, `${c.id} release`)).commit === null) {
     throw new UsageError(`${VERB[name]}: ${late}${(await clickAnywhere(root, c.id)).commit === null ? "; nothing changed" : ""}`);
   }
+}
+
+/** Why a hold stops a Merge: made after the press, or it can't be told when: it says no time, or its record can't be read. */
+export interface HeldAfter {
+  readonly card: string;
+  readonly why: "after" | "untimed" | "unreadable";
+}
+
+/**
+ * For a Merge (0204/G): the hold that holds the braid now and was made after the user pressed, by the comparison of an old Go; null when
+ * there is none. A Merge never goes out unchecked: the record and the plans are fetched first, and what can't be fetched or read is tried
+ * again (`NotNow`); only a repository with no `origin` is read as this computer has it. A hold whose time can't be known stops it too.
+ */
+export async function heldAfter(root: string, number: string, holds: readonly KnownHold[], pressed: string): Promise<HeldAfter | null> {
+  const unread = (what: string): never => {
+    throw new NotNow(`Merge: ${what}`);
+  };
+  const listed = (): Promise<PlanRead[]> => readPlans(root, true).catch(() => unread("the plans can't be read"));
+  for (const spec of [REQUESTS, ...(await listed()).filter((p) => planRuns(p.plan)).map((p) => planBranch(p.slug))]) {
+    const f = await fetchBranchAsync(root, spec);
+    if (f.state === "offline" && !noRemote(f.why)) {
+      unread(f.why);
+    }
+  }
+  await primeHolds(root);
+  const { pauses } = knownPauses(root);
+  if (pauses === null) {
+    return unread("the holds can't be read");
+  }
+  // Without them a programme's sprinter braid would read as none of its own.
+  if (!reviewsReadable(root)) {
+    unread("the launch records (.braid/reviews.json) can't be read");
+  }
+  // A damaged hold file stands in with a time long past: which came first can't be told.
+  const { all, runs } = loadPublicHolds(root);
+  if (all?.run === UNREADABLE_RUN || runs.get(number) === UNREADABLE_RUN) {
+    return { card: all?.run === UNREADABLE_RUN ? "all" : number, why: "unreadable" };
+  }
+  const [plans, facts] = [await listed(), factsIn(root, [number])];
+  // One let run despite a switch isn't held by it.
+  if (!holdsOf(pauses, plans, new Date(), facts).has(number)) {
+    return null;
+  }
+  const covering = new Map([...plans.map((p) => p.slug), ...pauses.flatMap((p) => p.programme ?? [])].flatMap((slug) => {
+    const h = programmeHold(slug, pauses, plans, facts);
+    return h?.braids.includes(number) === true ? [[slug, h] as const] : [];
+  }));
+  for (const line of covering.size === 0 ? [""] : covering.keys()) {
+    // What a Go "Only" of it would end: Hold all, its programme's hold and its own.
+    const late = lateHold("go", { id: number, only: true, line, clicked: pressed }, { pauses, plans, facts }, holds, Date.parse(pressed));
+    if (late !== undefined) {
+      return { card: late, why: late === `pm/${line}` && covering.get(line)?.run === NO_TIME ? "untimed" : "after" };
+    }
+  }
+  return null;
 }
 
 /** What the board already knows against a click, in the words of its action. */
