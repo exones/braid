@@ -12,12 +12,19 @@
   "doneWhen": "pr:855",
   "pr": 855,
   "head": "20e2fce1fbd6291ec93f9f83c644e8b63745b62d",
-  "eta": null,
+  "eta": "2026-12-29T18:05:23.242Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-29T15:04:08.668Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-29T15:05:23.242Z",
+      "by": "pm",
+      "text": "2026-12-29T18:05:23.242Z",
+      "reason": "a new clean live check of the two fixes is running"
     }
   ]
 }
