@@ -1,0 +1,26 @@
+{
+  "code": "q-6oj4",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "The test of braid against Agent Orchestrator, as described here: shall I write the full plan?",
+  "context": "**Where:** braid, programme Autonomous dev machine. You asked how I imagine the test of braid against Agent Orchestrator (a free, more widely used tool that also runs coding agents in parallel).\n\n**In one line:** the same small app is built three times from the same starting point, each time about two days, and somebody who doesn't know which is which judges the results.\n\n**The app:** shared expenses, for friends who split costs. Money has clear right and wrong answers, so faults can be counted. Six steps: groups and expenses; uneven splits and currencies; who pays whom; import of a messy bank file; monthly expenses; a phone page.\n\n**The three runs:** 1. braid. 2. Agent Orchestrator. 3. One ordinary Claude Code chat with no manager at all. If the third does as well, neither tool is worth its cost for work of this size.\n\n**Three surprises, the same in each run:** you change a rule after it is built; everything is stopped in the middle of work; an old fault shows up in a finished step.\n\n**Fair:** the same goal text, models and prepared answers. The tests are written before and hidden from all three. I don't judge, as I am part of braid.\n\n**What is counted:** faults, Claude usage, time, your minutes, questions to you, and what survives the stop.\n\n**Your part:** read the plan, then look at the three apps. Nothing is installed or started before your yes to the plan, which will name the usage it needs.\n\n**When:** not this week, as usage is nearly planned out. After the reset, when the release work of the other project is over.\n\n**What it can't show:** one run each shows only big differences, and nothing about months of work.\n\n**What your answer unblocks:** I write the full plan.",
+  "options": [
+    "Yes, the full plan with all three runs (recommended)",
+    "Yes, but only braid and Agent Orchestrator",
+    "Yes, but with another app: I'll say which",
+    "No test"
+  ],
+  "words": "wooden garden",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-29T10:57:29.423Z",
+      "by": "pm"
+    }
+  ]
+}
