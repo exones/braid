@@ -382,7 +382,7 @@ The user, 2026-12-25: "sending questions fast, board processes git paperwork. if
 
 - **The click is saved first**, before any `git`, `gh` or `t3`. A record write and its push take seconds and can fail, and the page used to wait for them: a snooze was measured at 8.5 s, and a killed board or a lost network could lose a click. A file on the board's computer is written at once and outlives both.
 - **The agent isn't told before the record on this computer has the click.** Its own `braid` commands would still read the question as open. It doesn't wait for the push, which can fail for long.
-- **One list**, not one per kind of click and no fifth beside what braid keeps already: the record, `origin` and the marks of who is owed a send stay the truth for how far a click is, and the file holds only the click, its tries and its last error. So there is one place for retries, order and what comes back, and after a crash the state is read from what is there, not from what was remembered.
+- **One list** for every kind of click, so that retries, order and what comes back are decided in one place. It doesn't note how far a click is: that is read from the record, `origin` and the marks of who is still to be told, so after a crash nothing rests on what was remembered.
 
 ## One tap never sends on the phone (0215)
 

@@ -6,6 +6,7 @@
 - Three screenshots from the demo board (made-up data): [the list](../../../docs/design/board-screenshots/209-outgoing-list.png), [a card that came back](../../../docs/design/board-screenshots/210-came-back.png), [the phone](../../../docs/design/board-screenshots/211-phone-outgoing-list.png).
 - The cases that don't hold, from the reports of 0204/C and 0204/D, stand where a reader meets them: an old click against a later hold, the order after a passed Hold, a lost note, "may have started" when T3 isn't running, a Start after Hold and Go, Merge and a recorded hold.
 - Fixed statements that were untrue: a board answer "replies once the answer is recorded" (Wakes), the step log's `merge: send`, D0204.3's last sentence, and D0097.7 (the reply now comes before the record).
+- Which clicks wait for a failing one, what two computers give, and which wakes a board with `--no-pause` sends are said as the code does them (the review's three findings and five suggestions).
 - `docs/decisions.md`: why the click is saved first, why the agent isn't told before the record has it, why one list.
 
 ## Why
@@ -43,9 +44,9 @@ Needs the user: none
 
 ## Verified
 
-- Link check, `pwsh -NoProfile -File scripts/Test-DocsGate.ps1`: `docs-gate: passed suppressed=0 exclusions=0 frozen=1 text=3910`.
+- Link check, `pwsh -NoProfile -File scripts/Test-DocsGate.ps1`: `docs-gate: passed suppressed=0 exclusions=0 frozen=1 text=3915`.
 - Worker gate, `braid gate`, exit 0: `> tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit`.
-- The behaviour described was read in `src/board/outgoing.ts`, `src/board/launch-clicks.ts`, `src/board/outgoing-view.ts`, `web/src/sends.ts` and `mergeAsk` in `src/commands/board.ts`.
+- The behaviour described was read in `src/board/outgoing.ts`, `src/board/launch-clicks.ts`, `src/board/outgoing-view.ts`, `src/commands/clicks.ts`, `web/src/sends.ts`, `mergeAsk` in `src/commands/board.ts` and `retryWakes` in `src/board/wake.ts`.
 - Screenshots: `braid board --demo` after `npm run build`, in headless Edge with a home of its own, 1280×800 and 390×844; board and browser stopped afterwards.
 - The tests: CI on the PR's final head.
 
