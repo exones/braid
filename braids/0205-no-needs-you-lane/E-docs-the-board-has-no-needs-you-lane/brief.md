@@ -21,7 +21,8 @@ Expected size: about 250 lines in 15 files.
 
 ## Change
 
-- The docs from `docs` in BRAID.md as a whole, with new pictures where a picture shows the lane.
+- The docs from `docs` in BRAID.md as a whole. 0205/B, C and D each updated the docs they made untrue, the README's two pictures too, so read them through as one text, against the code, and fix what is left.
+- The pictures in `docs/design/board-screenshots/` that `docs/board.md` shows and that still have the lane: a new picture from the demo where the text explains the board of today; where the picture records an older item, say so in its caption or take it out.
 - **The skills:** the lanes' table loses the row; "shows the braid in Needs You" becomes what happens now. New, in as few words as possible: what an agent does with an alarm's message (act on it, or say why it is fine; no reply to the board), in `braid` for the coordinator and in `braid-pm` for the PM.
 - Past records (`braids/`, `epics/`, old decisions) keep their words.
 
