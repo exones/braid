@@ -19,6 +19,8 @@ export interface Push {
   readonly item: string;
   /** `need` for what waits for the user, `done` for a braid becoming Done. */
   readonly kind: "need" | "done";
+  /** Other keys of the same push: stored with it, and any of them stored means it was sent. */
+  readonly also?: readonly string[];
   /** Sent only once two reads in a row had it. */
   readonly settle?: true;
   readonly title: string;
@@ -138,6 +140,7 @@ function rowPush(repo: string, row: PanelRow): Push {
   const { push } = row;
   return {
     key: push.key,
+    ...(push.also === undefined ? {} : { also: push.also }),
     item: push.item,
     kind: "need",
     title: `${repo} ${push.subject}: ${push.title}`,

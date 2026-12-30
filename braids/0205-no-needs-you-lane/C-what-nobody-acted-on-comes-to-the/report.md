@@ -35,9 +35,10 @@ Differences from the mockups:
 
 ## Behaviour changes to know
 
-- A long turn's push is cleared when the turn ends (before, it stayed on the phone). Its key is still kept a week.
+- A long turn's push is cleared when the turn ends (before, it stayed on the phone). Its key is kept 8 days, as a weekly and a failed pause's are, so the same turn or pause isn't pushed again when its row goes and comes back. In `notified.json` such a key's value is when it was sent, followed by the item while the push is on the phone.
+- A merge, T3 or alarm row that leaves and is newly in the panel again (a hold released, a request withdrawn) pushes again.
 - A failed pause pushes once the alarm reaches the user, not when the pause is recorded; the board's `pause reached n/m` push is as before.
-- The weekly limit's push names the braids, not the roles to move.
+- The weekly limit's push names the braids, not the roles to move. The weekly row and push stay while the window lasts, beside a partial or failed pause's row. Two weekly windows of a provider are one row and one push.
 - A T3 wait with no request pushes "Waits in T3" once a second read still has it.
 
 ## Docs
@@ -62,8 +63,10 @@ Needs the user: none
 ## Verified
 
 - Type check (the worker gate) passes: `npm run typecheck` → `tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit`, exit 0.
-- Each kind of row appears at its time, counted and pushed once, and goes with its reason, with and without a PM; nothing shows twice; "With agents" before and after; "Leave it" over a restart and a new fault; a `notified.json` written before pushes nothing twice; the demo has every kind: `test/board-rows.test.ts`, pass 30, fail 0.
-- Updated expectations pass: `test/programmes.test.ts` 20/0, `test/states.test.ts` 9/0 (last commit); `test/notify.test.ts` 23/0, `test/notify-rule.test.ts` 18/0, `test/pm-asks.test.ts` 7/0, `test/long-turn.test.ts` 12/0, `test/board-steer.test.ts` 52/0 (run before the T3 wait's first-seen time was added).
+- Each kind of row appears at its time, counted and pushed once, and goes with its reason, with and without a PM; nothing shows twice; "With agents" before and after; "Leave it" over a restart and a new fault; a `notified.json` written before pushes nothing twice; the demo has every kind: `test/board-rows.test.ts`, pass 47, fail 0. It has a table per kind of row (an unsure read, a restart, the row away and back, its end), the pause's states, a `notified.json` with `main`'s key forms, and the PM's question on a Done item.
+- The new tests can fail: with the pause row's protection and the weekly filter reverted, 2 of them fail (the failed pause on the phone, the pause's states).
+- On the final code: `test/long-turn.test.ts` 12/0 (the "same turn" assertion is back), `test/notify.test.ts` 23/0.
+- On earlier commits of this PR: `test/programmes.test.ts` 20/0, `test/states.test.ts` 9/0, `test/notify-rule.test.ts` 18/0, `test/pm-asks.test.ts` 7/0, `test/board-steer.test.ts` 52/0.
 - The demo page renders the panel with no script errors on desktop and phone: headless Chrome over `board --demo` with a scratch home, pictures in `screens/`.
 
 ## Assumed or not checked
@@ -71,3 +74,4 @@ Needs the user: none
 - assumed: the other test files are unaffected; CI runs them.
 - inferred: "Merge PR #N" with no request is missing from the panel on `main` (it has no rows at all); the new test was not run there.
 - not checked: a real phone, and a real push.
+- not checked: the `merges#…` key is tested on a hand-made board, and the `paused`, `resumed` and `extended` keys only as kept: the board derives no push for them.

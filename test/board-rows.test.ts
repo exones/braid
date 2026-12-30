@@ -47,6 +47,8 @@ interface Who {
   worker?: boolean;
   turns?: Map<string, unknown>;
   pending?: number;
+  /** Braids whose threads T3 couldn't say in this read. */
+  unasked?: string[];
 }
 const t3Of = (o: Who = {}): any => {
   const co = o.coordinator ?? "idle";
@@ -60,6 +62,7 @@ const t3Of = (o: Who = {}): any => {
     states: new Map<string, string>([...(co === "none" ? [] : [[CO, co] as [string, string]]), ...((o.pm ?? "idle") === "none" ? [] : [[PM, o.pm ?? "idle"] as [string, string]])]),
     links: new Map(),
     ...(o.turns === undefined ? {} : { turns: o.turns }),
+    ...(o.unasked === undefined ? {} : { unasked: new Set(o.unasked) }),
   };
 };
 
@@ -266,25 +269,230 @@ test("the notifier: a new row pushes once and its push clears with it; a T3 wait
   assert.deepEqual(sent, ["repo 0007: Waits in T3"]);
 });
 
-test("a notified.json written before: a long turn, a weekly limit, a failed pause and a silent PM push nothing twice", async () => {
-  const w = world();
-  const other = { ...lone, number: "0008", brief: { ...lone.brief, id: "0008" } };
-  const b = live(() => ({ braid: lone, others: [other], who: { worker: true, turns: turnOf("w1") }, extra: { pauses: paused({ window: "seven_day", label: "Weekly", resumeAt: iso(5000), resetsAt: iso(4990) }, "0008") } }), false, w);
-  for (let m = 0; m <= 72; m += 1) {
-    await b.look(m);
-  }
-  const shown = await b.look(73);
-  assert.deepEqual(shown.rows.map((r: any) => r.kind).sort(), ["alarm", "limit"]);
-  const file = join(scratch, "n2", "notified.json");
-  mkdirSync(dirname(file), { recursive: true });
-  const sentAt = new Date().toISOString();
-  const resets = iso(4990);
-  writeFileSync(file, JSON.stringify({ keys: { "long:w1|r1": sentAt, [`pause:codex:seven_day:${resets}:weekly`]: sentAt, [`pause:codex:five_hour:${iso(300)}:failed`]: sentAt, [`pm/p|Waiting|stalled|${iso(10)}`]: "pm/p", "0001|done": "0001", [`0007/B|Waiting|question|${iso(1)}`]: "0007/B" } }));
+/** A notifier over one `notified.json`, with what it sent and cleared. */
+function phone(name: string) {
   const sent: string[] = [];
-  const notify = notifierMod.notifier({ file, config: () => ({ enabled: true, server: "https://ntfy.example", topic: "t" }), send: async (_c: unknown, p: any) => void sent.push(p.title), clear: async () => {}, token: () => null, warn: () => {} });
-  notify(shown);
-  await notify.idle();
-  assert.deepEqual(sent.filter((t) => !/Done/.test(t)), []);
+  const cleared: string[] = [];
+  const file = join(scratch, name.replace(/[^A-Za-z0-9]/g, "-"), "notified.json");
+  const make = () => notifierMod.notifier({ file, config: () => ({ enabled: true, server: "https://ntfy.example", topic: "t" }), send: async (_c: unknown, p: any) => void sent.push(p.title), clear: async (_c: unknown, q: string) => void cleared.push(q), token: () => null, warn: () => {} });
+  let notify = make();
+  return {
+    file,
+    sent,
+    cleared,
+    restart: () => void (notify = make()),
+    /** What this read sent and cleared. */
+    async read(b: any): Promise<{ sent: string[]; cleared: string[] }> {
+      const [s, c] = [sent.length, cleared.length];
+      notify(b);
+      await notify.idle();
+      return { sent: sent.slice(s), cleared: cleared.slice(c) };
+    },
+  };
+}
+const NOTHING = { sent: [], cleared: [] };
+/** Pushed once for the same turn or pause, however often its row goes and comes back; the others push again when they are newly in the panel. */
+const ONCE = new Set(["a failed pause", "a weekly limit", "a long turn"]);
+
+for (const c of CASES) {
+  test(`${c.name} on the phone: an unsure read, a restart, the row away and back, and its end`, async () => {
+    let now: Scene = c.scene;
+    const b = live(() => now, false);
+    const p = phone(c.name);
+    const title = (t: string): boolean => c.title.test(t);
+    let shown: any = await b.look(0);
+    let m = 0;
+    for (; itemRows(shown).length === 0; m += 1) {
+      shown = await b.look(m + 1);
+    }
+    await p.read(shown);
+    await p.read((shown = await b.look((m += 1))));
+    assert.equal(p.sent.filter(title).length, 1, "sent once");
+    assert.deepEqual(p.cleared, []);
+
+    now = { ...c.scene, who: { ...c.scene.who, unasked: ["0007"] } };
+    assert.deepEqual(await p.read(await b.look((m += 1))), NOTHING, "one unsure read");
+    now = c.scene;
+    shown = await b.look((m += 1));
+    assert.deepEqual(await p.read(shown), NOTHING, "read again");
+
+    p.restart();
+    assert.deepEqual(await p.read(shown), NOTHING, "a restart");
+
+    const away = await p.read({ ...shown, rows: [] });
+    assert.deepEqual([away.sent, away.cleared.length], [[], 1], "the row leaves: its push is cleared");
+    assert.deepEqual(await p.read({ ...shown, rows: [] }), NOTHING, "and only once");
+    const back = await p.read(shown);
+    const again = c.kind === "t3" ? await p.read(shown) : back;
+    assert.equal(again.sent.filter(title).length, ONCE.has(c.name) ? 0 : 1, "the same cause back");
+
+    now = c.ended;
+    const gone = await p.read(await b.look((m += 1)));
+    assert.deepEqual(gone.sent.filter(title), []);
+  });
+}
+
+test("a new turn and a new pause push again", async () => {
+  let run = "r1";
+  const b = live(() => ({ braid: lone, who: { worker: true, turns: new Map([["w1", { run, startedAt: iso(run === "r1" ? 0 : 100), pending: 0, link: null }]]) } }), false);
+  const p = phone("turns");
+  for (let m = 0; m <= 62; m += 1) {
+    await p.read(await b.look(m));
+  }
+  run = "r2";
+  for (let m = 101; m <= 170; m += 1) {
+    await p.read(await b.look(m));
+  }
+  assert.equal(p.sent.filter((t) => /Long turn/.test(t)).length, 2);
+
+  let reset = 4990;
+  const w = live(() => ({ braid: lone, extra: { pauses: paused({ window: "seven_day", label: "Weekly", resumeAt: iso(reset + 10), resetsAt: iso(reset) }) } }), false);
+  const q = phone("windows");
+  await q.read(await w.look(0));
+  await q.read(await w.look(1));
+  reset = 15_000;
+  await q.read(await w.look(2));
+  assert.equal(q.sent.filter((t) => /weekly limit/.test(t)).length, 2);
+});
+
+test("a pause going from pausing to partial, failed and resumed: the weekly row stays beside the pause's, each pushed once", async () => {
+  for (const window of ["seven_day", "five_hour"]) {
+    const weeklyOne = window === "seven_day";
+    const replies = (outcome: string): object => ({ sent: iso(0), outcome, answered: 0, total: 2, got: [], failed: [], noAnswer: [], reason: outcome === "failed" ? "no send went through" : null });
+    let outcome: string | null = "pausing";
+    const b = live(() => ({ braid: lone, extra: outcome === null ? {} : { pauses: paused({ window, label: window, resumeAt: iso(5000), resetsAt: iso(4990), replies: replies(outcome) }) } }), false);
+    const p = phone(`states ${window}`);
+    const weekly = (rows: any[]): number => rows.filter((r: any) => r.kind === "limit").length;
+    const pauses = (rows: any[]): number => rows.filter((r: any) => r.chip === "pause").length;
+    let shown: any;
+    for (const [state, from] of [["pausing", 0], ["partial", 11], ["failed", 60]] as const) {
+      outcome = state;
+      for (let m = from; m <= from + 30; m += 1) {
+        shown = await b.look(m);
+        await p.read(shown);
+        assert.equal(weekly(shown.rows), weeklyOne ? 1 : 0, `${window} ${state} at ${m}`);
+      }
+      assert.equal(pauses(shown.rows), state === "pausing" ? 0 : 1, `${window} ${state}`);
+    }
+    assert.equal(p.sent.filter((t) => /weekly limit/.test(t)).length, weeklyOne ? 1 : 0, window);
+    assert.equal(p.sent.filter((t) => /pause failed/.test(t)).length, 1, window);
+    assert.ok(!p.cleared.some((q) => /limit-codex/.test(q)), "the weekly push stays");
+    outcome = null;
+    const after = await b.look(100);
+    assert.deepEqual(after.rows.filter((r: any) => r.kind === "limit" || r.chip === "pause"), []);
+    assert.equal((await p.read(after)).cleared.length, weeklyOne ? 2 : 1, window);
+  }
+});
+
+test("two weekly windows of a provider are one row and one push, also when the first one's braid leaves it", async () => {
+  const other = { ...lone, number: "0008", brief: { ...lone.brief, id: "0008" } };
+  let both = true;
+  const window = (braid: string, name: string, reset: number, minute: number) => [...paused({ window: name, label: "Weekly", resumeAt: iso(reset + 10), resetsAt: iso(reset), at: iso(minute) }, braid)];
+  const b = live(() => ({ braid: lone, others: [other], extra: { pauses: new Map([...(both ? window("0007", "seven_day", 4990, 0) : []), ...window("0008", "seven_day_opus", 6000, 1)]) } }), false);
+  const p = phone("two windows");
+  await p.read(await b.look(1));
+  assert.equal(p.sent.filter((t) => /weekly limit/.test(t)).length, 1);
+  await p.read(await b.look(2));
+  both = false;
+  p.restart();
+  assert.deepEqual(await p.read(await b.look(3)), NOTHING);
+});
+
+test("a limit and a pause row keep under the filter of the programme all their braids are in, and of their only braid", () => {
+  const two = ["0007", "0008"].map((n) => ({ ...lone, number: n, brief: { ...lone.brief, id: n, status: "In Progress" } }));
+  const rowsIn = (programmes: string[], braids: string[]): any[] => {
+    const plan = planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", `thread: ${PM}`, "state: running", "rows:", ...programmes.map((id, i) => `  - P${i + 1} | ${id} | T | running`), "---", ""].join("\n"));
+    const pauses = new Map(braids.flatMap((id) => [...paused({ window: "seven_day", label: "Weekly", resumeAt: iso(5000), resetsAt: iso(4990) }, id)]));
+    const sig = { ...signals.readSignals(world().root, GH, at(0)), plans: [plan], pauses };
+    const b = model.deriveBoard("repo", two, GH, t3Of(), sig, CTX).board;
+    return b.rows.filter((r: any) => r.kind === "limit").map((r: any) => ({ ...r, project: "repo" }));
+  };
+  const under = (rows: any[], f: object): number => list.filterQuestions(rows, { ...list.NO_FILTER, ...f }).length;
+  assert.equal(under(rowsIn(["0007", "0008"], ["0007", "0008"]), { programmes: ["repo/p"] }), 1);
+  assert.equal(under(rowsIn(["0007"], ["0007", "0008"]), { programmes: ["repo/p"] }), 0, "not all of them");
+  assert.equal(under(rowsIn(["0007"], ["0007"]), { braids: ["repo/0007"] }), 1);
+  assert.equal(under(rowsIn(["0007"], ["0007", "0008"]), { braids: ["repo/0007"] }), 0, "two braids");
+});
+
+test("a notified.json main wrote, with every key form: each thing is on the board and nothing is pushed again", async () => {
+  const braidOf = (n: string, extra: object = {}): any => ({ ...lone, number: n, brief: { ...lone.brief, id: n, status: "In Progress" }, ...extra });
+  const ask = (root: string, id: string, fields: object): void => void Rec.openRequest(root, { id, kind: "question", text: "Which one?", at: iso(1), thread: CO, ...fields });
+  const w = world();
+  ask(w.root, "0011", {});
+  ask(w.root, "0012", { kind: "review", text: `review PR #9 at ${HEAD.slice(0, 7)}`, pr: 9, head: HEAD });
+  ask(w.root, "0013", { by: "pm", thread: PM });
+  Rec.openRequest(w.root, { id: "pm/p", kind: "decision", text: "Which order?", at: iso(1), thread: PM, by: "pm" });
+  const plan = planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", `thread: ${PM}`, "state: running", "rows:", "  - P1 | 0014 | T | running", "---", ""].join("\n"));
+  const quiet = planOf("q", "pm/q", ["---", "programme: q", "title: Q", "goal: G", "thread: pm111111-aaaa-4bbb-8ccc-333333333333", "state: running", "next: the index", "rows:", "  - P1 | - | Index | planned", "---", ""].join("\n"));
+  const braids = [braidOf("0001", { brief: { ...lone.brief, id: "0001", status: "Done" } }), braidOf("0011"), braidOf("0012"), braidOf("0013"), braidOf("0008"), braidOf("0009"), lone];
+  const t3 = (): any => ({ ...t3Of({ worker: true, turns: turnOf("w1") }), states: new Map([[CO, "idle"], [PM, "idle"], ["pm111111-aaaa-4bbb-8ccc-333333333333", "idle"]]) });
+  const pauses = new Map([...paused({ window: "seven_day", label: "Weekly", resumeAt: iso(5000), resetsAt: iso(4990) }, "0008"), ...paused({ resumeAt: iso(300), replies: { sent: iso(0), outcome: "failed", answered: 0, total: 1, got: [], failed: [], noAnswer: [], reason: "no send went through" } }, "0009")]);
+  const step = nudger(messages);
+  let shown: any;
+  for (let m = 0; m <= 95; m += 1) {
+    const sig = { ...signals.readSignals(w.root, GH, at(m)), plans: [plan, quiet], pauses };
+    const derived = model.deriveBoard("repo", braids, GH, t3(), sig, CTX);
+    sig.commit(derived.alarms);
+    await step({ root: w.root, good: { sig } }, at(m), () => {});
+    shown = derived.board;
+  }
+  const sentAt = new Date().toISOString();
+  // As `main` kept them: a need's value is its item, an event's the time it was sent. The merges and limit event keys have no thing
+  // the board derives here: a sent one is only kept.
+  const need = (key: string): [string, string] => [key, key.split("|")[0] ?? ""];
+  const now = message.pushesOf(shown);
+  const keyOf = (re: RegExp): string => {
+    const found = now.filter((x: any) => re.test(x.key));
+    assert.equal(found.length, 1, `${re}: ${now.map((x: any) => x.key).join(" ")}`);
+    return found[0].key;
+  };
+  const reset = iso(4990);
+  const derived: [string, string][] = [
+    need(keyOf(/^0011#\S+\|Waiting\|question\|/)),
+    need(keyOf(/^0012#\S+\|In Review\|review\|/)),
+    need(keyOf(/^0013#\S+\|Waiting\|question\|/)),
+    need(keyOf(/^pm\/p#\S+\|Waiting\|decision\|/)),
+    [`pm/q|Waiting|stalled|${keyOf(/^pm\/q\|Waiting\|stalled\|/).split("|")[3]}`, "pm/q"],
+    ["long:w1|r1", sentAt],
+    [`pause:codex:seven_day:${reset}:weekly`, sentAt],
+    [`pause:codex:five_hour:${iso(300)}:failed`, sentAt],
+    ["0001|done", "0001"],
+  ];
+  for (const [key] of derived) {
+    assert.ok(now.some((x: any) => x.key === key), `${key} is on the board`);
+  }
+  const events = ["paused", "resumed", `extended:${reset}`].map((e): [string, string] => [`pause:codex:five_hour:${iso(300)}:${e}`, sentAt]);
+  const p = phone("main file");
+  mkdirSync(dirname(p.file), { recursive: true });
+  writeFileSync(p.file, JSON.stringify({ keys: Object.fromEntries([...derived, ...events]) }));
+  const first = await p.read(shown);
+  // Only what `main` never pushed: the alarms of the braids here, which it kept on the board.
+  const pushedBefore = new Set(derived.map(([k]) => k));
+  assert.deepEqual(first.sent.sort(), now.filter((x: any) => !pushedBefore.has(x.key)).map((x: any) => x.title).sort());
+  assert.ok(now.filter((x: any) => !pushedBefore.has(x.key)).every((x: any) => /: Stalled$/.test(x.title)), first.sent.join(", "));
+  assert.deepEqual(first.cleared, []);
+  assert.deepEqual(events.map(([k]) => k in notifierMod.readSent(p.file).keys), [true, true, true]);
+});
+
+test("the PM's merges written by main push nothing again", async () => {
+  const forward = { id: "0007", title: "Seven", head: HEAD, need: { kind: "review", pr: 7, text: "", code: "q-1" } };
+  const b = { repo: "repo", github: { state: "ok" }, t3: { state: "ok" }, braids: [], programmes: [{ slug: "p", title: "P", thread: PM, link: null, state: "running", section: "needs", asks: [], forwards: [forward] }], rows: [], questions: [] };
+  const p = phone("main merges");
+  mkdirSync(dirname(p.file), { recursive: true });
+  writeFileSync(p.file, JSON.stringify({ keys: { [`merges#${PM}|0007#7@${HEAD}`]: `merges#${PM}` } }));
+  assert.deepEqual(await p.read(b), NOTHING);
+});
+
+test("on a Done braid and strand the PM's question to the user pushes once, a coordinator's plain one doesn't", async () => {
+  const need = (code: string, extra: object): object => ({ kind: "question", text: "Which one?", verb: "asked", since: iso(0), age: "1 min", pr: null, code, link: null, ...extra });
+  const asks = (prefix: string): object[] => [need(`${prefix}-pm`, { by: "pm" }), need(`${prefix}-late`, { via: "timeout" }), need(`${prefix}-co`, {})];
+  const card = { id: "0007", title: "Seven", lane: "Done", programme: "p", pr: null, coordinator: null, doneLink: null, asks: asks("a"), strands: [{ id: "0007/A", title: "A", lane: "Done", asks: asks("b") }] };
+  const b = { repo: "repo", github: { state: "ok" }, t3: { state: "ok" }, braids: [card], programmes: [{ slug: "p", title: "P", thread: PM, link: null, state: "running", section: "working", asks: [], forwards: [] }], rows: [], questions: [] };
+  const p = phone("done asks");
+  const first = await p.read(b);
+  assert.equal(first.sent.length, 4, first.sent.join(", "));
+  assert.deepEqual(message.pushesOf(b).map((x: any) => x.item).sort(), ["0007#a-late", "0007#a-pm", "0007/A#b-late", "0007/A#b-pm"]);
+  assert.deepEqual(await p.read(b), NOTHING);
 });
 
 test("\"Leave it\" takes the alarm out of the panel, the count and the pushes, over a reload and a restart; a new fault shows again", async () => {

@@ -1739,10 +1739,10 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
     ...((c.lane !== "To Do" && c.lane !== "Queued") || (off === null && c.heldWith === undefined) ? {} : { start: { ...c.start, reason: off ?? `its programme ${c.heldWith?.programme ?? ""} is held` } }),
   }));
   const queueRows = queueRowsOf(sig.plans ?? [], shown);
-  if (t3.status.state === "ok") {
-    alarms.push({ id: "t3", reason: "waits", holds: true, live: [...t3Waits(t3).keys()] });
-  }
   const board: BoardData = { repo, lanes: LANES, queueRows, ...rowsOf(alarms, cards, programmes, t3, full), github: gh.status, t3: t3.status, holdAll, braids: shown, programmes, questions: questionsOf(cards, programmes, t3, full, gh), decided: decidedOf(cards, programmes, full), inbox: { ...inbox, ideas, base: `origin/${ctx.main}`, expected: ctx.expected === null ? null : `${ctx.expected.provider} / ${ctx.expected.model}` }, remote: false, problems, pausesNote: sig.pausesNote ?? null, warnings, limits };
+  if (t3.status.state === "ok") {
+    alarms.push({ id: "t3", reason: "waits", holds: board.unsure?.length ? null : true, live: [...t3Waits(t3).keys()] });
+  }
   return { board, alarms };
 }
 

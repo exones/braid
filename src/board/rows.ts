@@ -6,9 +6,10 @@ import { finished } from "../braids/brief.js";
 import { BROKE_MS, linkOfThread, type Alarm, type BraidCard, type Signals, type StrandCard } from "./model.js";
 import { openItemRequests } from "./record.js";
 import { clock, limitNeed } from "./pause.js";
+import { reasonOf } from "../braids/pauses.js";
 import { programmeOfBraid, type Programme } from "./programme.js";
 import { agentsOf, alarmName } from "./alarms.js";
-import { pauseKey } from "./steer.js";
+import { pauseKey, weeklyPause } from "./steer.js";
 import { turnSpan } from "./long.js";
 import type { Climb, Fault, Role } from "./climb.js";
 import type { Owner, Rank } from "./question-list.js";
@@ -19,6 +20,8 @@ export type RowKind = "merge" | "t3" | "alarm" | "limit" | "pm";
 /** The push of a row: its key has the form of the one sent before it for the same thing, so an update pushes nothing twice. */
 export interface RowPush {
   readonly key: string;
+  /** The other keys of the same row (a weekly limit over several windows). */
+  readonly also?: readonly string[];
   /** What the sequence ID names: the row's name (a silent PM's is its programme's, as before). */
   readonly item: string;
   /** The title is `<project> <subject>: <title>`, the body `head` and the row's words. */
@@ -260,8 +263,8 @@ export function rowsOf(alarms: readonly Alarm[], cards: readonly BraidCard[], pr
     if (p.leave.length === 0) {
       continue;
     }
-    const name = `pause-${p.key.slice(p.key.indexOf(":") + 1).replace(/:failed$/, "").replace(/[^A-Za-z0-9_-]/g, "-")}`;
-    const owner: Owner = p.braids.length === 1 ? ownerOf({ id: p.braids[0] ?? "", card: byId.get(p.braids[0] ?? "") as BraidCard, strand: null }) : { programme: null, braid: null, title: p.provider };
+    const name = pauseRowName(p.key);
+    const owner = sharedOwner(p.braids, p.provider, byId, tags);
     if (p.user) {
       const told = toldWords(p.climb, now);
       rows.push({
@@ -277,23 +280,45 @@ export function rowsOf(alarms: readonly Alarm[], cards: readonly BraidCard[], pr
     }
   }
 
-  rows.push(...limitRows(cards, sig, base), ...t3Rows(cards, t3, sig, base, ownerOf));
+  rows.push(...limitRows(cards, tags, sig, base), ...t3Rows(cards, t3, sig, base, ownerOf));
 
   const order: Readonly<Record<RowKind, number>> = { merge: 0, t3: 0, alarm: 1, limit: 2, pm: 3 };
   rows.sort((a, b) => order[a.kind] - order[b.kind] || a.since.localeCompare(b.since) || a.name.localeCompare(b.name));
   withAgents.sort((a, b) => b.since.localeCompare(a.since) || a.name.localeCompare(b.name));
-  const unsure = t3.status.state !== "ok" ? [] : cards.filter((c) => !finished(c.status) && agentsOf(c.id, sig, t3) === undefined).map((c) => c.id);
+  const unsure = t3.status.state !== "ok" ? [] : unsureOf(cards, tags, t3, sig);
   return { rows, withAgents, unsure };
+}
+
+/** The row name of a failed pause, from its pause's key. */
+const pauseRowName = (key: string): string => `pause-${key.slice(key.indexOf(":") + 1).replace(/:failed$/, "").replace(/[^A-Za-z0-9_-]/g, "-")}`;
+
+/** The braids whose agents T3 can't say now, and what else stands on them: their pause's row and their programme's PM. */
+function unsureOf(cards: readonly BraidCard[], tags: ReadonlyMap<string, string>, t3: T3, sig: Signals): string[] {
+  const braids = cards.filter((c) => !finished(c.status) && agentsOf(c.id, sig, t3) === undefined).map((c) => c.id);
+  const more = braids.flatMap((id) => {
+    const p = sig.pauses?.get(id);
+    const slug = tags.get(id);
+    return [...(p === undefined ? [] : [pauseRowName(`${pauseKey(p)}:failed`)]), ...(slug === undefined ? [] : [`pm/${slug}`])];
+  });
+  return [...new Set([...braids, ...more])];
+}
+
+/** Whom a row over several braids belongs to, so the filters keep it: the programme they all share, and the braid when it is one. */
+function sharedOwner(braids: readonly string[], title: string, byId: ReadonlyMap<string, BraidCard>, tags: ReadonlyMap<string, string>): Owner {
+  const slugs = new Set(braids.map((b) => tags.get(b) ?? null));
+  const only = braids.length === 1 ? (byId.get(braids[0] ?? "") ?? null) : null;
+  return { programme: slugs.size === 1 ? ([...slugs][0] ?? null) : null, braid: only?.id ?? null, title: only?.title ?? title };
 }
 
 type Base = (name: string, id: string, ref: string, since: string, owner: Owner, who: string) => Pick<PanelRow, "row" | "name" | "code" | "handle" | "id" | "ref" | "since" | "age" | "owner" | "who" | "asker" | "escalated" | "blocks" | "rank">;
 
 /** One row per provider whose weekly limit is used up: only the user can move its roles. */
-function limitRows(cards: readonly BraidCard[], sig: Signals, base: Base): PanelRow[] {
+function limitRows(cards: readonly BraidCard[], tags: ReadonlyMap<string, string>, sig: Signals, base: Base): PanelRow[] {
   const byId = new Map(cards.map((c) => [c.id, c]));
   const weekly = [...(sig.pauses?.values() ?? [])].filter((p) => {
     const card = byId.get(p.braid);
-    return card !== undefined && !finished(card.status) && p.replies?.outcome !== "failed" && p.replies?.outcome !== "partial" && limitNeed(p, sig.now) !== null;
+    // Whatever its replies were: a pause that didn't reach everyone has its own row, and only the user can move the roles.
+    return card !== undefined && !finished(card.status) && p.by === "board" && reasonOf(p) === "limit" && weeklyPause(p) && (p.resumeAt === null || Date.parse(p.resumeAt) > sig.now.getTime());
   });
   return [...new Set(weekly.map((p) => p.provider ?? "the provider"))].sort().map((provider): PanelRow => {
     const mine = weekly.filter((p) => (p.provider ?? "the provider") === provider).sort((a, b) => a.at.localeCompare(b.at));
@@ -302,9 +327,10 @@ function limitRows(cards: readonly BraidCard[], sig: Signals, base: Base): Panel
     const resets = first.resetsAt ?? first.resumeAt;
     const braids = mine.map((p) => p.braid).sort();
     return {
-      ...base(name, provider, provider, first.at, { programme: null, braid: null, title: provider }, provider), kind: "limit", chip: "limit", text: "Weekly limit used up",
+      ...base(name, provider, provider, first.at, sharedOwner(braids, provider, byId, tags), provider), kind: "limit", chip: "limit", text: "Weekly limit used up",
       detail: `Only you can move the roles. Resets ${resets === null ? "at the reset" : clock(resets, sig.now)}. Its braids are in Held: ${braids.join(", ")}.`, act: "broke", t3: false, link: null, pr: null, leave: [],
-      push: { key: `${pauseKey(first)}:weekly`, item: name, subject: provider, title: "weekly limit", head: braids.join(", "), tag: "scales", priority: PRIORITY_HIGH },
+      // Two weekly windows of a provider are one row: every window's key is its key, so it isn't pushed again when the first leaves.
+      push: { key: `${pauseKey(first)}:weekly`, also: [...new Set(mine.map((p) => `${pauseKey(p)}:weekly`))].filter((k) => k !== `${pauseKey(first)}:weekly`), item: name, subject: provider, title: "weekly limit", head: braids.join(", "), tag: "scales", priority: PRIORITY_HIGH },
     };
   });
 }

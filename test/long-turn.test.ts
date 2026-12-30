@@ -207,6 +207,9 @@ test("a long turn pushes once while it is the user's, its push goes with the tur
   assert.deepEqual(sent.map((p) => [p.title, p.body, p.priority, p.thread]), [["shop 0001: Long turn", "A\nLong turn: the 0001 worker, 1 h 12 min on one turn", "high", "t3code://threads/env/worker"]]);
   await refresh(t3({ worker: "0001" }));
   assert.equal(cleared.length, 1, "its push goes with the turn");
+  await refresh(longWorker());
+  await refresh(t3({ worker: "0001" }));
+  assert.deepEqual([sent.length, cleared.length], [1, 1], "the same turn");
   await refresh(longWorker({ turns: [turn("worker", 65, { run: "run-2" })] }));
   assert.equal(sent.length, 2, "a later turn");
 });

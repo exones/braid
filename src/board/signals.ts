@@ -129,7 +129,8 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
       if (reason === "waits") {
         const waiting = new Set((live ?? []).map((thread) => `${thread} waits`));
         for (const k of Object.keys(seen)) {
-          if (k.endsWith(" waits") && !waiting.has(k)) {
+          // `holds` null: T3 couldn't say every braid's threads, so nothing is taken as ended.
+          if (holds === true && k.endsWith(" waits") && !waiting.has(k)) {
             delete seen[k];
             dirty = true;
           }

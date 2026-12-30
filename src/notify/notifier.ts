@@ -108,15 +108,15 @@ export function notifier(opts: NotifierOptions): Notifier {
 
   /**
    * Whether a stored key stays: the latest snapshot still calls for it; or it is the merges group the phone shows while the
-   * shrunk one isn't sent yet, so a retry after a failed send is quiet too; or it is a limit event's key (kept until it is a
-   * week old); or it is a row of a braid whose agents T3 can't say now.
+   * shrunk one isn't sent yet, so a retry after a failed send is quiet too; or it is an event's key, a long turn's or a pause's
+   * (kept until it is 8 days old, so the same one is never pushed again); or it is a row T3 can't say now.
    */
   const kept = (key: string, value: string, keys: Readonly<Record<string, string>>): boolean =>
-    key === OUTGOING_KEY || current.has(key) || [...current].some((c) => !(c in keys) && shrankFrom(c, key)) || eventKeyKept(key, value) || isUnsure(value);
+    key === OUTGOING_KEY || current.has(key) || [...current].some((c) => !(c in keys) && shrankFrom(c, key)) || eventKeyKept(key, value) || isUnsure(shownItem(key, value));
 
-  /** The braids whose rows the latest snapshot can't say (src/board/rows.ts). */
+  /** What the latest snapshot can't say (src/board/rows.ts): braid numbers, pause rows and `pm/<slug>`. */
   let unsure = new Set<string>();
-  const isUnsure = (item: string): boolean => ROW_NAME.test(item) && unsure.has(item.slice(0, 4));
+  const isUnsure = (item: string | null): boolean => item !== null && (unsure.has(item) || (ROW_NAME.test(item) && unsure.has(item.slice(0, 4))));
 
   /** Re-reads the file before writing, so a second board on the same repository loses nothing. */
   const update = (add: Readonly<Record<string, string>>): void => {
@@ -130,7 +130,7 @@ export function notifier(opts: NotifierOptions): Notifier {
     }
   };
 
-  const start = (cfg: NotifyConfig, push: Pick<Push, "key" | "item" | "kind" | "title" | "body" | "tags" | "priority" | "thread" | "sequence">): void => {
+  const start = (cfg: NotifyConfig, push: Pick<Push, "key" | "also" | "item" | "kind" | "title" | "body" | "tags" | "priority" | "thread" | "sequence">): void => {
     let timer: NodeJS.Timeout | undefined;
     const late = new Promise<never>((_, fail) => {
       timer = setTimeout(() => fail(new Error(`${new URL(cfg.server).host} did not answer in time`)), timeoutMs);
@@ -143,7 +143,8 @@ export function notifier(opts: NotifierOptions): Notifier {
             failing = false;
             warn("braid notify: sending again");
           }
-          update({ [push.key]: push.item });
+          const value = isEvent(push.key) ? `${new Date().toISOString()} ${push.item}` : push.item;
+          update(Object.fromEntries([push.key, ...(push.also ?? [])].map((k) => [k, value])));
         },
         (e: unknown) => {
           if (!failing) {
@@ -170,12 +171,23 @@ export function notifier(opts: NotifierOptions): Notifier {
     }
     const pushes = pushesOf(board);
     const previous = current;
-    current = new Set(pushes.map((p) => p.key));
+    current = new Set(pushes.flatMap((p) => [p.key, ...(p.also ?? [])]));
     unsure = new Set(board.unsure ?? []);
     const stored = readSent(opts.file);
     const quiet: Record<string, string> = {};
     for (const push of pushes) {
-      if (push.key in stored.keys || flying.has(push.key) || (push.settle === true && !previous.has(push.key))) {
+      const names = [push.key, ...(push.also ?? [])];
+      const sent = names.find((k) => k in stored.keys);
+      if (sent !== undefined) {
+        // One row under several keys (two weekly windows of a provider): all are kept, so whichever leads later is known.
+        for (const k of names) {
+          if (!(k in stored.keys)) {
+            quiet[k] = stored.keys[sent] ?? "";
+          }
+        }
+        continue;
+      }
+      if (flying.has(push.key) || (push.settle === true && !previous.has(push.key))) {
         continue;
       }
       if (push.kind === "done" && stored.fresh) {
@@ -189,11 +201,19 @@ export function notifier(opts: NotifierOptions): Notifier {
     // unless a push now carries that same sequence ID (it replaced the old one). Another push of the item (a Done push has
     // no sequence ID) doesn't hold it back. A failed clear is reported, not retried.
     const live = new Set(pushes.flatMap((p) => (p.sequence === null ? [] : [p.sequence])));
-    const gone = new Set(
-      Object.entries(stored.keys)
-        .filter(([k, item]) => k !== OUTGOING_KEY && !current.has(k) && !k.endsWith("|done") && !isEvent(k, item) && !isUnsure(item) && !live.has(sequenceOf(board.repo, item)))
-        .map(([, item]) => item),
-    );
+    const gone = new Set<string>();
+    for (const [k, value] of Object.entries(stored.keys)) {
+      const item = shownItem(k, value);
+      if (k === OUTGOING_KEY || current.has(k) || k.endsWith("|done") || item === null || isUnsure(item)) {
+        continue;
+      }
+      if (isEvent(k)) {
+        quiet[k] = sentAtOf(value); // off the phone, the key stays: the same turn or pause isn't pushed again
+      }
+      if (!live.has(sequenceOf(board.repo, item))) {
+        gone.add(item);
+      }
+    }
     for (const item of gone) {
       const name = `clear ${item}`;
       if (!flying.has(name)) {
@@ -263,14 +283,19 @@ export const LIMIT_KEEP_MS = 8 * 24 * 60 * 60_000;
 const ROW_NAME = /^\d{4}(-[A-Z]+)?-/;
 
 /**
- * A limit event's key (`pause:…`), or a long turn's from an older run (`long:…`): its value is when it was sent, and no snapshot
- * clears it. The same keys sent for a panel row name the row instead, and leave with it.
+ * A limit event's key (`pause:…`) or a long turn's (`long:…`). Its value is when it was sent, followed by ` <item>` while its push
+ * is on the phone and a panel row stands for it, so it can be cleared once; the time alone once it is cleared, or for a limit event.
  */
-const isEvent = (key: string, value: string): boolean => (key.startsWith(LIMIT_KEY) || key.startsWith(LONG_KEY)) && /^\d{4}-\d\d-\d\dT/.test(value);
+const isEvent = (key: string): boolean => key.startsWith(LIMIT_KEY) || key.startsWith(LONG_KEY);
 
-/** Such a key is kept while it was sent within `LIMIT_KEEP_MS`. */
-function eventKeyKept(key: string, sent: string, now: number = Date.now()): boolean {
-  return isEvent(key, sent) && now - Date.parse(sent) < LIMIT_KEEP_MS;
+const sentAtOf = (value: string): string => value.split(" ")[0] ?? "";
+
+/** The item of the push a stored key has on the phone; null for none. */
+const shownItem = (key: string, value: string): string | null => (isEvent(key) ? (value.split(" ")[1] ?? null) : value);
+
+/** An event's key is kept while it was sent within `LIMIT_KEEP_MS`. */
+function eventKeyKept(key: string, value: string, now: number = Date.now()): boolean {
+  return isEvent(key) && now - Date.parse(sentAtOf(value)) < LIMIT_KEEP_MS;
 }
 
 /**
