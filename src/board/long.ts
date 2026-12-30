@@ -2,6 +2,7 @@
 // is marked. Pure: the cards (src/board/model.ts) and the programmes (src/board/programme.ts) read it. A turn's start is T3's
 // own when the read says it, else the first refresh that saw the run (the alarm clock).
 import type { LongRun } from "../braids/longruns.js";
+import type { BrokeMark } from "./climb.js";
 import { clock } from "./pause.js";
 import type { T3 } from "./t3.js";
 
@@ -20,6 +21,7 @@ export interface LongTurn {
   readonly past?: string;
   /** The card's line of the alarm's climb (src/board/climb.ts). */
   readonly told?: string;
+  readonly alarm?: BrokeMark;
 }
 
 /** What `longTurnOf` needs of the board's signals. */

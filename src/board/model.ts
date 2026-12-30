@@ -22,7 +22,7 @@ import { programmeOfBraid, toProgrammes, type Programme } from "./programme.js";
 import { decidedOf, questionsOf, type Decided, type Question } from "./questions.js";
 import type { LimitsView } from "./limits.js";
 import { LONG_MS, longTurnOf, type LongTurn } from "./long.js";
-import type { Climb, Fault } from "./climb.js";
+import type { BrokeMark, Climb, Fault } from "./climb.js";
 import { rowsOf, t3Waits, type AgentRow, type PanelRow } from "./rows.js";
 import { agentsOf, alarmName, escalatedKey, nudgedKey, toldLine, hushed } from "./alarms.js";
 import { runByProgramme } from "./pm.js";
@@ -142,6 +142,8 @@ export interface Need {
   readonly t3?: true;
   /** Of an alarm: who was told when and when it comes to the user (src/board/climb.ts). */
   readonly told?: string;
+  /** The same in parts, for the card's mark. */
+  readonly alarm?: BrokeMark;
   /** A second need shown under this one: a broken wait (past its estimate, or a gone addressee) on a braid that also has a question open; both need the user. */
   readonly also?: Need;
 }
@@ -188,6 +190,7 @@ export interface CoordinatorInfo {
   readonly warning: string | null;
   /** The warning's alarm: who was told when and when it comes to the user. */
   readonly told?: string;
+  readonly alarm?: BrokeMark;
 }
 
 export interface StrandCard {
@@ -264,6 +267,8 @@ export interface BraidCard {
   readonly reason: Reason | null;
   /** The most urgent need of the braid and its strands. */
   readonly need: Need | null;
+  /** A braid with strands: what it needs itself, beside the headline in `need`; absent for a story. */
+  readonly ownNeed?: Need | null;
   readonly ask: string | null;
   /** Whether an agent of any strand runs; a coordinator on the braid branch never counts. */
   readonly running: boolean;
@@ -486,6 +491,8 @@ export interface Signals {
   readonly silenced?: (id: string) => boolean;
   /** Whether the user left this fault ("Leave it" in the panel). Absent: none. */
   readonly left?: (fault: Fault) => boolean;
+  /** When the user left it; null when not left. */
+  readonly leftAt?: (fault: Fault) => string | null;
   /** Set while one braid is derived: its alarms send nothing (`hushed`, src/board/alarms.ts). */
   readonly hush?: "all" | "paused" | undefined;
   /** The failures of idle threads by thread id (src/board/failure.ts); a stall names its thread's. Absent: none. */
@@ -987,7 +994,7 @@ function longsOf(key: string, t3: T3, sig: Signals, out: Alarm[], done: boolean)
  */
 function withLong(own: Own | null, long: readonly LongTurn[], now: Date): Own | null {
   return long.reduce<Own | null>((at, t) => {
-    const need: Need = { ...plain, kind: "long turn", text: t.text, verb: "for", age: age(t.since, now), since: t.since, link: t.link, ...(t.told === undefined ? {} : { told: t.told }) };
+    const need: Need = { ...plain, kind: "long turn", text: t.text, verb: "for", age: age(t.since, now), since: t.since, link: t.link, ...(t.told === undefined ? {} : { told: t.told }), ...(t.alarm === undefined ? {} : { alarm: t.alarm }) };
     return at?.need != null && at.need.kind !== "review" ? { ...at, need: under(at.need, need) } : { ...at, reason: "long turn", need };
   }, own);
 }
@@ -1438,6 +1445,8 @@ export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Sign
     pr: shown,
     reason: !done && top !== undefined && top.group < 2 ? top.reason : null,
     need: top === undefined || headed === null ? null : { ...headed, who: top.who, more: candidates.length - 1 - folded.length },
+    // The braid's own need too, which a strand's headline would hide from the card's marks.
+    ownNeed: own?.need ?? null,
     ask: null,
     running,
     // The braid's own PR (an early one) with checks pending is work of it too: it keeps the PM from a nudge (g718).

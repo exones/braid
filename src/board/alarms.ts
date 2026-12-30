@@ -1,6 +1,6 @@
 // What each alarm is and who can act on it (0205/B): the pieces the derivation (src/board/model.ts, programme.ts) hands to the climb
 // (src/board/climb.ts). Pure.
-import { cardLine, type Agent, type Fault } from "./climb.js";
+import { brokeMark, cardLine, type Agent, type BrokeMark, type Fault } from "./climb.js";
 import type { Signals } from "./model.js";
 import type { T3 } from "./t3.js";
 import { pmThreadOf } from "./waits.js";
@@ -39,11 +39,11 @@ export function agentsOf(number: string, sig: Signals, t3: T3): readonly Agent[]
  */
 export const hushed = (sig: Pick<Signals, "hush">, what: string): boolean => sig.hush !== undefined && !(sig.hush === "paused" && (what === "pause" || what === "resume"));
 
-/** The card's line of an alarm; nothing while the clock can't say how far it has come. */
-export function toldLine(sig: Signals, fault: Fault | undefined): { readonly told?: string } {
+/** The card's line of an alarm and its mark; nothing while the clock can't say how far it has come. */
+export function toldLine(sig: Signals, fault: Fault | undefined): { readonly told?: string; readonly alarm?: BrokeMark } {
   const at = fault === undefined || hushed(sig, fault.key.slice(fault.key.lastIndexOf(" ") + 1)) ? null : (sig.climb?.(fault) ?? null);
   const line = fault === undefined || at === null ? undefined : cardLine(fault, at, sig.now);
-  return line === undefined ? {} : { told: line };
+  return fault === undefined || at === null || line === undefined ? {} : { told: line, alarm: brokeMark(fault, at, sig.now, sig.leftAt?.(fault) ?? null) };
 }
 
 /**

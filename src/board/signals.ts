@@ -12,7 +12,7 @@ import { gitAsync } from "../braids/gitio.js";
 import type { Braid } from "../braids/store.js";
 import { BROKE_MS, type Alarm, type BrokeReason, type Signals } from "./model.js";
 import { STATE_VERSION } from "./alarms.js";
-import { climbOf, isLeft, type Climb, type Fault, type Role } from "./climb.js";
+import { climbOf, isLeft, leftKey, type Climb, type Fault, type Role } from "./climb.js";
 import { escalatedKey, nudgedKey } from "./alarms.js";
 import { loadLifecycle, loadLifecycleAsync, type Lifecycle } from "../braids/lifecycle.js";
 import { askerOf, conditionEnding, ensureStateDir, loadRecord, loadRecordAsync, mainCheckout, programmeOf, type PrNow, type Request } from "../braids/requests.js";
@@ -81,7 +81,7 @@ const marksOf = (key: string): string[] => [...(["coordinator", "pm"] as const).
  * derivation: it starts, keeps or drops the times for the conditions the derivation saw, and notes the agents now due to be told.
  * `changed` says when the times should be written. Who was told when is kept here too (src/board/climb.ts).
  */
-export function brokeClock(initial: Readonly<Record<string, string>>, now: Date): { turnSeen: (thread: string, run: string) => string | null; waitSeen: (thread: string) => string | null; alarm: Signals["alarm"]; climb: (fault: Fault) => Climb | null; silenced: (id: string) => boolean; left: (fault: Fault) => boolean; settle: (alarms: readonly Alarm[]) => void; nudged: (id: string) => boolean; due: () => readonly Tell[]; seen: () => Record<string, string>; changed: () => boolean } {
+export function brokeClock(initial: Readonly<Record<string, string>>, now: Date): { turnSeen: (thread: string, run: string) => string | null; waitSeen: (thread: string) => string | null; alarm: Signals["alarm"]; climb: (fault: Fault) => Climb | null; silenced: (id: string) => boolean; left: (fault: Fault) => boolean; leftAt: (fault: Fault) => string | null; settle: (alarms: readonly Alarm[]) => void; nudged: (id: string) => boolean; due: () => readonly Tell[]; seen: () => Record<string, string>; changed: () => boolean } {
   const seen: Record<string, string> = { ...initial };
   const due: Tell[] = [];
   let dirty = false;
@@ -208,7 +208,7 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
     }
   };
   const waitSeen = (thread: string): string | null => seen[`${thread} waits`] ?? null;
-  return { turnSeen, waitSeen, alarm, climb, silenced: (id) => quietKey(id) in seen, left: (fault) => isLeft(fault, seen), settle, nudged: (id) => nudgedKey(id) in seen, due: () => due, seen: () => seen, changed: () => dirty };
+  return { turnSeen, waitSeen, alarm, climb, silenced: (id) => quietKey(id) in seen, left: (fault) => isLeft(fault, seen), leftAt: (fault) => (isLeft(fault, seen) ? (seen[leftKey(fault)] ?? null) : null), settle, nudged: (id) => nudgedKey(id) in seen, due: () => due, seen: () => seen, changed: () => dirty };
 }
 
 /** `file`'s content with what this read changed of `initial`: a key someone wrote since the read is kept. */
@@ -358,6 +358,7 @@ function assemble(root: string, github: Github, now: Date, loaded: Loaded | null
     climb: clock.climb,
     silenced: clock.silenced,
     left: clock.left,
+    leftAt: clock.leftAt,
     lastActivity: (braid) => lastActivity(root, braid, lifecycle),
     nudges: { due: clock.due },
     doneAt: (folder, source) => {
