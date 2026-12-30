@@ -6,6 +6,20 @@
       "at": "2026-12-30T17:13:04.783Z",
       "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
       "branch": "braid/0088/V-a-reviewer-s-or-checker-s-folder-goes"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-30T18:44:15.580Z",
+      "head": "cdf37002c963cf418ecb7156fdeff46dc7bd4a09",
+      "review": "https://github.com/exones/braid/pull/863#issuecomment-8230446041",
+      "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-30T18:44:16.513Z",
+      "pr": 863,
+      "merge": "9caae08d1e180d09d34695d6b9cefe0806672716",
+      "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb"
     }
   ]
 }
