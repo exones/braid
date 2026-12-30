@@ -32,7 +32,7 @@ import { BringBack, SnoozeButton } from "./Snooze.tsx";
 import { untilWords } from "../../src/braids/snooze.ts";
 import { act, isAlive, useSendList, useSettle } from "./sends.ts";
 import { useSettleWaits } from "./waits.ts";
-import type { AllBoard, TaggedLanded, TaggedOutgoing, TaggedQuestion } from "../../src/board/combined.ts";
+import type { AllBoard, TaggedLanded, TaggedOutgoing, TaggedQuestion, TaggedRow } from "../../src/board/combined.ts";
 import { sendKey } from "../../src/board/sends.ts";
 import { afterClicks, cameBack, plainError } from "../../src/board/outgoing-view.ts";
 import { DragScope, Face, HeldDrag, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
@@ -3201,10 +3201,10 @@ function ClickContexts({ questions, rows, landed, children }: { questions: reado
 }
 
 /** The two-way switch under the project selector (under the header with one project); Requests counts what waits on the user, red when one is escalated. */
-function PhoneSwitch({ view, setView, filter }: { view: PhoneView; setView: (view: PhoneView) => void; filter: Parameters<typeof shownCount>[1] }) {
+function PhoneSwitch({ view, setView, filter, rows }: { view: PhoneView; setView: (view: PhoneView) => void; filter: Parameters<typeof shownCount>[1]; rows: readonly TaggedRow[] }) {
   const questions = useContext(QuestionsContext);
   // Not active questions are out of every count (0183/B).
-  const waiting = shownCount(questions, filter);
+  const waiting = shownCount<TaggedQuestion | TaggedRow>([...questions, ...rows], filter);
   const escalated = splitQuestions(questions.filter(isActive)).ranked.some((q) => q.rank === "escalated");
   const tab = (name: PhoneView, label: string, count: number) => (
     <button
@@ -3262,6 +3262,9 @@ export function App() {
   const only = programmes.find((p) => p.key === programme) ?? null;
   const readQuestions = all.state === "ready" ? all.data.questions.filter((q) => selected.includes(q.project)) : [];
   const rows = all.state === "ready" ? (all.data.outgoing ?? NO_OUTGOING) : NO_OUTGOING;
+  // The panel's rows that are no question (0205/C).
+  const panelRows = all.state === "ready" ? (all.data.rows ?? []).filter((r) => selected.includes(r.project)) : [];
+  const agentRows = all.state === "ready" ? (all.data.withAgents ?? []).filter((r) => selected.includes(r.project)) : [];
   const decided = all.state === "ready" ? all.data.decided.filter((d) => selected.includes(d.project)) : [];
   const queueRows = all.state === "ready" ? all.data.queueRows.filter((r) => selected.includes(r.project) && (only === null || r.project === only.project && r.programme === only.slug)) : [];
   const board = all.state === "ready" ? { queueRows, lanes: all.data.lanes, braids: all.data.braids.filter((b) => selected.includes(b.project) && (only === null || (b.project === only.project && only.braids.includes(b.id)))) } : null;
@@ -3282,8 +3285,8 @@ export function App() {
   // Not active questions are out of every count (0183/B).
   const waiting = splitQuestions(readQuestions.filter(isActive)).ranked;
   // The panel's filter, read here too: the Requests tab counts what the panel's header counts.
-  const panelView = useQuestionView(readQuestions, selected);
-  const [view, chooseView] = usePhoneView(all.state === "ready", waiting.length);
+  const panelView = useQuestionView([...readQuestions, ...panelRows, ...agentRows], selected);
+  const [view, chooseView] = usePhoneView(all.state === "ready", waiting.length + panelRows.length);
   // On the phone only the chosen view is in the page (0218); each view's scroll place is noted on leaving and restored.
   const phone = usePhone();
   const places = useRef<Partial<Record<PhoneView, number>>>({});
@@ -3429,7 +3432,7 @@ export function App() {
           </div>
         )}
         {all.state === "ready" && <HoldAllBanner infos={infos} programmes={programmes} open={holdAllOpen} setOpen={setHoldAllOpen} />}
-        {!route.inbox && !onMetrics && all.state === "ready" && <PhoneSwitch view={view} setView={setView} filter={panelView.view.filter} />}
+        {!route.inbox && !onMetrics && all.state === "ready" && <PhoneSwitch view={view} setView={setView} filter={panelView.view.filter} rows={panelRows} />}
         {onMetrics ? (
           <MetricsPage hash={hashNow} tick={tick} />
         ) : route.inbox ? (
@@ -3441,7 +3444,7 @@ export function App() {
                 <div className="flex items-stretch max-md:flex-col">
                   {panel && !phone && <ProgrammesPanel list={programmes} open={sides.open.programmes} setOpen={(on) => sides.set("programmes", on)} />}
                   {/* Between the programmes and the lanes (0183/B), with its edge to drag; on a phone the Requests tab. */}
-                  {showQuestions && <KeptBack value={again.questions}><QuestionsPanel questions={readQuestions} outgoing={rows} decided={decided} open={sides.open.questions} setOpen={(on) => sides.set("questions", on)} refresh={refresh} phone={view === "requests"} width={width} projects={selected} /></KeptBack>}
+                  {showQuestions && <KeptBack value={again.questions}><QuestionsPanel questions={readQuestions} rows={panelRows} withAgents={agentRows} outgoing={rows} decided={decided} open={sides.open.questions} setOpen={(on) => sides.set("questions", on)} refresh={refresh} phone={view === "requests"} width={width} projects={selected} /></KeptBack>}
                   {showBoard && <KeptBack value={again.board}><div className={`min-w-0 flex-1 ${view === "board" ? "" : "max-md:hidden"}`}>
                     {panel && <PhoneProgrammes list={programmes} needsYou={needsYouCount(board.braids)} />}
                     {only !== null && <FilterBar p={only} count={board.braids.length} />}

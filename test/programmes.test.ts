@@ -341,7 +341,10 @@ test("a held plan holds its braids: they wait in Queued, held with their program
 });
 
 test("two projects with one slug stay apart: keys, the filter and the pushes", () => {
-  const board = (repo: string): any => model.toBoard(repo, [], gh(), t3("idle"), { now: NOW, requests: new Map(), alarm: signals.brokeClock(afterNudge(`${repo}/working-product pm stalled`), NOW).alarm, plans: [read()] });
+  const board = (repo: string): any => {
+    const clock = signals.brokeClock(afterNudge(`${repo}/working-product pm stalled`), NOW);
+    return model.toBoard(repo, [], gh(), t3("idle"), { now: NOW, requests: new Map(), alarm: clock.alarm, climb: clock.climb, plans: [read()] });
+  };
   const held = (name: string) => ({ name, repo: name, board: board(name), readAt: NOW.getTime(), failure: null, problems: [] });
   const all = combine([held("app"), held("api")], false, [], NOW.getTime());
   assert.deepEqual(all.programmes.map((p: any) => p.key), ["app/working-product", "api/working-product"]);
@@ -351,7 +354,7 @@ test("two projects with one slug stay apart: keys, the filter and the pushes", (
   assert.equal(filter.parseProgramme("?programme=nothing/x", ["app/working-product"], ["app"]), null);
   const [a] = message.pushesOf(board("app"));
   const [b] = message.pushesOf(board("api"));
-  assert.deepEqual([a.title, a.priority, a.tags, a.thread], ["app working-product: Needs You", "high", ["hourglass"], "t3code://threads/env1/" + PM]);
+  assert.deepEqual([a.title, a.priority, a.tags, a.thread], ["app working-product: The PM is silent", "high", ["hourglass"], "t3code://threads/env1/" + PM]);
   assert.notEqual(a.sequence, b.sequence);
 });
 

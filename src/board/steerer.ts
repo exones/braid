@@ -38,7 +38,7 @@ import type { Good } from "./feed.js";
 import { blindReason } from "./limits-view.js";
 import { clock } from "./pause.js";
 import { resumePauses } from "./resume.js";
-import { blindPush, coordinatorPause, escalation, heldLine, HOLD_HEAD, holdTargets, holdText, limitPush, overWindow, pausedLine, pmHoldText, pmsOf, pmSummary, targetsOf, weeklyPause, workerPause, type HoldWords, type LimitEvent, type LimitPush, type PmThread } from "./steer.js";
+import { blindPush, coordinatorPause, escalation, heldLine, HOLD_HEAD, holdTargets, holdText, limitPush, overWindow, pausedLine, pmHoldText, pmsOf, pmSummary, targetsOf, workerPause, type HoldWords, type LimitEvent, type LimitPush, type PmThread } from "./steer.js";
 import { STILL_PUSH_MS, stillPush, stillWorking, stopTargets, tickMcp, type TickMcp } from "./stop.js";
 import { sureOf, working, type T3Runner } from "./t3.js";
 import type { Waker } from "./wake.js";
@@ -264,7 +264,7 @@ export function steerer(opts: SteererOptions): Steerer {
     patch(held, (p) => (p.replies === undefined || p.replies.outcome !== "pausing" ? p : { ...p, replies: outcomeOf(p, p.replies, why, reason) }));
   };
 
-  /** Settles these records (one pause of one provider): the push, and for a partial or failed one the PM's (else the coordinator's) message. */
+  /** Settles these records (one pause of one provider): the push of a full one, and for a partial or failed one the PM's (else the coordinator's) message. */
   const settle = async (held: readonly Held[], at: Date, why: Map<string, NoAnswer["why"]>, reason: string | null): Promise<void> => {
     const moved = new Set<string>();
     const done = held.flatMap((h) =>
@@ -283,7 +283,10 @@ export function steerer(opts: SteererOptions): Steerer {
     }
     const host = held[0]?.at.project.root ?? "";
     const bad = settled.filter((p) => p.replies?.outcome !== "paused");
-    push(host, bad.length === 0 ? "paused" : "failed", bad.length === 0 ? settled : bad, at);
+    // A failed or partial pause is an alarm: its agent is told first, and it pushes from the Questions panel's row.
+    if (bad.length === 0) {
+      push(host, "paused", settled, at);
+    }
     // The safety net: one message per PM thread (a braid without a PM: its coordinator) with the braids that didn't pause fully.
     const to = new Map<string, { root: string; braids: string[]; records: Pause[]; role: "coordinator" | "pm" }>();
     for (const p of bad) {
@@ -594,10 +597,6 @@ ${c.pause.provider ?? ""}`;
         }
         if (failed.length > 0) {
           patch(claimed, (p) => (p.replies === undefined ? p : { ...p, replies: { ...p.replies, failed: (p.targets ?? []).filter((x) => failed.includes(x.thread)).map((x) => x.thread) } }));
-        }
-        const records = claimed.map((h) => h.pause);
-        if (records.some(weeklyPause)) {
-          push(first.at.project.root, "weekly", records, at, { roles: [...new Set(first.reading.roles.map((r) => r.split(".")[0] ?? r))].filter((r) => r !== "steering") });
         }
         // Every send failed: nothing to count, so it settles now (loudly).
         if (failed.length > 0 && claimed.every((h) => (h.pause.targets ?? []).filter((x) => x.kind !== "pm").every((x) => failed.includes(x.thread)))) {

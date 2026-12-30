@@ -138,7 +138,8 @@ export interface Groupable extends Rankable {
   readonly t3: boolean;
   readonly age: string;
   readonly owner: Owner;
-  readonly asker: Asker;
+  /** Null: a row that is no question (src/board/rows.ts) was asked by nobody. */
+  readonly asker: Asker | null;
   readonly inactive?: Inactive | null;
   readonly snoozed?: Snoozed | null;
 }
@@ -147,7 +148,7 @@ export interface Groupable extends Rankable {
 export const isPinned = (q: { readonly escalated: string | null; readonly t3: boolean }): boolean => q.escalated !== null || q.t3;
 
 /** Who asked: the question's field, set where the request is read (0183/B, leftover 0v6n), never read from its text. */
-export const askerOf = (q: { readonly asker: Asker }): Asker => q.asker;
+export const askerOf = (q: { readonly asker: Asker | null }): Asker | null => q.asker;
 
 /** `<project>/<slug>` and `<project>/<braid number>`: the values of the programme and braid filters, so equal slugs in two projects stay apart. */
 export const programmeKey = (q: { readonly project: string; readonly owner: Owner }): string | null => (q.owner.programme === null ? null : `${q.project}/${q.owner.programme}`);

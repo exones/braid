@@ -11,6 +11,7 @@ import { mergeLimits, type LimitsView } from "./limits.js";
 import type { OutgoingRow } from "./outgoing.js";
 import { rankQuestions } from "./question-list.js";
 import type { Decided, Question } from "./questions.js";
+import type { AgentRow, PanelRow } from "./rows.js";
 import type { SignInView } from "../t3/words.js";
 
 /** What the board knows about one served project, besides its cards. */
@@ -54,6 +55,8 @@ export const tagProgrammes = (project: string, programmes: readonly Programme[])
 /** A question or a decided request of the combined board, tagged with its project. */
 export type TaggedQuestion = Question & { readonly project: string };
 export type TaggedDecided = Decided & { readonly project: string };
+export type TaggedRow = PanelRow & { readonly project: string };
+export type TaggedAgentRow = AgentRow & { readonly project: string };
 
 /** A click on its way out, tagged with its project. */
 export type TaggedOutgoing = OutgoingRow & { readonly project: string };
@@ -75,6 +78,9 @@ export interface AllBoard {
   /** The open questions of every project as one ranked list, and the answered ones, newest first. */
   readonly questions: readonly TaggedQuestion[];
   readonly decided: readonly TaggedDecided[];
+  /** The panel's rows that aren't questions, and the alarms still with agents (src/board/rows.ts). Absent: an older board. */
+  readonly rows?: readonly TaggedRow[];
+  readonly withAgents?: readonly TaggedAgentRow[];
   /** Names asked for with `?projects=` that aren't served (a project removed from the list). */
   readonly missing: readonly string[];
   /** The providers' limits of those projects as one list (a provider spans projects); null when none was read. */
@@ -130,6 +136,8 @@ export function combine(held: readonly Held[], remote: boolean, missing: readonl
     queueRows: held.flatMap((h) => (h.board?.queueRows ?? []).map((r) => ({ ...r, project: h.name }))),
     programmes: held.flatMap((h) => tagProgrammes(h.name, h.board?.programmes ?? [])),
     questions: rankQuestions(held.flatMap((h) => (h.board?.questions ?? []).map((q) => ({ ...q, project: h.name })))),
+    rows: held.flatMap((h) => (h.board?.rows ?? []).map((r) => ({ ...r, project: h.name }))),
+    withAgents: held.flatMap((h) => (h.board?.withAgents ?? []).map((r) => ({ ...r, project: h.name }))),
     decided: held.flatMap((h) => (h.board?.decided ?? []).map((d) => ({ ...d, project: h.name }))).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
     missing,
     limits: mergeLimits(held.map((h) => ({ project: h.name, view: h.board?.limits ?? null }))),

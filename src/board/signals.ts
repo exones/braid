@@ -11,7 +11,7 @@ import { doneDate, headOf, prefetchDoneDates } from "./done.js";
 import { gitAsync } from "../braids/gitio.js";
 import type { Braid } from "../braids/store.js";
 import { BROKE_MS, type Alarm, type BrokeReason, type Signals } from "./model.js";
-import { climbOf, type Climb, type Fault, type Role } from "./climb.js";
+import { climbOf, isLeft, type Climb, type Fault, type Role } from "./climb.js";
 import { escalatedKey, nudgedKey } from "./alarms.js";
 import { loadLifecycle, loadLifecycleAsync, type Lifecycle } from "../braids/lifecycle.js";
 import { askerOf, conditionEnding, ensureStateDir, loadRecord, loadRecordAsync, mainCheckout, programmeOf, type PrNow, type Request } from "../braids/requests.js";
@@ -73,14 +73,14 @@ const stateKey = (id: string): string => `${id} stalled state`;
 const quietKey = (id: string): string => `${id} stalled quiet`;
 
 /** The keys of the marks a condition that ended leaves behind: who was told, and who couldn't be. */
-const marksOf = (key: string): string[] => [...(["coordinator", "pm"] as const).flatMap((role) => [`${key} told ${role}`, `${key} lost ${role}`]), `${key} held`, `${key} resumed`, `${key} owed`];
+const marksOf = (key: string): string[] => [...(["coordinator", "pm"] as const).flatMap((role) => [`${key} told ${role}`, `${key} lost ${role}`]), `${key} held`, `${key} resumed`, `${key} owed`, `${key} left`];
 
 /**
  * The first-seen times of the broke conditions, in memory. `alarm` only reads them (what an alarm shows now); `settle` is the step after a
  * derivation: it starts, keeps or drops the times for the conditions the derivation saw, and notes the agents now due to be told.
  * `changed` says when the times should be written. Who was told when is kept here too (src/board/climb.ts).
  */
-export function brokeClock(initial: Readonly<Record<string, string>>, now: Date): { turnSeen: (thread: string, run: string) => string | null; alarm: Signals["alarm"]; climb: (fault: Fault) => Climb | null; settle: (alarms: readonly Alarm[]) => void; nudged: (id: string) => boolean; due: () => readonly Tell[]; seen: () => Record<string, string>; changed: () => boolean } {
+export function brokeClock(initial: Readonly<Record<string, string>>, now: Date): { turnSeen: (thread: string, run: string) => string | null; waitSeen: (thread: string) => string | null; alarm: Signals["alarm"]; climb: (fault: Fault) => Climb | null; silenced: (id: string) => boolean; left: (fault: Fault) => boolean; settle: (alarms: readonly Alarm[]) => void; nudged: (id: string) => boolean; due: () => readonly Tell[]; seen: () => Record<string, string>; changed: () => boolean } {
   const seen: Record<string, string> = { ...initial };
   const due: Tell[] = [];
   let dirty = false;
@@ -121,6 +121,23 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
           const turn = /^(\S+@\S+) long( |$)/.exec(k)?.[1];
           if (turn !== undefined && !under.has(turn)) {
             delete seen[k];
+            dirty = true;
+          }
+        }
+        continue;
+      }
+      if (reason === "waits") {
+        const waiting = new Set((live ?? []).map((thread) => `${thread} waits`));
+        for (const k of Object.keys(seen)) {
+          // `holds` null: T3 couldn't say every braid's threads, so nothing is taken as ended.
+          if (holds === true && k.endsWith(" waits") && !waiting.has(k)) {
+            delete seen[k];
+            dirty = true;
+          }
+        }
+        for (const k of waiting) {
+          if (!(k in seen)) {
+            seen[k] = now.toISOString();
             dirty = true;
           }
         }
@@ -189,7 +206,8 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
       }
     }
   };
-  return { turnSeen, alarm, climb, settle, nudged: (id) => nudgedKey(id) in seen, due: () => due, seen: () => seen, changed: () => dirty };
+  const waitSeen = (thread: string): string | null => seen[`${thread} waits`] ?? null;
+  return { turnSeen, waitSeen, alarm, climb, silenced: (id) => quietKey(id) in seen, left: (fault) => isLeft(fault, seen), settle, nudged: (id) => nudgedKey(id) in seen, due: () => due, seen: () => seen, changed: () => dirty };
 }
 
 /** `file`'s content with what this read changed of `initial`: a key someone wrote since the read is kept. */
@@ -333,9 +351,12 @@ function assemble(root: string, github: Github, now: Date, loaded: Loaded | null
     lifecycle,
     alarm: clock.alarm,
     turnSeen: clock.turnSeen,
+    waitSeen: clock.waitSeen,
     longRuns,
     nudged: clock.nudged,
     climb: clock.climb,
+    silenced: clock.silenced,
+    left: clock.left,
     lastActivity: (braid) => lastActivity(root, braid, lifecycle),
     nudges: { due: clock.due },
     doneAt: (folder, source) => {

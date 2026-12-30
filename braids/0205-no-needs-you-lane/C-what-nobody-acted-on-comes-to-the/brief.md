@@ -43,23 +43,31 @@ Expected size: about 750 lines in 16 files, tests included.
 
 - The lanes and the cards' marks (0205/D). How a push is sent, looks and opens (0209).
 
+## Plan
+
+1. `src/board/rows.ts` (new, pure): the panel's rows that aren't questions, worked out from the alarms the derivation raised and `Climb` (never a second "is it the user's"), plus merges without a request, T3 waits without a request, weekly limits and failed pauses grouped by pause event; and the alarms still with agents. `BoardData.rows` and `withAgents`, tagged in `/api/all`.
+2. "Leave it": `<fault key> left` in `.braid/broke.json`, action `alarm-leave`.
+3. Pushes from the rows (same key forms as today's), cleared by row name; the steerer's weekly and failed pushes move there; Done items push PM questions.
+4. Panel: the merges among the questions, "Something broke", "With agents: N", filters and count, the empty texts; demo.
+5. Table test over every row of the braid's table, with and without a PM; notifier, "Leave it" server test; docs.
+
 ## Completion
 
-- [ ] Each kind of row appears when it is the user's, not before, and goes when its reason does
+- [x] Each kind of row appears when it is the user's, not before, and goes when its reason does
   Proof: tests per kind with 0205/B's clock; "Merge PR #N" without a request fails on `main`, where the panel doesn't have it.
-- [ ] An alarm still with an agent is in "With agents" and in no count, and moves to "Something broke" when it is the user's
+- [x] An alarm still with an agent is in "With agents" and in no count, and moves to "Something broke" when it is the user's
   Proof: a test with 0205/B's clock before and after that moment, with the count and the pushes.
-- [ ] Nothing shows twice
+- [x] Nothing shows twice
   Proof: tests with a handover beside an acceptance, a T3 request beside its pending question, and one weekly limit over three braids: one row each.
-- [ ] "Leave it" holds over a reload and a restart, and a new fault shows again
+- [x] "Leave it" holds over a reload and a restart, and a new fault shows again
   Proof: a server test over both, then the fault ends and comes back.
-- [ ] Every new row pushes once, a row that goes clears its push, and an update pushes nothing old again
+- [x] Every new row pushes once, a row that goes clears its push, and an update pushes nothing old again
   Proof: notifier tests, one of them starting from a `notified.json` written by `main` with every key form.
-- [ ] The panel matches the approved mockups
+- [x] The panel matches the approved mockups
   Proof: pictures from the demo beside them, desktop and phone, in the PR; every difference named in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

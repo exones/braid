@@ -158,5 +158,5 @@ test("every reader follows a held Queued braid: braid status, the programme's co
   const merging = request("0003", "review", { pr: 9, head: "abc" });
   const askBoard = model.toBoard("r", [braid("0003", "Working")], gh([["0003", pr({ number: 9 })]]), t3(), sig({ requests: new Map([["0003", merging]]), open: [merging] }), model.NO_START);
   assert.equal(questionList.needsYouCount(askBoard.braids), 1, "a PR to merge counts in Needs You now");
-  assert.deepEqual(message.pushesOf(askBoard).map((x: any) => x.title), ["r 0003: Needs You"]);
+  assert.deepEqual(message.pushesOf(askBoard).map((x: any) => x.title), ["r 0003: Merge PR #9"]);
 });

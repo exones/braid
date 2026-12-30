@@ -35,6 +35,10 @@ export interface Fault {
   /** What is wrong and what to do, for the message. */
   readonly wrong: string;
   readonly todo: string;
+  /** Where the panel's row of it points (src/board/rows.ts): a programme's own fault (`slug`), the thread to open when it isn't the braid's coordinator (`thread`, `run` of a long turn). */
+  readonly slug?: string;
+  readonly thread?: string;
+  readonly run?: string;
   /** A stall: it shows on the card only once the first agent's ten minutes are over, and without a PM the user waits those too. */
   readonly stall?: boolean;
   /** A programme's own stall: the PM is the only agent, and the user gets it ten minutes after it was told. */
@@ -71,12 +75,20 @@ export interface Climb {
 
 export const toldKey = (f: Pick<Fault, "key" | "marks">, role: Role): string => f.marks?.[role] ?? `${f.key} told ${role}`;
 export const lostKey = (f: Pick<Fault, "key">, role: Role): string => `${f.key} lost ${role}`;
+/** The mark of "Leave it" (the panel's button): out of the panel, the count and the pushes until this fault ends. */
+export const leftKey = (f: Pick<Fault, "key">): string => `${f.key} left`;
 
 /** A mark of this fault: written since it began, so a mark of an earlier fault of the same name counts for nothing. */
 const markAt = (seen: Readonly<Record<string, string>>, key: string, since: number): string | undefined => {
   const at = seen[key];
   return at !== undefined && Date.parse(at) >= since ? at : undefined;
 };
+
+/** Whether the user left this fault: a mark written since it began, so a new fault of the same name shows again. */
+export function isLeft(f: Fault, seen: Readonly<Record<string, string>>): boolean {
+  const start = Date.parse(f.since ?? seen[f.key] ?? "");
+  return !Number.isNaN(start) && markAt(seen, leftKey(f), start) !== undefined;
+}
 
 /** How far `f` has come by `seen`; null while it isn't known when it began. */
 export function climbOf(f: Fault, seen: Readonly<Record<string, string>>, now: Date): Climb | null {

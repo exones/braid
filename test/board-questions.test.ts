@@ -301,8 +301,8 @@ test("every count of the panel's requests is the one shownCount: header, line, r
   // This scan guards the spelling of the call sites: a reformat may need the patterns below updated.
   const app = await readFile(new URL("../web/src/App.tsx", import.meta.url), "utf8");
   const panel = await readFile(new URL("../web/src/Questions.tsx", import.meta.url), "utf8");
-  assert.match(app, /function PhoneSwitch\([\s\S]*?const waiting = shownCount\(questions, filter\);[\s\S]*?tab\("requests", "Requests", waiting\)/, "the phone tab reads shownCount");
+  assert.match(app, /function PhoneSwitch\([\s\S]*?const waiting = shownCount<TaggedQuestion \| TaggedRow>\(\[\.\.\.questions, \.\.\.rows\], filter\);[\s\S]*?tab\("requests", "Requests", waiting\)/, "the phone tab reads shownCount");
   assert.doesNotMatch(app, /tab\("requests", "Requests", [^)]*length/, "not the unfiltered open count");
-  assert.match(panel, /const count = shownCount\(/, "the header and the rail read shownCount");
+  assert.match(panel, /const count = shownCount<Item>\(\[\.\.\.questions, \.\.\.rows\], f\)/, "the header and the rail read shownCount");
   assert.doesNotMatch(panel, /\{shown\.length\}|open_\.length/, "no other count in the panel");
 });
