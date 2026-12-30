@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0205: 0205/D and E, then its final PR; 0088/V tonight; the test (P111) is being prepared, starts on your go"
+next: "0205: 0205/D and E, then its final PR; 0088/V tonight; the test (P111) is being prepared, starts as soon as it is ready"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1702,3 +1702,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2026-12-30 19:17: the user in chat: 'I restarted orchestrator, just finish the rest of the preparation.' (salty-comet-nti6 closed). The app had only closed its window; restarted fully by the PM at 19:16, no chat working, usage data off by the documented variables. The preparation of P111 starts now instead of Thursday 07:00: experimenter in thread mcp:launch:b61f1e79be0633d6c15630683c8fe873cee331c543fd89da7f725169474e6b80, at most two helpers at once, nothing new from 92% of the week, none of the four runs before the user's go. Still unanswered by the user: work without permission questions; until then the test chats use 'auto'. The task of Thursday 07:05 is changed to match.
 - 2026-12-30 19:18: hand-off 2026-12-30T1818Z-limit.md written on the board's request (size valve); the board starts the fresh session.
 - 2026-12-30 19:20: the PM resumed in the same thread from 2026-12-30T1818Z-limit.md. 0088/V (A reviewer's or checker's folder goes once it has reported): PR #863 has a new head cdf37002, CI running. 0205/D (The lane is gone): draft PR #862, CI red at d401f47e, its worker is at work. The test's preparation (P111) runs with two helpers.
+- 2026-12-30 19:55: the user in chat on P111: '1. A 2. Done 3. go. BTW we are under pace, so if all is ready we could start today. BTW you could observe how it's going in Orchestrator and bare claude?' So: the test chats work without permission questions, the app's switches are off (the user's word), and the go is given in advance: the four runs start as soon as every row of the readiness table is yes, also tonight. PM decided: before Thursday's 07:00 reset a start only at 92% used or less, and all four stopped together at 96%, because the board's pause at 98% reaches only braid's run; the end stays Saturday 18:00. The experimenter reports how each run is doing at the start, after 2 hours and twice a day, read only and without scores.
