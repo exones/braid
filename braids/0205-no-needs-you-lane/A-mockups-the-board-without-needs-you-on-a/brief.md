@@ -51,7 +51,7 @@ Expected size: one page and its pictures; no product code.
 
 - [x] The mockups show all six frames on made-up data, desktop and phone
   Proof: the pictures in the PR, each named after its frame.
-- [ ] Every verdict of the user is worked into the pictures
+- [x] Every verdict of the user is worked into the pictures
   Proof: the log quotes each verdict; report.md says where it went, and which of the briefs of 0205/B to 0205/D it changes, for the coordinator.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.

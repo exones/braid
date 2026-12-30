@@ -4,7 +4,7 @@
 
 The braid removes the Needs You lane. Before anything is built, the user has to see and approve how the board looks without it. This strand adds `mockups/board.html` (one self-contained page on made-up data) and one picture per frame. No product code.
 
-The pictures are a proposal. No verdict has come yet, so the "every verdict" box stays open.
+The user approved the pictures on 2026-12-30 (brown-rabbit-r608): "A. Approve, all three as recommended". The page marks way A as approved and way B as not chosen.
 
 | Picture (in `mockups/`) | What it shows |
 | --- | --- |
@@ -15,22 +15,22 @@ The pictures are a proposal. No verdict has come yet, so the "every verdict" box
 | `5-programmes.png` | The programmes panel: the count in parts (5 + 2 + 1 without a programme = 8), a silent PM, and the phone's folded strip. |
 | `6-phone.png` | 360 wide: the board without the Needs You tab, and Requests from its top: the questions folded, then an alarm open. |
 
-## Open choices for the user
+## The verdicts, where they went and what they change
 
-1. **How strong the red mark is** (`2-cards.png`). A: a red bar and red words. B: red card edge and a solid red box. Recommended A: 0204's "came back" already owns the red box and edge, so the two reds stay apart.
-2. **Where the alarms stand in the panel** (`3-panel.png`). A: an own group "Something broke" below the questions, with the weekly limit and the silent PM. B: among the questions, in each programme's group, by age. Recommended A: they have no options to pick, so they don't break the run through the questions.
-3. **What the panel says while only agents have alarms** (`4-panel-empty.png`). A: "Nothing waits for you" and a quiet list "With agents: 2". B: only the empty line. Recommended A: an empty panel then doesn't read as "all is well". This is not in the braid's brief, so B costs less to build.
+The one verdict, "A. Approve, all three as recommended", covers the three choices and the pictures as drawn. All of it is in `mockups/` (page labels and pictures) and in the log. The briefs below are for the coordinator to edit.
 
-## Things the pictures settle that the briefs did not say
+| Verdict | Where in the pictures | Changes in the briefs |
+| --- | --- | --- |
+| The quiet red mark: a red bar and red words, no red box or card edge | `2-cards.png`, A | 0205/D, "The two marks": name this look. A left alarm keeps a grey line "you left it at 13:05" (0205/C says the card keeps its mark; 0205/D draws it). |
+| The alarms in their own group "Something broke" below the questions | `3-panel.png`, A; `6-phone.png` | 0205/C, "Rows that aren't questions": the alarms, the weekly limit and the silent PM stand in this group, not among the programmes' groups. The merge rows stay with the questions. |
+| "With agents: N" when nothing waits for the user | `4-panel-empty.png`, A | 0205/C gets a new item: with nothing for the user, the panel lists the alarms agents still have (what, since when, who was told, when it comes to the user). They are not counted and not pushed. The braid's brief does not have it. Its data is 0205/B's function for an alarm. |
 
-A verdict may change these; the coordinator can carry them into the briefs:
+Settled by the approved pictures, beyond the three choices:
 
-- The header gets a chip "8 for you". Today the header has no count (0205/D).
-- A card whose alarm the user left keeps a grey line "you left it at 13:05" (0205/C, 0205/D).
-- "The question is with the PM" keeps today's quiet line and gets no mark (0205/D).
-- The merge without a request and the merge handover look the same except for their buttons and one line of text (0205/C).
-
-No verdict has been worked in yet, so no brief of 0205/B to 0205/D changes because of one.
+- 0205/D: the page header gets a chip "8 for you" (today it has no count).
+- 0205/D: "the question is with the PM" keeps today's quiet line and gets no mark.
+- 0205/C: a merge row without a request has Open PR and Open thread and the line "Accepted, not merged. No request is open."; a handover keeps Merge.
+- 0205/B: none of the verdicts changes it. Its card line is drawn as its brief words it, with "the PM is next, at 14:27" for the next step.
 
 ## Docs
 
@@ -40,7 +40,7 @@ No verdict has been worked in yet, so no brief of 0205/B to 0205/D changes becau
 
 None.
 
-Needs the user: ui: the braid takes the Needs You lane away, and these pictures propose how the board then looks. Approve them, or say what to change; the three open choices are above.
+Needs the user: none
 
 ## Impact
 
@@ -52,6 +52,7 @@ no impact outside its own code
 - Each picture was looked at after the last change to the page: the six PNGs in `mockups/`.
 - "Merge PR #N" without a request has no Merge button, and the handover has one: `mockups/3-panel.png`.
 - The page header shows no count today: log 2026-12-30, "Found: today the page header has no…".
+- The user's verdict is quoted in the log: 2026-12-30, "Decided: the user approved the mockups…".
 
 ## Assumed or not checked
 
