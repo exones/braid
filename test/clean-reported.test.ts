@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { cleanCommand, git, load, repo, src } from "./support/start-fixtures.ts";
+import { cleanCommand, git, gone, load, ok, repo, src } from "./support/start-fixtures.ts";
 import { useStore, type StoredThread } from "./support/t3-store.ts";
 
 // 0088/V: the folder of a reviewer or a PM's checker goes once it has reported, also while its item runs, when nothing in it is unsaved or missing on
@@ -67,6 +67,13 @@ const KEPT: Record<string, Case> = {
   stateless: { over: { results: [["completed", null]] }, why: /its result is not known to have reached/ },
   noresult: { over: { results: [] }, why: /doesn't say what became of its result/ },
   again: { over: { requested: "2026-12-23T02:00:00.000Z" }, why: /it ran again after its report/ },
+  // Asked for while the reviewer still ran, so before its report ended, and run after it.
+  queued: { over: { requested: "2026-12-23T00:30:00.000Z", ended: "2026-12-23T01:30:00.000Z" }, why: /it ran again after its report/ },
+  // The later message's own result is on its way: the newest one counts.
+  queuedowed: { over: { requested: "2026-12-23T00:30:00.000Z", ended: "2026-12-23T01:30:00.000Z", results: [["completed", "delivered"], ["completed", "pending", "2026-12-23T01:30:01.000Z"]] }, why: /its result is not known to have reached/ },
+  // The other thread is archived and at rest, so only its record speaks for it.
+  named: { more: (_id, folder) => [{ id: "other", folder, parent: "coord", archived: true }], make: (f, w) => record(w.root, "other", f, "worker", "0001/C"), why: /it is the checkout of worker thread other of 0001\/C/ },
+  notown: { make: (f, w) => recordReview(w.root, "0001/B", "notown", undefined, { kept: { folder: f, why: "somebody else works there" } }, "review"), why: /it isn't its own: somebody else works there/ },
   person: { more: (_id, folder) => [{ id: "someone", folder }], why: /as the checkout of thread someone/ },
   parents: { over: { parent: "old" }, more: (_id, folder) => [{ id: "old", folder, archived: true }], why: /its parent thread old has the same checkout/ },
   changed: { make: (f) => appendFileSync(join(f, "BRAID.md"), "x"), why: /uncommitted changes or untracked files/ },
@@ -135,6 +142,8 @@ test("the whole-project clean: reviewers and checkers without a record go by the
   };
   goes.push(put("titled", { title: REVIEWER }), put("oldname", { title: "👀 former 0002 review: x" }), put("checker", { title: CHECKER }), put("acked", { title: REVIEWER, results: [["interrupted", "disposed"], ["completed", "acknowledged"]] }));
   goes.push(put("recorded"), put("programme"), put("nofolder"));
+  // Its parent wrote to it while it ran, and has the answer to that too.
+  goes.push(put("answered", { title: REVIEWER, requested: "2026-12-23T00:30:00.000Z", ended: "2026-12-23T01:30:00.000Z", results: [["completed", "delivered"], ["completed", "delivered", "2026-12-23T01:30:01.000Z"]] }));
   record(w.root, "recorded", goes[4] as string);
   record(w.root, "programme", goes[5] as string, "review", "pm/plan");
   // `braid review pm/<slug>` records no folder.
@@ -254,7 +263,7 @@ test("origin, T3, its database or braid's record unreadable: every folder stays 
 test("a reviewer that starts again, or ran again, between the check and the removal keeps its folder (0088/V)", async () => {
   for (const [sql, why] of [
     ["UPDATE orchestration_v2_projection_runs SET status = 'running' WHERE thread_id = 'one'", /its run is running/],
-    ["UPDATE orchestration_v2_projection_runs SET requested_at = '2026-12-24T00:00:00.000Z' WHERE thread_id = 'one'", /it ran again after its report/],
+    ["UPDATE orchestration_v2_projection_runs SET completed_at = '2026-12-24T00:00:00.000Z' WHERE thread_id = 'one'", /it ran again after its report/],
   ] as const) {
     const w = world();
     const folder = w.add("one");
@@ -273,6 +282,112 @@ test("a reviewer that starts again, or ran again, between the check and the remo
     const out = await w.clean("0001/B", "--yes").finally(() => spyOnGit(undefined));
     assert.ok(done && existsSync(folder), out);
     assert.match(lineOf(out, folder), why, out);
+  }
+});
+
+test("what T3 itself says keeps a folder its database calls free: the thread not at rest or not answered for, another one running there, a live list that names it or can't be read (0088/V)", async () => {
+  const w = world();
+  const recorded = ["queued", "silent", "guested", "free"];
+  const titled = ["livethread", "livefolder", "loose"];
+  const at = Object.fromEntries([...recorded, ...titled, "check"].map((id) => [id, w.add(id)])) as Record<string, string>;
+  const folder = (id: string): string => at[id] as string;
+  for (const id of recorded) {
+    record(w.root, id, folder(id));
+  }
+  // A programme's checker isn't among the threads the first read finds running, so only the question about it tells.
+  record(w.root, "check", folder("check"), "review", "pm/plan");
+  // To the database the guest is archived and at rest.
+  w.store(...Object.entries(at).map(([id, f]) => ({ id, folder: f, ...DONE, ...(titled.includes(id) ? { title: REVIEWER } : {}) })), { id: "guest", folder: null, cwds: [w.wt], parent: "coord", archived: true });
+  const status: Record<string, string> = { queued: "queued", check: "running", guest: "running" };
+  const row = (id: string) => ({ threadId: id, title: "x", status: status[id] ?? "completed", worktreePath: id === "guest" ? folder("guested") : (at[id] ?? null), branch: null, pendingRequestCount: 0 });
+  // T3 answers for `silent` once, when the first run reads every thread (which then remembers it as at rest), and no more when its folder is judged.
+  let asked = 0;
+  const t3 = (_r: string, args: readonly string[]) =>
+    Promise.resolve(args[1] === "list" ? ok([row("guest")]) : args[2] === "silent" && ++asked > 1 ? { status: null, stdout: "", stderr: "", error: Object.assign(new Error("spawnSync t3 ETIMEDOUT"), { code: "ETIMEDOUT" }) } : ok({ thread: row(args[2] ?? "") }));
+  const clean = (root: string, args: string[], source: object): Promise<string> => cleanCommand(root, args, source, w.env);
+  const live = (l: object) => ({ ...src([pr(6, "braid/0001/B-second-one")]), t3, live: () => Promise.resolve(l) });
+  const some = live({ threads: [{ id: "livethread", folder: null }, { id: "someone", folder: folder("livefolder") }] });
+  const why: Record<string, RegExp> = {
+    queued: /T3 says it goes on \(queued\)/,
+    silent: /T3 didn't answer for the thread/,
+    guested: /running thread guest uses the checkout/,
+  };
+  const whole: Record<string, RegExp> = {
+    ...why,
+    check: /T3 says it goes on \(running\)/,
+    livethread: /live thread livethread uses the checkout/,
+    livefolder: /live thread someone uses the checkout/,
+  };
+  const check = (out: string, expected: Record<string, RegExp>): void => {
+    for (const [id, reason] of Object.entries(expected)) {
+      assert.match(lineOf(out, folder(id)), reason, `${id}\n${out}`);
+      assert.match(lineOf(out, folder(id)), /^keep /, `${id}\n${out}`);
+    }
+    assert.deepEqual(Object.keys(expected).filter((id) => !existsSync(folder(id))), [], out);
+  };
+  // Run from inside a reviewer's checkout, with the record and the rest of the state in the main one.
+  const inside = await clean(folder("free"), ["0001/B", "--yes"], some);
+  check(inside, { ...why, free: /checked out in this checkout/ });
+  check(await clean(w.root, ["--yes"], live({ why: "T3's live list is closed today" })), { ...why, check: whole["check"] as RegExp, livethread: /T3's live list is closed today, so a running thread in it can't be ruled out/, livefolder: /can't be ruled out/, loose: /can't be ruled out/ });
+  assert.equal(existsSync(folder("free")), false, "the control: nothing speaks for this one");
+  const out = await clean(w.root, ["--yes"], some);
+  check(out, whole);
+  assert.equal(existsSync(folder("loose")), false, out);
+});
+
+test("a checkout that moves to another commit, or gets a stash, between the check and the removal stays (0088/V)", async () => {
+  for (const [what, why] of [["moved", /its tip moved since it was checked/], ["stash", /a stash was made on a commit it has been on/]] as const) {
+    const w = world();
+    const folder = w.add("one");
+    record(w.root, "one", folder);
+    w.store({ id: "one", folder, ...DONE });
+    let seen = false;
+    let done = false;
+    spyOnGit((args: readonly string[]) => {
+      if (done) {
+        return;
+      }
+      if (what === "moved" && args[0] === "ls-remote" && args.includes("refs/pull/*/head")) {
+        // The commit to judge has been read by now; the new one is on origin too, so nothing else keeps the folder.
+        done = true;
+        git(folder, "checkout", "-q", "--detach", "origin/main");
+      } else if (what === "stash" && seen) {
+        done = true;
+        appendFileSync(join(folder, "BRAID.md"), "x");
+        git(folder, ...who, "stash", "-q");
+      }
+      // The first look for a stash starts now; the next command comes after it.
+      seen ||= args[0] === "for-each-ref" && args.includes("refs/stash");
+    });
+    const out = await w.clean("0001/B", "--yes").finally(() => spyOnGit(undefined));
+    assert.ok(done && existsSync(folder), `${what}\n${out}`);
+    assert.match(lineOf(out, folder), why, out);
+  }
+});
+
+test("an item whose PR closed without a merge: the folder of its reviewer or checker that has reported goes; its worktree, its branch and every other helper's folder stay (0088/V, D0088.4)", async () => {
+  for (const args of [["0001/C", "--yes"], ["--yes"]]) {
+    const w = world();
+    const branch = "braid/0001/C-third";
+    const tree = join(w.home, "0001-C");
+    git(w.root, "worktree", "add", "-q", "-b", branch, tree, "origin/braid/0001-alpha");
+    git(tree, ...who, "commit", "-q", "--allow-empty", "-m", "work of C");
+    git(tree, "push", "-q", "origin", "HEAD");
+    const at = Object.fromEntries(["reviewer", "worker", "research", "failed", "checker"].map((id) => [id, w.add(id)])) as Record<string, string>;
+    for (const [id, role] of [["reviewer", "review"], ["worker", "worker"], ["research", "research"], ["failed", "review"]] as const) {
+      record(w.root, id, at[id] as string, role, "0001/C");
+    }
+    // The checker has no record: only the whole-project run looks at it.
+    w.store(...Object.entries(at).map(([id, folder]) => ({ id, folder, ...DONE, ...(id === "failed" ? { run: "failed" } : {}), ...(id === "checker" ? { title: CHECKER } : {}) })));
+    const out = await cleanCommand(w.root, args, src([pr(7, branch, "CLOSED")]), w.env);
+    const goes = args.length === 1 ? ["reviewer", "checker"] : ["reviewer"];
+    assert.deepEqual(Object.keys(at).filter((id) => !existsSync(at[id] as string)), goes, out);
+    for (const id of goes) {
+      assert.match(lineOf(out, at[id] as string), /^removed .*it has reported/, out);
+    }
+    assert.ok(existsSync(tree) && !gone(w.root, branch), out);
+    assert.match(out, /skip 0001\/C: worktree .*its item isn't Done or Dropped \(.+\), so its worktree, its branch and its children's checkouts stay \(but for a reviewer's or checker's that has reported\)/);
+    assert.equal(loadReviews(w.root).length, 4, "the records stay until the item is finished");
   }
 });
 

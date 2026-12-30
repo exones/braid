@@ -30,6 +30,8 @@ export interface StoredThread {
   prepares?: string;
   /** When its run was asked for. */
   requested?: string;
+  /** When its last run ended; when it was asked for, when not given. */
+  ended?: string;
   /** The folders its provider sessions ran in. */
   cwds?: string[];
   /** T3's pending background tasks on its provider thread. */
@@ -58,7 +60,7 @@ export function addThreads(file: string, threads: readonly StoredThread[]): void
     const created = new Date(Date.parse("2026-12-01T00:00:00.000Z") + 1000 * ++n).toISOString();
     const payload = { title: t.title ?? "t", worktreePath: t.folder ?? null, branch: null, lineage, settledOverride: t.settled === true ? "settled" : (t.settled || null), pinnedAt: t.pinned === true ? time : null };
     add(`${P}threads`, t.id, t.project ?? "p1", t.archived === true ? time : null, t.deleted === true ? time : null, JSON.stringify(payload), created);
-    add(`${P}runs`, `run-${++n}`, t.id, t.run ?? "completed", t.requested ?? time, JSON.stringify(t.prepares === undefined ? {} : { workspacePreparation: { type: t.prepares } }), String(n));
+    add(`${P}runs`, `run-${++n}`, t.id, t.run ?? "completed", t.requested ?? time, JSON.stringify(t.prepares === undefined ? {} : { workspacePreparation: { type: t.prepares } }), String(n), t.ended ?? t.requested ?? time);
     for (const cwd of t.cwds ?? []) {
       add(`${P}provider_sessions`, `ps-${++n}`, t.id, JSON.stringify({ cwd }));
     }
@@ -83,7 +85,7 @@ export function t3Store(threads: readonly StoredThread[] = [], roots: Record<str
   const db = new DatabaseSync(file);
   db.exec("PRAGMA synchronous = OFF; BEGIN");
   db.exec(`CREATE TABLE ${P}threads (thread_id TEXT PRIMARY KEY, project_id TEXT, archived_at TEXT, deleted_at TEXT, payload_json TEXT, created_at TEXT);
-    CREATE TABLE ${P}runs (run_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT, requested_at TEXT, payload_json TEXT, ordinal INTEGER NOT NULL);
+    CREATE TABLE ${P}runs (run_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT, requested_at TEXT, payload_json TEXT, ordinal INTEGER NOT NULL, completed_at TEXT);
     CREATE TABLE ${P}provider_sessions (provider_session_id TEXT PRIMARY KEY, thread_id TEXT, payload_json TEXT);
     CREATE TABLE ${P}provider_threads (provider_thread_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT, payload_json TEXT);
     CREATE TABLE ${P}turn_items (turn_item_id TEXT PRIMARY KEY, thread_id TEXT NOT NULL, type TEXT NOT NULL, status TEXT NOT NULL);

@@ -213,6 +213,17 @@ let readStored: () => StoredThreads = () => ({ why: "it was not read" });
 /** Origin's branches and pull request heads, read once per run, when the first reported reviewer's folder is judged (0088/V). */
 let tips: RemoteTips | null = null;
 
+/**
+ * The folders of T3's threads as `normPath` gives them, kept for the run, a `--yes` run too (0088/V): only to find whose checkout a folder is. A folder that went
+ * or came back since is at worst not found, and so kept; `reportedStays` compares the one found with a fresh `norm`.
+ */
+let threadFolders = new Map<string, string>();
+function threadFolder(p: string): string {
+  const known = threadFolders.get(p) ?? normPath(p);
+  threadFolders.set(p, known);
+  return known;
+}
+
 /** What the run's reads of T3's database gave, for the note at the end: whether one answered, and why the last one that didn't failed. Each removal reads it again, so both can be. */
 let storeSaid: { answered: boolean; why: string | null } = { answered: false, why: null };
 const readNow = (): StoredThreads => {
@@ -816,7 +827,7 @@ function reviewerOf(root: string, t: Worktree, homes: ReadonlySet<string>): Stor
     return null;
   }
   const read = (stored ??= readNow());
-  return "why" in read ? null : reviewerIn(read.threads, t.path, loadReviews(root));
+  return "why" in read ? null : reviewerIn(read.threads, t.path, loadReviews(root), threadFolder);
 }
 
 /**
@@ -843,9 +854,9 @@ function reportedStays(root: string, t: Worktree, id: string): string | null {
   const shared = records.find((r) => r.thread === id && r.kept !== undefined);
   return (shared?.kept === undefined ? null : `it isn't its own: ${shared.kept.why}`)
     ?? othersOf(root)(t.path, { id: "", thread: id, at: "" })
-    ?? childGoesOn(read, id)
-    ?? notReported(id, thread.parent)
-    ?? folderHeld(read, t.path, new Map([[id, t.path]]));
+    // Says too when the reviewer itself, or a subagent of it, goes on.
+    ?? folderHeld(read, t.path, new Map([[id, t.path]]))
+    ?? notReported(id, thread.parent);
 }
 
 /** What `reportedGoes` needs of the run. */
@@ -1068,6 +1079,7 @@ async function cleanPasses(root: string, args: readonly string[], src: CleanSour
   src = { ...src, t3Budget: src.t3Budget ?? { left: null }, t3Partial: true };
   disputed = new Set();
   tips = null;
+  threadFolders = new Map();
   stored = null;
   storeSaid = { answered: false, why: null };
   // A dry run reads and judges everything twice (0159/E): the first pass only learns which worktrees the checks are asked about (the checks are
@@ -1336,7 +1348,7 @@ async function cleanRun(root: string, args: readonly string[], src: CleanSources
         if (live !== null) {
           skip = `${live}; the braid goes on`;
         } else if (!itemDone) {
-          skip = `its item isn't Done or Dropped (${item.card.status}), so its worktree, its branch and its children's checkouts stay (but for a reviewer's that has reported)`;
+          skip = `its item isn't Done or Dropped (${item.card.status}), so its worktree, its branch and its children's checkouts stay (but for a reviewer's or checker's that has reported)`;
         } else if (before === "kept") {
           skip = "its worktree is kept, as said above";
         } else if (going !== null) {

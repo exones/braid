@@ -2,14 +2,13 @@
 // while its item still runs. Asked of T3's database beside `readStoredThreads`, in a read of its own: the board shares that one and needs none of
 // this. The rule is keep: whatever the database doesn't say plainly counts as "hasn't reported".
 import { childRole, type ReviewRecord } from "../braids/reviews.js";
-import { normPath } from "../braids/worktrees.js";
 import { readT3Store, t3StorePath } from "./store.js";
 import type { StoredThread } from "./thread-folders.js";
 
 const RUNS = "orchestration_v2_projection_runs";
 const SUBAGENTS = "orchestration_v2_projection_subagents";
 const TABLES = {
-  [RUNS]: ["thread_id", "ordinal!", "status", "requested_at"],
+  [RUNS]: ["thread_id", "ordinal!", "status", "completed_at"],
   [SUBAGENTS]: ["thread_id", "child_thread_id", "status", "started_at", "completed_at", "completion_delivery_state"],
 };
 
@@ -22,10 +21,13 @@ export function reviews(thread: StoredThread, records: readonly ReviewRecord[]):
   return thread.parent !== null && (its.length > 0 ? its.every((r) => childRole(r) === "review") : TITLES.some((t) => t.test(thread.title)));
 }
 
-/** The reviewer or checker T3 gives `folder` as its checkout; an open one before an archived or deleted one; null when there is none. */
-export function reviewerIn(threads: ReadonlyMap<string, StoredThread>, folder: string, records: readonly ReviewRecord[]): StoredThread | null {
-  const f = normPath(folder);
-  const found = [...threads.values()].filter((t) => t.folder !== null && reviews(t, records) && normPath(t.folder) === f);
+/**
+ * The reviewer or checker T3 gives `folder` as its checkout; an open one before an archived or deleted one; null when there is none. Asked for every checkout over
+ * thousands of threads, so `norm` is a `normPath` that remembers.
+ */
+export function reviewerIn(threads: ReadonlyMap<string, StoredThread>, folder: string, records: readonly ReviewRecord[], norm: (path: string) => string): StoredThread | null {
+  const f = norm(folder);
+  const found = [...threads.values()].filter((t) => t.folder !== null && t.parent !== null && norm(t.folder) === f && reviews(t, records));
   return found.find((t) => t.open) ?? found[0] ?? null;
 }
 
@@ -33,11 +35,12 @@ const time = (v: unknown): number => (typeof v === "string" && /^\d{4}-\d\d-\d\d
 
 /**
  * Why the thread hasn't reported to `parent`, or null when it has: its last run completed, and T3 handed the result of that run to the parent. T3 keeps a
- * row per task a parent gave the thread; the newest one must be over no earlier than the last run was asked for, else that run was somebody else's.
+ * row per task a parent gave the thread, and ends it once the run that answers it has ended (some milliseconds later, on the real database); a run that
+ * ended after the newest result was somebody else's, or its own result isn't there yet. Its time of asking says less: a message may wait in the queue while the thread reports.
  */
 export function notReported(id: string, parent: string, path: string = t3StorePath()): string | null {
   const read = readT3Store(path, TABLES, (select) => ({
-    run: select(`SELECT status, requested_at AS asked FROM ${RUNS} WHERE thread_id = ? ORDER BY ordinal DESC LIMIT 1`, id)[0],
+    run: select(`SELECT status, completed_at AS ended FROM ${RUNS} WHERE thread_id = ? ORDER BY ordinal DESC LIMIT 1`, id)[0],
     results: select(`SELECT thread_id AS parent, status, started_at AS began, completed_at AS ended, completion_delivery_state AS state FROM ${SUBAGENTS} WHERE child_thread_id = ?`, id),
   }));
   if ("unavailable" in read) {
@@ -54,5 +57,5 @@ export function notReported(id: string, parent: string, path: string = t3StorePa
   if (last["parent"] !== parent || last["status"] !== "completed" || !["delivered", "acknowledged"].includes(String(last["state"]))) {
     return "its result is not known to have reached the thread that asked for it";
   }
-  return time(run["asked"]) <= time(last["ended"]) ? null : "it ran again after its report";
+  return time(run["ended"]) <= time(last["ended"]) ? null : "it ran again after its report";
 }
