@@ -21,6 +21,19 @@
       "by": "pm",
       "about": "P111",
       "beforeStart": true
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-30T18:15:21.340Z",
+      "by": "user",
+      "text": "The user in chat: I restarted orchestrator, just finish the rest of the preparation."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-30T18:15:21.341Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
