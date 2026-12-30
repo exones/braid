@@ -37,9 +37,14 @@ interface Facts {
   readonly waits?: readonly any[];
   /** Something of the braid runs. */
   readonly runs?: boolean;
+  /** The alarm clocks that have run. */
+  readonly seen?: Readonly<Record<string, string>>;
 }
 
 const worker = (pending: number): [string, any[]] => ["0001", [{ id: "w", role: "worker", pending, link: null }]];
+
+/** Every alarm that holds has held for half an hour. */
+const SEEN = { "0001 stalled": ago(30), "0001 checks failed": ago(30), "0001 merge": ago(30), "0001 wait stalled": ago(30) };
 
 /** One scenario per kind of need. `shows` says in which status a braid that nothing else holds off has it. */
 const NEEDS: readonly { name: string; facts: Facts; kind: string | null; only?: string }[] = [
@@ -50,15 +55,12 @@ const NEEDS: readonly { name: string; facts: Facts; kind: string | null; only?: 
   { name: "the PM's question", facts: { requests: [request("question", { by: "pm", thread: PM })] }, kind: "question" },
   { name: "a T3 wait", facts: { requests: [request("action", { doneWhen: "t3:t/1" })] }, kind: "action" },
   { name: "an agent's question", facts: { threads: [worker(1)], runs: true }, kind: "question" },
-  { name: "an accepted PR with no request", facts: { prs: [["0001", pr()]], events: [{ kind: "accepted", at: ago(5), head: HEAD, review: "", thread: null }] }, kind: "review", only: "Working" },
-  { name: "failed checks", facts: { prs: [["0001", pr("failing")]] }, kind: "checks failed" },
-  { name: "a stall", facts: {}, kind: "stalled", only: "Working" },
+  { name: "an accepted PR with no request", facts: { seen: SEEN, prs: [["0001", pr()]], events: [{ kind: "accepted", at: ago(5), head: HEAD, review: "", thread: null }] }, kind: "review", only: "Working" },
+  { name: "failed checks", facts: { prs: [["0001", pr("failing")]], seen: SEEN }, kind: "checks failed" },
+  { name: "a stall", facts: { seen: SEEN }, kind: "stalled", only: "Working" },
   { name: "a long turn", facts: { threads: [worker(0)], turns: [["w", { run: "r", startedAt: ago(72), pending: 0, link: null }]], runs: true }, kind: "long turn" },
-  { name: "a broken wait", facts: { waits: [{ id: "0001", code: "q-w", to: "0002", state: "open", at: ago(60), eta: ago(30), doneWhen: "braid:0002", thread: "t", events: [], text: "w", kind: "question" }] }, kind: "stalled" },
+  { name: "a broken wait", facts: { waits: [{ id: "0001", code: "q-w", to: "0002", state: "open", at: ago(60), eta: ago(30), doneWhen: "braid:0002", thread: "t", events: [], text: "w", kind: "question" }], seen: SEEN }, kind: "stalled" },
 ];
-
-/** Every alarm that holds has held for half an hour. */
-const SEEN = { "0001 stalled": ago(30), "0001 checks failed": ago(30), "0001 merge": ago(30), "0001 wait stalled": ago(30) };
 
 function card(status: string, inLine: boolean, held: boolean, facts: Facts, strands: string[] = []): any {
   const gh = { status: { state: "ok" }, prs: new Map(facts.prs ?? []) };
@@ -71,10 +73,17 @@ function card(status: string, inLine: boolean, held: boolean, facts: Facts, stra
     pauses: new Map(held ? [["0001", hold]] : []),
     plans: inLine ? [plan] : [],
     lifecycle: new Map(facts.events === undefined ? [] : [["0001", { id: "0001", events: facts.events }]]),
-    alarm: signals.brokeClock(SEEN, NOW).alarm,
+    alarm: signals.brokeClock(facts.seen ?? {}, NOW).alarm,
   };
   return model.toCard(braid(status, strands), gh, t3, sig);
 }
+
+/**
+ * What the stored status reads as beside these facts (`statusOf`, unchanged here): an open PR makes a stored Done a relaunched
+ * Working item, and an `accepted` event at its head makes a Planned one Working.
+ */
+const reads = (status: string, facts: Facts): string =>
+  (facts.prs !== undefined && status === "Done") || (facts.events !== undefined && status === "Planned") ? "Working" : status;
 
 function expected(status: string, inLine: boolean, held: boolean, runs: boolean): string {
   if (status === "Done" || status === "Dropped") return "Done";
@@ -95,7 +104,7 @@ for (const need of NEEDS) {
         for (const held of [false, true]) {
           const at = `${status}${inLine ? ", in the line" : ""}${held ? ", held" : ""}`;
           const got = card(status, inLine, held, need.facts);
-          assert.equal(got.lane, expected(status, inLine, held, need.facts.runs === true), at);
+          assert.equal(got.lane, expected(reads(status, need.facts), inLine, held, need.facts.runs === true), at);
           if (status === "Working" && !inLine && !held) {
             assert.equal(got.need?.kind ?? null, need.kind, `${at}: the need is there`);
           }

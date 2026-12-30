@@ -13,10 +13,10 @@ import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type Braid
 import { clock, holdingOf, holdingSum, pauseView, switchHolder, usage, type Holding } from "./pause.js";
 import { LONG_MS, longTurnOf, type LongTurn } from "./long.js";
 import type { Fault } from "./climb.js";
-import { alarmName, nudgedKey, reachable, toldLine } from "./alarms.js";
+import { STATE_VERSION, alarmName, nudgedKey, reachable, toldLine } from "./alarms.js";
 import { GONE, routeOf, throughPm } from "./pm.js";
 import type { PlanRead } from "./plans.js";
-import { kindWord } from "./question-list.js";
+import { kindWord, needsSomeone } from "./question-list.js";
 import { openItemRequests } from "./record.js";
 import type { T3 } from "./t3.js";
 import { inactiveOf } from "./questions.js";
@@ -178,16 +178,16 @@ const handled = (card: BraidCard): boolean => card.pm !== null && card.pm.forwar
  * coordinator that is alive though waiting (idle, neither failed nor archived), or with the PM handling it. Queued and Held never take one.
  */
 function runs(card: BraidCard, t3: T3): boolean {
-  // Held and paused braids don't work (0086/D), a broken pause's braid in Needs You neither: only a pause that didn't
-  // reach everyone counts, while something of the braid is in fact busy. A braid in the line waits for its turn: no slot.
-  if (card.lane === "Held" || card.lane === "Queued") {
+  // Held and paused braids don't work (0086/D): only a pause that didn't reach everyone counts, while something of the braid is
+  // in fact busy. A braid in the line that needs nobody waits for its turn: no slot.
+  if ((card.lane === "Held" && card.need?.kind !== "limit") || (card.lane === "Queued" && !needsSomeone(card))) {
     return false;
   }
   // A braid waiting on a snoozed question takes no slot while nothing of it runs (0183, decision 19): other work can start.
   if ((card.snoozed?.length ?? 0) > 0 && !busy(card, t3)) {
     return false;
   }
-  // Held by a switch (0180): only while something of it still runs; its question in Needs You takes no slot.
+  // Held by a switch (0180): only while something of it still runs; its open question takes no slot.
   if (card.heldWith !== undefined) {
     return busy(card, t3);
   }
@@ -395,7 +395,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   // What a nudge is re-armed by: a braid started, stopped or finished, a request or wait opened or ended, a hold, the plan's line or
   // state, and a PM turn that ended failed where the last one didn't, or the other way round.
   const pending = [...requests, ...openItemRequests(sig).filter((r) => braids.includes(r.id.slice(0, 4))), ...waits];
-  const state = holds === null ? undefined : JSON.stringify([mine.map((c) => `${c.id} ${c.lane}${busy(c, t3) ? " busy" : ""}`).sort(), pending.map((r) => `${r.id} ${r.at}`).sort(), held, plan.next, plan.state, failed]);
+  const state = holds === null ? undefined : STATE_VERSION + JSON.stringify([mine.map((c) => `${c.id} ${c.lane}${busy(c, t3) ? " busy" : ""}`).sort(), pending.map((r) => `${r.id} ${r.at}`).sort(), held, plan.next, plan.state, failed]);
   const since = raise(stallKey, "stalled", holds, fault, state);
   const handling = mine.filter(handled).map((c) => `${c.id} ${c.pm?.kind === "review" ? "live check" : kindWord(c.pm?.kind ?? "request")} (${c.pm?.age ?? ""})`);
   const stall: Need | null =

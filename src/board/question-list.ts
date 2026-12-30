@@ -21,8 +21,14 @@ export const laneCards = <T extends { readonly lane: string; readonly queue?: { 
   return lane === "Queued" ? [...shown].sort((a, b) => (a.queue?.place ?? Number.MAX_SAFE_INTEGER) - (b.queue?.place ?? Number.MAX_SAFE_INTEGER)) : shown;
 };
 
-/** The one count of what needs you (0086/K): the Needs You lane's cards. The lane's header and the programmes strip both read it, so they can't disagree. */
-export const needsYouCount = (cards: readonly { readonly lane: string }[]): number => laneCards(cards, "Waiting").length;
+/**
+ * Whether a card needs someone (0205/D): a question, a merge or an alarm of it or of a strand that isn't Done; an FYI asks nothing. It
+ * is what the Needs You lane held, which the pace, the programmes' slots and Working's counts still go by; no lane says it.
+ */
+export function needsSomeone(card: { readonly lane: string; readonly need?: { readonly kind: string; readonly who?: string | null } | null; readonly strands?: readonly { readonly id: string; readonly lane: string }[] }): boolean {
+  const need = card.need;
+  return card.lane !== "Done" && need != null && need.kind !== "look" && !(card.strands ?? []).some((s) => s.id === need.who && s.lane === "Done");
+}
 
 /** How the user reads the stored kind `look` (D128): every such word comes from here. */
 export const FYI = "FYI";

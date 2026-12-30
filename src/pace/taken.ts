@@ -7,6 +7,7 @@
 // Its reviews, fix rounds and CI use the same place, so a worker and its reviewer never count as two. Coordinators, PMs, researchers
 // and checkers take none, nor does an item on hold, dropped or back in its programme's line.
 import type { Good } from "../board/feed.js";
+import { needsSomeone } from "../board/question-list.js";
 import { dependencyBlock, finished, statusWord, type Status } from "../braids/brief.js";
 import type { BraidCard, StrandCard } from "../board/model.js";
 import { roleLines, type ModelLine } from "../braids/limits.js";
@@ -44,7 +45,7 @@ export function uncountable(good: Pick<Good, "github" | "t3">): string | null {
 
 /** Whether the item's open PR waits only for the user: nobody works on it, no check runs, and what is asked is asked of the user. */
 const onlyTheUser = (c: BraidCard | StrandCard): boolean =>
-  c.pr?.state === "open" && !c.running && c.activity === null && c.lane === "Waiting" && c.need !== null && c.need.verb === "asked" && c.need.kind !== "look";
+  c.pr?.state === "open" && !c.running && c.activity === null && c.lane !== "Held" && needsSomeone(c) && c.need?.verb === "asked";
 
 /** The launch records of the item's own workers and reviewers. */
 const ownRecords = (records: readonly ReviewRecord[], id: string): ReviewRecord[] => records.filter((r) => r.id === id && (childRole(r) === "worker" || childRole(r) === "review"));
@@ -156,7 +157,8 @@ export function takenIn(project: string, good: PlaceSource, records: readonly Re
   const asked = [...(good.sig.open ?? []), ...(good.sig.waits ?? [])];
   return good.board.braids.flatMap((b) => {
     // A limit pause (`pause` without `hold`) stops the agents for a while; the work keeps its place.
-    if (b.lane === "Done" || b.lane === "Queued" || b.pause?.hold !== undefined || b.heldWith !== undefined || (b.lane === "Held" && (b.pause === null || b.heldFrom === "Queued"))) {
+    // A braid in the line that needs someone has not gone back to wait for its turn: it counts as it did (0205/D).
+    if (b.lane === "Done" || (b.lane === "Queued" && !needsSomeone(b)) || b.pause?.hold !== undefined || b.heldWith !== undefined || (b.lane === "Held" && (b.pause === null || b.heldFrom === "Queued"))) {
       return [];
     }
     const braid = good.braids.find((x) => x.number === b.id);

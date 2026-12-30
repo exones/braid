@@ -45,3 +45,9 @@ export function toldLine(sig: Signals, fault: Fault | undefined): { readonly tol
   const line = fault === undefined || at === null ? undefined : cardLine(fault, at, sig.now);
   return line === undefined ? {} : { told: line };
 }
+
+/**
+ * The shape of `Alarm.state`: it holds cards' lanes, so a change of what a lane means bumps it (2: no Needs You lane, 0205/D). A stored
+ * state of an older shape is taken over as it is now, so an update alone nudges nobody again.
+ */
+export const STATE_VERSION = "2:";

@@ -11,6 +11,7 @@ import { doneDate, headOf, prefetchDoneDates } from "./done.js";
 import { gitAsync } from "../braids/gitio.js";
 import type { Braid } from "../braids/store.js";
 import { BROKE_MS, type Alarm, type BrokeReason, type Signals } from "./model.js";
+import { STATE_VERSION } from "./alarms.js";
 import { climbOf, isLeft, type Climb, type Fault, type Role } from "./climb.js";
 import { escalatedKey, nudgedKey } from "./alarms.js";
 import { loadLifecycle, loadLifecycleAsync, type Lifecycle } from "../braids/lifecycle.js";
@@ -165,7 +166,7 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
       const stalled = reason === "stalled";
       // A nudged programme that changed since is nudged again, its ten minutes counted anew.
       if (state !== undefined && nudgedKey(id) in seen) {
-        if (stateKey(id) in seen && seen[stateKey(id)] !== state) {
+        if (stateKey(id) in seen && seen[stateKey(id)] !== state && seen[stateKey(id)]?.startsWith(STATE_VERSION) === true) {
           drop(key, nudgedKey(id), escalatedKey(id), stateKey(id), quietKey(id), ...marksOf(key));
         } else {
           keep(stateKey(id), state);
