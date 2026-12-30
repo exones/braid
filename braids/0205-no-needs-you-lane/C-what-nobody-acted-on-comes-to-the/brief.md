@@ -3,7 +3,7 @@ id: '0205/C'
 title: "What nobody acted on comes to the Questions panel"
 status: Planned
 labels: ["kind:story", "tier:M", "ui", "ask:data", "ask:outward"]
-dependencies: ['0205/B']
+dependencies: ['0205/A', '0205/B']
 order: 30
 ---
 
@@ -11,7 +11,7 @@ order: 30
 
 The Questions panel holds everything that waits for the user: the questions as today, and now also the merges without a request and the alarms nobody acted on. The phone hears of exactly those.
 
-Expected size: about 700 lines in 14 files, tests included.
+Expected size: about 750 lines in 16 files, tests included.
 
 ## Start here
 
@@ -22,7 +22,7 @@ Expected size: about 700 lines in 14 files, tests included.
 
 ## Change
 
-- **Rows that aren't questions:** an alarm that is the user's, "Merge PR #N" with no open request, an agent waiting in T3 without a request, a weekly limit (one per provider), a silent PM. Each says what it is, since when, who was told and what the user can do: Open thread, Open PR, Merge.
+- **Rows that aren't questions:** an alarm that is the user's, "Merge PR #N" with no open request, an agent waiting in T3 without a request, a weekly limit (one per provider), a silent PM. Each says what it is, since when, who was told and what the user can do: Open thread and Open PR. "Merge PR #N" with no request has no Merge button, as on today's card: the board's Merge asks through a request (`mergeOf`, `src/board/model.ts`).
 - A row goes away by itself when its reason does. A request for the same thing takes the row's place: one thing never shows twice.
 - **"Leave it"** on an alarm: out of the panel, the count and the pushes until that fault ends. The card keeps its mark. Kept in `.braid/broke.json`, written as 0205/B's marks are; it works at once and needs no git, so it doesn't go through 0204's outgoing list. On the phone its button follows 0215's rule (`useGuard`).
 - **The count** includes these rows. The panel's filters (programme, project, search) work on them. With a filter and only Not active left, the text points at that group (leftover 2026-12-26-ah0k).

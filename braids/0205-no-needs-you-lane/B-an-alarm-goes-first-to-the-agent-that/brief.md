@@ -3,7 +3,7 @@ id: '0205/B'
 title: "An alarm goes first to the agent that can act on it"
 status: Planned
 labels: ["kind:story", "tier:M", "ask:data"]
-dependencies: ['0205/A']
+dependencies: []
 order: 20
 ---
 
@@ -11,7 +11,7 @@ order: 20
 
 When something breaks, the agent that can act on it hears it first, then the next one. The card says who was told and when it comes to the user.
 
-Expected size: about 600 lines in 12 files, tests included.
+Expected size: about 750 lines in 15 files, tests included.
 
 ## Start here
 
@@ -32,13 +32,14 @@ Expected size: about 600 lines in 12 files, tests included.
 - The Needs You lane stays as it is in this strand; 0205/D takes it away.
 - **Two false alarms** that would now climb to the user for nothing:
   - A strand isn't idle while an open request on its braid blocks it (leftover 2026-12-30-9m1m; `braid requests` already says "blocks <strand>").
-  - A started braid taken out of the line waits for the PM's go: its idle message goes to the PM, not to the coordinator, who may not start it (leftover 2026-12-25-lwd1).
+  - A started braid taken out of the line waits for the PM's go: its idle message goes to the PM, not to the coordinator, who may not start it (leftover 2026-12-25-lwd1). If the board can't tell such a braid from one the PM has just let go on without storing something new, leave this one out, say so in report.md with what you found, and drop its box.
 - A PM's failed last turn stays failed while T3 can't be read, so the PM isn't told twice (`turnFailed`, `src/board/programme.ts`; leftover 2026-12-22-l6it).
 - **No lost mark:** a refresh writes `.braid/broke.json` whole from what it read at its start (`commit`, `src/board/signals.ts`), so a key written in between is lost. The new keys need a write that keeps it.
 - Shared: `Signals` and `.braid/broke.json`, read by the model, the nudge, the programmes and the notifier.
 
 ## Already decided
 
+- This strand is built before the user has approved the mockups: it adds the card's line as plain text in today's place and no other look. The marks are 0205/D's.
 - The times, and that `.braid/broke.json` gets new keys (approved with the plan). A file from today's `main` reads as "nobody told yet" for the new alarms and keeps its stall marks.
 - Several alarms for one agent at the same time come as one message.
 - What makes a fault stays as it is, with today's exceptions (held, paused, snoozed, not active, the checker's cap), but for the two false alarms above.
@@ -57,8 +58,10 @@ Expected size: about 600 lines in 12 files, tests included.
   Proof: tests where the fault ends after each step and comes back.
 - [ ] A restart of the board repeats no message, and a `broke.json` from `main` loads
   Proof: a test that stops the board right after the send; a test with a file written by `main`.
-- [ ] The two false alarms are gone
-  Proof: a test with a strand whose braid has an open request that blocks it, and one with a started braid taken out of the line; both fail on `main`.
+- [ ] A strand blocked by an open request on its braid is not called idle
+  Proof: a test with that request, for the message, the card and the climb; it fails on `main`.
+- [ ] The idle message of a started braid taken out of the line goes to the PM
+  Proof: a test that takes it out of the line and lets ten minutes pass; it fails on `main`. A second one: after the PM's go the message goes to the coordinator again.
 - [ ] A key written to `.braid/broke.json` during a refresh is still there after it
   Proof: a test that writes between the read and the commit; it fails on `main`.
 - [ ] No agent is flooded

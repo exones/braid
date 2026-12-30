@@ -12,7 +12,7 @@ delivery: epic
 
 The user finds everything that waits for them in one place, the Questions panel. The lanes only say how far the work is, and an alarm goes first to the agent that can act on it.
 
-Expected size: about 2,400 lines in 60 files over five strands, tests included, mockups not counted.
+Expected size: about 2,800 lines in 75 files over five strands, tests included, mockups not counted.
 
 ## What the user wants
 
@@ -63,7 +63,7 @@ A coordinator on another model isn't in the lane today, only a line on the card 
 | Strand | What to try |
 | --- | --- |
 | 0205/A (Mockups) | Pictures and a page to click, desktop and phone. The work stops here for the user's word |
-| 0205/B (An alarm goes first to the agent) | Nothing new to click; the card says who was told and when |
+| 0205/B (An alarm goes first to the agent) | Nothing new to click; the card says who was told and when. It doesn't depend on how the page looks, so it is built while the mockups wait for the user's word |
 | 0205/C (What nobody acted on comes to the panel) | The demo board: alarms as rows in the panel, "Leave it", and what the pushes say |
 | 0205/D (The lane is gone) | The demo board without the lane, desktop and phone |
 | 0205/E (Docs) | Reading only |

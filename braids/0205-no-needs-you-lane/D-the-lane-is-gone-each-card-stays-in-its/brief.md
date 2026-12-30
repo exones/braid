@@ -11,7 +11,7 @@ order: 40
 
 The board has no Needs You lane. Each card is in the lane that says how far it is, and a mark says when it waits for the user or when something broke.
 
-Expected size: about 900 lines in 40 files, about half of them tests.
+Expected size: about 1,050 lines in 55 files, more than half of them tests.
 
 ## Start here
 
@@ -20,6 +20,7 @@ Expected size: about 900 lines in 40 files, about half of them tests.
 - `src/pace/taken.ts` (`onlyTheUser`), `src/braids/plan.ts` (`shownState`), `src/commands/coordinate.ts` (`braid status`, `braid next`).
 - `web/src/App.tsx` (the lanes, the phone's tabs, the Merge button, `NeedsBand`, the header's words), `Groups.tsx`, `Hold.tsx`.
 - Search for `"Waiting"`, `Needs You` and `needs you` in `src`, `web` and `test`.
+- Search for every other reader of a card's lane too (`.lane`, about 25 files, some new with 0135 and 0204: `src/board/rank.ts`, `launch-clicks.ts`, `move-clicks.ts`, `holding.ts`, `userfirst.ts`, `valve.ts`, `notices.ts`, `worklist.ts`, `sweep-queue.ts`, `src/commands/launch.ts`). One that asks for Working, Queued or Held never names the lost lane, but it now meets cards that were in Needs You before.
 
 ## Change
 
@@ -27,7 +28,7 @@ Expected size: about 900 lines in 40 files, about half of them tests.
   - Started: Working, or Queued in the line, or Held. All merged but the final PR open: Working. Not started: Not started. Done stays Done, also with an open question.
   - A brief that can't be read: the lane of its last known status on the record; without one, Not started.
 - **The two marks**, as approved. They stand beside 0204's line about a click (`web/src/CardMark.tsx`) and have another name in the code. "Waits for you" opens the question or row in the panel. With several strands the braid's card says how many. A question that is with the PM keeps today's quiet line.
-- **An answer** takes the mark off; the card doesn't move.
+- **An answer** takes the mark off; the card doesn't move. Since 0204 an answered question is closed on the page at the click, so the mark follows from the same data.
 - **The counts:** the header, the phone's tab and the programmes show the panel's count. Working's "at work, waiting" (from 0135) counts a card that waits for the user as waiting.
 - **The phone:** its Needs You tab goes; the first visit still opens Requests when something waits. No other change of layout.
 - **`braid status`** prints the real lane and, after it, what waits for the user.
@@ -50,6 +51,8 @@ Expected size: about 900 lines in 40 files, about half of them tests.
 
 - [ ] Every card is in its real lane
   Proof: a table test: each stored status, in the line or not, held or not, with each kind of need; the lane is the same with and without the need.
+- [ ] Every reader of a card's lane was looked at
+  Proof: report.md lists each file that reads `.lane`, with what changes for a card that was in Needs You, or why nothing does; a test for each that changes.
 - [ ] No case is lost
   Proof: a test with one item per row of the braid's table: each has a row in the panel or an agent that is told, and a mark on its card.
 - [ ] The same items take a slot and a place as before
