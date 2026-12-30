@@ -1631,7 +1631,7 @@ export function outsideRecords(waits: readonly Request[], keep: (braid: string) 
 /**
  * The lane of a braid by the line (0162/B, 0171 decision 2): Planned and in the line is Queued; started and in the line is Queued while
  * nothing of it runs (`runs`), and stays Working (with the `line` badge) while something does. Every other lane keeps itself: a hold of
- * its own is Held, a question to the user Needs You, a Backlog braid (a row being planned) stays Not started. Held by a switch (`under`,
+ * its own is Held, a Backlog braid (a row being planned) stays Not started. Held by a switch (`under`,
  * 0180), a started braid nothing of runs waits in Queued, in a line or not, so Working empties.
  */
 const queuedLane = (lane: Lane, status: Status, slot: QueueSlot | null, runs: boolean, under = false): Lane =>

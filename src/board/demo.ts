@@ -686,7 +686,7 @@ const API_PANEL_FILES: Readonly<Record<string, string>> = {
   "braids/0005-search/E-spike/brief.md": brief("0005/E", "Spike: search engines", "Done", "order: 5\n"),
   // In working-product's line (0183/B): its coordinator's question folds under Not active until it starts.
   "braids/0006-usage-export/brief.md": brief("0006", "Usage export", "To Do", "labels:\n  - tier:S\n"),
-  // A brief braid can't read (0150): a status it doesn't accept. It is a card in Needs You, and the project's note lists the error.
+  // A brief braid can't read (0150): a status it doesn't accept. Its card is marked, and the project's note lists the error.
   "braids/0003-openapi-docs/A-spec/brief.md": brief("0003/A", "Spec page", "In Review", "order: 1\n"),
 };
 

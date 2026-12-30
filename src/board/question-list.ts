@@ -23,7 +23,7 @@ export const laneCards = <T extends { readonly lane: string; readonly queue?: { 
 
 /**
  * Whether a card needs someone (0205/D): a question, a merge or an alarm of it or of a strand that isn't Done; an FYI asks nothing. It
- * is what the Needs You lane held, which the pace, the programmes' slots and Working's counts still go by; no lane says it.
+ * is no lane: the pace, the programmes' slots and Working's counts go by it beside the lane.
  */
 export function needsSomeone(card: { readonly lane: string; readonly need?: { readonly kind: string; readonly who?: string | null } | null; readonly strands?: readonly { readonly id: string; readonly lane: string }[] }): boolean {
   const need = card.need;

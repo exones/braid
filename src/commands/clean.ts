@@ -1395,7 +1395,7 @@ function finish(root: string, yes: boolean, claim: boolean, out: Out, braids: re
  */
 function ask(root: string, out: Out, braids: readonly Braid[], yes: boolean, at: Date, sizes: boolean, fetchAge?: number): string {
   const needs = [...out.needs.values()];
-  // The newest braid among the kept folders' items; with none, the project's newest Done braid, never a running one (it would show Needs You).
+  // The newest braid among the kept folders' items; with none, the project's newest Done braid, never a running one (it would be marked as needing the user).
   const id = needs.flatMap((n) => (n.item === null ? [] : [n.item.slice(0, 4)])).sort().reverse()[0]
     ?? braids.filter((b) => finished(b.brief.status)).map((b) => b.number).sort().reverse()[0];
   // Sizes only on request (`--sizes`), each folder measured once: the walk is slow in a large project, and the finished item's folders are rarely the question.

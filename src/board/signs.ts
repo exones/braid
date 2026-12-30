@@ -20,6 +20,8 @@ export interface BrokeSign {
   readonly title: string;
   /** The need's own words, for the tooltip. */
   readonly detail: string;
+  /** Words the card shows under the title: why a thread failed, what is wrong with a coordinator. */
+  readonly text?: string;
   /** Who was told and who is next; `you left it at 13:05`; null when it has no line, or it is the user's (`row`). */
   readonly line: string | null;
   /** The panel's row of it, when it is in the panel: "nobody acted · it's in your Questions". */
@@ -42,7 +44,7 @@ const PLAIN: Readonly<Record<string, string>> = { "checks failed": "Checks faile
 
 const chain = (need: Need | null | undefined): Need[] => (need == null ? [] : [need, ...chain(need.also)]);
 
-interface Waiting {
+interface Entry {
   readonly code: string;
   readonly item: string;
   readonly merge: number | null;
@@ -51,10 +53,10 @@ interface Waiting {
 }
 
 function waitsOf(card: Card, questions: readonly Question[], rows: readonly PanelRow[]): WaitsSign | null {
-  const asked: Waiting[] = questions
+  const asked: Entry[] = questions
     .filter((q) => q.programme === null && q.id.slice(0, 4) === card.id && q.kind !== "look" && !isSnoozed(q))
     .map((q) => ({ code: q.code, item: q.id, merge: q.kind === "review" ? (q.pr?.number ?? null) : null, question: q.kind !== "review", since: q.since }));
-  const rowed: Waiting[] = rows
+  const rowed: Entry[] = rows
     .filter((r) => (r.kind === "merge" || r.kind === "t3") && r.owner.braid === card.id)
     .map((r) => ({ code: r.code, item: r.id, merge: r.kind === "merge" ? (r.pr?.number ?? null) : null, question: r.kind === "t3", since: r.since }));
   const all = [...asked, ...rowed];
@@ -102,7 +104,8 @@ function brokeOf(card: Card, rows: readonly PanelRow[]): BrokeSign[] {
     add({
       key: alarm?.name ?? `${who ?? card.id} ${need.kind}`,
       title: alarm?.title ?? `${PLAIN[need.kind] ?? need.kind}${need.age === null ? "" : ` ${need.age} ago`}`,
-      detail: need.text,
+      detail: need.failure?.full ?? need.text,
+      ...(need.failure === undefined ? {} : { text: need.text }),
       line: alarm === undefined ? null : alarm.left !== null ? `you left it at ${alarm.left}` : row === undefined ? alarm.line : null,
       row: row?.name ?? null,
       red: alarm === undefined || (alarm.left === null && (!alarm.merge || alarm.user)),
@@ -112,7 +115,7 @@ function brokeOf(card: Card, rows: readonly PanelRow[]): BrokeSign[] {
   const model = card.coordinator?.alarm;
   if (model !== undefined) {
     const row = model.left === null ? rows.find((r) => r.name === model.name) : undefined;
-    add({ key: model.name, title: model.title, detail: card.coordinator?.warning ?? "", line: model.left !== null ? `you left it at ${model.left}` : row === undefined ? model.line : null, row: row?.name ?? null, red: model.left === null, who: null });
+    add({ key: model.name, title: model.title, detail: card.coordinator?.warning ?? "", ...(card.coordinator?.warning == null ? {} : { text: card.coordinator.warning }), line: model.left !== null ? `you left it at ${model.left}` : row === undefined ? model.line : null, row: row?.name ?? null, red: model.left === null, who: null });
   }
   // A limit used up for the week, or a pause that failed: one row over several braids.
   for (const r of rows) {

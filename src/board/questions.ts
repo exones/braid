@@ -179,7 +179,7 @@ function badgeOf(r: Request, item: string | null, card: BraidCard | undefined, p
   return !notStarted(card) && !busy(card, t3) && everyItemWaits(item, blocks, card) ? "stops braid" : null;
 }
 
-/** Whether a braid in the programme's line can start: one in the Queued lane, or in the line with a question that put its card in Needs You; a held one can't. */
+/** Whether a braid in the programme's line can start: one in the Queued lane, or in the line with a place of its own; a held one can't. */
 const lineCanStart = (p: Programme): boolean => p.queued > 0 || p.rows.some((r) => r.queue !== null && r.queue.outside !== true && r.lane !== null && r.lane !== "Held" && r.lane !== "Done");
 
 /** The urgency rank (decision 10, and leftover gxg6): escalated first, an escalated FYI too; then FYI, T3, a true badge, what it blocks. */

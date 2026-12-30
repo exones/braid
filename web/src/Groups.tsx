@@ -1,9 +1,9 @@
 // The lanes grouped by project and programme (0180/B, design point 8; mockups in braids/0180-…/B-…/mockups): Queued, Held and Not
 // started have one foldable heading per project and programme, "no programme" included, with the headings the filter leaves (none:
 // project and programme; one project: the programme; one programme: none). Working is grouped too, sorted by the pace's rule
-// (web/src/Working.tsx, 0135/N); Needs You stays mixed, most urgent first. The page decides nothing about holds: a line's hold is what the board's programmes and Hold all say.
+// (web/src/Working.tsx, 0135/N); The page decides nothing about holds: a line's hold is what the board's programmes and Hold all say.
 import { createContext, useContext, useState, type ReactNode } from "react";
-import type { TaggedCard, TaggedProgramme } from "./api.ts";
+import type { TaggedProgramme } from "./api.ts";
 import type { HoldAllOn } from "../../src/board/holdall.ts";
 import type { ProgrammeHold } from "../../src/board/programme.ts";
 import { PauseIcon } from "./Hold.tsx";
@@ -73,16 +73,6 @@ export const holdWords = (h: LineHold): string => {
   const own = h.programme === null ? null : (h.programme.words ?? "the plan says held");
   return own === null ? "Hold all" : h.all === null ? own : `${own}, and Hold all`;
 };
-
-/** Needs You's order across projects (the user's verdict on the drawing, 2026-12-20): a question that stops a whole braid, then one that blocks a strand, then PRs to merge; oldest first within each. */
-export function needsYouOrder<T extends Pick<TaggedCard, "need">>(cards: readonly T[]): T[] {
-  const rank = (c: T): number => (c.need === null ? 3 : c.need.act === "merge" || c.need.kind === "review" ? 2 : c.need.who !== null ? 1 : 0);
-  const at = (c: T): number => {
-    const t = Date.parse(c.need?.since ?? "");
-    return Number.isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
-  };
-  return cards.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || at(a.c) - at(b.c) || a.i - b.i).map((x) => x.c);
-}
 
 /** Folded headings, per lane and group, remembered in this browser. */
 const FOLD_KEY = "braid-folded-groups";
