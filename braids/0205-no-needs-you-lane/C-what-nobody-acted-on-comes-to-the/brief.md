@@ -53,21 +53,21 @@ Expected size: about 750 lines in 16 files, tests included.
 
 ## Completion
 
-- [ ] Each kind of row appears when it is the user's, not before, and goes when its reason does
+- [x] Each kind of row appears when it is the user's, not before, and goes when its reason does
   Proof: tests per kind with 0205/B's clock; "Merge PR #N" without a request fails on `main`, where the panel doesn't have it.
-- [ ] An alarm still with an agent is in "With agents" and in no count, and moves to "Something broke" when it is the user's
+- [x] An alarm still with an agent is in "With agents" and in no count, and moves to "Something broke" when it is the user's
   Proof: a test with 0205/B's clock before and after that moment, with the count and the pushes.
-- [ ] Nothing shows twice
+- [x] Nothing shows twice
   Proof: tests with a handover beside an acceptance, a T3 request beside its pending question, and one weekly limit over three braids: one row each.
-- [ ] "Leave it" holds over a reload and a restart, and a new fault shows again
+- [x] "Leave it" holds over a reload and a restart, and a new fault shows again
   Proof: a server test over both, then the fault ends and comes back.
-- [ ] Every new row pushes once, a row that goes clears its push, and an update pushes nothing old again
+- [x] Every new row pushes once, a row that goes clears its push, and an update pushes nothing old again
   Proof: notifier tests, one of them starting from a `notified.json` written by `main` with every key form.
-- [ ] The panel matches the approved mockups
+- [x] The panel matches the approved mockups
   Proof: pictures from the demo beside them, desktop and phone, in the PR; every difference named in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
