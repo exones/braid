@@ -201,6 +201,8 @@ export interface StrandCard {
   /** The branch the brief was read from; null for the working tree. */
   readonly branch: string | null;
   readonly pr: PullRequest | null;
+  /** As the braid's (`BraidCard.pauseBroken`), of this item. */
+  readonly pauseBroken?: true;
   /** Why the item needs the user (null when nothing does, and on a Done item). */
   readonly reason: Reason | null;
   /** The request or alarm text with its age, in whatever lane the item is. */
@@ -267,6 +269,11 @@ export interface BraidCard {
   readonly reason: Reason | null;
   /** The most urgent need of the braid and its strands. */
   readonly need: Need | null;
+  /**
+   * The braid's pause itself needs the user: a weekly window, a failed or partial pause, a resume long overdue, or a stall it can't
+   * sit out. Told from the pause, not from the needs shown, which may put a question on top or leave the alarm out (0205/D).
+   */
+  readonly pauseBroken?: true;
   /** A braid with strands: what it needs itself, beside the headline in `need`; absent for a story. */
   readonly ownNeed?: Need | null;
   readonly ask: string | null;
@@ -571,6 +578,8 @@ export interface Derived {
   readonly pr: PullRequest | null;
   readonly reason: Reason | null;
   readonly need: Need | null;
+  /** As `BraidCard.pauseBroken`. */
+  readonly pauseBroken?: true;
   readonly ask: string | null;
   /** The agents of the item that run now. */
   readonly agents: readonly T3Thread[];
@@ -916,6 +925,9 @@ function under(need: Need, alarm: Need): Need {
   return { ...need, also: need.also === undefined ? alarm : under(need.also, alarm) };
 }
 
+/** Whether a paused item's pause needs the user (`pauseBroken`); `shown` is what `withStalls` made of it. */
+const pauseBroke = (paused: unknown, shown: Own | null, s: Stalls): boolean => paused !== null && shown !== null && (s.limit !== null || s.overdue !== null || shown?.need?.kind === "stalled");
+
 /**
  * What the stall steps make of `own`: a stall replaces it; a broken wait is the need when nothing else is, else shown under
  * it; a pause's alarm replaces all but a need of the user, under which it shows. The alarm is a limit, or an
@@ -1091,7 +1103,7 @@ export function derive(word: Status, labels: readonly string[], key: string, gh:
   const pause = paused === null ? null : pauseView(paused, sig.now);
   const reason = own?.reason ?? null;
   const need = own?.need ?? null;
-  return { lane, pr, reason, need, ask, agents, activity, pause, pm, pmAsk, asks: asked.user, waitingOn, alarms, long };
+  return { lane, pr, reason, need, ...(lane !== "Done" && pauseBroke(paused, stalled, stalls) ? { pauseBroken: true as const } : {}), ask, agents, activity, pause, pm, pmAsk, asks: asked.user, waitingOn, alarms, long };
 }
 
 /**
@@ -1325,6 +1337,7 @@ export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Sign
       pr: d.pr,
       reason: d.reason,
       need: d.need,
+      ...(d.pauseBroken === true ? { pauseBroken: true as const } : {}),
       ask: d.ask,
       running: d.agents.length > 0,
       activity: d.activity,
@@ -1352,7 +1365,7 @@ export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Sign
     const lane = queuedLane(lifted.lane, self.status, slot, runsOrUnknown(braid.number, gh, t3), pausedBraid(braid.number, sig));
     const waitsOn = waitsOnOf(braid.number, lane, gh, t3, sig, slot);
     const own = { ...lifted, lane };
-    return { ...stale, ...switchOf(braid.number, lane, sig, t3), waitsOn, queue: slot, heldFrom: lane === "Held" ? heldFromOf(slot, self.status, own.agents.length > 0 || lift !== null || t3.coordinators?.has(braid.number) === true) : null, heldByLimit: null, section: lane === "To Do" ? sectionOf(self.status) : null, dropped: droppedOf(self.status, sig.lifecycle?.get(braid.number)), id: braid.brief.id, title: braid.brief.title, status: self.status, lane: own.lane, labels: braid.brief.labels, branch: braid.source?.branch ?? null, pr: own.pr, reason: own.reason, need: own.need, ask: own.ask, running: own.agents.length > 0, activity: own.activity, done: 0, total: 0, strands, thread: openThread(braid.number, own.agents, t3, own.lane), threadRole: openThreadRole(braid.number, own.agents, t3, own.lane), merge: mergeOf(braid.number, gh, sig, t3), start: startOf(braid, own.lane, t3, ctx, self.status, own.need), coordinator: coordinatorOf(braid.number, t3, ctx, own.lane, self.status, sig, raise), ...doneLinkOf(braid.number, t3, own.lane), doneAt: own.lane === "Done" ? doneAtOf(braid, own.pr, sig, self.status) : null, pause: own.lane === "Done" ? null : derived.pause, pm: derived.pm, pmAsk: derived.pmAsk, asks: derived.asks, programme: null, waits: waitsOf(braid.number, sig, t3), long: derived.long, alarms, ...snoozedMarks(braid.number, sig) };
+    return { ...stale, ...switchOf(braid.number, lane, sig, t3), waitsOn, queue: slot, heldFrom: lane === "Held" ? heldFromOf(slot, self.status, own.agents.length > 0 || lift !== null || t3.coordinators?.has(braid.number) === true) : null, heldByLimit: null, section: lane === "To Do" ? sectionOf(self.status) : null, dropped: droppedOf(self.status, sig.lifecycle?.get(braid.number)), id: braid.brief.id, title: braid.brief.title, status: self.status, lane: own.lane, labels: braid.brief.labels, branch: braid.source?.branch ?? null, pr: own.pr, reason: own.reason, need: own.need, ...(own.pauseBroken === true ? { pauseBroken: true as const } : {}), ask: own.ask, running: own.agents.length > 0, activity: own.activity, done: 0, total: 0, strands, thread: openThread(braid.number, own.agents, t3, own.lane), threadRole: openThreadRole(braid.number, own.agents, t3, own.lane), merge: mergeOf(braid.number, gh, sig, t3), start: startOf(braid, own.lane, t3, ctx, self.status, own.need), coordinator: coordinatorOf(braid.number, t3, ctx, own.lane, self.status, sig, raise), ...doneLinkOf(braid.number, t3, own.lane), doneAt: own.lane === "Done" ? doneAtOf(braid, own.pr, sig, self.status) : null, pause: own.lane === "Done" ? null : derived.pause, pm: derived.pm, pmAsk: derived.pmAsk, asks: derived.asks, programme: null, waits: waitsOf(braid.number, sig, t3), long: derived.long, alarms, ...snoozedMarks(braid.number, sig) };
   }
   // A braid with strands is never worked on by a thread of its own (a thread on its branch is the coordinator),
   // so its own derive sees no agents. It counts when it has a request, or when its final PR is open with every
@@ -1397,6 +1410,7 @@ export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Sign
   const stalls = stallsOf({ id: `${braid.number} coordinator`, key: braid.number, holds, off, words: "Stalled: the coordinator stopped and nothing was asked", waiting: waitsOnPr(braid.number, gh, sig) }, sig, t3, raise);
   const paused = ownPause(braid.number, sig);
   own = done ? own : withStalls(own, stalls);
+  const ownBroke = !done && pauseBroke(paused, own, stalls);
   // Wrap-up's derive has them already.
   if (!finalPr) {
     long = longsOf(braid.number, t3, sig, alarms, done);
@@ -1429,6 +1443,7 @@ export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Sign
   const waitsOn = waitsOnOf(braid.number, lane, gh, t3, sig, slot, pmItems);
   const running = strands.some((s) => s.running) || (own?.agents?.length ?? 0) > 0;
   return { ...stale,
+    ...(lane !== "Done" && (ownBroke || strands.some((s) => s.lane !== "Done" && s.pauseBroken === true)) ? { pauseBroken: true as const } : {}),
     ...switchOf(braid.number, lane, sig, t3),
     waitsOn,
     queue: slot,

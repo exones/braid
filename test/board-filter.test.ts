@@ -116,12 +116,15 @@ test("a braid with no open request keeps its place in the view; a repeated param
   assert.deepEqual(parseQuestionView("?qwho=PM", choices).filter.askers, ["pm"]);
 });
 
-test("a link to a row drops a braid filter that would hide it, and keeps the rest (0205/D)", async () => {
-  const { unhideBraidSearch } = await load("../dist/board/filter.js");
-  const search = "?projects=demo&qgroup=kind&qbraid=demo/0004&qkind=do";
-  assert.equal(unhideBraidSearch(search, "demo/0004"), search, "the filtered braid's own row");
-  for (const braid of ["demo/0005", null]) {
-    assert.equal(unhideBraidSearch(search, braid), "?projects=demo&qgroup=kind&qkind=do");
+test("a link to a row drops each filter and search that would hide it, and keeps the rest (0205/D)", async () => {
+  const { unhideRowSearch } = await load("../dist/board/filter.js");
+  const row = { project: "demo", owner: { programme: null, braid: "0005", title: "Search" }, act: "broke", asker: null, handle: "0005 stalled", text: "Stalled", who: "board" };
+  const limit = { ...row, owner: { programme: null, braid: null, title: "codex" } };
+  const keeps = "?projects=demo&qgroup=kind&qproject=demo&qbraid=demo/0005&qsearch=stall";
+  assert.equal(unhideRowSearch(keeps, row), keeps, "filters that accept the row stay");
+  for (const hiding of ["qproject=api", "qprogramme=demo/p", "qbraid=demo/0004", "qkind=do", "qwho=pm", "qsearch=export"]) {
+    assert.equal(unhideRowSearch(`?projects=demo&qgroup=kind&${hiding}`, row), "?projects=demo&qgroup=kind", hiding);
   }
-  assert.equal(unhideBraidSearch("?qbraid=demo/0004", null), "");
+  assert.equal(unhideRowSearch("?qbraid=demo/0005&qkind=do&qsearch=stall", row), "?qbraid=demo/0005&qsearch=stall");
+  assert.equal(unhideRowSearch("?qbraid=demo/0005", limit), "", "a row of no one braid");
 });

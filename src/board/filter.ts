@@ -1,4 +1,4 @@
-import { ASKERS, DEFAULT_GROUP, GROUP_BYS, KIND_ORDER, NO_FILTER, type Asker, type GroupBy, type QuestionFilter } from "./question-list.js";
+import { ASKERS, DEFAULT_GROUP, filterQuestions, GROUP_BYS, KIND_ORDER, NO_FILTER, type Asker, type Groupable, type GroupBy, type QuestionFilter } from "./question-list.js";
 
 /**
  * Which projects the board shows: `?projects=a,b` in the page's address (`?project=a` is the older form and works
@@ -153,16 +153,26 @@ export function ownerChipSearch(search: string, owner: { readonly programme: str
 }
 
 /**
- * `search` without the braid filter, when it would hide a row of `braid` (`<project>/<number>`; null: a row of no one braid): a link to
- * a row shows it (0205/D).
+ * `search` without the filters and the search text that would hide `row`: a link to a row shows it (0205/D). Those that accept it stay.
  */
-export function unhideBraidSearch(search: string, braid: string | null): string {
+export function unhideRowSearch(search: string, row: Groupable): string {
   const params = new URLSearchParams(search);
-  const filtered = asked(params, PARAMS.braids);
-  if (filtered.length === 0 || (braid !== null && filtered.includes(braid))) {
+  const known = (name: string, values: readonly string[]): string[] => asked(params, name).map((v) => v.toLowerCase()).filter((v) => values.includes(v));
+  const parts: Readonly<Record<string, Partial<QuestionFilter>>> = {
+    [PARAMS.projects]: { projects: asked(params, PARAMS.projects) },
+    [PARAMS.programmes]: { programmes: asked(params, PARAMS.programmes) },
+    [PARAMS.braids]: { braids: asked(params, PARAMS.braids) },
+    [PARAMS.kinds]: { kinds: known(PARAMS.kinds, KIND_ORDER) },
+    [PARAMS.askers]: { askers: known(PARAMS.askers, ASKERS) as Asker[] },
+    [PARAMS.search]: { search: params.get(PARAMS.search) ?? "" },
+  };
+  const hiding = Object.entries(parts).filter(([name, part]) => params.has(name) && filterQuestions([row], { ...NO_FILTER, ...part }).length === 0);
+  if (hiding.length === 0) {
     return search;
   }
-  params.delete(PARAMS.braids);
+  for (const [name] of hiding) {
+    params.delete(name);
+  }
   const text = params.toString().replaceAll("%2F", "/").replaceAll("%2C", ",");
   return text === "" ? "" : `?${text}`;
 }

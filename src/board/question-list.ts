@@ -30,27 +30,12 @@ export function needsSomeone(card: { readonly lane: string; readonly need?: { re
   return card.lane !== "Done" && need != null && need.kind !== "look" && !(card.strands ?? []).some((s) => s.id === need.who && s.lane === "Done");
 }
 
-/** A need with the ones under it, as far as `brokenPause` reads it. */
-interface NeedChain {
-  readonly kind: string;
-  readonly also?: NeedChain;
-}
-
 /**
- * Whether a pause of the card needs the user (a weekly limit, a failed or partial pause, a resume long overdue), wherever its alarm
- * stands: under a question, under another alarm, on the braid itself or on a strand. Or the card's headline is a stall.
+ * A Held card the slots and places count as they count one that needs someone (0205/D): its pause needs the user (`pauseBroken`), or
+ * it is a braid of the line that needs someone and that a provider's limit turned from Queued to Held.
  */
-export function brokenPause(card: { readonly need?: NeedChain | null; readonly ownNeed?: NeedChain | null; readonly strands?: readonly { readonly need?: NeedChain | null }[] }): boolean {
-  const limit = (need: NeedChain | null | undefined): boolean => need != null && (need.kind === "limit" || limit(need.also));
-  return card.need?.kind === "stalled" || limit(card.need) || limit(card.ownNeed) || (card.strands ?? []).some((s) => limit(s.need));
-}
-
-/**
- * A Held card the slots and places count as they count one that needs someone (0205/D): its pause needs the user, or it is a braid of
- * the line that needs someone and that a provider's limit turned from Queued to Held.
- */
-export function heldAndAsking(card: Parameters<typeof brokenPause>[0] & Parameters<typeof needsSomeone>[0] & { readonly heldByLimit?: string | null; readonly pause?: unknown }): boolean {
-  return card.lane === "Held" && (brokenPause(card) || (card.heldByLimit != null && card.pause == null && needsSomeone(card)));
+export function heldAndAsking(card: Parameters<typeof needsSomeone>[0] & { readonly pauseBroken?: true | undefined; readonly heldByLimit?: string | null; readonly pause?: unknown }): boolean {
+  return card.lane === "Held" && (card.pauseBroken === true || (card.heldByLimit != null && card.pause == null && needsSomeone(card)));
 }
 
 /** How the user reads the stored kind `look` (D128): every such word comes from here. */

@@ -252,3 +252,83 @@ test("a braid of the line that waits for you keeps its slot and place under a we
   assert.deepEqual(of(asked, limits), { lane: "Held", running: 1, queued: 0, places: ["0001"] });
   assert.deepEqual(of([], limits), { lane: "Held", running: 0, queued: 0, places: [] });
 });
+
+// Every pause state x what stands on top x the braid or a strand, for the four readers of slots, threads and places (0205/D). The
+// expected cells are what a build of main (2057d99d) gave for this same code; the branch differs in none of them.
+const STATES: readonly [string, any][] = [["ordinary", limit()], ...BROKEN.map(([name, pause]) => [name, pause] as [string, any])];
+const TOPS = ["nothing", "nothing, PR open", "question", "question, PR open", "handover", "failed checks"] as const;
+const SUBJECTS = ["story", "goal's own", "goal's strand"] as const;
+
+const cellOf = async (subject: (typeof SUBJECTS)[number], pause: any, top: (typeof TOPS)[number], busy: boolean): Promise<string> => {
+  const { tidyState } = await load("../dist/board/tidy.js");
+  const taken: any = await load("../dist/pace/taken.js");
+  const story = subject === "story";
+  const id = subject === "goal's strand" ? "0001/B" : "0001";
+  const worked = story ? "0001" : "0001/B";
+  const braids = [{ ...braid("In Progress", story ? [] : ["Done", "In Progress", "To Do"]), committed: Math.floor(Date.parse(ago(5)) / 1000) }];
+  const checks = top === "failed checks" ? "failing" : "passing";
+  const open = top === "handover" || top === "failed checks" || top.endsWith("PR open");
+  // The braid's own handover or checks are those of a story's PR and of a goal's final PR.
+  const prs = gh([...(story ? [] : [["0001/A", pr({ number: 6, state: "merged", mergedAt: ago(1) })] as [string, object]]), ...(open ? [[id, pr({ checks })] as [string, object]] : [])]);
+  const requests = top.startsWith("question") ? [request(id, "question")] : top === "handover" ? [request(id, "review", { pr: 7 })] : [];
+  const worker = { id: "w", role: "worker", provider: "claude", pending: 0, link: null };
+  const threads = { ...t3(), ...(busy ? { coordinators: new Map([["0001", { id: "c" }]]) } : { idleCoordinators: new Map([["0001", { id: "c" }]]) }), idle: new Map([[worked, [worker]]]), lastRuns: new Map([["w", Date.parse(ago(5))]]) };
+  const signals_ = sig(requests, [pause], { plans: ONE_ROW, open: requests });
+  const board = model.toBoard("shop", braids, prs, threads, signals_);
+  const good = { braids, github: prs, t3: threads, sig: signals_, board };
+  const places = taken.takenIn("shop", good, [], [], NOW.getTime(), () => []).map((p: any) => p.id);
+  const between = story ? [] : taken.betweenStrands("shop", good, [], NOW.getTime()).map((p: any) => p.id);
+  const short = (x: string): string => x.replace(/0001\//g, "").replace(/0001/g, "own");
+  return short(`${board.programmes[0].running} ${tidyState(board.braids[0]) ?? "-"} ${places.join(" ") || "-"} ${between.join(" ") || "-"}`);
+};
+
+// A row: story, the goal's own number, the goal's strand, each with an idle and with a working coordinator. A cell: the programme's
+// slots, the tidy state, the items with a place, the strand between two.
+const MAIN: Readonly<Record<string, string>> = {
+  "ordinary | nothing": "0 Held own - | 0 Held own - | 0 Held B - | 0 Held B - | 0 Held B - | 0 Held B -",
+  "ordinary | nothing, PR open": "0 Held own - | 0 Held own - | 0 Held B - | 0 Held B - | 0 Held B - | 0 Held B -",
+  "ordinary | question": "0 Held own - | 0 Held own - | 0 Held B - | 0 Held B - | 0 Held B - | 0 Held B -",
+  "ordinary | question, PR open": "0 Held own - | 0 Held own - | 0 Held B - | 0 Held B - | 0 Held B - | 0 Held B -",
+  "ordinary | handover": "0 Held own - | 0 Held own - | 0 Held B - | 0 Held B - | 0 Held B - | 0 Held B -",
+  "ordinary | failed checks": "0 Held own - | 0 Held own - | 0 Held B - | 0 Held B - | 0 Held B - | 0 Held B -",
+  "weekly | nothing": "0 - own - | 0 - own - | 0 - B C | 0 - B C | 0 - B C | 0 - B C",
+  "weekly | nothing, PR open": "0 - own - | 0 - own - | 0 - B C | 0 - B C | 0 - B C | 0 - B C",
+  "weekly | question": "0 - own - | 0 - own - | 0 - B C | 0 - B C | 0 - B C | 0 - B C",
+  "weekly | question, PR open": "0 - - - | 0 - - - | 0 - B C | 0 - B C | 0 - B C | 0 - B C",
+  "weekly | handover": "0 - own - | 0 - own - | 0 - B C | 0 - B C | 0 - B C | 0 - B C",
+  "weekly | failed checks": "0 - own - | 0 - own - | 0 - B C | 0 - B C | 0 - B C | 0 - B C",
+  "failed | nothing": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "failed | nothing, PR open": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "failed | question": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "failed | question, PR open": "0 - - - | 1 - - - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "failed | handover": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "failed | failed checks": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "partial | nothing": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "partial | nothing, PR open": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "partial | question": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "partial | question, PR open": "0 - - - | 1 - - - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "partial | handover": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "partial | failed checks": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "overdue | nothing": "0 - own - | 0 Held own - | 0 - B C | 0 Held B - | 0 - B C | 0 Held B -",
+  "overdue | nothing, PR open": "0 - own - | 0 Held own - | 0 - B C | 0 Held B - | 0 - B C | 0 Held B -",
+  "overdue | question": "0 - own - | 0 - own - | 0 - B C | 0 - B C | 0 - B C | 0 - B C",
+  "overdue | question, PR open": "0 - - - | 0 - - - | 0 - B C | 0 - B C | 0 - - C | 0 - - C",
+  "overdue | handover": "0 - own - | 0 - own - | 0 - B C | 0 - B C | 0 - B C | 0 - B C",
+  "overdue | failed checks": "0 - own - | 0 Held own - | 0 - B C | 0 Held B - | 0 - B C | 0 Held B -",
+};
+
+test("each pause state x what stands on top x where: slots, threads and places as on main (0205/D)", async () => {
+  const got: Record<string, string> = {};
+  for (const [state, pause] of STATES) {
+    for (const top of TOPS) {
+      const cells: string[] = [];
+      for (const subject of SUBJECTS) {
+        for (const busy of [false, true]) {
+          cells.push(await cellOf(subject, pause, top, busy));
+        }
+      }
+      got[`${state} | ${top}`] = cells.join(" | ");
+    }
+  }
+  assert.deepEqual(got, MAIN);
+});

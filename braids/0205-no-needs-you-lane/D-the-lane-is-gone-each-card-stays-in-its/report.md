@@ -7,7 +7,7 @@ The board has no Needs You lane. A card is in the lane that says how far its wor
 - **Lane.** `laneOfWork` (`src/board/model.ts`): Done, else Held, else Queued in the line, else Working when started or an agent runs, else Not started. A brief that can't be read keeps the lane of its last status on the record.
 - **Need.** Kept on the card (`need`, `ownNeed`), with the alarm in parts (`need.alarm`: title, line, left, user, merge). Readers that asked for the lane `Waiting` ask for the need.
 - **Marks.** `src/board/signs.ts` (pure) and `web/src/Signs.tsx`. They stand beside 0204's line about a click.
-- **Counts.** The header chip "N for you", the phone's Requests tab and the programmes read one function with no filter (`shownCount`); only the panel's own heading follows its filters. A row link drops a braid filter that would hide its row.
+- **Counts.** The header chip "N for you", the phone's Requests tab and the programmes read one function with no filter (`shownCount`); only the panel's own heading follows its filters. A row link drops each filter and search that would hide its row.
 - **Phone.** No Needs You tab; the first visit still opens Requests when something waits.
 - **`braid status`** prints the lane, then `waits for you: <kind>` or `broke: <kind>`.
 - **Old state.** The browser's `Waiting` key is ignored. `.braid/notified.json` keys are unchanged. The PM's nudge state has a version, so the update sends no nudge again.
@@ -38,12 +38,14 @@ The demo's numbers, names and programmes are its own sample data, not the mockup
 
 ## Readers of more than the headline need
 
-A card shows one need; a second one stands under it (`need.also`), on the braid (`ownNeed`) or on a strand. Where a hidden one changes the result, the reader now looks at all of them (`brokenPause`, `heldAndAsking` in `src/board/question-list.ts`).
+A card shows one need; a second one stands under it, on the braid or on a strand, and an overdue resume may show in none. Whether a pause needs you is therefore told from the pause, not from the needs shown: `pauseBroken` on the card (`src/board/model.ts`), set on the condition `main` kept a paused card out of Held by (a limit alarm, an overdue resume, or a stall as the headline; never on a pause with nothing to show). Its readers go through `heldAndAsking` (`src/board/question-list.ts`) or read it directly.
+
+A table in `held-lane` covers each pause state (ordinary, weekly, failed, partial, resume overdue) x what stands on top (nothing, a question, a handover, failed checks) x a story, a goal's own number and a goal's strand, each with an idle and a working coordinator, for the slot (`runs`), `tidyState`, `takenIn` and `betweenStrands`. Its expected cells were produced by a build of `main` (2057d99d) running the same code: **none of the 180 differs**. Differences on purpose lie outside the table: a Not active question gets no mark, and a braid of the line that waits for you isn't counted as waiting for the PM.
 
 | Reader | What it does now | Test |
 | --- | --- | --- |
 | `runs` (`src/board/programme.ts`) | a failed or partial pause keeps its slot under a question or failed checks; a braid of the line that waits for you keeps it under a weekly limit, which shows it in Held | `held-lane` |
-| `tidyState` (`src/board/tidy.ts`) | a Held braid whose pause needs you keeps its threads, wherever the alarm stands | `board-tidy`, `held-lane` |
+| `tidyState` (`src/board/tidy.ts`) | a Held braid whose pause needs you (`pauseBroken`) keeps its threads, also when its alarm stands under a question or is not shown at all | `board-tidy`, `held-lane` |
 | `takenIn` (`src/pace/taken.ts`) | the same two cards keep their places; a PR that waits only for you gives its place back there too | `pace`, `held-lane` |
 | `betweenStrands` (`src/pace/taken.ts`) | a Held braid with a broken pause is between two strands as when it was in Needs You; one in the line was left out before and still is | `pace` |
 | programme's `queued` | a braid of the line that waits for you isn't "waiting for the PM" | `held-lane` |
@@ -123,7 +125,7 @@ Needs the user: none
 ## Impact
 
 - components: the board (lanes, marks, counts, phone tabs), `braid status`, `braid next`.
-- data: `/api/board` and `/api/all` lose the lane `Waiting` and gain `need.alarm`, `ownNeed`; the PM nudge's stored state in `.braid/broke.json` has a version prefix.
+- data: `/api/board` and `/api/all` lose the lane `Waiting` and gain `need.alarm`, `ownNeed`, `pauseBroken`; the PM nudge's stored state in `.braid/broke.json` has a version prefix.
 - upgrade: `notified.json` and `broke.json` written by `main` load; no push and no nudge repeats. An open board page shows the new lanes after a reload.
 - docs: the lane rules and marks in `docs/board.md`, and the other docs listed above.
 - client communication: the lane is gone for the user; the README says so.
@@ -134,6 +136,7 @@ Needs the user: none
 - Type check: `npm run typecheck` (`tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit`), exit 0.
 - The lane table fails on the old code (15 of 15) and passes now.
 - The fix round's new assertions fail without its source changes and pass with them (`signs`, `board-filter`, `board-tidy`, `pace`, `held-lane`, `signs-page`, `board-t3-requests`).
+- The table in `held-lane` differed from `main` in 11 of its cells on bd1627d9, all with an overdue resume under a question; it differs in none now.
 - `board-click-shows` failed on 9ba3ef3a and 884e325a (CI and here): with one lane fewer both side panels fit at 1600 px, and a programme the panel counts something for stands under Needs you. The test now opens no panel and expects one held programme.
 - Test files run one at a time and passing: every file this branch changes, and `board-climb`, `board-working`, `board-rows`, `board-question-first`, `board-moves-pairs`, `board-tap`, among others.
 - The page shows no script error on desktop and phone: headless Chrome over `braid board --demo`, `screens/`.

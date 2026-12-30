@@ -233,7 +233,7 @@ test("under a limit a braid that waits for the user counts as it did; so does a 
   assert.deepEqual(ids(snapshot([card("0001", limited)]), ["0001"]), ["0001"]);
   assert.deepEqual(ids(snapshot([card("0001", { ...limited, need: null })]), ["0001"]), []);
   assert.deepEqual(ids(snapshot([card("0001", { ...limited, pr: PR, need: ASKED })]), ["0001"]), [], "a PR that waits only for the user gives its place back");
-  const broken = { lane: "Held", pause: { state: "paused", record: { at: new Date(at(-1)).toISOString() } }, heldFrom: "Queued", need: { kind: "limit", verb: "for" } };
+  const broken = { lane: "Held", pause: { state: "paused", record: { at: new Date(at(-1)).toISOString() } }, heldFrom: "Queued", pauseBroken: true };
   assert.deepEqual(ids(snapshot([card("0001", broken)]), ["0001"]), ["0001"]);
 
   const between = (more: object) => {

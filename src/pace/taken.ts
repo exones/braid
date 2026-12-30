@@ -7,7 +7,7 @@
 // Its reviews, fix rounds and CI use the same place, so a worker and its reviewer never count as two. Coordinators, PMs, researchers
 // and checkers take none, nor does an item on hold, dropped or back in its programme's line.
 import type { Good } from "../board/feed.js";
-import { brokenPause, heldAndAsking, needsSomeone } from "../board/question-list.js";
+import { heldAndAsking, needsSomeone } from "../board/question-list.js";
 import { dependencyBlock, finished, statusWord, type Status } from "../braids/brief.js";
 import type { BraidCard, StrandCard } from "../board/model.js";
 import { roleLines, type ModelLine } from "../braids/limits.js";
@@ -227,7 +227,7 @@ export function betweenStrands(project: string, good: PlaceSource, lines: readon
   const word = (s: Status): Status => statusWord(s) ?? s;
   return good.board.braids.flatMap((b) => {
     const inLine = b.queue != null && b.queue.outside !== true;
-    if (b.strands.length === 0 || b.lane === "Done" || b.lane === "Queued" || (b.lane === "Held" && !brokenPause(b)) || inLine || b.pause?.hold !== undefined || b.heldWith !== undefined) {
+    if (b.strands.length === 0 || b.lane === "Done" || b.lane === "Queued" || (b.lane === "Held" && b.pauseBroken !== true) || inLine || b.pause?.hold !== undefined || b.heldWith !== undefined) {
       return [];
     }
     const braid = good.braids.find((x) => x.number === b.id);
