@@ -13,7 +13,7 @@ The pictures are a proposal. No verdict has come yet, so the "every verdict" box
 | `3-panel.png` | The panel: two decisions, a handover with Merge, "Merge PR #91" without a request (only Open PR and Open thread), an opened checks alarm with Open thread, Open PR and Leave it, a stall, a weekly limit, a silent PM. |
 | `4-panel-empty.png` | Nothing waits for you while two alarms are still with agents. |
 | `5-programmes.png` | The programmes panel: the count in parts (5 + 2 + 1 without a programme = 8), a silent PM, and the phone's folded strip. |
-| `6-phone.png` | 360 wide: the board without the Needs You tab, and Requests with an alarm open. |
+| `6-phone.png` | 360 wide: the board without the Needs You tab, and Requests from its top: the questions folded, then an alarm open. |
 
 ## Open choices for the user
 
