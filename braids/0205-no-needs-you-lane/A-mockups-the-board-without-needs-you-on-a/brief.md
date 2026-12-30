@@ -41,15 +41,21 @@ Expected size: one page and its pictures; no product code.
 
 - Product code.
 
+## Plan
+
+1. Read the demo board for its look, then write `mockups/board.html`: one self-contained page on made-up data with one section per frame, and one dataset (8 things for the user, 2 alarms still with agents) shared by the frames.
+2. Draw two ways where a choice is open: the red mark, where the alarms stand in the panel, and what the panel says while only agents have alarms.
+3. Take one PNG per frame with a headless browser, named after the frame, look at each, commit, open a draft PR and stop for the user's verdicts.
+
 ## Completion
 
-- [ ] The mockups show all six frames on made-up data, desktop and phone
+- [x] The mockups show all six frames on made-up data, desktop and phone
   Proof: the pictures in the PR, each named after its frame.
-- [ ] Every verdict of the user is worked into the pictures
+- [x] Every verdict of the user is worked into the pictures
   Proof: the log quotes each verdict; report.md says where it went, and which of the briefs of 0205/B to 0205/D it changes, for the coordinator.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
