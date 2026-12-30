@@ -79,12 +79,21 @@ For a card that was in Needs You: it now has the lane of its work and a `need`.
 
 ## Docs
 
-- `docs/decisions.md`: the 0205 section, and notes on D32, D46, D88, D124, D0149.1, D0150.1, D0180.8, D0183.9.
-- `braid --help` (`src/cli.ts`): updated.
-- Untrue now and not changed here, because 0205/E's brief owns them: `docs/board.md`, `README.md` and its picture, `docs/cli.md`, `docs/braids-format.md`, `docs/getting-started.md`, `docs/autonomy.md`, `docs/roadmap.md`, the skills.
-- Unchanged: `docs/development.md`, `docs/npm-distribution.md`.
+This PR keeps the docs it makes untrue (`docs.update: both`); 0205/E checks them as a whole.
 
-The docs box of the brief is left open for that reason.
+| Doc | Now |
+| --- | --- |
+| `docs/board.md` | updated: the lane rules, what a card needs, the two marks, the count chip, and the lines that named the lane |
+| `README.md` | updated: five lanes and the marks; `docs/images/board.png` and `board-phone.png` are new from the demo, with new alt texts |
+| `docs/cli.md`, `docs/braids-format.md`, `docs/getting-started.md`, `docs/autonomy.md`, `docs/roadmap.md` | updated where they named the lane |
+| `docs/decisions.md` | updated: the 0205 section, and notes on D32, D46, D88, D124, D0149.1, D0150.1, D0180.8, D0183.9 |
+| `braid --help` (`src/cli.ts`) | updated |
+| `docs/development.md`, `docs/npm-distribution.md` | unchanged: nothing there names the lane |
+| The skills | unchanged: 0205/E's |
+
+- Past decisions keep their words.
+- The pictures under `docs/design/board-screenshots/` that `docs/board.md` shows are records of earlier items and still show the old lanes; not retaken here.
+- In the two README pictures the demo's "Outgoing: 8, 5 failing" button is hidden in the browser, and the desktop one has the programmes panel collapsed, as the old picture had.
 
 ## Open
 
@@ -100,11 +109,12 @@ Needs the user: none
 - components: the board (lanes, marks, counts, phone tabs), `braid status`, `braid next`.
 - data: `/api/board` and `/api/all` lose the lane `Waiting` and gain `need.alarm`, `ownNeed`; the PM nudge's stored state in `.braid/broke.json` has a version prefix.
 - upgrade: `notified.json` and `broke.json` written by `main` load; no push and no nudge repeats. An open board page shows the new lanes after a reload.
-- docs: above.
-- client communication: the lane is gone for the user; README changes come with 0205/E.
+- docs: the lane rules and marks in `docs/board.md`, and the other docs listed above.
+- client communication: the lane is gone for the user; the README says so.
 
 ## Verified
 
+- Docs: `braid check` and `scripts/Test-DocsGate.ps1` (links and anchors, line endings) pass.
 - Type check: `npm run typecheck` (`tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit`), exit 0.
 - The lane table fails on the old code (15 of 15) and passes now.
 - Test files run one at a time and passing: every file this branch changes, and `board-climb`, `board-working`, `board-rows`, `board-question-first`, `board-moves-pairs`, `board-tap`, among others.

@@ -9,7 +9,7 @@ The old manual-ledger CLI and its staged bootstrap plan were dismissed in TASK-4
 As [D01](decisions.md) says, built with the Backlog.md-based flow, and now done. braid has its own tracker and board, keeping what worked in Backlog.md: Markdown task files in Git that travel with branches and PRs, a CLI with plain output for agents, acceptance criteria, Definition of Done, final summaries, subtasks and cross-branch reads. It adds:
 
 - goals shown with their subtasks nested;
-- states derived from GitHub, T3 and labels, not stored in task files: built as the attention board's lanes To Do, Working, To Review, Needs You, Done (D32; since braid 0162 the lanes are Needs You, Working, Queued, Held, Not started and Done);
+- states derived from GitHub, T3 and labels, not stored in task files: built as the attention board's lanes To Do, Working, To Review, Needs You, Done (D32; since braid 0162 the lanes were Needs You, Working, Queued, Held, Not started and Done; since braid 0205 there is no Needs You lane: a card says what it needs in a mark);
 - actions: Start, Merge on request, Open thread (built, see [the board](board.md)).
 - pausing for provider usage limits (braid 0061, built): `braid limits`, `braid pause` and `braid resume`, the paused state on the board and in `braid status`, and the pause and resume steps in the skills (D86, D87).
 - the board watches provider limits (braid 0064, built): the board reads `braid limits` at each refresh, shows each provider's usage against its threshold, pauses and resumes the agents on a provider whose window is down to its threshold (`braid board --no-pause` turns it off), and pushes each pause, resume and weekly window; coordinators and PMs keep only the check before a launch (D90, replacing D87's pauser).

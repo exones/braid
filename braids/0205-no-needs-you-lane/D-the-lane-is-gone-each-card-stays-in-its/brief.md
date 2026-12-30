@@ -74,7 +74,7 @@ Expected size: about 1,050 lines in 55 files, more than half of them tests.
   Proof: pictures from the demo beside them, desktop and phone, in the PR; every difference named in report.md.
 - [x] Nothing in `src` or `web` names the lane any more, except the stored keys
   Proof: the search's output in report.md, with each line left and why.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
