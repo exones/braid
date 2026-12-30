@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0205: 0205/D and E, then its final PR; 0088/V tonight. Thursday after 07:00: the test (P111)"
+next: "0205: 0205/D and E, then its final PR; 0088/V tonight; the test (P111) is being prepared, starts on your go"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1698,3 +1698,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-30 19:09: the user answered silver-piano-fmn1 (0088, who cleans up a reviewer's folder) A: two skill sentences, a coordinator runs braid clean for the item after reading a review, the PM after a live check. Sent to 0088's coordinator: into the PR into main that carries 0088/V, merged by the user; first settle which command removes a PM checker's folder.
 - 2026-12-30 19:10: PM decided cheerful-robot-wfnx (0088/I, A stopped removal is finished by the next clean) A: braid clean <number> also takes the reported checkers whose title names that braid, by the same safety rules, so the PM's skill sentence has a command that works; about 80 lines.
 - 2026-12-30 19:12: the Codex sign-in for the test's judge is done (own home, checked; the normal one still signed in). Left of salty-comet-nti6: restart Agent Orchestrator once, so that its usage data is off.
+- 2026-12-30 19:17: the user in chat: 'I restarted orchestrator, just finish the rest of the preparation.' (salty-comet-nti6 closed). The app had only closed its window; restarted fully by the PM at 19:16, no chat working, usage data off by the documented variables. The preparation of P111 starts now instead of Thursday 07:00: experimenter in thread mcp:launch:b61f1e79be0633d6c15630683c8fe873cee331c543fd89da7f725169474e6b80, at most two helpers at once, nothing new from 92% of the week, none of the four runs before the user's go. Still unanswered by the user: work without permission questions; until then the test chats use 'auto'. The task of Thursday 07:05 is changed to match.
