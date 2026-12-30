@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-30T18:10:09.280Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-30T18:10:33.387Z",
+      "by": "pm",
+      "text": "A. Yes, in 0088/I (recommended)",
+      "reason": "Yes, in 0088/I: the user already decided that a checker's folder goes once it has reported and that the PM starts it after a live check, and this gives both roles one command, instead of a second command form (B) or a rule that can't be followed (C). The braid's number in the title must match exactly, a title that names none or several braids keeps today's rules, and a test covers each. Name the change in the pull request's recap for the user."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-30T18:10:33.389Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
