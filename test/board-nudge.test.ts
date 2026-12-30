@@ -4,7 +4,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -284,6 +284,29 @@ test("a nudged programme set stopped and later resumed, with nothing else change
   await run(12, "running");
   await run(22, "running");
   assert.equal(s.sent.length, 2);
+});
+
+test("a broke.json written before the lanes changed nudges nobody again (0205/D)", async () => {
+  const w = world();
+  const s = sender();
+  const run = async (m: number) => {
+    const r = pmRefresh(w.root, at(m), "idle");
+    await nudger(s.t3)({ root: w.root, good: { sig: r.sig } }, at(m), warn);
+    return r.p;
+  };
+  await run(0);
+  await run(10);
+  assert.equal(s.sent.length, 1);
+  // What `main` stored of the programme: no version, and the card in the lane that is gone.
+  const stored = brokeOf(w.root);
+  const key = Object.keys(stored).find((k) => k.endsWith(" state")) as string;
+  stored[key] = stored[key]!.replace(/^2:/, "").replace("0001 In Progress", "0001 Waiting");
+  writeFileSync(join(w.root, ".braid", "broke.json"), JSON.stringify(stored));
+  await run(11);
+  await run(22);
+  await run(35);
+  assert.equal(s.sent.length, 1, "no nudge for the update alone");
+  assert.match(brokeOf(w.root)[key] ?? "", /^2:/, "the state is stored in the new shape");
 });
 
 test("a held programme is never nudged", async () => {
