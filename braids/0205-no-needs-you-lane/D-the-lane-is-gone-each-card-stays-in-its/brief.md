@@ -47,6 +47,15 @@ Expected size: about 1,050 lines in 55 files, more than half of them tests.
 
 - A new phone layout (0209/D). New kinds of rows or alarms.
 
+## Plan
+
+1. `test/lane-table.test.ts`: one table (stored status, in the line, held, kind of need), red on the current code.
+2. `model.ts`: `Waiting` leaves `LANES`; the lane comes from the work alone; a need is a field beside it. An unreadable brief takes its status from the record.
+3. Each reader of a card's lane that asked for Waiting asks for the need: the merge button, Start, the pace (`taken.ts`), the programmes' line and nudge, the Hold and Resume buttons, `tidy`, `braid status`, the shown state of a plan row.
+4. The two marks: a pure module (`src/board/signs.ts`) from the card, the questions and the panel's rows; the page shows them, the count chips use `shownCount`.
+5. The PM nudge's stored `state` gets a version, and a state written by `main` is taken over without a nudge.
+6. Tests to the new lanes, docs, pictures beside the mockups, report.
+
 ## Completion
 
 - [ ] Every card is in its real lane
