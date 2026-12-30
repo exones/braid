@@ -86,7 +86,7 @@ export interface GateMemory {
   write(root: string, thread: string, message: GateMessage): void;
 }
 
-/** The gate's own file: only the gate writes it (`broke.json` is rewritten whole by the signals' commit, which would undo a write). */
+/** The gate's own file: only the gate writes it (apart from `broke.json`, the clock the signals' commit writes). */
 const gateFile = (root: string): string => join(mainCheckout(root), ".braid", "gate.json");
 
 const readGate = (file: string): Record<string, unknown> => {

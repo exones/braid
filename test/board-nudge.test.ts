@@ -160,7 +160,7 @@ test("a PM-run braid: after the nudge fails the PM gets one message, once", asyn
   assert.equal(s.sent.length, 1);
   assert.equal((await run(20)).need.text, AFTER);
   assert.deepEqual(s.sent.map((x) => x.thread), [CO7, PM]);
-  assert.match(s.sent[1]?.text ?? "", /^Nudge from the board: 0007 looks idle: .* since \d\d:\d\d\. .* Next: the user hears it at \d\d:\d\d\.$/);
+  assert.match(s.sent[1]?.text ?? "", /^From the board: 0007 looks idle: .* since \d\d:\d\d\. The coordinator was told at \d\d:\d\d\. .* Next: the user hears it at \d\d:\d\d\.$/);
   assert.match(s.sent[0]?.text ?? "", /Next: the PM hears it at \d\d:\d\d\.$/);
   await run(30);
   await run(40);

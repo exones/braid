@@ -13,8 +13,10 @@ import type { Waker } from "./wake.js";
 
 /** What an agent is sent about its faults: which item, what is wrong, since when, what to do, and who hears it next and when. */
 export function tellMessage(group: readonly Tell[], now: Date): string {
-  const head = group.every((t) => t.fault.stall === true) ? "Nudge from the board:" : "From the board:";
-  return `${head} ${group.map((t) => `${t.fault.who} ${t.fault.wrong}, since ${clock(t.climb.since, now)}. ${t.fault.todo} ${nextWords(t.fault, t.climb, t.role, now)}`.replace(/\s+/g, " ")).join(" ")}`;
+  // A nudge is for the one who stalls; the PM told of a coordinator's stall reads it as news of that braid.
+  const head = group.every((t) => t.fault.stall === true && (t.role === "coordinator" || t.fault.selfPm === true)) ? "Nudge from the board:" : "From the board:";
+  const before = (t: Tell): string => (t.role === "pm" && t.climb.told.coordinator !== undefined ? `The coordinator was told at ${clock(t.climb.told.coordinator, now)}.` : "");
+  return `${head} ${group.map((t) => `${t.fault.who} ${t.fault.wrong}, since ${clock(t.climb.since, now)}. ${before(t)} ${t.fault.todo} ${nextWords(t.fault, t.climb, t.role, now)}`.replace(/\s+/g, " ")).join(" ")}`;
 }
 
 /** Whether the mark of this telling is not on the file yet (a mark older than the fault is an earlier one's). */

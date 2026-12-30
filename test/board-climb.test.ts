@@ -1,0 +1,348 @@
+// 0205/B: an alarm goes first to the agent that can act on it. A fault is told to the coordinator at 10 minutes, to the PM at 20 and
+// is the user's at 40, each once (src/board/climb.ts, nudge.ts); a gone or unreachable agent is skipped; a fault that ends starts anew;
+// a restart repeats nothing; a strand blocked by a request isn't idle; a braid taken out of the line is the PM's to hear of.
+import "./support/git-pin.ts";
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { git, load, world } from "./support/done-fixtures.ts";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const Rec: any = await load("../../dist/braids/requests.js");
+const { nudger }: any = await load("../../dist/board/nudge.js");
+const { noticeGate }: any = await load("../../dist/board/notices.js");
+const model: any = await load("../../dist/board/model.js");
+const signals: any = await load("../../dist/board/signals.js");
+const programme: any = await load("../../dist/board/programme.js");
+const demo: any = await load("../../dist/board/demo.js");
+const { planOf, readPlans }: any = await load("../../dist/board/plans.js");
+
+const CO = "c0007777-aaaa-4bbb-8ccc-333333333333";
+const PM = "pm000000-aaaa-4bbb-8ccc-333333333333";
+const T0 = new Date("2026-11-23T10:00:00.000Z");
+const at = (minutes: number): Date => new Date(T0.getTime() + minutes * 60_000);
+const iso = (minutes: number): string => at(minutes).toISOString();
+const HEAD = "a".repeat(40);
+const GH = { status: { state: "ok" }, prs: new Map() };
+const CTX = { main: "main", expected: { provider: "claude", model: "right" } };
+const base = demo.demoBraids().find((b: any) => b.number === "0007");
+const lone = { ...base, brief: { ...base.brief, status: "In Progress" }, strands: [] };
+/** 0007 with its first strand Working, the others not started. */
+const stranded = { ...base, brief: { ...base.brief, status: "In Progress" }, strands: base.strands.map((s: any, i: number) => ({ ...s, brief: { ...s.brief, status: i === 0 ? "Working" : "To Do" } })) };
+const pr = (checks: string) => ({ status: { state: "ok" }, prs: new Map([["0007/A", { number: 7, url: "u/7", state: "open", checks, base: "main", branch: "braid/7", head: HEAD, failed: ["verify"] }]]) });
+const plans = (): any[] => [planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", `thread: ${PM}`, "state: running", "rows:", "  - P1 | 0007 | Seven | running", "---", ""].join("\n"))];
+
+interface Who {
+  coordinator?: "idle" | "running" | "none";
+  pm?: "idle" | "none" | "archived";
+  model?: string;
+  worker?: boolean;
+  turns?: Map<string, unknown>;
+}
+const t3Of = (o: Who = {}): any => {
+  const co = o.coordinator ?? "idle";
+  const pm = o.pm ?? "idle";
+  const c = { id: CO, link: null, provider: "claude", model: o.model ?? "right" };
+  return {
+    status: { state: "ok" },
+    threads: new Map<string, unknown[]>(o.worker === true ? [["0007", [{ id: "w1", role: "worker", pending: 0, link: null, provider: null }]]] : []),
+    coordinators: new Map(co === "running" ? [["0007", c]] : []),
+    idleCoordinators: new Map(co === "idle" ? [["0007", c]] : []),
+    states: new Map<string, string>([...(co === "none" ? [] : [[CO, co] as [string, string]]), ...(pm === "none" ? [] : [[PM, pm] as [string, string]])]),
+    links: new Map(),
+    ...(o.turns === undefined ? {} : { turns: o.turns }),
+  };
+};
+
+interface Scenario {
+  braid: any;
+  t3?: Who;
+  gh?: any;
+  extra?: object;
+}
+
+function sender(refuse = false) {
+  const sent: { thread: string; text: string }[] = [];
+  const t3 = (_root: string, args: readonly string[], input?: string) => {
+    if (refuse) {
+      return Promise.resolve({ status: 1, stdout: "", stderr: "t3 is not running" });
+    }
+    sent.push({ thread: args[2] as string, text: input as string });
+    return Promise.resolve({ status: 0, stdout: "", stderr: "" });
+  };
+  return { t3, sent };
+}
+
+/** One board's refreshes of a scenario: what was sent at which minute, and the card as last read. */
+function board(sc: () => Scenario, o: { pm: boolean; refuse?: boolean; w?: { root: string } } = { pm: true }) {
+  const w = o.w ?? world();
+  const s = sender(o.refuse);
+  const step = nudger(s.t3);
+  const log: [number, string][] = [];
+  const texts: string[] = [];
+  const run = async (m: number): Promise<any> => {
+    const { braid, t3: who, gh = GH, extra = {} } = sc();
+    const sig = { ...signals.readSignals(w.root, gh, at(m)), ...(o.pm ? { plans: plans() } : {}), ...extra };
+    const card = model.toCard(braid, gh, t3Of({ ...who, ...(o.pm ? {} : { pm: "none" }) }), sig, CTX);
+    sig.commit(card.alarms);
+    const before = s.sent.length;
+    await step({ root: w.root, good: { sig } }, at(m), () => {});
+    for (const x of s.sent.slice(before)) {
+      log.push([m, x.thread === CO ? "coordinator" : x.thread === PM ? "pm" : x.thread]);
+      texts.push(x.text);
+    }
+    return card;
+  };
+  return { w, run, log, texts };
+}
+
+const through = async (b: ReturnType<typeof board>, minutes: readonly number[]): Promise<any> => {
+  let card: any;
+  for (const m of minutes) {
+    card = await b.run(m);
+  }
+  return card;
+};
+
+const paused = (extra: object): Map<string, unknown> => new Map([["0007", { braid: "0007", reason: "limit", by: "coordinator", thread: CO, provider: "codex", window: "five_hour", label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, at: iso(0), ...extra }]]);
+const acceptedLife = new Map([["0007/A", { id: "0007/A", events: [{ kind: "accepted", at: iso(-1), head: HEAD, review: "", thread: null }] }]]);
+
+/** The alarms of the brief's table: the scenario, and who is told at which of the minutes 9, 11, 21 and 41, with and without a PM. */
+const ALARMS: readonly { name: string; sc: Scenario; withPm: string[]; without: string[]; text: RegExp }[] = [
+  { name: "failed checks", sc: { braid: stranded, gh: pr("failing") }, withPm: ["11 coordinator", "21 pm"], without: ["11 coordinator"], text: /0007\/A checks failed on its PR \(verify\)/ },
+  { name: "a stall", sc: { braid: lone }, withPm: ["11 coordinator", "21 pm"], without: ["11 coordinator"], text: /0007 looks idle/ },
+  { name: "an overdue resume", sc: { braid: lone, extra: { pauses: paused({ resumeAt: iso(-25) }) } }, withPm: ["11 coordinator", "21 pm"], without: ["11 coordinator"], text: /nobody resumed it/ },
+  { name: "a broken wait", sc: { braid: lone, extra: { waits: [{ id: "0007", code: "q-1", to: "0002", state: "open", at: iso(-5), eta: iso(0), doneWhen: "braid:0002", thread: CO, events: [], text: "w", kind: "question" }] } }, withPm: ["11 coordinator", "21 pm"], without: ["11 coordinator"], text: /waits on braid 0002/ },
+  { name: "an unreadable brief", sc: { braid: { ...lone, unreadable: { file: "brief.md", reason: "line 2" } } }, withPm: ["11 coordinator", "21 pm"], without: ["11 coordinator"], text: /brief that can't be read \(brief\.md: line 2\)/ },
+  { name: "a coordinator on another model", sc: { braid: lone, t3: { coordinator: "running", model: "wrong" } }, withPm: ["11 pm"], without: [], text: /runs on the wrong model/ },
+  { name: "an accepted PR with no request", sc: { braid: stranded, gh: pr("passing"), extra: { lifecycle: acceptedLife } }, withPm: ["11 pm"], without: [], text: /PR #7 accepted and no request/ },
+  { name: "a pause that failed", sc: { braid: lone, extra: { pauses: paused({ by: "board", resumeAt: iso(300), replies: { sent: iso(0), outcome: "failed", answered: 0, total: 1, got: [], failed: [], noAnswer: [], reason: "no send went through" } }) } }, withPm: ["11 pm"], without: ["11 coordinator"], text: /usage pause that failed/ },
+];
+
+for (const alarm of ALARMS) {
+  for (const pm of [true, false]) {
+    test(`${alarm.name}, ${pm ? "with" : "without"} a PM: each agent hears once, at its time`, async () => {
+      const b = board(() => alarm.sc, { pm });
+      await through(b, [0, 9]);
+      assert.equal(b.log.length, 0, "not before ten minutes");
+      await through(b, [11, 21, 41, 51]);
+      assert.deepEqual(b.log.map(([m, who]) => `${m} ${who}`), pm ? alarm.withPm : alarm.without);
+      for (const text of b.texts) {
+        assert.match(text, alarm.text);
+        assert.match(text, /since .*\. .* Next: .*hears it at |since .*\. .*Next: the user has it now\./s);
+      }
+    });
+  }
+}
+
+test("a long turn keeps its first hour, then the PM and the user follow; the coordinator's own starts at the PM", async () => {
+  const turns = (id: string) => new Map([[id, { run: "r1", startedAt: iso(0), pending: 0, link: null }]]);
+  const worker = board(() => ({ braid: lone, t3: { worker: true, turns: turns("w1") } }));
+  await through(worker, [0, 59]);
+  assert.equal(worker.log.length, 0);
+  const card = await through(worker, [61, 71, 91, 101]);
+  assert.deepEqual(worker.log.map(([m, who]) => `${m} ${who}`), ["61 coordinator", "71 pm"]);
+  assert.match(worker.texts[0] ?? "", /braid long 0007 <duration> "<what>" --thread w1/);
+  assert.match(card.need.told, /^Long turn 1 h 41 min ago · the coordinator was told at .* · the PM was told at .* · came to you at /);
+  const own = board(() => ({ braid: lone, t3: { coordinator: "running", turns: turns(CO) } }));
+  await through(own, [0, 59, 61, 71, 91]);
+  assert.deepEqual(own.log.map(([m, who]) => `${m} ${who}`), ["61 pm"]);
+  const alone = board(() => ({ braid: lone, t3: { worker: true, turns: turns("w1") } }), { pm: false });
+  await through(alone, [0, 61, 91]);
+  assert.deepEqual(alone.log.map(([, who]) => who), ["coordinator"]);
+});
+
+test("the card says who was told and when it comes to the user", async () => {
+  const b = board(() => ({ braid: stranded, gh: pr("failing") }));
+  const card = await through(b, [0, 11, 21, 25]);
+  const hhmm = (m: number): string => at(m).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  assert.equal(card.strands[0].need.told, `Checks failed 25 min ago · the coordinator was told at ${hhmm(11)} · the PM was told at ${hhmm(21)} · comes to you at ${hhmm(41)}`);
+});
+
+test("a gone coordinator: the PM hears it at once; a gone PM: the user; both gone: nobody is told and the card says so", async () => {
+  const noCoordinator = board(() => ({ braid: stranded, gh: pr("failing"), t3: { coordinator: "none" } }));
+  await through(noCoordinator, [0, 11, 21, 41]);
+  assert.deepEqual(noCoordinator.log.map(([m, who]) => `${m} ${who}`), ["11 pm"]);
+  const noPm = board(() => ({ braid: stranded, gh: pr("failing"), t3: { pm: "archived" } }));
+  const card = await through(noPm, [0, 11, 21, 25]);
+  assert.deepEqual(noPm.log.map(([, who]) => who), ["coordinator"]);
+  assert.match(card.strands[0].need.told, /· came to you at /);
+  const nobody = board(() => ({ braid: stranded, gh: pr("failing"), t3: { coordinator: "none", pm: "none" } }));
+  const none = await through(nobody, [0, 11]);
+  assert.equal(nobody.log.length, 0);
+  assert.match(none.strands[0].need.told, /^Checks failed 11 min ago · came to you at /);
+});
+
+test("a send that fails twice hands the alarm to the next in line", async () => {
+  const w = world();
+  const calls: string[] = [];
+  const t3 = (_root: string, args: readonly string[]) => {
+    calls.push(args[2] as string);
+    return Promise.resolve(args[2] === CO ? { status: 1, stdout: "", stderr: "t3 is not running" } : { status: 0, stdout: "", stderr: "" });
+  };
+  const step = nudger(t3);
+  for (const m of [0, 11, 12, 13, 14]) {
+    const sig = { ...signals.readSignals(w.root, pr("failing"), at(m)), plans: plans() };
+    const card = model.toCard(stranded, pr("failing"), t3Of(), sig, CTX);
+    sig.commit(card.alarms);
+    await step({ root: w.root, good: { sig } }, at(m), () => {});
+  }
+  assert.deepEqual(calls, [CO, CO, PM]);
+});
+
+test("a thread T3 says doesn't exist is skipped after one send", async () => {
+  const w = world();
+  const calls: string[] = [];
+  const step = nudger((_root: string, args: readonly string[]) => {
+    calls.push(args[2] as string);
+    return Promise.resolve(args[2] === CO ? { status: 1, stdout: "", stderr: `Thread ${CO} was not found` } : { status: 0, stdout: "", stderr: "" });
+  });
+  for (const m of [0, 11, 12]) {
+    const sig = { ...signals.readSignals(w.root, pr("failing"), at(m)), plans: plans() };
+    sig.commit(model.toCard(stranded, pr("failing"), t3Of(), sig, CTX).alarms);
+    await step({ root: w.root, good: { sig } }, at(m), () => {});
+  }
+  assert.deepEqual(calls, [CO, PM]);
+});
+
+test("T3 refusing every send: the user is reached without a message", async () => {
+  const b = board(() => ({ braid: stranded, gh: pr("failing") }), { pm: true, refuse: true });
+  const card = await through(b, [0, 11, 12, 22, 23, 45]);
+  assert.equal(b.log.length, 0);
+  assert.match(card.strands[0].need.told, /· came to you at /);
+});
+
+for (const [step, ends] of [["the coordinator was told", [11]], ["the PM was told", [11, 21]], ["it came to the user", [11, 21, 41]]] as const) {
+  test(`a fault that ends after ${step} stops the climb; the next one starts from the beginning`, async () => {
+    let failing = true;
+    const b = board(() => ({ braid: stranded, gh: pr(failing ? "failing" : "pending") }));
+    await through(b, [0, ...ends]);
+    const told = b.log.length;
+    failing = false;
+    await through(b, [50, 60, 90]);
+    assert.equal(b.log.length, told, "nothing more once it ended");
+    failing = true;
+    await through(b, [100, 109]);
+    assert.equal(b.log.length, told, "not before ten minutes again");
+    await through(b, [111, 121]);
+    assert.deepEqual(b.log.slice(told).map(([m, who]) => `${m} ${who}`), ["111 coordinator", "121 pm"]);
+  });
+}
+
+test("a board stopped right after the send repeats nothing", async () => {
+  const w = world();
+  const sent: string[] = [];
+  const t3 = (_root: string, args: readonly string[]) => {
+    sent.push(args[2] as string);
+    return Promise.resolve({ status: 0, stdout: "", stderr: "" });
+  };
+  const look = async (m: number): Promise<void> => {
+    const gate = noticeGate(t3, { flushAfterMs: 0 });
+    const sig = { ...signals.readSignals(w.root, pr("failing"), at(m)), plans: plans() };
+    sig.commit(model.toCard(stranded, pr("failing"), t3Of(), sig, CTX).alarms);
+    // A new board each time: the only memory is the file.
+    await nudger(gate.run)({ root: w.root, good: { sig } }, at(m), () => {});
+    await gate.flush(at(m));
+  };
+  await look(0);
+  await look(11);
+  await look(12);
+  await look(13);
+  assert.deepEqual(sent, [CO]);
+});
+
+test("a broke.json written by today's main loads: nobody is told yet for failed checks, a stall keeps its marks", async () => {
+  const w = world();
+  const file = join(w.root, ".braid", "broke.json");
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify({ "0007/A checks failed": iso(-30), "0007 stalled": iso(-30), "0007 stalled nudged": iso(-20), "0007 stalled escalated": iso(-10) }));
+  const checks = board(() => ({ braid: stranded, gh: pr("failing") }), { pm: true, w });
+  await checks.run(0);
+  assert.deepEqual(checks.log.map(([, who]) => who), ["coordinator"]);
+  const stall = board(() => ({ braid: lone }), { pm: true, w });
+  await through(stall, [1, 2]);
+  assert.equal(stall.log.length, 0, "already nudged and escalated");
+  assert.equal(JSON.parse(readFileSync(file, "utf8"))["0007 stalled nudged"], iso(-20));
+});
+
+test("a key written to broke.json during a refresh is still there after it", () => {
+  const w = world();
+  const sig = signals.readSignals(w.root, pr("failing"), at(0));
+  signals.writeBroke(w.root, "valve abc", "kept");
+  sig.commit(model.toCard(stranded, pr("failing"), t3Of(), sig, CTX).alarms);
+  const file = JSON.parse(readFileSync(join(w.root, ".braid", "broke.json"), "utf8"));
+  assert.equal(file["valve abc"], "kept");
+  assert.equal(file["0007/A checks failed"], iso(0));
+});
+
+test("a strand blocked by an open request on its braid is not idle: no stall on the card, no message, no climb", async () => {
+  const w = world();
+  const working = { ...stranded, strands: stranded.strands.map((s: any) => (s.letter === "A" ? s : { ...s, brief: { ...s.brief, dependencies: ["0007/A"] } })) };
+  Rec.openRequest(w.root, { id: "0007", kind: "question", text: "Which one?", at: iso(0), thread: CO, doneWhen: `time:${iso(500)}` });
+  const b = board(() => ({ braid: working }), { pm: true, w });
+  const card = await through(b, [0, 11, 21, 41]);
+  assert.equal(card.strands[0].reason, null);
+  assert.notEqual(card.strands[0].need?.kind, "stalled");
+  assert.equal(b.log.length, 0);
+});
+
+test("a braid taken out of the line: its idle message goes to the PM; after the PM's go, to the coordinator again", async () => {
+  const w = world();
+  const planText = (queue: string[]): string => ["---", "programme: p", "title: P", "goal: G", `thread: ${PM}`, "state: running", "rows:", "  - P1 | 0007 | Seven | running", ...queue, "---", ""].join("\n");
+  const commit = (subject: string, queue: string[]): void => {
+    mkdirSync(join(w.root, "pm"), { recursive: true });
+    writeFileSync(join(w.root, "pm", "p.md"), planText(queue));
+    git(w.root, "add", "pm/p.md");
+    git(w.root, "commit", "--allow-empty", "-m", subject);
+  };
+  git(w.root, "switch", "-c", "pm/p");
+  commit("docs(pm): p queue 0007 at 1", ["queue:", `  - 0007 ${iso(-10)}`]);
+  commit("docs(pm): p unqueue 0007", []);
+  const out = await readPlans(w.root);
+  assert.deepEqual(out[0].unqueued, ["0007"]);
+  const b = board(() => ({ braid: lone, extra: { plans: out } }), { pm: true, w });
+  await through(b, [0, 9, 11]);
+  assert.deepEqual(b.log.map(([m, who]) => `${m} ${who}`), ["11 pm"]);
+  assert.match(b.texts[0] ?? "", /0007 was taken out of the line .* waits for your go/);
+  commit("docs(pm): p queue 0007 at 1", ["queue:", `  - 0007 ${iso(12)}`]);
+  commit("docs(pm): p queue take 0007", []);
+  const back = await readPlans(w.root);
+  assert.equal(back[0].unqueued, undefined);
+  const after = board(() => ({ braid: lone, extra: { plans: back } }), { pm: true, w: world() });
+  await through(after, [20, 31]);
+  assert.deepEqual(after.log.map(([, who]) => who), ["coordinator"]);
+});
+
+test("five faults under one PM at once come as one message", async () => {
+  const five = { ...stranded, strands: [...stranded.strands, { ...stranded.strands[0], letter: "D", brief: { ...stranded.strands[0].brief, id: "0007/D" } }].map((s: any) => ({ ...s, brief: { ...s.brief, status: "Working", dependencies: [] } })) };
+  const gh = { status: { state: "ok" }, prs: new Map(five.strands.map((s: any, i: number) => [`0007/${s.letter}`, { number: 10 + i, url: "u", state: "open", checks: "failing", base: "main", branch: "b", head: HEAD }])) };
+  assert.ok(five.strands.length >= 5);
+  const b = board(() => ({ braid: five, gh, t3: { coordinator: "none" } }));
+  await through(b, [0, 11]);
+  assert.deepEqual(b.log, [[11, "pm"]]);
+  assert.equal((b.texts[0]?.match(/checks failed on its PR/g) ?? []).length, five.strands.length);
+});
+
+test("a programme's stall keeps its PM's failed turn while T3 can't be read, so the PM isn't told twice", async () => {
+  const w = world();
+  const s = sender();
+  const step = nudger(s.t3);
+  const read = plans()[0];
+  const card = { id: "0007", title: "x", lane: "In Progress", running: false, activity: null, pause: null, pm: null, need: null, pmAsk: null, asks: [], strands: [] };
+  const look = async (m: number, t3: any): Promise<void> => {
+    const sig = signals.readSignals(w.root, GH, at(m));
+    const alarms: unknown[] = [];
+    programme.toProgrammes("repo", [read], [card], t3, sig, GH, alarms);
+    sig.commit(alarms);
+    await step({ root: w.root, good: { sig } }, at(m), () => {});
+  };
+  const pm = (state: string) => ({ status: { state: "ok" }, threads: new Map(), states: new Map([[PM, state]]), links: new Map() });
+  await look(0, pm("failed"));
+  await look(11, pm("failed"));
+  assert.equal(s.sent.length, 1);
+  await look(12, { status: { state: "unavailable", reason: "x" }, threads: new Map() });
+  await look(13, pm("failed"));
+  await look(30, pm("failed"));
+  assert.equal(s.sent.length, 1);
+});

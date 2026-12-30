@@ -72,8 +72,8 @@ test("a coordinator whose only sign of work is a PR watch on a finished PR is nu
   const CO = "c0007777-aaaa-4bbb-8ccc-333333333333";
   const agents = mkdtempSync(join(scratch, "agents-"));
   const sent: { thread: string; text: string }[] = [];
-  const step = nudger((_root: string, args: readonly string[]) => {
-    sent.push({ thread: args[2] as string, text: args[3] as string });
+  const step = nudger((_root: string, args: readonly string[], input?: string) => {
+    sent.push({ thread: args[2] as string, text: args[3] === "-" ? (input as string) : (args[3] as string) });
     return Promise.resolve({ status: 0, stdout: "", stderr: "" });
   });
   const readAt = (now: Date, pending: boolean) => {
