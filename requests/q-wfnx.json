@@ -1,0 +1,27 @@
+{
+  "code": "q-wfnx",
+  "item": "0088/I",
+  "kind": "decision",
+  "text": "May braid clean <number> also remove the folder of a checker whose title names that braid?",
+  "context": "**Where:** braid (the tool itself), programme \"autonomous dev machine\", 0088/I (A stopped removal of a checkout with submodules is finished by the next clean), which also carries the two skill sentences the user approved (silver-piano-fmn1).\n\n**What this is about:** the PM's sentence must name a command that removes just the checker's folder after a live check. None does. A checker is recorded for its programme, not for the braid it checked, and `braid clean <number>` looks only at threads recorded for that braid. Only the whole-project run removes a checker's folder.\n\n**What it would take:** `braid clean <number>` also takes the checkers whose title names that braid (`pm check: <number> …`, the exact form the braid-pm skill prescribes) by the same rules: reported, nothing unsaved, the commit on the remote. An estimate: 20 lines of code and 60 of tests, in files 0088/V already changed. Both skill sentences then name the same command.\n\n**What was checked:** read in the code of PR 863 at 38f83523; nothing was run.\n\n**What your answer unblocks:** the PM's sentence in the skill. Nothing tonight waits for it.",
+  "options": [
+    "Yes, in 0088/I (recommended)",
+    "A separate braid clean pm/<slug>",
+    "No, leave out the PM's sentence"
+  ],
+  "words": "cheerful robot",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-30T18:10:09.280Z",
+      "by": "coordinator"
+    }
+  ]
+}
