@@ -1,0 +1,26 @@
+{
+  "code": "q-r608",
+  "item": "0205/A",
+  "kind": "decision",
+  "text": "Approve how the board looks without the Needs You lane: six pictures, three choices",
+  "context": "**Where:** project braid, programme autonomous-dev-machine, braid 0205 (The board has no Needs You lane), strand 0205/A (Mockups).\n\n**What this is about:** you decided to remove the Needs You lane. These six pictures show how the board looks then, on made-up data. Nothing of the look is built before you approve it.\n\n- [1. The whole board on a desktop](https://github.com/exones/braid/blob/aead55bac606d180c878b9f2c2d92d8afeffb250/braids/0205-no-needs-you-lane/A-mockups-the-board-without-needs-you-on-a/mockups/1-board-desktop.png): every card in the lane of its work. Amber means it waits for you, red words mean something broke. New in the header: \"8 for you\", the same number as in the panel.\n- [2. One card of each kind](https://github.com/exones/braid/blob/aead55bac606d180c878b9f2c2d92d8afeffb250/braids/0205-no-needs-you-lane/A-mockups-the-board-without-needs-you-on-a/mockups/2-cards.png)\n- [3. The Questions panel](https://github.com/exones/braid/blob/aead55bac606d180c878b9f2c2d92d8afeffb250/braids/0205-no-needs-you-lane/A-mockups-the-board-without-needs-you-on-a/mockups/3-panel.png), with \"Leave it\" on an alarm\n- [4. The panel when nothing waits for you](https://github.com/exones/braid/blob/aead55bac606d180c878b9f2c2d92d8afeffb250/braids/0205-no-needs-you-lane/A-mockups-the-board-without-needs-you-on-a/mockups/4-panel-empty.png)\n- [5. The programmes panel](https://github.com/exones/braid/blob/aead55bac606d180c878b9f2c2d92d8afeffb250/braids/0205-no-needs-you-lane/A-mockups-the-board-without-needs-you-on-a/mockups/5-programmes.png)\n- [6. The phone](https://github.com/exones/braid/blob/aead55bac606d180c878b9f2c2d92d8afeffb250/braids/0205-no-needs-you-lane/A-mockups-the-board-without-needs-you-on-a/mockups/6-phone.png): no Needs You tab\n\n**Three choices in the pictures, each with a recommended way:**\n\n- **The red mark on a card (picture 2).** Quiet: a red bar and red words (recommended), so it can't be mistaken for a click of yours that came back. Loud: a red edge and a solid red box.\n- **Where alarms stand in the panel (picture 3).** In their own group \"Something broke\" below the questions (recommended), so the questions stay together. Or among the questions of each programme, by age.\n- **The empty panel while agents still work on alarms (picture 4).** \"Nothing waits for you\" and a small list \"With agents: 2\" (recommended), so empty doesn't look like all is well. Or only the empty line.\n\n**Worth knowing:** \"Merge PR #91\" in picture 3 has no Merge button, because nobody has asked you for that merge yet; it has Open PR and Open thread. An alarm you left keeps a grey line on its card, \"you left it at 13:05\".\n\n**What was checked:** the numbers agree across the pictures.\n\n**What your answer unblocks:** building the panel (0205/C) and taking the lane away (0205/D). Who hears of an alarm first (0205/B) doesn't depend on the look and is being built meanwhile.",
+  "options": [
+    "Approve, all three as recommended",
+    "Approve, but the loud red mark",
+    "Approve, but alarms among the questions",
+    "Change something: I'll say what"
+  ],
+  "words": "brown rabbit",
+  "by": "coordinator",
+  "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-30T11:36:05.267Z",
+      "by": "coordinator"
+    }
+  ]
+}
