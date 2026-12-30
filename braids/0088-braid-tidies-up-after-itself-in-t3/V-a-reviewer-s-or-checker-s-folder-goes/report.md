@@ -51,7 +51,7 @@ Needs the user: none
 
 - The type check passes: `braid gate` (`npm run typecheck`) ended with exit code 0 and no error after `tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit`. It runs no tests.
 - The rules hold on scratch repositories with a synthetic T3 database: `braid gate -- npm run test -- test/clean-reported.test.ts` gave `tests 11, pass 11, fail 0`. Only this file was run here.
-- The tests fail when the rules are gone: with every new rule switched off at once in `dist`, 6 of the first 8 failed; with each guard of the review's finding 1 loosened alone, and five more rules, the file failed every time, 13 runs (log, `Measured:`, 2026-12-30).
+- The tests fail when the rules are gone: with every new rule switched off at once in `dist`, 6 of the first 8 failed; with each guard of the review's finding 1 loosened alone (10 runs), and three more rules (3 runs), the file failed every time (log, `Measured:`, 2026-12-30).
 - How T3 stores a report: log, `Found:`, 2026-12-30, from read-only queries.
 - A result ends after the run it answers: in T3's database the newest delivered result of 3,622 threads ended at least 19 ms after the last run, except for 8 whose last run was asked for after the result, so a run that ended later has no result of its own yet. This was one read of the two tables whole, not a single indexed query as the brief's limits ask.
 - CI at the first head, 38f83523: every check passed (`gh pr checks 863`).
