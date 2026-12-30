@@ -9,9 +9,11 @@ import { planRuns, sprinterBraids } from "../braids/sprinters.js";
 import { closedBy } from "../braids/close.js";
 import { autonomyView, type AutonomyView } from "./autonomy.js";
 import { shownState, type Hold, type Plan, type PlanRow, type PlanState, type ShownState } from "../braids/plan.js";
-import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type BraidCard, type QueueSlot, type Lane, type Need, type NudgeTarget, type WaitsView, type Raise, type Signals } from "./model.js";
+import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type BraidCard, type QueueSlot, type Lane, type Need, type WaitsView, type Raise, type Signals } from "./model.js";
 import { clock, holdingOf, holdingSum, pauseView, switchHolder, usage, type Holding } from "./pause.js";
-import { longTurnOf, type LongTurn } from "./long.js";
+import { LONG_MS, longTurnOf, type LongTurn } from "./long.js";
+import type { Fault } from "./climb.js";
+import { alarmName, nudgedKey, reachable, toldLine } from "./alarms.js";
 import { GONE, routeOf, throughPm } from "./pm.js";
 import type { PlanRead } from "./plans.js";
 import { kindWord } from "./question-list.js";
@@ -275,7 +277,8 @@ function turnFailed(thread: string | null, state: string | null): boolean {
   if (thread === null) {
     return false;
   }
-  if (state === "running") {
+  // While T3 can't be read the turn stays as it was, so the PM isn't told twice (0205/B).
+  if (state === "running" || state === null) {
     return failedTurns.get(thread) ?? false;
   }
   const failed = state === "failed" || state === "interrupted";
@@ -382,20 +385,30 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   // A nudged PM whose last turn failed and runs again: not yet going on, so the stall and its nudge stay as they are (zbia).
   const retrying = pmRunning && failed && sig.nudged?.(stallKey) === true && !elsewhere;
   const holds = !(t3ok && ghOk) || open.some((c) => t3.unasked?.has(c.id) === true) ? null : over || held || onWait || asleep || askedNow !== null || forwarded.some((f) => f.need.kind !== "look" && f.inactive !== true) || theirsNow.some((f) => f.inactive !== true) ? false : retrying ? null : !(pmRunning || elsewhere);
-  // The PM thread, known and idle, is nudged once before the stall shows; without one the stall shows after ten minutes as before.
-  const nudge: NudgeTarget | undefined = thread !== null && pmState !== null && pmState !== "unknown" && pmState !== "archived" ? { kind: "pm", who: read.slug, thread, pm: null } : undefined;
+  // The PM thread, known and idle, is told once before the stall shows; without one the stall shows after ten minutes as before.
+  const pmThread = thread !== null && pmState !== null && pmState !== "unknown" ? reachable(thread, t3, sig) : null;
+  const fault: Fault | undefined = !t3ok ? undefined : {
+    name: alarmName(`pm-${read.slug}`, "stall"), key: `${stallKey} stalled`, who: `the PM of ${read.slug}`, title: "Stalled", stall: true, selfPm: true,
+    wrong: "looks idle: no braid running, no open request, no hold", todo: "Go on with the next step, or open a request or wait and end your turn.",
+    agents: [{ role: "pm", thread: pmThread }], marks: { pm: nudgedKey(stallKey) },
+  };
   // What a nudge is re-armed by: a braid started, stopped or finished, a request or wait opened or ended, a hold, the plan's line or
   // state, and a PM turn that ended failed where the last one didn't, or the other way round.
   const pending = [...requests, ...openItemRequests(sig).filter((r) => braids.includes(r.id.slice(0, 4))), ...waits];
   const state = holds === null ? undefined : JSON.stringify([mine.map((c) => `${c.id} ${c.lane}${busy(c, t3) ? " busy" : ""}`).sort(), pending.map((r) => `${r.id} ${r.at}`).sort(), held, plan.next, plan.state, failed]);
-  const since = raise(stallKey, "stalled", holds, nudge, state);
+  const since = raise(stallKey, "stalled", holds, fault, state);
   const handling = mine.filter(handled).map((c) => `${c.id} ${c.pm?.kind === "review" ? "live check" : kindWord(c.pm?.kind ?? "request")} (${c.pm?.age ?? ""})`);
   const stall: Need | null =
-    since === null ? null : { kind: "stalled", text: sig.nudged?.(stallKey) === true ? AFTER_NUDGE_PM : STALLED_TEXT, verb: "for", age: age(since, sig.now), since, key: null, pr: null, who: null, more: 0, by: "pm", link };
+    since === null ? null : { kind: "stalled", text: sig.nudged?.(stallKey) === true ? AFTER_NUDGE_PM : STALLED_TEXT, verb: "for", age: age(since, sig.now), since, key: null, pr: null, who: null, more: 0, by: "pm", link, ...toldLine(sig, fault) };
   const saw = (id: string, run: string): void => void alarms.push({ id, reason: "turn", holds: true, run });
   const turn = thread === null ? null : longTurnOf(thread, `PM of ${read.slug}`, t3, sig, saw);
   const long = over || held || pmSnooze !== null ? null : turn;
-  const longNeed: Need | null = long === null ? null : { kind: "long turn", text: long.text, verb: "for", age: age(long.since, sig.now), since: long.since, key: null, pr: null, who: null, more: 0, by: "pm", link: long.link ?? link };
+  // Nobody else can be told of the PM's own long turn: it is the user's at once.
+  const longFault: Fault | undefined = long === null ? undefined : {
+    name: alarmName(`pm-${read.slug}`, "long"), key: `${stallKey} long`, who: read.slug, title: "Long turn", since: long.past ?? long.since, after: long.past === undefined ? LONG_MS : 0,
+    wrong: long.text, todo: "", agents: [],
+  };
+  const longNeed: Need | null = long === null ? null : { kind: "long turn", text: long.text, verb: "for", age: age(long.since, sig.now), since: long.since, key: null, pr: null, who: null, more: 0, by: "pm", link: long.link ?? link, ...toldLine(sig, longFault) };
   const t3Need = pmNeedsYou(theirs);
   const need = over ? null : (askedNow ?? t3Need ?? longNeed ?? stall);
   const pmWords = pmState === null ? "PM thread not known" : pmState === "unknown" ? "the PM thread is gone" : `PM thread ${pmState}`;
@@ -441,7 +454,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     waiting,
     onHold,
     need,
-    long,
+    long: long === null ? null : { ...long, ...toldLine(sig, longFault) },
     asks: over ? [] : asks,
     forwards: forwarded,
     requests: theirsNow,

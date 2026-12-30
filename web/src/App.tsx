@@ -374,6 +374,7 @@ function NeedLine({ need, braid = false, className = "", footer }: { need: Need;
       {need.held !== undefined && <HeldChip as={need.held.as} />}
       {need.code !== undefined && <><CodeChip code={need.handle ?? need.code} />{" "}<BlockLine blocks={need.blocks} act={need.act} /><br /></>}
       {need.kind === "long turn" ? <LongWords need={need} /> : need.failure === undefined ? need.text : <FailureWords kind={need.failure.kind} short={need.text} full={need.failure.full} />}
+      {need.told !== undefined && <small className="mt-px block text-[11px]">{need.told}</small>}
       <ContextBox text={need.context} />
       {need.code !== undefined && <AskingLink link={need.asking ?? null} t3={need.t3} />}
       {need.code !== undefined && <CardActions project={project} handle={need.handle ?? need.code} look={need.kind === "look"}>{footer}</CardActions>}
@@ -1210,7 +1211,7 @@ export function Card({ braid, details, extra = null, working = null }: { braid: 
           ))}
         </div>
       )}
-      {(braid.coordinator?.warning ?? null) !== null && <Warn>{braid.coordinator?.warning}</Warn>}
+      {(braid.coordinator?.warning ?? null) !== null && <Warn>{braid.coordinator?.warning}{braid.coordinator?.told !== undefined && <small className="mt-px block text-[11px]">{braid.coordinator.told}</small>}</Warn>}
       {(braid.valve ?? null) !== null && <LongThread text={braid.valve ?? ""} />}
       {(braid.swamped ?? null) !== null && <Warn>{braid.swamped}</Warn>}
       <div className="mt-2 flex min-h-6 flex-wrap items-center justify-end gap-1.5">
@@ -1744,13 +1745,14 @@ function Detail({ item, tab }: { item: ItemDetail; tab: string }) {
         <span className="flex-1" />
         <Actions id={item.id} lane={item.lane} thread={item.id.includes("/") || item.braid.total === 0 ? item.thread : null} threadRole={item.threadRole} coordinator={item.id.includes("/") ? null : item.braid.coordinator?.link ?? null} merge={item.merge} start={item.id.includes("/") ? null : item.braid.start} />
       </div>
-      {!item.id.includes("/") && item.braid.coordinator?.warning != null && <Warn>{item.braid.coordinator.warning}</Warn>}
+      {!item.id.includes("/") && item.braid.coordinator?.warning != null && <Warn>{item.braid.coordinator.warning}{item.braid.coordinator.told !== undefined && <small className="mt-px block text-[11px]">{item.braid.coordinator.told}</small>}</Warn>}
       {banners.map((need) => (
         <div key={need.code ?? need.text} className={`my-3.5 max-w-[75ch] rounded-lg border-l-[3px] px-3.5 py-2.5 ${toneOf(need)}`}>
           <b className="mb-0.5 block text-xs uppercase tracking-wide">{item.lane === "Held" ? "Held" : "Needs you"}{ageText(need) === "" ? "" : ` · ${ageText(need)}`}</b>
           {need.held !== undefined && <HeldChip as={need.held.as} />}
           {need.code !== undefined && <><CodeChip code={need.handle ?? need.code} />{" "}<BlockLine blocks={need.blocks} act={need.act} /><br /></>}
           {need.text}
+          {need.told !== undefined && <small className="mt-0.5 block text-[11px]">{need.told}</small>}
           {need === banners[0] && also !== undefined && <div className={`mt-2 rounded-md border-l-[3px] px-1.5 py-1 ${toneOf(also)}`}>{also.text}</div>}
           {need.code !== undefined && <div className="mt-2 flex flex-wrap items-center gap-1.5"><AskingLink link={need.asking ?? null} t3={need.t3} /><span className="text-[11px] text-slate-500">Say <b>{need.handle ?? need.code}</b> in any thread to refer to it.</span></div>}
           <div className="mt-1.5 text-[11px] text-slate-500">{need.t3 === true ? "Approve or answer it in T3; the card leaves Needs You when T3 no longer shows it." : item.lane === "Held" ? (need.code === undefined && need.kind !== "review" ? "The braid deals with it after Go or its resume." : "Answer or merge now; the braid acts on it after Go or its resume.") : need.by === "pm" ? "Answer in the PM thread; the card leaves Needs You when the PM closes the request." : need.kind === "review" ? "Merge the PR, or ask the coordinator for changes." : need.kind !== "limit" && item.lane === "Done" ? "This item is Done, but the request is still open: answer it in the coordinator thread." : need.kind === "limit" ? (need.text.startsWith("Pause failed") ? "Check which agents still run on the provider, then resume the braid." : "Wait for the reset, or move the role to another model in BRAID.md and resume the braid.") : "Answer in the coordinator thread; the card leaves Needs You when the coordinator acts."}</div>
@@ -2418,6 +2420,7 @@ function ProgrammeNeed({ p }: { p: TaggedProgramme }) {
       {p.long != null && (
         <div className="mt-1.5 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1.5 text-[13px] leading-snug text-amber-950">
           <LongWords need={{ kind: "long turn", text: p.long.text, link: p.long.link } as Need} />
+          {p.long.told !== undefined && <small className="mt-0.5 block text-[11px] text-slate-500">{p.long.told}</small>}
         </div>
       )}
       {p.need?.kind === "stalled" && <OneNeed p={p} need={p.need} />}
@@ -2436,6 +2439,7 @@ function ProgrammeCardNeed({ p }: { p: TaggedProgramme }) {
       {p.long != null && (
         <div className="mt-1.5 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1.5 text-[13px] leading-snug text-amber-950">
           <LongWords need={{ kind: "long turn", text: p.long.text, link: p.long.link } as Need} />
+          {p.long.told !== undefined && <small className="mt-0.5 block text-[11px] text-slate-500">{p.long.told}</small>}
         </div>
       )}
       {p.need?.kind === "stalled" && (
@@ -2455,6 +2459,7 @@ function OneNeed({ p, need, item }: { p: TaggedProgramme; need: Need; item?: str
       <div className="mt-1.5 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1.5 text-[13px] leading-snug text-amber-950">
         <b>⏳ Stalled:</b> the PM stopped and none of its braids is running
         <small className="mt-0.5 block text-[11px] text-slate-500">{p.seen ?? ""} · for {need.age ?? "?"} · wake it in the PM thread</small>
+        {need.told !== undefined && <small className="mt-0.5 block text-[11px] text-slate-500">{need.told}</small>}
       </div>
     );
   }

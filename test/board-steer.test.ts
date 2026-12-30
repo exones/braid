@@ -98,6 +98,20 @@ function good(root: string, caches: string, at: Date, t3: ReturnType<typeof thre
   return { braids: braidsOf(), t3, sig: { plans }, board: { braids: [], limits, programmes: pm ? [{ thread: "pm-1", braids: ["0070"], section: "working" }] : [] } };
 }
 
+const clockOf = (root: string): Record<string, string> => JSON.parse(readFileSync(join(root, ".braid", "broke.json"), "utf8"));
+
+test("a failed pause with no PM and no coordinator to send to is owed, not read as told", async () => {
+  const { root, caches } = project();
+  cache(caches, "claude", 98, NOW);
+  cache(caches, "codex", 20, NOW);
+  const t3 = fakeT3({ failSend: new Set([WORK]) });
+  const alone = () => ({ ...threads(), coordinators: new Map() });
+  const b = board(root, caches, t3, { now: NOW }, alone, false);
+  await b.tick();
+  assert.equal(records(root)[0].replies.outcome, "failed");
+  assert.equal(clockOf(root)["0070 pause owed"], new Date(0).toISOString());
+});
+
 /** What `t3 thread show --messages 10 --json` gives for a thread: still working, stopped with its `Paused:` line after the board's text, or stopped without it. */
 const WORKING = { thread: { status: "running" }, messages: [{ role: "user", text: "Pause for claude Session until 12:55." }] };
 const ANSWERED = (line = "Paused: 0070 at 1a2b3c4") => ({ thread: { status: "completed", pendingBackgroundTasks: [] }, messages: [{ role: "assistant", text: "Paused: 0070 at 0000000 (an older pause)" }, { role: "user", text: "Pause for claude Session until 12:55." }, { role: "assistant", text: `Committed.\n\n${line}` }] });
@@ -309,6 +323,8 @@ test("a silent target at 10 minutes makes the card Needs You, sends one failed p
   assert.equal(pm.length, 2, "the summary at the pause, then one escalation");
   assert.equal(pm[1]?.input, `The board's pause of 0070 for claude: paused 1/2; no answer: 0070 (${LINK(WORK)}). The agents listed may still be running on claude: check their threads and pause them by hand if needed. No reply is needed.`);
   assert.match(repliesLine({ replies: r.replies }, clock.now) ?? "", /^Pause sent .+ by the board: 1 of 2 agents answered Paused:; no answer: 0070 \(http:\/\/127\.0\.0\.1:3773\/env\/mcp:Work-70\)\.$/);
+  // The alarm reads the escalation as its first message.
+  assert.equal(clockOf(root)["0070 pause told pm"], clock.now.toISOString());
   // Later refreshes add nothing: one push, one message.
   clock.now = later(12);
   await b.tick();
@@ -341,6 +357,7 @@ test("a send that fails twice is tried once more, counts as no answer, and a pau
   assert.deepEqual(t3.texts().map((c) => c.args[2]), [COORD, COORD, WORK, WORK, "pm-1", "pm-1", "pm-1", "pm-1"], "two tries each; the escalation to the PM too");
   const r = records(root)[0];
   assert.deepEqual([r.replies.outcome, r.replies.reason, r.replies.failed], ["failed", "every send failed", [COORD, WORK]]);
+  assert.deepEqual([clockOf(root)["0070 pause owed"], clockOf(root)["0070 pause told pm"]], [new Date(0).toISOString(), undefined], "an escalation that didn't go out is owed");
   assert.deepEqual(r.replies.noAnswer.map((n: { why: string }) => n.why), ["send failed", "send failed"]);
   assert.match(pause.limitNeed(r, NOW)?.text ?? "", /^Pause failed for claude: every send failed; paused 0\/2; no answer: 0070 .*: send failed, 0070 .*: send failed\. Its agents may still be running/);
   assert.equal(pause.pauseView(r, NOW).text, "Pause failed: every send failed");

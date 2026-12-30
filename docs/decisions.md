@@ -392,3 +392,7 @@ The user, 2026-12-28, after a slip the 5 seconds didn't catch: "again this bug w
 - A second tap rather than a longer countdown, wider rows or a check of the tap's place, because only it works without knowing where the phone counts the tap. The recording shows the slipped tap with the numbers of a normal one, so the page can't tell them apart.
 - No time limit, and a hidden or closed page sends nothing: a lost pick costs one tap, a wrong answer can't be taken back.
 - Send stands above Change, because a slip goes too low.
+
+## Alarms go to an agent first (0205)
+
+The user, 2026-12-25, on wooden-guitar-yncw: "A. Remove the lane (recommended)", which said that an alarm goes to the coordinator or the PM first, and reaches the user only when nobody acts on it in time, or at once when the braid has no PM. The times (10, 20 and 40 minutes, 60 for a merge) and the new keys in `.braid/broke.json` were approved with the plan. 0205/B built the climb ([the board](board.md#alarms-climb)); the panel rows, the pushes and the removal of the lane follow in 0205/C and /D.

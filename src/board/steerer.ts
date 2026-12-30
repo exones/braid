@@ -15,6 +15,8 @@
 // lease this board holds (src/board/acting.ts, 0074/B): steps 1-3 and the blind push per provider account, step 4 and the pending limit pushes per
 // repository. A board that holds none still reads and shows. Only `.braid/pauses.json`, `notified.json` and (the wake)
 // `braid-records` are written, and only `t3 thread show` is called here; every text goes through the seam (src/board/deliver.ts).
+import { NEVER, toldKey } from "./climb.js";
+import { writeBroke } from "./signals.js";
 import { existsSync } from "node:fs";
 import { finished } from "../braids/brief.js";
 import { livePm } from "./programme.js";
@@ -283,23 +285,53 @@ export function steerer(opts: SteererOptions): Steerer {
     const bad = settled.filter((p) => p.replies?.outcome !== "paused");
     push(host, bad.length === 0 ? "paused" : "failed", bad.length === 0 ? settled : bad, at);
     // The safety net: one message per PM thread (a braid without a PM: its coordinator) with the braids that didn't pause fully.
-    const to = new Map<string, { root: string; braids: string[]; records: Pause[] }>();
+    const to = new Map<string, { root: string; braids: string[]; records: Pause[]; role: "coordinator" | "pm" }>();
     for (const p of bad) {
       const h = held.find((x) => x.pause.braid === p.braid);
       const pms = (p.targets ?? []).filter((x) => x.kind === "pm");
       const coordinator = (p.targets ?? []).find((x) => x.kind === "coordinator");
       for (const x of pms.length > 0 ? pms : coordinator === undefined ? [] : [coordinator]) {
-        const e = to.get(x.thread) ?? { root: h?.at.project.root ?? host, braids: [], records: [] };
+        const e = to.get(x.thread) ?? { root: h?.at.project.root ?? host, braids: [], records: [], role: pms.length > 0 ? ("pm" as const) : ("coordinator" as const) };
         e.braids.push(p.braid);
         e.records.push(p);
         to.set(x.thread, e);
       }
     }
+    // The alarm reads a failed pause as told by the message below unless the clock says it is owed (src/board/climb.ts).
+    const owe = (root: string, braids: readonly string[], since: string): void => {
+      try {
+        for (const braid of braids) {
+          writeBroke(root, `${braid} pause owed`, since);
+        }
+      } catch {
+        // then it reads as told
+      }
+    };
+    const named = new Set([...to.values()].flatMap((e) => e.braids));
+    for (const p of bad) {
+      if (!named.has(p.braid) && p.replies !== undefined) {
+        owe(held.find((x) => x.pause.braid === p.braid)?.at.project.root ?? host, [p.braid], NEVER);
+      }
+    }
     for (const [thread, e] of to) {
       const all = e.records.flatMap((p) => (p.replies === undefined ? [] : [p.replies]));
       const merged: Replies | undefined = all.reduce<Replies | undefined>((a, r) => (a === undefined ? r : { ...a, outcome: a.outcome === "failed" && r.outcome === "failed" ? "failed" : "partial", answered: a.answered + r.answered, total: a.total + r.total, noAnswer: [...a.noAnswer, ...r.noAnswer] }), undefined);
-      if (merged !== undefined && !(await send(e.root, thread, escalation(e.braids, e.records[0]?.provider ?? "", merged)))) {
+      if (merged === undefined) {
+        continue;
+      }
+      owe(e.root, e.braids, at.toISOString());
+      if (!(await send(e.root, thread, escalation(e.braids, e.records[0]?.provider ?? "", merged)))) {
+        owe(e.root, e.braids, NEVER);
         warn(`the pause's escalation to ${thread.slice(0, 8)} could not be sent`, `escalate ${thread} ${at.toISOString()}`);
+        continue;
+      }
+      // The failed pause's alarm has its first message: the climb goes on from here (src/board/climb.ts).
+      try {
+        for (const braid of e.braids) {
+          writeBroke(e.root, toldKey({ key: `${braid} pause` }, e.role), at.toISOString());
+        }
+      } catch {
+        // the alarm tells it again
       }
     }
   };

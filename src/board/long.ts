@@ -16,6 +16,10 @@ export interface LongTurn {
   readonly since: string;
   readonly text: string;
   readonly link: string | null;
+  /** The declared time it ran past (ISO), when it declared one. */
+  readonly past?: string;
+  /** The card's line of the alarm's climb (src/board/climb.ts). */
+  readonly told?: string;
 }
 
 /** What `longTurnOf` needs of the board's signals. */
@@ -56,5 +60,5 @@ export function longTurnOf(thread: string, who: string, t3: T3, sig: LongSignals
     return null;
   }
   const past = mine === undefined ? "" : ` (past its declared run until ${clock(mine.until, sig.now)}${mine.what === "" ? "" : `: ${mine.what}`})`;
-  return { thread, run: turn.run, since, link: turn.link, text: `Long turn: the ${who}, ${turnSpan(ran)} on one turn${past}` };
+  return { thread, run: turn.run, since, link: turn.link, ...(mine === undefined ? {} : { past: mine.until }), text: `Long turn: the ${who}, ${turnSpan(ran)} on one turn${past}` };
 }
