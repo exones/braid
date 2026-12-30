@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-30T17:31:49.410Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-30T17:32:33.952Z",
+      "by": "pm",
+      "text": "A. Yes, it goes (recommended)",
+      "reason": "Yes, it goes: the user's later words (wooden-chair-ozt6, 2026-12-29) cover it, because an item whose pull request closed without a merge isn't finished, and they let a reported reviewer's folder go while its item isn't, when nothing is unsaved or missing on the remote; instead of keeping it as in my own older D0088.4. Record it in docs/decisions.md as an amendment of D0088.4 that names the user's answer, limited to reviewers and checkers that have reported (the worker's folder, the branch and every other helper's folder stay), keep a test for both sides, and name it in the final pull request's recap, as the user merges it."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-30T17:32:33.953Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
