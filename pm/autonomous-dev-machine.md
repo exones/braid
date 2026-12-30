@@ -139,7 +139,7 @@ Branch: `pm/autonomous-dev-machine`. The planning notes, with the user's words i
 
 ## Resuming
 
-Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that hand-off) and continue from its Next.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that hand-off) and continue from its Next.
 
 ## Goal
 
@@ -938,7 +938,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-11-22 23:45Z: P0 is 0068; the PM approved its plan.
 - 2026-11-22 23:35Z: programme formed from the notes: P2 to P15 added in the user's priority order; n46f into P2, mbb2 into P7 · 0067, aeli and t7b8 into P4, 0036's parts routed to P3 and P9.
 - 2026-11-22 23:20Z: P0 launched at the user's request ahead of the rest of the planning; plan running.
-Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that hand-off) and continue from its Next.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that hand-off) and continue from its Next.
 - 2026-12-16: PM resumed in its own thread (9b3a8157) from hand-off 2026-12-16T1030Z-after-0162 after a context reset; board matches it: 0168/B waits on muddy-robot-o1i4 (keys), 0169 plan lucky-candle-1rck with the user, queue empty. Row P71 set to running (0168 Working on the board).
 - 2026-12-16: the user: lucky-candle-1rck C (brief shown in chat), then friendly-lantern-xakl A: 0169's plan approved; it waits for the user's queue. On muddy-robot-o1i4 the user asked what to do (has a consumer Google AI subscription); PM explained the keys in chat.
 - 2026-12-16: the user: "Queue one sixty nine": 0169 queued, taken (slot free, limits ok: Claude weekly 12% left, holds at 10%) and started; its coordinator launches the Sonnet worker.
@@ -1699,3 +1699,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-30 19:10: PM decided cheerful-robot-wfnx (0088/I, A stopped removal is finished by the next clean) A: braid clean <number> also takes the reported checkers whose title names that braid, by the same safety rules, so the PM's skill sentence has a command that works; about 80 lines.
 - 2026-12-30 19:12: the Codex sign-in for the test's judge is done (own home, checked; the normal one still signed in). Left of salty-comet-nti6: restart Agent Orchestrator once, so that its usage data is off.
 - 2026-12-30 19:17: the user in chat: 'I restarted orchestrator, just finish the rest of the preparation.' (salty-comet-nti6 closed). The app had only closed its window; restarted fully by the PM at 19:16, no chat working, usage data off by the documented variables. The preparation of P111 starts now instead of Thursday 07:00: experimenter in thread mcp:launch:b61f1e79be0633d6c15630683c8fe873cee331c543fd89da7f725169474e6b80, at most two helpers at once, nothing new from 92% of the week, none of the four runs before the user's go. Still unanswered by the user: work without permission questions; until then the test chats use 'auto'. The task of Thursday 07:05 is changed to match.
+- 2026-12-30 19:18: hand-off 2026-12-30T1818Z-limit.md written on the board's request (size valve); the board starts the fresh session.
