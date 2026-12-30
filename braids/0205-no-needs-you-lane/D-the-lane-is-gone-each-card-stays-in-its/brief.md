@@ -26,14 +26,14 @@ Expected size: about 900 lines in 40 files, about half of them tests.
 - **The lane comes from the work alone;** what is needed is a field of its own beside it. Everything that asked "is it in Waiting?" asks for the need instead.
   - Started: Working, or Queued in the line, or Held. All merged but the final PR open: Working. Not started: Not started. Done stays Done, also with an open question.
   - A brief that can't be read: the lane of its last known status on the record; without one, Not started.
-- **The two marks**, as approved. "Waits for you" opens the question or row in the panel. With several strands the braid's card says how many. A question that is with the PM keeps today's quiet line.
+- **The two marks**, as approved. They stand beside 0204's line about a click (`web/src/CardMark.tsx`) and have another name in the code. "Waits for you" opens the question or row in the panel. With several strands the braid's card says how many. A question that is with the PM keeps today's quiet line.
 - **An answer** takes the mark off; the card doesn't move.
 - **The counts:** the header, the phone's tab and the programmes show the panel's count. Working's "at work, waiting" (from 0135) counts a card that waits for the user as waiting.
 - **The phone:** its Needs You tab goes; the first visit still opens Requests when something waits. No other change of layout.
 - **`braid status`** prints the real lane and, after it, what waits for the user.
 - **Places:** who takes a slot or a place of the pace doesn't change.
 - **Old state:** a `Waiting` key in the browser's `braid-lanes` is ignored. The keys in `.braid/notified.json` keep the word. The PM nudge's `state` holds lanes, so make sure the first refresh after the update sends no nudge again.
-- `docs/decisions.md`: a new decision, and what it changes in D32, D46, D88, D124, D0149.1, D0150.1, D0180.8 and D0183.
+- `docs/decisions.md`: a new decision, and what it changes in D32, D46, D88, D124, D0149.1, D0150.1, D0180.8 and D0183 (D0183.9 too: a snoozed question's card).
 - Tests: each test about the lane gets its new expectation. report.md names any that is deleted, and why.
 - Shared: `LANES`, the card's `lane` and `need` in `/api/board` and `/api/all`, used by the page, the pace, the programmes, the notifier and the commands.
 

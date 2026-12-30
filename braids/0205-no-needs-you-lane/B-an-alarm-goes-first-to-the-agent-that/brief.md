@@ -30,13 +30,18 @@ Expected size: about 600 lines in 12 files, tests included.
 - A message is marked as sent right after the send, so a board restart doesn't repeat it (the part of leftover 2026-12-23-c5sy that this strand touches).
 - **The card's line:** "Checks failed 25 min ago · the PM was told at 14:20 · comes to you at 14:40".
 - The Needs You lane stays as it is in this strand; 0205/D takes it away.
+- **Two false alarms** that would now climb to the user for nothing:
+  - A strand isn't idle while an open request on its braid blocks it (leftover 2026-12-30-9m1m; `braid requests` already says "blocks <strand>").
+  - A started braid taken out of the line waits for the PM's go: its idle message goes to the PM, not to the coordinator, who may not start it (leftover 2026-12-25-lwd1).
+- A PM's failed last turn stays failed while T3 can't be read, so the PM isn't told twice (`turnFailed`, `src/board/programme.ts`; leftover 2026-12-22-l6it).
+- **No lost mark:** a refresh writes `.braid/broke.json` whole from what it read at its start (`commit`, `src/board/signals.ts`), so a key written in between is lost. The new keys need a write that keeps it.
 - Shared: `Signals` and `.braid/broke.json`, read by the model, the nudge, the programmes and the notifier.
 
 ## Already decided
 
 - The times, and that `.braid/broke.json` gets new keys (approved with the plan). A file from today's `main` reads as "nobody told yet" for the new alarms and keeps its stall marks.
 - Several alarms for one agent at the same time come as one message.
-- What makes a fault stays as it is, with today's exceptions (held, paused, snoozed, not active, the checker's cap).
+- What makes a fault stays as it is, with today's exceptions (held, paused, snoozed, not active, the checker's cap), but for the two false alarms above.
 
 ## Out of scope
 
@@ -52,6 +57,10 @@ Expected size: about 600 lines in 12 files, tests included.
   Proof: tests where the fault ends after each step and comes back.
 - [ ] A restart of the board repeats no message, and a `broke.json` from `main` loads
   Proof: a test that stops the board right after the send; a test with a file written by `main`.
+- [ ] The two false alarms are gone
+  Proof: a test with a strand whose braid has an open request that blocks it, and one with a started braid taken out of the line; both fail on `main`.
+- [ ] A key written to `.braid/broke.json` during a refresh is still there after it
+  Proof: a test that writes between the read and the commit; it fails on `main`.
 - [ ] No agent is flooded
   Proof: a test with five faults under one PM at once: one message.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected

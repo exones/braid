@@ -1,7 +1,7 @@
 ---
 id: '0205'
 title: "The board has no Needs You lane: what waits for you is in the Questions panel"
-status: Planned
+status: Working
 labels: ["kind:goal", "ui"]
 dependencies: []
 related: ['0135', '0202', '0204', '0208', '0209', '0183']
@@ -81,7 +81,7 @@ Proposed with this plan and settled by its approval (the answer goes in the log)
 - **Stored data.** An alarm is worked out at each read, never written to the public record. `.braid/broke.json` on this computer gets new keys: who was told when, and what was left. Old files stay readable, and nothing is migrated.
 - **What goes to the phone.** Fewer pushes: a long turn and a failed pause go to an agent first. New ones: failed checks, a stall, a broken wait or an unreadable brief that nobody acted on, and a merge row. The title says what it is ("0123: Merge PR #45", "0123: Checks failed") instead of "Needs You". Where a push goes and how it is sent stay the same.
 
-Checked facts (`main` at 57dea0c0, and 0135's braid branch at 9cdb55a2):
+Checked facts (`main` at 57dea0c0, and 0135's braid branch at 9cdb55a2; checked again on 2026-12-30 against `main` at 2057d99d, and still right):
 
 - "Merge PR #N" with no request, failed checks and an unreadable brief are only on the card today: not in the panel, no push, and no agent is told. A stall is never pushed.
 - The lane's code name is `Waiting`. Lanes are worked out at each read; no brief and no record stores one. It is in the keys of `.braid/notified.json` and of the browser's `braid-lanes`.
@@ -90,11 +90,11 @@ Checked facts (`main` at 57dea0c0, and 0135's braid branch at 9cdb55a2):
 
 Other braids:
 
-- Related to 0135 (Work at the pace of the usage, on `braid/0135-work-at-the-pace-of-the-usage`): its order over Working and Queued and its new page change the same lanes. This starts once 0135 is in `main`.
-- Related to 0204 (Board clicks are instant and never lost, on `braid/0204-board-clicks-are-instant-and-never-lost`): merges first. Answers from the panel go through its outgoing list; this adds nothing to that list.
-- Related to 0208 (A slipped tap on the phone can be taken back, PR #824): merges first; the panel's cards keep it.
+- Related to 0135 (Work at the pace of the usage), in `main`: Working is grouped by programme, in one order with positions, and says "N at work, M waiting" (D0135.11). This braid keeps both.
+- Related to 0204 (Board clicks are instant and never lost), in `main`: a card already has a line about a click on it (`web/src/CardMark.tsx`: going out, Holding, came back, a note). This braid's two marks are something else: they stand beside that line, never in its place, and carry another name in the code. Answers from the panel go through 0204's outgoing list; this adds nothing to that list.
+- Related to 0208 (A slipped tap on the phone can be taken back), 0215 (A phone tap never sends by itself) and 0218 (The phone draws one view), all in `main`: the panel's cards and new buttons keep their rules (`web/src/waits.ts`, `useGuard`).
 - Related to 0202 (On the board the question stands above its context) and 0183 (Not active and snoozed questions), both in `main`: the panel's cards and groups this builds on.
-- Related to 0209 (braid on the phone as an app, planned at the same time); the border both coordinators agreed on 2026-12-26:
+- Related to 0209 (braid on the phone as an app), held since 2026-12-29 until the user's word; its approved phone layout isn't in `main`. The border both coordinators agreed on 2026-12-26:
   - This braid decides what counts as waiting for the user, who hears of an alarm first, when it reaches the user and so when a push goes out (`pushesOf`, `src/notify/message.ts`), and where the board shows it.
   - 0209 decides the phone's layout, and how a push reaches the phone, looks and opens.
   - What this adds to the panel that isn't a question has a lasting name, so 0209/B (The board over https) can give it an address.
@@ -105,10 +105,28 @@ Other braids:
 
 PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
 
+Two trials until 2027-01-01 (the PM, 2026-12-30):
+
+- **Decide inside the braid.** The coordinator decides, logs it (`Decided:`) and goes on. It asks the PM only when something:
+  - touches another braid, a shared file or a shared machine;
+  - changes a format or command others use, or goes against a recorded decision;
+  - loosens the goal or a Completion box;
+  - can't be undone, or concerns security, lost data or anything sent outside;
+  - needs something missing (data, a machine, access, an environment);
+  - would mean going around a check that refuses;
+  - still fails after three fix rounds.
+
+  What only the user can answer (how something should look or behave for them) goes straight to the user, not through the PM.
+- **Fewer messages.** The PM gets a message only for: a request; a finding, risk or change that touches another braid, a shared file or a shared machine; a changed plan or next step; the braid done, dropped, stopped or ready for `main`. A merged strand needs none; other news goes into the log. At a strand's start the log names the files other braids may change too. What asks nothing gets no reply.
+
+Until Cursor resets (about 2027-01-03), reviews run on Claude_Everix / claude-sonnet-5-6 / effort medium.
+
+Isolation, for every strand: a test board uses a home of its own, and a `trace.json` of its own that names a copy of the database (a copied `trace.json` still names the real one). Nothing runs against the user's board, and no `braid board service` command.
+
 ## Out of scope
 
 - A new phone layout, a new way to send pushes (0209).
-- What makes something a fault: the board's rules for failed checks, stalls and long turns stay.
+- What makes something a fault: the board's rules for failed checks, stalls and long turns stay, except the two false ones named in 0205/B.
 - Alarms the board repairs by itself.
 
 ## Completion

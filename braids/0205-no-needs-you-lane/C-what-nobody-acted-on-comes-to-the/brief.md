@@ -24,7 +24,7 @@ Expected size: about 700 lines in 14 files, tests included.
 
 - **Rows that aren't questions:** an alarm that is the user's, "Merge PR #N" with no open request, an agent waiting in T3 without a request, a weekly limit (one per provider), a silent PM. Each says what it is, since when, who was told and what the user can do: Open thread, Open PR, Merge.
 - A row goes away by itself when its reason does. A request for the same thing takes the row's place: one thing never shows twice.
-- **"Leave it"** on an alarm: out of the panel, the count and the pushes until that fault ends. The card keeps its mark. Kept in `.braid/broke.json`; it works at once and needs no git.
+- **"Leave it"** on an alarm: out of the panel, the count and the pushes until that fault ends. The card keeps its mark. Kept in `.braid/broke.json`, written as 0205/B's marks are; it works at once and needs no git, so it doesn't go through 0204's outgoing list. On the phone its button follows 0215's rule (`useGuard`).
 - **The count** includes these rows. The panel's filters (programme, project, search) work on them. With a filter and only Not active left, the text points at that group (leftover 2026-12-26-ah0k).
 - **Pushes:** a push goes out for exactly what is newly in the panel as the user's, once, and is cleared when it leaves. The titles say what it is, as in the braid's brief. A question that came from the PM to the user on a Done item pushes too (leftover 2026-12-17-i27l).
 - The keys in `.braid/notified.json` keep their form, so an update pushes nothing twice.

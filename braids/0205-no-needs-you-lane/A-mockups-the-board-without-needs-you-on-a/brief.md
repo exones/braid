@@ -16,14 +16,15 @@ Expected size: one page and its pictures; no product code.
 ## Start here
 
 - [The braid's brief](../brief.md): "How it works at the end" and both tables.
-- The board's demo (`npm run build`, then `node dist/cli.js board --demo`) from a `main` that has 0135, 0204 and 0208: the real page to start from.
+- The board's demo (`npm run build`, then `node dist/cli.js board --demo`) from this branch, which has 0135, 0204, 0208, 0215 and 0218: the real page to start from. Give it a home of its own (the braid's `## Autonomy`, "Isolation").
 - `braids/0204-board-clicks-are-instant-and-never-lost/mockups/`: the form that worked for the user.
+- `web/src/CardMark.tsx` and its look in `docs/design/board-screenshots/210-came-back.png`: the line a card already has about a click on it.
 
 ## Change
 
 - `mockups/` in this strand's folder: one HTML page on made-up data, and a picture of each frame:
   1. The whole board, desktop: no lane, cards in their real lanes with the two marks, the header's count.
-  2. One card of each kind, close up: waits for you; the question is with the PM; something broke (who was told, when it comes to you); both at once.
+  2. One card of each kind, close up: waits for you; the question is with the PM; something broke (who was told, when it comes to you); both at once; and "something broke" on a card whose click came back (0204's red line), so that the two reds can be told apart.
   3. The Questions panel with questions, a merge row, two alarms nobody acted on and a weekly limit; an alarm opened, with Open thread, Open PR and "Leave it".
   4. The panel with nothing for the user, while two alarms are still with agents.
   5. The programmes panel: the count, and a PM that is silent.
