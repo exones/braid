@@ -926,7 +926,7 @@ function under(need: Need, alarm: Need): Need {
 }
 
 /** Whether a paused item's pause needs the user (`pauseBroken`); `shown` is what `withStalls` made of it. */
-const pauseBroke = (paused: unknown, shown: Own | null, s: Stalls): boolean => paused !== null && shown !== null && (s.limit !== null || s.overdue !== null || shown?.need?.kind === "stalled");
+const pauseBroke = (paused: unknown, shown: Own | null, s: Stalls): boolean => paused !== null && shown?.need != null && (s.limit !== null || s.overdue !== null || shown.need.kind === "stalled");
 
 /**
  * What the stall steps make of `own`: a stall replaces it; a broken wait is the need when nothing else is, else shown under

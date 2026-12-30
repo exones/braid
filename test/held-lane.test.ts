@@ -332,3 +332,52 @@ test("each pause state x what stands on top x where: slots, threads and places a
   }
   assert.deepEqual(got, MAIN);
 });
+
+// Wrap-up: a goal with every strand Done and its final PR open. Who is there: the coordinator or a reviewer, running or idle.
+const PRESENT = ["coordinator running", "coordinator idle", "reviewer running", "reviewer idle"] as const;
+
+const wrapOf = async (pause: any, present: (typeof PRESENT)[number], asked: boolean): Promise<string> => {
+  const { tidyState } = await load("../dist/board/tidy.js");
+  const taken: any = await load("../dist/pace/taken.js");
+  const braids = [{ ...braid("In Progress", ["Done", "Done"]), committed: Math.floor(Date.parse(ago(5)) / 1000) }];
+  const prs = gh([["0001/A", pr({ number: 5, state: "merged", mergedAt: ago(2) })], ["0001/B", pr({ number: 6, state: "merged", mergedAt: ago(1) })], ["0001", pr()]]);
+  const requests = asked ? [request("0001", "question", { to: "pm", pm: "pm" })] : [];
+  const reviewer = { id: "r", role: "reviewer", provider: "claude", pending: 0, link: null };
+  const there: Record<(typeof PRESENT)[number], object> = {
+    "coordinator running": { coordinators: new Map([["0001", { id: "c" }]]) },
+    "coordinator idle": { idleCoordinators: new Map([["0001", { id: "c" }]]) },
+    "reviewer running": { threads: new Map([["0001", [reviewer]]]) },
+    "reviewer idle": { idle: new Map([["0001", [reviewer]]]), lastRuns: new Map([["r", Date.parse(ago(5))]]) },
+  };
+  const threads = { ...t3(), ...there[present] };
+  const signals_ = sig(requests, [pause], { plans: ONE_ROW, open: requests });
+  const board = model.toBoard("shop", braids, prs, threads, signals_);
+  const good = { braids, github: prs, t3: threads, sig: signals_, board };
+  const places = taken.takenIn("shop", good, [], [], NOW.getTime(), () => []).map((p: any) => p.id);
+  const between = taken.betweenStrands("shop", good, [], NOW.getTime()).map((p: any) => p.id);
+  const short = (x: string): string => x.replace(/0001\//g, "").replace(/0001/g, "own");
+  return short(`${board.programmes[0].running} ${tidyState(board.braids[0]) ?? "-"} ${places.join(" ") || "-"} ${between.join(" ") || "-"}`);
+};
+
+// A row: the four of PRESENT, each with nothing asked and then with a request with the PM. A cell as in MAIN, from the same build of main.
+const WRAP: Readonly<Record<string, string>> = {
+  ordinary: "0 Held - - | 0 Held - - | 0 Held - - | 0 Held - - | 0 Held - - | 0 Held - - | 0 Held - - | 0 Held - -",
+  weekly: "0 - - - | 0 - - - | 0 - - - | 0 - - - | 0 - - - | 0 - - - | 0 - - - | 0 - - -",
+  failed: "1 - - - | 1 - - - | 0 - - - | 0 - - - | 1 - - - | 1 - - - | 0 - - - | 0 - - -",
+  partial: "1 - - - | 1 - - - | 0 - - - | 0 - - - | 1 - - - | 1 - - - | 0 - - - | 0 - - -",
+  overdue: "0 Held - - | 0 Held - - | 0 - - - | 0 - - - | 0 Held - - | 0 Held - - | 0 - - - | 0 - - -",
+};
+
+test("each pause state on a goal in wrap-up: slots, threads and places as on main (0205/D)", async () => {
+  const got: Record<string, string> = {};
+  for (const [state, pause] of STATES) {
+    const cells: string[] = [];
+    for (const present of PRESENT) {
+      for (const asked of [false, true]) {
+        cells.push(await wrapOf(pause, present, asked));
+      }
+    }
+    got[state] = cells.join(" | ");
+  }
+  assert.deepEqual(got, WRAP);
+});

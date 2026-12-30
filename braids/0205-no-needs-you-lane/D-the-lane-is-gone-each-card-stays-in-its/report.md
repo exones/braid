@@ -38,9 +38,14 @@ The demo's numbers, names and programmes are its own sample data, not the mockup
 
 ## Readers of more than the headline need
 
-A card shows one need; a second one stands under it, on the braid or on a strand, and an overdue resume may show in none. Whether a pause needs you is therefore told from the pause, not from the needs shown: `pauseBroken` on the card (`src/board/model.ts`), set on the condition `main` kept a paused card out of Held by (a limit alarm, an overdue resume, or a stall as the headline; never on a pause with nothing to show). Its readers go through `heldAndAsking` (`src/board/question-list.ts`) or read it directly.
+A card shows one need; a second one stands under it, on the braid or on a strand, and an overdue resume may show in none. Whether a pause needs you is therefore told from the pause, not from the needs shown: `pauseBroken` on the card (`src/board/model.ts`), set where the card shows a need and there is a limit alarm, an overdue resume, or a stall as the headline, which is when `main` kept a paused card out of Held; a card that shows nothing, such as a goal in wrap-up while something runs, has no flag. Its readers go through `heldAndAsking` (`src/board/question-list.ts`) or read it directly.
 
-A table in `held-lane` covers each pause state (ordinary, weekly, failed, partial, resume overdue) x what stands on top (nothing, a question, a handover, failed checks) x a story, a goal's own number and a goal's strand, each with an idle and a working coordinator, for the slot (`runs`), `tidyState`, `takenIn` and `betweenStrands`. Its expected cells were produced by a build of `main` (2057d99d) running the same code: **none of the 180 differs**. Differences on purpose lie outside the table: a Not active question gets no mark, and a braid of the line that waits for you isn't counted as waiting for the PM.
+A table in `held-lane` covers each pause state (ordinary, weekly, failed, partial, resume overdue) x what stands on top (nothing, a question, a handover, failed checks) x a story, a goal's own number and a goal's strand, each with an idle and a working coordinator, for the slot (`runs`), `tidyState`, `takenIn` and `betweenStrands`. A second table covers a goal in wrap-up (every strand Done, the final PR open) under each pause state, with the coordinator or a reviewer running or idle, nothing asked or a request with the PM. The expected cells of both were produced by a build of `main` (2057d99d) running the same code; both builds ran both tables: **none of the 180 and the 40 cells differs**.
+
+Differences from `main` on purpose lie outside the tables:
+
+- A strand with an unreadable brief under a pause (`tidyState`, `betweenStrands`): `main` put the braid in Needs You whatever the pause, so `tidyState` was null and `betweenStrands` could name that strand; now the braid is in Held, `tidyState` answers Held and nothing is between. An unreadable brief moves no lane.
+- A Not active question gets no mark, and a braid of the line that waits for you isn't counted as waiting for the PM.
 
 | Reader | What it does now | Test |
 | --- | --- | --- |
