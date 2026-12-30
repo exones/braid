@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0205: 0205/C to E, then its final PR. Thursday after 07:00: the test (P111); 0088's drive part after 0205"
+next: "0205: 0205/D and E, then its final PR. Thursday after 07:00: the test (P111); 0088's drive part after 0205"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1688,3 +1688,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-30 15:42: pace: 3 -> 4 places in all at 15:40, by method 3's own rule (83% used, 0.42% an hour over 24 hours, forecast 89% at the reset). 5 are at work, so no place is free and nothing new starts; the other PMs aren't messaged, as nothing changes for them. The caps stay until Thursday 07:00: too little of the week is left to raise them for.
 - 2026-12-30 16:09: 0205 (The board has no Needs You lane): the user approved the look at 14:17 (brown-rabbit-r608: A, all three choices as recommended). 0205/A (Mockups, #859) and 0205/B (An alarm goes first to the agent that can act on it, #860, three fix rounds, last review not blocking, checks green) are merged into the braid branch. Hand-off 2026-12-30T150649Z-after-B.md; fresh session sent, it goes on with 0205/C (What nobody acted on comes to the Questions panel). As 0205 no longer waits for the user's word, 0088's narrowed part (V, I, X) comes after 0205 (braid's limit is 1 from Thursday).
 - 2026-12-30 16:50: last trial report on impact tracking (0124, Changes know their impact) from the other project's 0027: two real misses, both in or in front of shared code, both found by the reviewer's repeat of the search and none by the worker's; time not measured. Kept as leftover 2026-12-30-j6n8 (one sentence for the worker skill: also look at what checks the input before the change); a skill change, so the user's word, after the feature stop. Its second point, no squash in braid accept --merge, is known (2026-12-25-ipmw, 2026-12-22-z4it) and belongs to 0193 (An accepted change stays accepted, and squash merges work).
+- 2026-12-30 18:00: 0205/C (What nobody acted on comes to the Questions panel, #861) merged into the braid branch, one fix round, last review not blocking, checks green. Hand-off 2026-12-30T165921Z-after-C.md; fresh session sent, it goes on with 0205/D (The lane is gone). 84% of the week used, forecast 90%.
