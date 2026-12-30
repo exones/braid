@@ -27,7 +27,7 @@ await build({
     {
       name: "entry",
       resolveId: (id) => (id.endsWith("tap-entry") ? "\0entry" : null),
-      load: (id) => (id === "\0entry" ? `export { QuestionsPanel } from ${src("Questions.tsx")}; export { CardActions, WaitCard } from ${src("Close.tsx")}; export { tapOf, waits } from ${src("waits.ts")}; export { submit } from ${src("sends.ts")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
+      load: (id) => (id === "\0entry" ? `export { QuestionsPanel } from ${src("Questions.tsx")}; export { CardActions, WaitCard } from ${src("Close.tsx")}; export { BackNote } from ${src("CameBack.tsx")}; export { MarkLine } from ${src("CardMark.tsx")}; export { Row, Asked } from ${src("Outgoing.tsx")}; export { tapOf, waits } from ${src("waits.ts")}; export { submit } from ${src("sends.ts")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
     },
   ],
   ssr: { noExternal: true },
@@ -362,6 +362,117 @@ test("Send counts its 400 ms from when the card is painted, not from when it is 
     page.waits.dismiss("demo/calm-otter-7k2m");
   }
 });
+
+test("a card that came back takes no tap just after it appeared on its Send again", async () => {
+  let posts = 0;
+  session.setItem("braid-token", "t0ken");
+  globalThis.fetch = (() => {
+    posts++;
+    return new Promise(() => {});
+  }) as typeof fetch;
+  const came = { id: "c-000000000001", project: "demo", handle: "calm-otter-7k2m", kind: "refused", text: "A", words: "A · Build it now", why: "No.", at: 0, own: false, close: false, snooze: false };
+  // The card drawn by hand, as for Send above.
+  let drawn: any;
+  page.renderToStaticMarkup(page.createElement(() => (drawn = page.BackNote({ came, refresh: () => {} }))));
+  const row = [drawn.props.children].flat().find((c: any) => c?.type === "div" && c.props.onPointerDown !== undefined);
+  const again = [row.props.children].flat().find((c: any) => c?.type === "button");
+  Object.assign(globalThis, { matchMedia: () => ({ matches: true }), window: { scrollY: 0 } });
+  let gone: (() => void) | undefined;
+  try {
+    gone = row.props.ref?.({ getBoundingClientRect: () => ({ top: 300 }) });
+    const tap = async (): Promise<void> => {
+      row.props.onPointerDown();
+      again.props.onClick();
+      await new Promise((done) => setTimeout(done, 20));
+    };
+    await tap();
+    assert.equal(posts, 0, "a tap that was on its way when the card appeared");
+    await new Promise((done) => setTimeout(done, Tap.STILL_MS + 50));
+    await tap();
+    assert.equal(posts, 1);
+  } finally {
+    gone?.();
+    delete (globalThis as any).matchMedia;
+    delete (globalThis as any).window;
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("Retry now on a card takes no tap just after it appeared", async () => {
+  let posts = 0;
+  session.setItem("braid-token", "t0ken");
+  globalThis.fetch = (() => {
+    posts++;
+    return new Promise(() => {});
+  }) as typeof fetch;
+  const mark = { id: "c-000000000002", project: "demo", kind: "going", text: "Starting: may have started.", act: "retry" };
+  let drawn: any;
+  page.renderToStaticMarkup(page.createElement(() => (drawn = page.MarkLine({ mark }))));
+  const row = [drawn.props.children].flat().find((c: any) => c?.type === "div" && c.props.onPointerDown !== undefined);
+  const retry = [row.props.children].flat().find((c: any) => c?.type === "button");
+  Object.assign(globalThis, { matchMedia: () => ({ matches: true }), window: { scrollY: 0 } });
+  let gone: (() => void) | undefined;
+  try {
+    gone = row.props.ref?.({ getBoundingClientRect: () => ({ top: 300 }) });
+    const tap = async (): Promise<void> => {
+      row.props.onPointerDown();
+      retry.props.onClick({ stopPropagation: () => {} });
+      await new Promise((done) => setTimeout(done, 20));
+    };
+    await tap();
+    assert.equal(posts, 0, "a tap that was on its way when the button appeared");
+    await new Promise((done) => setTimeout(done, Tap.STILL_MS + 50));
+    await tap();
+    assert.equal(posts, 1);
+  } finally {
+    gone?.();
+    delete (globalThis as any).matchMedia;
+    delete (globalThis as any).window;
+    globalThis.fetch = realFetch;
+  }
+});
+
+for (const where of ["Row", "Asked"] as const) {
+  test(`Send now ${where === "Row" ? "in the Outgoing list" : "in its note"} takes no tap just after it appeared`, async () => {
+    let posts = 0;
+    session.setItem("braid-token", "t0ken");
+    globalThis.fetch = (() => {
+      posts++;
+      return new Promise(() => {});
+    }) as typeof fetch;
+    const id = `c-00000000000${where === "Row" ? 3 : 4}`;
+    // A project each: a send waits its turn behind one of its project that has no reply.
+    const project = `send-now-${where}`;
+    (globalThis as any).localStorage.setItem("braid-sends", JSON.stringify([{ id, project, handle: "0001", press: "merge", action: "merge", body: { id: "0001", head: "abc1234" }, label: "Merge 0001", phase: "kept", started: Date.now(), note: null, gone: null }]));
+    const e = { key: id, project, id, label: "Merge 0001", age: "11 min", steps: [], error: "Still not sent.", acts: ["send"], failing: false, unsaved: true, asks: true };
+    let drawn: any;
+    page.renderToStaticMarkup(page.createElement(() => (drawn = page[where]({ e, refresh: () => {} }))));
+    const find = (node: any): any => (node?.props?.onPointerDown !== undefined ? node : [node?.props?.children].flat(3).map((c: any) => c?.props && find(c)).find(Boolean));
+    const row = find(drawn);
+    const send = [row.props.children].flat(3).find((c: any) => c?.type === "button");
+    Object.assign(globalThis, { matchMedia: () => ({ matches: true }), window: { scrollY: 0 } });
+    let gone: (() => void) | undefined;
+    try {
+      gone = row.props.ref?.({ getBoundingClientRect: () => ({ top: 300 }) });
+      const tap = async (): Promise<void> => {
+        row.props.onPointerDown();
+        send.props.onClick();
+        await new Promise((done) => setTimeout(done, 20));
+      };
+      await tap();
+      assert.equal(posts, 0, "a tap that was on its way when the button appeared");
+      await new Promise((done) => setTimeout(done, Tap.STILL_MS + 50));
+      await tap();
+      assert.equal(posts, 1);
+    } finally {
+      gone?.();
+      delete (globalThis as any).matchMedia;
+      delete (globalThis as any).window;
+      (globalThis as any).localStorage.removeItem("braid-sends");
+      globalThis.fetch = realFetch;
+    }
+  });
+}
 
 test("a request closed elsewhere while its pick waits stays in the panel and says nothing was sent", () => {
   const q = question("calm-otter-7k2m");

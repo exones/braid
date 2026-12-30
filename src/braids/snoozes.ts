@@ -91,9 +91,9 @@ function appended(view: BranchView, of: string, events: readonly (SnoozeEvent | 
   return [path, serialiseSnoozeFile({ of, events: [...(old?.events ?? []), ...events] })];
 }
 
-/** Records the user's snooze of `of` (a request's code or `pm/<slug>`) until `until` (ISO), or its bring-back (`until: null`). */
-export function writeSnooze(root: string, of: string, until: string | null, at: string, via: "board" | "cli"): WriteResult {
-  const w = writeBranch(root, REQUESTS, (view) => ({ files: new Map([appended(view, of, [{ at, by: "user", until, via }])]), message: until === null ? `snooze: bring back ${of}` : `snooze: ${of} until ${until}` }));
+/** Records the user's snooze of `of` (a request's code or `pm/<slug>`) until `until` (ISO), or its bring-back (`until: null`); `click`: the board's click it comes from. */
+export function writeSnooze(root: string, of: string, until: string | null, at: string, via: "board" | "cli", click?: string): WriteResult {
+  const w = writeBranch(root, REQUESTS, (view) => ({ files: new Map([appended(view, of, [{ at, by: "user", until, via }])]), message: until === null ? `snooze: bring back ${of}` : `snooze: ${of} until ${until}`, click }));
   cache.delete(root);
   return w;
 }

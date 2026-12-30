@@ -87,6 +87,22 @@ for (const options of [[], ["Now", "Later"]]) {
   });
 }
 
+test("an answer whose reply is lost is sent again as the same click", async () => {
+  const bodies: any[] = [];
+  let lose = true;
+  globalThis.fetch = ((_path: string, init: RequestInit) => {
+    bodies.push(JSON.parse(String(init.body)));
+    return lose ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve(new Response(JSON.stringify({ ok: true, saved: bodies.at(-1).id }), { status: 200, headers: { "content-type": "application/json" } }));
+  }) as typeof fetch;
+  let refreshed = 0;
+  assert.equal(await submit("demo", "calm-otter-7k2m", "A", "A · Now", () => refreshed++), false);
+  lose = false;
+  assert.equal(await submit("demo", "calm-otter-7k2m", "A", "A · Now", () => refreshed++), true);
+  assert.match(bodies[0].id, /^c-[0-9a-f]{12}$/);
+  assert.equal(bodies[1].id, bodies[0].id);
+  assert.equal(refreshed, 1, "a saved answer waits for no whole read of the board");
+});
+
 test("a lone option letter is sent on, whatever its option says", async () => {
   Private.namesForTest(["robinvale"]);
   const w = world();

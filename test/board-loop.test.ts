@@ -384,7 +384,7 @@ test("an answer asked for again is not turned into JSON again, says what the boa
     const { projects: _p, ...rest } = again.body;
     const { projects: _q, ...want } = plain(combine(held, false));
     // The programmes of `/api/board` are tagged already; tagging them again changes nothing.
-    assert.deepEqual(rest, { ...want, t3SignIn: null });
+    assert.deepEqual(rest, { ...want, t3SignIn: null, outgoing: [] });
     // The age is of the answer, not of the kept entry.
     await new Promise((done) => setTimeout(done, 30));
     assert.ok((await get("api/projects")).body.projects[0].ageMs > ageMs);

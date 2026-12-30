@@ -1,11 +1,13 @@
 // The six lanes' moves (0162/E, mockups in braids/0162-…/E-…/mockups): Queue, Unqueue, To backlog, Drop and Undo drop buttons; drag and
 // drop between Not started and Queued and inside Queued; up/down on a phone; a toast saying what moved or why nothing did. Every move
 // is a server action (src/board/lane-moves.ts) that runs the command of the same name, so a drop and the command make the same
-// commit. Nothing moves on the page until the board is read again, so a refused or failed move leaves the card where it was.
+// commit. The board saves the move and replies at once; its data then shows the card where it goes, until the move is out or comes back.
 import { createContext, useContext, useState, useSyncExternalStore, type DragEvent, type ReactNode } from "react";
 import { Dialog } from "radix-ui";
 import type { TaggedCard, TaggedQueueRow } from "./api.ts";
 import { postAction } from "./api.ts";
+import type { MoveName } from "../../src/board/move-words.ts";
+import { act } from "./sends.ts";
 import { canForceDrop } from "./dropForce.ts";
 import { RefreshContext } from "./Close.tsx";
 import { Alert, PauseIcon, Shell } from "./Hold.tsx";
@@ -48,20 +50,8 @@ export function Toasts() {
   );
 }
 
-/** Runs a lane move on the server and says the result; true when it was made. A failure is shown and the card stays where it was. */
-export async function move(verb: string, name: string, body: { readonly project: string } & Record<string, unknown>, refresh: () => void): Promise<boolean> {
-  try {
-    const r = await postAction<{ text?: string }>(name, body);
-    toast(r.text === undefined || r.text === "" ? `${verb}: done` : r.text);
-    refresh();
-    return true;
-  } catch (e) {
-    const why = e instanceof Error ? e.message : String(e);
-    // A move that got part of the way says so itself (0170/D): don't add that nothing moved.
-    toast(why.includes("is recorded as Backlog") ? `${verb}: ${why}` : `${verb}: ${why}. The card is back where it was.`, true);
-    return false;
-  }
-}
+/** Sends a lane move (0204/C): the card stands where it goes once the board has saved it, and says so if it comes back. */
+export const move = (name: string, { project, ...body }: { readonly project: string } & Record<string, unknown>, refresh: () => void): Promise<void> => act(project, name as MoveName, body, refresh);
 
 /* ---- buttons ---- */
 
@@ -80,7 +70,7 @@ const PLAIN = `${BTN} border-slate-200 bg-white text-slate-700`;
 const PRIMARY = `${BTN} border-slate-900 bg-slate-900 text-white`;
 const DANGER = `${BTN} border-red-200 bg-white text-red-700 hover:border-red-600`;
 
-export function MoveButton({ label, verb, name, body, primary = false, extra, icon, hint }: { label: string; verb: string; name: string; body: Record<string, unknown> & { project: string }; primary?: boolean; extra?: Record<string, unknown>; icon: ReactNode; hint: string }) {
+export function MoveButton({ label, name, body, primary = false, extra, icon, hint }: { label: string; name: string; body: Record<string, unknown> & { project: string }; primary?: boolean; extra?: Record<string, unknown>; icon: ReactNode; hint: string }) {
   const refresh = useContext(RefreshContext);
   const [busy, setBusy] = useState(false);
   return (
@@ -93,7 +83,7 @@ export function MoveButton({ label, verb, name, body, primary = false, extra, ic
         onClick={(e) => {
           e.stopPropagation();
           setBusy(true);
-          void move(verb, name, { ...body, ...extra }, refresh).finally(() => setBusy(false));
+          void move(name, { ...body, ...extra }, refresh).finally(() => setBusy(false));
         }}
       >
         <Face label={label} icon={icon} />
@@ -174,18 +164,18 @@ export function MoveButtons({ braid }: { braid: TaggedCard }) {
   const p = braid.project;
   const id = braid.id;
   if (braid.lane === "Done") {
-    return braid.dropped === null ? null : <MoveButton label="Undo drop" verb="Undo drop" name="undrop" body={{ project: p, id }} icon={<UndoIcon />} hint="Undo drop: back to Backlog" />;
+    return braid.dropped === null ? null : <MoveButton label="Undo drop" name="undrop" body={{ project: p, id }} icon={<UndoIcon />} hint="Undo drop: back to Backlog" />;
   }
   const planned = braid.lane === "To Do" && braid.section !== "Backlog";
   const held = heldMoves(braid);
   return (
     <span className="contents" onClick={(e) => e.stopPropagation()}>
-      {planned && <MoveButton label="Queue" verb="Queue" name="queue" body={{ project: p, id }} primary icon={<QueueIcon />} hint="Queue: put it in the line" />}
-      {planned && <MoveButton label="To backlog" verb="To backlog" name="backlog" body={{ project: p, id }} icon={<BacklogIcon />} hint="To backlog: move it to Not started" />}
-      {held.queue && <MoveButton label="Queue" verb="Queue" name="queue" body={{ project: p, id }} extra={{ release: true }} primary icon={<QueueIcon />} hint="Queue: release the hold and put it in the line" />}
-      {held.backlog && <MoveButton label="To backlog" verb="To backlog" name="backlog" body={{ project: p, id }} extra={{ release: true }} icon={<BacklogIcon />} hint="To backlog: release the hold and move it to Not started" />}
-      {braid.lane === "Queued" && <MoveButton label="Unqueue" verb="Unqueue" name="unqueue" body={{ project: p, id }} icon={<UnqueueIcon />} hint="Unqueue: take it out of the line" />}
-      {braid.requeue === true && <MoveButton label="Back to the queue" verb="Back to the queue" name="requeue" body={{ project: p, id }} icon={<BackIcon />} hint="Back to the queue after this step" />}
+      {planned && <MoveButton label="Queue" name="queue" body={{ project: p, id }} primary icon={<QueueIcon />} hint="Queue: put it in the line" />}
+      {planned && <MoveButton label="To backlog" name="backlog" body={{ project: p, id }} icon={<BacklogIcon />} hint="To backlog: move it to Not started" />}
+      {held.queue && <MoveButton label="Queue" name="queue" body={{ project: p, id }} extra={{ release: true }} primary icon={<QueueIcon />} hint="Queue: release the hold and put it in the line" />}
+      {held.backlog && <MoveButton label="To backlog" name="backlog" body={{ project: p, id }} extra={{ release: true }} icon={<BacklogIcon />} hint="To backlog: release the hold and move it to Not started" />}
+      {braid.lane === "Queued" && <MoveButton label="Unqueue" name="unqueue" body={{ project: p, id }} icon={<UnqueueIcon />} hint="Unqueue: take it out of the line" />}
+      {braid.requeue === true && <MoveButton label="Back to the queue" name="requeue" body={{ project: p, id }} icon={<BackIcon />} hint="Back to the queue after this step" />}
       <DropButton project={p} id={id} title={braid.title} />
     </span>
   );
@@ -318,7 +308,7 @@ export function dropInQueued(drag: Drag, visible: readonly LineCard[], all: read
   if (moved.length === mine.length && moved.every((id, i) => id === mine[i]?.id)) {
     return null;
   }
-  return { verb: "Order", name: "order", body: { project: card.project, order: newOrder(all, key, moved) } };
+  return { verb: "Order", name: "order", body: { project: card.project, order: newOrder(all, key, moved), moved: card.id } };
 }
 
 const DROP_RING = "outline-2 -outline-offset-2 outline-dashed outline-blue-600 bg-blue-100/70";
@@ -390,7 +380,7 @@ function LineZone({ line, cards, all, held, render }: { line: string; cards: rea
     try {
       const ask = dropInQueued(drag, cards, all, index, line);
       if (ask !== null) {
-        void move(ask.verb, ask.name, ask.body as { project: string }, refresh);
+        void move(ask.name, ask.body as { project: string }, refresh);
       }
     } catch (err) {
       toast(`Queue: ${err instanceof Error ? err.message : String(err)}. The card is back where it was.`, true);
@@ -405,7 +395,7 @@ function LineZone({ line, cards, all, held, render }: { line: string; cards: rea
     }
     const moved = inLine.map((c) => c.id);
     [moved[k], moved[k + by]] = [moved[k + by] as string, moved[k] as string];
-    void move("Order", "order", { project: b.project, order: newOrder(all, lineKey(b), moved) }, refresh);
+    void move("order", { project: b.project, order: newOrder(all, lineKey(b), moved), moved: b.id }, refresh);
   };
   return (
     <div data-line={line} onDragOver={over} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setAt(null); }} onDrop={drop} className={`-m-1 mb-1 min-h-6 rounded-lg p-1 ${drag !== null && mine && at !== null ? DROP_RING : drag !== null && mine ? "outline-1 -outline-offset-2 outline-dashed outline-slate-400" : ""}`}>
@@ -504,7 +494,7 @@ export function QueuedLane({ cards, all, braids, notes = [], render }: { cards: 
           try {
             const ask = dropInQueued(d, [], all, 0);
             if (ask !== null) {
-              void move(ask.verb, ask.name, ask.body as { project: string }, refresh);
+              void move(ask.name, ask.body as { project: string }, refresh);
             }
           } catch (err) {
             toast(`Queue: ${err instanceof Error ? err.message : String(err)}. The card is back where it was.`, true);
@@ -575,9 +565,9 @@ export function NotStartedLane({ cards, render }: { cards: readonly TaggedCard[]
         const d = drag;
         set(null);
         if (d?.from === "queued") {
-          void move("Unqueue", "unqueue", { project: d.card.project, id: d.card.id }, refresh);
+          void move("unqueue", { project: d.card.project, id: d.card.id }, refresh);
         } else if (d?.from === "held" && heldMoves(d.card as TaggedCard).backlog) {
-          void move("To backlog", "backlog", { project: d.card.project, id: d.card.id, release: true }, refresh);
+          void move("backlog", { project: d.card.project, id: d.card.id, release: true }, refresh);
         }
       }}
       className={`-m-1 rounded-lg p-1 ${over ? DROP_RING : ""}`}

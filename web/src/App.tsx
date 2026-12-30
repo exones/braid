@@ -12,7 +12,7 @@ import { closeMode, hashFor, metricsRoute, openMode, parseHash, programmeHash, p
 import { filterSearch, parseFilter, parseProgramme, programmeSearch, resolveProject, toggleProject } from "../../src/board/filter.ts";
 import { DONE_PAGE, doneNewestFirst, stillAsks, type WaitsView } from "../../src/board/model.ts";
 import { askWho, holdOnCard, pauseBox, resumeMode, resumeOnCard, usage, type PauseView } from "../../src/board/pause.ts";
-import { asksHow, ContinueButton, GoButton, GoSentLine, goSentOf, HoldButton, HeldNote, HoldingBox, LinesContext, StartProgramme, SwitchMarks } from "./Hold.tsx";
+import { asksHow, ContinueButton, GoButton, HoldButton, HeldNote, HoldingBox, LinesContext, StartProgramme, SwitchMarks, ThreadLink } from "./Hold.tsx";
 import { GroupContext, GroupHeading, groupsOf, headsOf, needsYouOrder, useFolded, type GroupScope } from "./Groups.tsx";
 import { GoesBackMark, PositionBadge, WorkingLane, WorkLine, type WorkingInfo } from "./Working.tsx";
 import { HoldAllBanner, HoldAllButton } from "./HoldAll.tsx";
@@ -22,14 +22,19 @@ import { CLOSED_PAGE, requestCount, type RequestRow, type RequestsView } from ".
 import { QuestionsPanel, StaleReadsContext, closedOf } from "./Questions.tsx";
 import { SEARCH_EVENT, useQuestionView } from "./QuestionControls.tsx";
 import { QuestionsContext, RequestChip, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
-import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
+import { CardActions, RefreshContext, Undelivered } from "./Close.tsx";
+import { MarkLine, markEdge, MarksContext, useMark } from "./CardMark.tsx";
+import { cardMarks as outgoingMarks } from "../../src/board/move-words.ts";
+import { Outgoing } from "./Outgoing.tsx";
 import { nothingRead, readingLine, stillLoading } from "./reading.ts";
 import { areaTop, setAreaTop, useKeptPlace } from "./pageScroll.ts";
 import { BringBack, SnoozeButton } from "./Snooze.tsx";
 import { untilWords } from "../../src/braids/snooze.ts";
-import { useSettle } from "./sends.ts";
+import { act, isAlive, useSendList, useSettle } from "./sends.ts";
 import { useSettleWaits } from "./waits.ts";
+import type { AllBoard, TaggedLanded, TaggedOutgoing, TaggedQuestion } from "../../src/board/combined.ts";
 import { sendKey } from "../../src/board/sends.ts";
+import { afterClicks, cameBack, plainError } from "../../src/board/outgoing-view.ts";
 import { DragScope, Face, HeldDrag, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
 import { PlanIcon, UnqueueIcon } from "./Icons.tsx";
 import { Hinted } from "./Hint.tsx";
@@ -37,7 +42,6 @@ import { isActive, kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL
 import { bothFit, LANE_MIN, LANE_STRIP, lanesMin, PROGRAMMES_WIDTH, questionsMax, questionsWidth, RAIL_WIDTH } from "../../src/board/widths.ts";
 import { AutonomyChip, AutonomySection, usePhone } from "./Autonomy.tsx";
 import { KeptBack, useDrawnAgain, useKept } from "./kept.ts";
-import { dismiss, fly, land, useFlight } from "./flight.ts";
 import { chipRest } from "../../src/board/autonomy-words.ts";
 import { postAction, useSignInNote, useAll, useItem, useTick, type MergeInfo, type StartInfo, type Tick, type InboxEntry, type BraidCard, type ItemDetail, type Lane, type Loaded, type Need, type PullRequest, type ThreadRole, type StrandCard, type ProjectInfo, type TaggedCard, type TaggedProgramme, type TaggedQueueRow } from "./api.ts";
 import { SignInLine } from "./SignInLine.ts";
@@ -632,50 +636,31 @@ function OpenThread({ id, link, role = null, coordinator = false, idea = false }
   );
 }
 
-const ASKED_KEY = "braid-merge-asked";
-type Asked = Record<string, { head: string; at: string }>;
-const readAsked = (): Asked => {
-  try {
-    return JSON.parse(sessionStorage.getItem(ASKED_KEY) ?? "{}") as Asked;
-  } catch {
-    return {};
-  }
-};
-
 const short = (head: string | null): string => (head ?? "unknown").slice(0, 7);
 const CHECK_MARK = { passing: "text-green-600", failing: "text-red-600", pending: "text-amber-500" } as const;
 
 /**
  * Merge on request: opens the confirmation; on confirm the server asks the coordinator that handed the PR
  * over. Off, with its reason in the tooltip, when there is no open review request or coordinator thread,
- * the checks aren't green, or the coordinator was already asked for this head.
+ * the checks aren't green, or a click for this head is on its way or out. The dialog closes at the click; the card then says how far it is (0204/D).
  */
 export function MergeButton({ id, merge }: { id: string; merge: MergeInfo | null }) {
   const project = useContext(ProjectContext);
-  const key = `${project}/${id}`;
   const [open, setOpen] = useState(false);
-  const flightKey = `merge:${key}:${merge?.head ?? ""}`;
-  const { busy, error } = useFlight(flightKey);
-  const asked = readAsked();
-  const sent = merge?.head == null ? undefined : asked[key]?.head === merge.head ? asked[key] : undefined;
-  const reason = merge === null ? "no open review request" : sent !== undefined ? `asked the coordinator at ${sent.at}; waiting for it to merge` : merge.reason;
-  const confirm = async () => {
+  const refresh = useContext(RefreshContext);
+  const mark = useMark(project, id);
+  const asking = mark?.of === "merge" && mark.busy === true && mark.head === merge?.head;
+  const reason = merge === null ? "no open review request" : asking ? "the coordinator is being asked" : merge.reason;
+  const confirm = () => {
     if (merge?.head == null) {
       return;
     }
-    const head = merge.head;
-    const sentNow = await fly(flightKey, async () => {
-      await postAction("merge", { project, id, head });
-      sessionStorage.setItem(ASKED_KEY, JSON.stringify({ ...readAsked(), [key]: { head, at: clock(new Date().toISOString(), new Date()) } }));
-    });
-    if (sentNow) {
-      setOpen(false);
-    }
+    setOpen(false);
+    void act(project, "merge", { id, head: merge.head, pr: merge.pr }, refresh);
   };
   if (merge === null || reason !== null) {
     return (
       <span className="inline-flex items-center gap-1.5">
-        {sent !== undefined && <small className="text-[11px] text-violet-700">Asked to merge #{merge?.pr} at {short(sent.head)}</small>}
         <Tooltip.Root>
           <Tooltip.Trigger asChild>
             <span className="inline-flex" tabIndex={0} aria-label={`Merge: ${reason ?? ""}`}>
@@ -692,7 +677,7 @@ export function MergeButton({ id, merge }: { id: string; merge: MergeInfo | null
     );
   }
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) dismiss(flightKey); }}>
+    <Dialog.Root open={open} onOpenChange={setOpen}>
       <Tooltip.Root>
         <Tooltip.Trigger asChild>
           <Dialog.Trigger asChild>
@@ -726,11 +711,10 @@ export function MergeButton({ id, merge }: { id: string; merge: MergeInfo | null
             </dd>
           </dl>
           <p className="mt-3 text-xs text-slate-500">Tells the coordinator that handed over the PR: “Merge #{merge.pr} at {short(merge.head)}, from the board.” The board does not merge itself.</p>
-          {error !== null && <p role="alert" className="mt-3 rounded-md border-l-[3px] border-red-600 bg-red-50 px-2.5 py-1.5 text-[13px] text-red-900">{error}</p>}
           <div className="mt-4 flex justify-end gap-2">
             <Dialog.Close className="cursor-pointer rounded-md border border-slate-200 bg-white px-3 py-1 hover:border-blue-600">Cancel</Dialog.Close>
-            <button type="button" disabled={busy} onClick={() => void confirm()} className="flex cursor-pointer items-center gap-1.5 rounded-md border border-violet-600 bg-violet-600 px-3 py-1 font-semibold text-white hover:bg-violet-700 disabled:cursor-wait disabled:opacity-60">
-              <MergeIcon /> {busy ? "Asking…" : "Ask coordinator to merge"}
+            <button type="button" onClick={confirm} className="flex cursor-pointer items-center gap-1.5 rounded-md border border-violet-600 bg-violet-600 px-3 py-1 font-semibold text-white hover:bg-violet-700">
+              <MergeIcon /> Ask coordinator to merge
             </button>
           </div>
         </Dialog.Content>
@@ -759,36 +743,26 @@ interface Launched {
 }
 
 /**
- * Start: opens the confirmation; on confirm the server launches a new coordinator thread for the braid.
- * Off, with `Start: <reason>` in the tooltip, when T3 isn't reachable, the braid isn't To Do or a coordinator runs.
+ * Start: opens the confirmation; on confirm the dialog closes and the board launches a new coordinator thread for the braid behind it
+ * (0204/D). Off, with `Start: <reason>` in the tooltip, when T3 isn't reachable, the braid isn't To Do, a coordinator runs or a Start
+ * is on its way.
  */
-/** How long "Coordinator started" stays at most when no read of the board says it. */
-const STARTED_MS = 15 * 60_000;
-
 /** A button with words (Plan it) instead of the 24 px icon. */
 const WORDS = "!size-auto px-2 py-0.5 text-xs max-md:min-h-11 max-md:min-w-11";
 
 function StartButton({ id, start, label = "Start" }: { id: string; start: StartInfo; label?: string }) {
   const project = useContext(ProjectContext);
   const [open, setOpen] = useState(false);
-  const flightKey = `start:${project}/${id}`;
-  const { busy, error, done, at } = useFlight<Launched>(flightKey);
-  const launched = Date.now() - at < STARTED_MS ? done : null;
-  useEffect(() => {
-    if (start.reason !== null) {
-      land(flightKey);
-    }
-  }, [start.reason, flightKey]);
-  const confirm = async () => {
-    if (await fly(flightKey, () => postAction<Launched>("start", { project, id }))) {
-      setOpen(false);
-    }
+  const refresh = useContext(RefreshContext);
+  const mark = useMark(project, id);
+  const confirm = () => {
+    setOpen(false);
+    void act(project, "start", { id }, refresh);
   };
-  const reason = start.reason ?? (launched === null ? null : "a coordinator for this braid was just started");
+  const reason = start.reason ?? (mark?.of === "start" && mark.busy === true ? "a coordinator for this braid is being started" : null);
   if (reason !== null) {
     return (
       <span className="inline-flex items-center gap-1.5">
-        {launched !== null && <small className="text-[11px] text-green-700">Coordinator started</small>}
         {/* A disabled button takes no pointer events: the span does, so a long press says why (0170/D). */}
         <Hinted tip={`${label}: ${reason}`}>
           <span className="inline-flex" tabIndex={0} aria-label={`${label}: ${reason}`}>
@@ -801,7 +775,7 @@ function StartButton({ id, start, label = "Start" }: { id: string; start: StartI
     );
   }
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) dismiss(flightKey); }}>
+    <Dialog.Root open={open} onOpenChange={setOpen}>
       <Hinted tip={`${label}: launch a coordinator`}>
         <Dialog.Trigger asChild>
           <button type="button" aria-label={label} onClick={(e) => e.stopPropagation()} className={`${BUTTON} ${label === "Start" ? "" : WORDS} cursor-pointer border-blue-600 bg-blue-600 text-white hover:bg-blue-700`}>
@@ -822,11 +796,10 @@ function StartButton({ id, start, label = "Start" }: { id: string; start: StartI
             <dt className="text-slate-500">Base branch</dt>
             <dd><code className="break-all text-xs">{start.base}</code>{start.planned ? <> (the braid branch)</> : <> (the main branch; the item has no braid branch yet)</>}</dd>
           </dl>
-          {error !== null && <p role="alert" className="mt-3 rounded-md border-l-[3px] border-red-600 bg-red-50 px-2.5 py-1.5 text-[13px] text-red-900">{error}</p>}
           <div className="mt-4 flex justify-end gap-2">
             <Dialog.Close className="cursor-pointer rounded-md border border-slate-200 bg-white px-3 py-1 hover:border-blue-600">Cancel</Dialog.Close>
-            <button type="button" disabled={busy} onClick={() => void confirm()} className="flex cursor-pointer items-center gap-1.5 rounded-md border border-blue-600 bg-blue-600 px-3 py-1 font-semibold text-white hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60">
-              <StartIcon /> {busy ? "Starting…" : "Start coordinator"}
+            <button type="button" onClick={confirm} className="flex cursor-pointer items-center gap-1.5 rounded-md border border-blue-600 bg-blue-600 px-3 py-1 font-semibold text-white hover:bg-blue-700">
+              <StartIcon /> Start coordinator
             </button>
           </div>
         </Dialog.Content>
@@ -977,13 +950,12 @@ function BraidHoldGo({ braid }: { braid: TaggedCard }) {
   return (
     <GoButton
       project={braid.project}
-      sentKey={`${braid.project}/${braid.id}`}
       tip={record.programme === undefined ? "Go: release the hold" : "Go: release this braid only"}
       title={`Release ${braid.id}?`}
       sub={`Held by ${hold.who} since ${hold.since}`}
       rows={rows}
       body={{ braid: braid.id }}
-      {...(record.programme === undefined ? {} : { alt: { label: `Go for ${record.programme}`, body: { programme: record.programme }, key: `${braid.project}/programme/${record.programme}` } })}
+      {...(record.programme === undefined ? {} : { alt: { label: `Go for ${record.programme}`, body: { programme: record.programme } } })}
     />
   );
 }
@@ -1104,10 +1076,11 @@ function StartedLine({ braid }: { braid: TaggedCard }) {
 function RowCard({ item, braid, extra }: { item: RowItem; braid: TaggedCard | undefined; extra: ReactNode }) {
   const scope = useContext(ScopeContext);
   const { row } = item;
+  const mark = useMark(item.project, row.row);
   const planning = braid !== undefined && (braid.coordinator !== null || braid.lane === "In Progress");
   return (
     <ProjectContext value={item.project}>
-      <div className="mb-2 rounded-lg border border-dashed border-slate-400 bg-slate-50 p-2.5 shadow-sm">
+      <div className={`mb-2 rounded-lg border bg-slate-50 p-2.5 shadow-sm ${markEdge(mark) ?? "border-dashed border-slate-400"}`}>
         <div className="flex flex-wrap items-center gap-1.5">
           <PlaceBadge place={row.place} of={row.of} />
           <span className="text-xs text-slate-500">{row.row}</span>
@@ -1117,9 +1090,10 @@ function RowCard({ item, braid, extra }: { item: RowItem; braid: TaggedCard | un
         <div className="my-1 font-semibold">{row.title}</div>
         <div className="mb-1"><ProgrammeTag slug={row.programme} /></div>
         {braid !== undefined && <Marks marks={cardMarks(braid, false)} />}
+        <MarkLine mark={mark} />
         {planning && braid?.lane === "In Progress" && <div className="mt-1 text-xs text-blue-600">● coordinator running</div>}
         <div className="mt-2 flex min-h-6 flex-wrap items-center justify-end gap-1.5">
-          <MoveButton label="Unqueue" verb="Unqueue" name="unqueue" body={{ project: item.project, id: row.row }} icon={<UnqueueIcon />} hint="Unqueue: take it out of the line" />
+          <MoveButton label="Unqueue" name="unqueue" body={{ project: item.project, id: row.row }} icon={<UnqueueIcon />} hint="Unqueue: take it out of the line" />
           {extra}
         </div>
       </div>
@@ -1130,20 +1104,19 @@ function RowCard({ item, braid, extra }: { item: RowItem; braid: TaggedCard | un
 export function Card({ braid, details, extra = null, working = null }: { braid: TaggedCard; details: boolean; extra?: ReactNode; /** In the Working lane (0135/N). */ working?: WorkingInfo | null }) {
   const scope = useContext(ScopeContext);
   const [open, setOpen] = useKept(`strands:${braid.project}/${braid.id}`, false);
-  const launched = useFlight<Launched>(`start:${braid.project}/${braid.id}`).done;
   const tier = braid.labels.filter((l) => l.startsWith("tier:"));
   const stale = scope.projects.get(braid.project)?.info.failure != null;
-  const sent = goSentOf(`${braid.project}/${braid.id}`, braid.lane !== "Held" && cardMarks(braid, true).activities.some((a) => a.kind === "agent"));
+  const mark = useMark(braid.project, braid.id);
   return (
     <ProjectContext value={braid.project}>
     <div
       data-opens-details
-      className={`mb-2 cursor-pointer rounded-lg border p-2.5 shadow-sm hover:border-blue-600 ${braid.lane === "Queued" ? "bg-slate-50" : "bg-white"} ${stale ? "border-dashed border-slate-300" : braid.lane === "Queued" ? "border-slate-300" : "border-slate-200"}`}
+      className={`mb-2 cursor-pointer rounded-lg border p-2.5 shadow-sm hover:border-blue-600 ${braid.lane === "Queued" ? "bg-slate-50" : "bg-white"} ${markEdge(mark) ?? (stale ? "border-dashed border-slate-300" : braid.lane === "Queued" ? "border-slate-300" : "border-slate-200")}`}
       onClick={() => go(braid.id, "brief", braid.project)}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         {braid.lane === "Queued" && braid.queue !== null && <PlaceBadge place={braid.queue.place} of={braid.queue.of} outside={braid.queue.outside === true} />}
-        {working !== null && <PositionBadge position={working.position} />}
+        {working !== null && working.position !== null && <PositionBadge position={working.position} />}
         <span className="text-xs text-slate-500"><Id id={braid.id} /></span>
         {braid.status === "Backlog" && <Badge tone="bg-amber-100 text-amber-800">Backlog</Badge>}
         {braid.status === "Dropped" && <Badge tone="bg-slate-200 text-slate-700">Dropped</Badge>}
@@ -1190,9 +1163,11 @@ export function Card({ braid, details, extra = null, working = null }: { braid: 
           <b>⚠ Hold file unreadable</b>: whether this braid is held is unknown; nothing is released or sent
         </div>
       )}
-      {braid.lane === "Held" && braid.pause !== null && <HeldBox pause={braid.pause} note={braid.heldNote} over={braid.heldWith} />}
-      {braid.pause?.hold !== undefined && <HoldingBox holding={braid.pause.hold.holding} />}
-      {sent !== null && <GoSentLine sent={sent} />}
+      {braid.lane === "Held" && braid.pause !== null && mark?.kind !== "holding" && <HeldBox pause={braid.pause} note={braid.heldNote} over={braid.heldWith} />}
+      {braid.pause?.hold !== undefined && mark?.kind !== "holding" && <HoldingBox holding={braid.pause.hold.holding} />}
+      <MarkLine mark={mark}>
+        {mark?.kind === "holding" && (braid.pause?.hold?.holding.untold.length ?? 0) > 0 && <div className="mt-0.5">Not told yet: {braid.pause?.hold?.holding.untold.map((t) => <ThreadLink key={t.thread} t={t} />)}</div>}
+      </MarkLine>
       {braid.lane === "Queued" && <StartedLine braid={braid} />}
       <SwitchMarks braid={braid} />
       {braid.waitsOn != null && braid.lane !== "Done" && braid.lane !== "Held" && !(braid.waitsOn.reason === "hold" && braid.heldWith !== undefined) && (braid.waitsOn.reason === "line" ? <BackLine place={braid.queue?.place ?? null} /> : <QueuedLine queue={braid.waitsOn} />)}
@@ -1235,7 +1210,7 @@ export function Card({ braid, details, extra = null, working = null }: { braid: 
           ))}
         </div>
       )}
-      {(braid.coordinator?.warning ?? launched?.warning ?? null) !== null && <Warn>{braid.coordinator?.warning ?? launched?.warning}</Warn>}
+      {(braid.coordinator?.warning ?? null) !== null && <Warn>{braid.coordinator?.warning}</Warn>}
       {(braid.valve ?? null) !== null && <LongThread text={braid.valve ?? ""} />}
       {(braid.swamped ?? null) !== null && <Warn>{braid.swamped}</Warn>}
       <div className="mt-2 flex min-h-6 flex-wrap items-center justify-end gap-1.5">
@@ -1479,6 +1454,12 @@ const EDGE = 30;
 /** The day a Done braid became Done, as "Nov 17"; empty when the date isn't known. */
 const dayOf = (iso: string | null): string => (iso === null ? "" : new Date(iso).toLocaleDateString("en", { month: "short", day: "numeric" }));
 
+/** What a click on a braid that is Done says: held as if open, or released with nothing to start (0204/C). */
+export function DoneMark({ braid }: { braid: TaggedCard }) {
+  const mark = useMark(braid.project, braid.id);
+  return mark === undefined ? null : <div className="px-1 pb-1.5"><MarkLine mark={mark} /></div>;
+}
+
 /**
  * The Done lane's body: opened, the 10 newest braids as rows, newest first by the day they became Done, and Show more for
  * the next 10. On a phone, where lanes don't collapse, its own button opens and closes it.
@@ -1521,6 +1502,7 @@ function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open
                 </div>
               </ProjectContext>
             )}
+            <DoneMark braid={b} />
             {/* An open request stays with its Done braid, whatever the Details setting: it isn't lost. */}
             <ProjectContext value={b.project}>
               <div className="px-1 pb-1.5 empty:hidden">
@@ -2499,6 +2481,7 @@ function OneNeed({ p, need, item }: { p: TaggedProgramme; need: Need; item?: str
 
 /** The mark at the top right of a programme card: ? asks, ⏳ stalled, ⏸ held. */
 function ProgrammeMark({ p }: { p: TaggedProgramme }) {
+  const going = useMark(p.project, `pm/${p.slug}`)?.kind === "holding"; // not held before its agents were told
   // Only what is active marks the card: a request on a held, queued or not started braid doesn't.
   const forwards = p.forwards.filter((f) => f.inactive !== true);
   const requests = p.requests.filter((f) => f.inactive !== true);
@@ -2509,7 +2492,7 @@ function ProgrammeMark({ p }: { p: TaggedProgramme }) {
       </span>
     );
   }
-  return p.hold !== null ? <span title="Held" className="flex size-5 flex-none items-center justify-center rounded-full bg-sky-600 text-[10px] font-bold text-white">⏸</span> : null;
+  return p.hold !== null && !going ? <span title="Held" className="flex size-5 flex-none items-center justify-center rounded-full bg-sky-600 text-[10px] font-bold text-white">⏸</span> : null;
 }
 
 /** A programme's one button (0086/E, frame 5; 0200): Start on a held one, else Hold on one that runs and has braids. */
@@ -2542,12 +2525,12 @@ export function ProgrammeHoldRow({ p }: { p: TaggedProgramme }) {
   if (p.section === null || p.section === "finished" || (p.hold === null && p.braids.length === 0)) {
     return null;
   }
-  const sent = goSentOf(`${p.project}/programme/${p.slug}`, p.held === null && p.running > 0);
+  const mark = useMark(p.project, `pm/${p.slug}`);
   return (
     <div data-programme-hold className="my-2 flex items-start gap-2">
       <div className="min-w-0 flex-1 text-[13px]">
         {p.held !== null ? <HeldNote p={p} /> : <span className="text-slate-500">{p.hold === null ? "Not held" : `⏸ ${p.status}`}</span>}
-        {sent !== null && <GoSentLine sent={sent} />}
+        <MarkLine mark={mark} />
       </div>
       <ProgrammeHoldGo p={p} />
     </div>
@@ -2589,7 +2572,7 @@ export function ProgrammeCard({ p }: { p: TaggedProgramme }) {
   const dim = filter.key !== null && filter.key !== p.key;
   const on = filter.key === p.key;
   const tone = p.section === "needs" ? "border-amber-400 bg-amber-50/40" : "border-slate-200 bg-white";
-  const programmeSent = goSentOf(`${p.project}/programme/${p.slug}`, p.held === null && p.running > 0);
+  const mark = useMark(p.project, `pm/${p.slug}`);
   return (
     <div data-programme={p.key} className={`mb-2 rounded-lg border p-2.5 shadow-sm ${tone} ${on ? "ring-2 ring-teal-600" : ""} ${dim ? "opacity-50" : ""}`}>
       <div className="flex items-center gap-1.5">
@@ -2632,8 +2615,8 @@ export function ProgrammeCard({ p }: { p: TaggedProgramme }) {
       {p.error === null && p.section === "finished" && <div className="mt-1 text-[13px] text-slate-700">{p.closed === null ? "✓ Finished: the plan says done" : `✓ Closed by ${p.closed.by === "user" ? "you" : p.closed.by} · ${clock(p.closed.at, new Date())}`}</div>}
       {p.error === null && p.closable && p.section !== "needs" && <ProgrammeClose p={p} />}
       {p.error === null && <SprintersSection p={p} />}
-      {p.error === null && p.holding !== null && <HoldingBox holding={p.holding} />}
-      {programmeSent !== null && <GoSentLine sent={programmeSent} />}
+      {p.error === null && p.holding !== null && mark?.kind !== "holding" && <HoldingBox holding={p.holding} />}
+      <MarkLine mark={mark} />
       {(p.valve ?? null) !== null && <LongThread text={p.valve ?? ""} />}
       {(p.swamped ?? null) !== null && <Warn>{p.swamped}</Warn>}
       <div className="mt-2 flex flex-wrap gap-1">
@@ -2909,6 +2892,11 @@ function FilterBar({ p, count }: { p: TaggedProgramme; count: number }) {
 }
 
 /** The phone: a strip above the lane tabs that opens like a drawer, then the filter chip. */
+/** What a click on a programme says on its entry of the phone's strip (0204/H): a Hold or a Start is made from there. */
+function ProgrammeMarkLine({ p }: { p: TaggedProgramme }) {
+  return <MarkLine mark={useMark(p.project, `pm/${p.slug}`)} />;
+}
+
 /** `needsYou`: the Needs You lane's count (`needsYouCount`), what its line says needs you (0086/K). */
 export function PhoneProgrammes({ list, needsYou, initiallyOpen = false }: { list: readonly TaggedProgramme[]; needsYou: number; initiallyOpen?: boolean }) {
   const scope = useContext(ScopeContext);
@@ -2949,6 +2937,7 @@ export function PhoneProgrammes({ list, needsYou, initiallyOpen = false }: { lis
                 {p.error === null && p.hold === null && showsNext(p) && <NextLine text={p.status} />}
                 <ProgrammeCardNeed p={p} />
                 {p.error === null && <HeldNote p={p} />}
+                <ProgrammeMarkLine p={p} />
                 {p.autonomy != null && (
                   <div className="mt-1.5">
                     <AutonomyChip p={p} />
@@ -2988,6 +2977,7 @@ export function PhoneProgrammes({ list, needsYou, initiallyOpen = false }: { lis
                       <ProgrammeHoldGo p={p} />
                     </div>
                   )}
+                  <ProgrammeMarkLine p={p} />
                 </div>
               );
             })}
@@ -3179,8 +3169,38 @@ function usePhoneView(ready: boolean, waiting: number): [PhoneView, (view: Phone
   }];
 }
 
+/**
+ * The clocks of the clicks on their way and of the taps that wait, in a component that draws nothing: the page isn't drawn again for them
+ * (0204/D). `data`: the latest read, of every project whatever the filter shows: what a send is checked against.
+ */
+function SettleClicks({ data, at, began }: { data: AllBoard | null; at: number; began: number }) {
+  useSettle(
+    useMemo(
+      () => (data === null ? null : { at, began, open: new Set(data.questions.map((q) => sendKey(q.project, q.handle))), rows: data.outgoing ?? NO_OUTGOING, closed: closedOf(data.decided), landed: data.landed ?? NO_LANDED }),
+      [data, at, began],
+    ),
+  );
+  // A tap that waits is not sent once its request is answered or withdrawn elsewhere.
+  useSettleWaits(data);
+  return null;
+}
+
+/** What this page's own clicks change of the page (0204/B, /C): the requests they took or brought back, and what the cards say. A click draws again only what reads these. */
+function ClickContexts({ questions, rows, landed, children }: { questions: readonly TaggedQuestion[]; rows: readonly TaggedOutgoing[]; landed: readonly TaggedLanded[]; children: ReactNode }) {
+  const sends = useSendList();
+  return (
+    <QuestionsContext value={afterClicks(questions, sends, cameBack(rows, sends))}>
+      <MarksContext value={outgoingMarks(rows, sends, isAlive, plainError, Date.now(), landed)}>{children}</MarksContext>
+    </QuestionsContext>
+  );
+}
+
 /** The two-way switch under the project selector (under the header with one project); Requests counts what waits on the user, red when one is escalated. */
-function PhoneSwitch({ view, setView, waiting, escalated }: { view: PhoneView; setView: (view: PhoneView) => void; waiting: number; escalated: boolean }) {
+function PhoneSwitch({ view, setView, filter }: { view: PhoneView; setView: (view: PhoneView) => void; filter: Parameters<typeof shownCount>[1] }) {
+  const questions = useContext(QuestionsContext);
+  // Not active questions are out of every count (0183/B).
+  const waiting = shownCount(questions, filter);
+  const escalated = splitQuestions(questions.filter(isActive)).ranked.some((q) => q.rank === "escalated");
   const tab = (name: PhoneView, label: string, count: number) => (
     <button
       type="button"
@@ -3213,6 +3233,9 @@ function StaleMarker({ at }: { at: number }) {
   ) : null;
 }
 
+const NO_OUTGOING: readonly TaggedOutgoing[] = [];
+const NO_LANDED: readonly TaggedLanded[] = [];
+
 export function App() {
   const route = useRoute();
   const [details, setDetails] = useDetails();
@@ -3232,7 +3255,8 @@ export function App() {
   const shown = infos.filter((i) => selected.includes(i.name));
   const programmes = all.state === "ready" ? all.data.programmes.filter((p) => selected.includes(p.project)) : [];
   const only = programmes.find((p) => p.key === programme) ?? null;
-  const questions = all.state === "ready" ? all.data.questions.filter((q) => selected.includes(q.project)) : [];
+  const readQuestions = all.state === "ready" ? all.data.questions.filter((q) => selected.includes(q.project)) : [];
+  const rows = all.state === "ready" ? (all.data.outgoing ?? NO_OUTGOING) : NO_OUTGOING;
   const decided = all.state === "ready" ? all.data.decided.filter((d) => selected.includes(d.project)) : [];
   const queueRows = all.state === "ready" ? all.data.queueRows.filter((r) => selected.includes(r.project) && (only === null || r.project === only.project && r.programme === only.slug)) : [];
   const board = all.state === "ready" ? { queueRows, lanes: all.data.lanes, braids: all.data.braids.filter((b) => selected.includes(b.project) && (only === null || (b.project === only.project && only.braids.includes(b.id)))) } : null;
@@ -3246,19 +3270,14 @@ export function App() {
   const [storedWidth, storeWidth] = useRemembered(WIDTH_KEY, "");
   const left = !panel ? 0 : sides.open.programmes ? PROGRAMMES_WIDTH : RAIL_WIDTH;
   const width = { now: questionsWidth(storedWidth, windowWidth, left, minLanes), max: questionsMax(windowWidth, left, minLanes), set: (w: number) => storeWidth(String(w)) };
-  // Every project's open requests, whatever the filter shows: what a send is checked against.
-  const openList = all.state === "ready" ? all.data.questions : null;
-  useSettle(useMemo(() => (openList === null ? null : new Set(openList.map((q) => sendKey(q.project, q.handle)))), [openList]));
-  // A tap that waits is not sent once its request is answered or withdrawn elsewhere.
-  useSettleWaits(all.state === "ready" ? all.data : null);
   const staleReads = new Map(infos.flatMap((i) => {
     const note = staleReadNote(i);
     return note === null ? [] : [[i.name, note] as const];
   }));
   // Not active questions are out of every count (0183/B).
-  const waiting = splitQuestions(questions.filter(isActive)).ranked;
+  const waiting = splitQuestions(readQuestions.filter(isActive)).ranked;
   // The panel's filter, read here too: the Requests tab counts what the panel's header counts.
-  const panelView = useQuestionView(questions, selected);
+  const panelView = useQuestionView(readQuestions, selected);
   const [view, chooseView] = usePhoneView(all.state === "ready", waiting.length);
   // On the phone only the chosen view is in the page (0218); each view's scroll place is noted on leaving and restored.
   const phone = usePhone();
@@ -3325,7 +3344,8 @@ export function App() {
   return (
     <RemoteContext value={all.state !== "ready" || all.data.remote}>
     <ScopeContext value={scope}>
-    <QuestionsContext value={questions}>
+    <SettleClicks data={all.state === "ready" ? all.data : null} at={all.state === "ready" ? all.at : 0} began={all.state === "ready" ? (all.began ?? all.at) : 0} />
+    <ClickContexts questions={readQuestions} rows={rows} landed={(all.state === "ready" ? all.data.landed : undefined) ?? NO_LANDED}>
     <StaleReadsContext value={staleReads}>
     <FilterContext value={{ key: programme, set: setProgramme }}>
     <RefreshContext value={refresh}>
@@ -3404,7 +3424,7 @@ export function App() {
           </div>
         )}
         {all.state === "ready" && <HoldAllBanner infos={infos} programmes={programmes} open={holdAllOpen} setOpen={setHoldAllOpen} />}
-        {!route.inbox && !onMetrics && all.state === "ready" && <PhoneSwitch view={view} setView={setView} waiting={shownCount(questions, panelView.view.filter)} escalated={waiting.some((q) => q.rank === "escalated")} />}
+        {!route.inbox && !onMetrics && all.state === "ready" && <PhoneSwitch view={view} setView={setView} filter={panelView.view.filter} />}
         {onMetrics ? (
           <MetricsPage hash={hashNow} tick={tick} />
         ) : route.inbox ? (
@@ -3416,7 +3436,7 @@ export function App() {
                 <div className="flex items-stretch max-md:flex-col">
                   {panel && !phone && <ProgrammesPanel list={programmes} open={sides.open.programmes} setOpen={(on) => sides.set("programmes", on)} />}
                   {/* Between the programmes and the lanes (0183/B), with its edge to drag; on a phone the Requests tab. */}
-                  {showQuestions && <KeptBack value={again.questions}><QuestionsPanel questions={questions} decided={decided} open={sides.open.questions} setOpen={(on) => sides.set("questions", on)} refresh={refresh} phone={view === "requests"} width={width} projects={selected} /></KeptBack>}
+                  {showQuestions && <KeptBack value={again.questions}><QuestionsPanel questions={readQuestions} outgoing={rows} decided={decided} open={sides.open.questions} setOpen={(on) => sides.set("questions", on)} refresh={refresh} phone={view === "requests"} width={width} projects={selected} /></KeptBack>}
                   {showBoard && <KeptBack value={again.board}><div className={`min-w-0 flex-1 ${view === "board" ? "" : "max-md:hidden"}`}>
                     {panel && <PhoneProgrammes list={programmes} needsYou={needsYouCount(board.braids)} />}
                     {only !== null && <FilterBar p={only} count={board.braids.length} />}
@@ -3427,7 +3447,7 @@ export function App() {
             }
           </Status>
         )}
-        {all.state === "ready" && <SendNotices closed={closedOf(all.data.decided)} />}
+        {all.state === "ready" && <Outgoing rows={rows} refresh={refresh} />}
         {route.programme !== null && all.state === "ready" && <ProgrammeDetails name={route.programme} list={all.data.programmes} />}
         {route.id !== null && resolved !== null && all.state === "ready" && <DetailsPanel id={route.id} tab={route.tab} project={"name" in resolved ? resolved.name : ""} unknown={"unknown" in resolved ? resolved.unknown : null} tick={tick} />}
       </div>
@@ -3437,7 +3457,7 @@ export function App() {
     </RefreshContext>
     </FilterContext>
     </StaleReadsContext>
-    </QuestionsContext>
+    </ClickContexts>
     </ScopeContext>
     </RemoteContext>
   );

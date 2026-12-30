@@ -8,6 +8,7 @@ import { LANES, type BoardData, type BraidCard, type Lane, type QueueRow } from 
 import type { T3 } from "./t3.js";
 import type { Programme } from "./programme.js";
 import { mergeLimits, type LimitsView } from "./limits.js";
+import type { OutgoingRow } from "./outgoing.js";
 import { rankQuestions } from "./question-list.js";
 import type { Decided, Question } from "./questions.js";
 import type { SignInView } from "../t3/words.js";
@@ -54,6 +55,12 @@ export const tagProgrammes = (project: string, programmes: readonly Programme[])
 export type TaggedQuestion = Question & { readonly project: string };
 export type TaggedDecided = Decided & { readonly project: string };
 
+/** A click on its way out, tagged with its project. */
+export type TaggedOutgoing = OutgoingRow & { readonly project: string };
+
+/** A Hold that is out before the board's read has it, so that its card isn't left without a word of it. */
+export type TaggedLanded = Pick<OutgoingRow, "id" | "at" | "action" | "body" | "label"> & { readonly project: string };
+
 /** `GET /api/all`. */
 export interface AllBoard {
   readonly lanes: readonly Lane[];
@@ -74,6 +81,10 @@ export interface AllBoard {
   readonly limits: LimitsView | null;
   /** The board's T3 sign-in (docs/board.md, "T3 sign-in"), added by the server; null or absent: the board has none. Never the token. */
   readonly t3SignIn?: SignInView | null;
+  /** The clicks saved on this computer and not yet recorded, pushed and told (0204/A), in the order they were made; added by the server. */
+  readonly outgoing?: readonly TaggedOutgoing[];
+  /** The Holds that are out and the cards' read doesn't have yet. */
+  readonly landed?: readonly TaggedLanded[];
 }
 
 /** One project as the server holds it: its name, its last good board (or none) and how its reads went. */

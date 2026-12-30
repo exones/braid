@@ -10,7 +10,6 @@ import { git, load, world } from "./support/done-fixtures.ts";
 const Cmd: any = await load("../../dist/commands/requests.js");
 const Rec: any = await load("../../dist/braids/requests.js");
 const Board: any = await load("../../dist/commands/board.js");
-const sends: any = await load("../../dist/board/sends.js");
 const { waker }: any = await load("../../dist/board/wake.js");
 const { rowOf }: any = await load("../../dist/board/record.js");
 
@@ -167,8 +166,3 @@ test("an answer changed while the first send still runs: the reply doesn't wait,
   assert.match(s.sent[1] ?? "", /B\. Banker's/);
 });
 
-test("a send still telling the thread reads recorded, not sent", () => {
-  const send: any = { project: "p", handle: "calm-otter-7k2m", press: "A", label: "A · Half-up", started: 1000, phase: "sent", note: null, gone: 2000 };
-  assert.equal(sends.goneLine({ ...send, telling: true }, undefined), "A · Half-up — recorded");
-  assert.equal(sends.goneLine(send, undefined), "A · Half-up — sent");
-});

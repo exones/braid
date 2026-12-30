@@ -8,6 +8,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
 import { load, scratch, world } from "./support/done-fixtures.ts";
+import { sendAll } from "./support/outgoing.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const Cmd: any = await load("../../dist/commands/requests.js");
@@ -148,16 +149,16 @@ test("an answer reads no thread list: the board's last read gives the asker's st
   const answer = async (id: string, thread: string) => {
     const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", id, "Go on?", "--thread", thread], w.opts));
     calls.length = 0;
-    return src.action("answer")({ handle: code, text: "Yes" });
+    await src.action("answer")({ handle: code, text: "Yes" });
+    await sendAll(src);
+    return recordOf(w.root, code);
   };
   // Before any read, and for a subagent `thread list` leaves out: one show.
   const child = await answer("0001", "archived-child-0000");
-  assert.match(child.wake, /archived/);
+  assert.match(JSON.stringify(child.events), /archived/, "the record says why it wasn't told");
   assert.deepEqual(calls, ["thread show archived-child-0000"]);
   await src.t3();
-  const listed = await answer("0002", ASKER);
-  assert.equal(listed.telling, true);
-  await Board.pageWakes();
+  await answer("0002", ASKER);
   assert.deepEqual(calls, [`thread send ${ASKER}`], "the last read names the thread: no show");
 });
 
