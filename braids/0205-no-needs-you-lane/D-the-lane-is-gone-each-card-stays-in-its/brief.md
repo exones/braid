@@ -27,9 +27,9 @@ Expected size: about 1,050 lines in 55 files, more than half of them tests.
 - **The lane comes from the work alone;** what is needed is a field of its own beside it. Everything that asked "is it in Waiting?" asks for the need instead.
   - Started: Working, or Queued in the line, or Held. All merged but the final PR open: Working. Not started: Not started. Done stays Done, also with an open question.
   - A brief that can't be read: the lane of its last known status on the record; without one, Not started.
-- **The two marks**, as approved. They stand beside 0204's line about a click (`web/src/CardMark.tsx`) and have another name in the code. "Waits for you" opens the question or row in the panel. With several strands the braid's card says how many. A question that is with the PM keeps today's quiet line.
+- **The two marks**, as approved. "Something broke" is the quiet way: a red bar and red words, no red edge; an alarm the user left is grey, "you left it at 13:05". They stand beside 0204's line about a click (`web/src/CardMark.tsx`) and have another name in the code. "Waits for you" opens the question or row in the panel. With several strands the braid's card says how many. A question that is with the PM keeps today's quiet line.
 - **An answer** takes the mark off; the card doesn't move. Since 0204 an answered question is closed on the page at the click, so the mark follows from the same data.
-- **The counts:** the header, the phone's tab and the programmes show the panel's count. Working's "at work, waiting" (from 0135) counts a card that waits for the user as waiting.
+- **The counts:** the header (a new chip "N for you", a click opens the panel), the phone's tab and the programmes show the panel's count. Working's "at work, waiting" (from 0135) counts a card that waits for the user as waiting.
 - **The phone:** its Needs You tab goes; the first visit still opens Requests when something waits. No other change of layout.
 - **`braid status`** prints the real lane and, after it, what waits for the user.
 - **Places:** who takes a slot or a place of the pace doesn't change.

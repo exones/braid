@@ -24,6 +24,8 @@ Expected size: about 750 lines in 16 files, tests included.
 
 - **Rows that aren't questions:** an alarm that is the user's, "Merge PR #N" with no open request, an agent waiting in T3 without a request, a weekly limit (one per provider), a silent PM. Each says what it is, since when, who was told and what the user can do: Open thread and Open PR. "Merge PR #N" with no request has no Merge button, as on today's card: the board's Merge asks through a request (`mergeOf`, `src/board/model.ts`).
 - A row goes away by itself when its reason does. A request for the same thing takes the row's place: one thing never shows twice.
+- **Where they stand** (approved): the merges are among the questions; the alarms, the weekly limit and the silent PM are in a group of their own, "Something broke", below the questions.
+- **With agents:** alarms still with an agent are a small folded list "With agents: N" below, with who was told and what comes next. They are in no count and push nothing.
 - **"Leave it"** on an alarm: out of the panel, the count and the pushes until that fault ends. The card keeps its mark. Kept in `.braid/broke.json`, written as 0205/B's marks are; it works at once and needs no git, so it doesn't go through 0204's outgoing list. On the phone its button follows 0215's rule (`useGuard`).
 - **The count** includes these rows. The panel's filters (programme, project, search) work on them. With a filter and only Not active left, the text points at that group (leftover 2026-12-26-ah0k).
 - **Pushes:** a push goes out for exactly what is newly in the panel as the user's, once, and is cleared when it leaves. The titles say what it is, as in the braid's brief. A question that came from the PM to the user on a Done item pushes too (leftover 2026-12-17-i27l).
@@ -45,6 +47,8 @@ Expected size: about 750 lines in 16 files, tests included.
 
 - [ ] Each kind of row appears when it is the user's, not before, and goes when its reason does
   Proof: tests per kind with 0205/B's clock; "Merge PR #N" without a request fails on `main`, where the panel doesn't have it.
+- [ ] An alarm still with an agent is in "With agents" and in no count, and moves to "Something broke" when it is the user's
+  Proof: a test with 0205/B's clock before and after that moment, with the count and the pushes.
 - [ ] Nothing shows twice
   Proof: tests with a handover beside an acceptance, a T3 request beside its pending question, and one weekly limit over three braids: one row each.
 - [ ] "Leave it" holds over a reload and a restart, and a new fault shows again
