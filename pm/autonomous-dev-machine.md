@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0205: 0205/D and E, then its final PR; 0088/V tonight; the test (P111) is being prepared, starts as soon as it is ready"
+next: "0205: 0205/D and E, then its final PR; 0088/V tonight; the test (P111) runs until Saturday 18:00; Thursday: the fix for the lost usage curve"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1703,3 +1703,5 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2026-12-30 19:18: hand-off 2026-12-30T1818Z-limit.md written on the board's request (size valve); the board starts the fresh session.
 - 2026-12-30 19:20: the PM resumed in the same thread from 2026-12-30T1818Z-limit.md. 0088/V (A reviewer's or checker's folder goes once it has reported): PR #863 has a new head cdf37002, CI running. 0205/D (The lane is gone): draft PR #862, CI red at d401f47e, its worker is at work. The test's preparation (P111) runs with two helpers.
 - 2026-12-30 19:55: the user in chat on P111: '1. A 2. Done 3. go. BTW we are under pace, so if all is ready we could start today. BTW you could observe how it's going in Orchestrator and bare claude?' So: the test chats work without permission questions, the app's switches are off (the user's word), and the go is given in advance: the four runs start as soon as every row of the readiness table is yes, also tonight. PM decided: before Thursday's 07:00 reset a start only at 92% used or less, and all four stopped together at 96%, because the board's pause at 98% reaches only braid's run; the end stays Saturday 18:00. The experimenter reports how each run is doing at the start, after 2 hours and twice a day, read only and without scores.
+- 2026-12-30 22:27: P111: the four runs work since 22:21 (braid's since 22:16); a first start of the other three at 22:16 was stopped after 3 minutes, because they shared a temporary folder, and begun anew. The end stays Saturday 18:00.
+- 2026-12-30 22:27: the user: the usage curve for the week is gone from the Provider limits panel. Cause found (leftover 2026-12-30-sdfg): the reading goes back and forth by 1 percent since today, and each fall throws the curve away. To do on Thursday after the 07:00 reset: a fast-lane fix (a fault, so the feature stop doesn't hold it).
