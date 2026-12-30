@@ -131,7 +131,7 @@ test("with two projects, /api/all is one combined board in the usual lanes, tagg
   const { get } = await serve(() => members);
   const all = await get<All>("api/all");
   assert.equal(all.status, 200);
-  assert.deepEqual(all.body.lanes, ["Waiting", "In Progress", "Queued", "Held", "To Do", "Done"]);
+  assert.deepEqual(all.body.lanes, ["In Progress", "Queued", "Held", "To Do", "Done"]);
   assert.deepEqual(all.body.projects.map((p) => p.name), ["demo", "api"]);
   const demo = await get<Board>("api/board?project=demo");
   const api = await get<Board>("api/board?project=api");
@@ -140,11 +140,11 @@ test("with two projects, /api/all is one combined board in the usual lanes, tagg
   // The combined cards are each project's own cards, with their own lanes, tagged and in list order.
   const tagged = (b: Board, name: string) => b.braids.map((c) => ({ id: c.id, lane: c.lane, project: name }));
   assert.deepEqual(all.body.braids.map((c) => ({ id: c.id, lane: c.lane, project: c.project })), [...tagged(demo.body, "demo"), ...tagged(api.body, "api")]);
-  assert.ok(all.body.braids.some((c) => c.project === "api" && c.lane === "Waiting"), "api's question is in Needs You");
+  assert.ok(all.body.braids.some((c) => c.project === "api" && c.need !== null), "api's question marks its card");
   assert.ok(all.body.braids.some((c) => c.project === "demo" && c.lane === "Done"), "Done is included");
   const counts = all.body.projects.find((p) => p.name === "api")?.counts ?? {};
   assert.equal(Object.values(counts).reduce((s, n) => s + n, 0), api.body.braids.length);
-  assert.equal(counts["Waiting"], api.body.braids.filter((c) => c.lane === "Waiting").length);
+  assert.equal(counts["Waiting"], undefined, "no lane of its own for what waits");
   for (const p of all.body.projects) {
     assert.equal(p.failure, null);
     assert.ok(p.readAt !== null && p.ageMs !== null);

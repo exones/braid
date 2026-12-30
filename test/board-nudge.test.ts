@@ -106,7 +106,7 @@ for (const [name, b, key] of [["a braid with no strands", lone, "0007"], ["a bra
     assert.equal((await run(15)).reason, null);
     assert.equal((await run(19)).reason, null, "not until ten minutes after the nudge");
     const late = await run(20);
-    assert.deepEqual([late.lane, late.reason, late.need?.text, late.need?.since], ["Waiting", "stalled", AFTER, at(0).toISOString()]);
+    assert.deepEqual([late.lane, late.reason, late.need?.text, late.need?.since], ["In Progress", "stalled", AFTER, at(0).toISOString()]);
     assert.equal(s.sent.length, 1, "one nudge, and nobody to tell: no PM");
   });
 }

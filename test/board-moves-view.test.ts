@@ -232,8 +232,9 @@ test("Hold all and a programme's Hold: what they cover says Holding until the ag
   const demo = { ...by, by: "programme", programme: "demo", all: false };
   for (const [w, body, name] of [[by, { all: true }, "Hold all"], [demo, { programme: "demo" }, "demo"]] as const) {
     const m = marks([row("hold", body, { steps: recorded, error: "not told yet: T3 didn't take the text for 2 of 3 agents" })]);
-    for (const lane of ["In Progress", "Waiting", "To Do"]) {
-      const c = h(app.Card, { braid: card("0409", { lane, heldWith: w }), details: false });
+    const asks = { need: { kind: "question", text: "x", verb: "asked", age: null, since: null, key: null, pr: null, who: null, more: 0 } };
+    for (const [lane, more] of [["In Progress", {}], ["Held", asks], ["To Do", {}]] as const) {
+      const c = h(app.Card, { braid: card("0409", { lane, heldWith: w, ...more }), details: false });
       assert.equal(draw(c, m).includes(`Holding for ${name}: </b>1 of 3 agents told`), lane !== "To Do", lane);
       assert.doesNotMatch(draw(c, m), /Stopping for|Held by|you can answer now/);
     }

@@ -226,7 +226,7 @@ test("a card with an open wait never reads stalled, the braid's nor its strands'
 test("a wait past its estimate reads stalled at once, with the estimate; a new estimate clears it", () => {
   for (const b of [braid(), braid(false)]) {
     const missed = model.toCard(b, GH, T3(), sig([wait({ eta: ago(20) })]));
-    assert.deepEqual([missed.lane, missed.reason, missed.need?.text, missed.need?.since], ["Waiting", "stalled", `Stalled: waiting on braid 0002 past its estimate ${clock(ago(20), NOW)}`, ago(20)]);
+    assert.deepEqual([missed.lane, missed.reason, missed.need?.text, missed.need?.since], ["In Progress", "stalled", `Stalled: waiting on braid 0002 past its estimate ${clock(ago(20), NOW)}`, ago(20)]);
     assert.equal(model.toCard(b, GH, T3(), sig([wait({ eta: ago(-30) })])).lane, "In Progress", "an estimate still to come: waits on another braid, badge (0145)");
     assert.equal(model.toCard(b, GH, T3(), sig([wait({ eta: ago(20) })], {}, ["0007"])).reason, null, "held: no stall");
     assert.equal(model.toCard(b, GH, T3(), sig([wait({ eta: ago(20) })], {}, ["0002"])).reason, null, "the braid it waits on is held: no stall");
@@ -256,7 +256,7 @@ test("a wait whose addressee is gone reads stalled after ten minutes, naming the
     assert.equal(firstCard.lane, "In Progress", "not at once: waits on another braid, badge (0145)");
     assert.ok(Object.hasOwn(first.clock.seen(), "0007 wait stalled"), "its clock starts");
     const gone = model.toCard(b, GH, T3(false), sig([wait()], { "0007 wait stalled": 12 }));
-    assert.deepEqual([gone.lane, gone.reason, gone.need?.text, gone.need?.since], ["Waiting", "stalled", "Stalled: waiting on braid 0002, whose coordinator is gone", ago(12)]);
+    assert.deepEqual([gone.lane, gone.reason, gone.need?.text, gone.need?.since], ["In Progress", "stalled", "Stalled: waiting on braid 0002, whose coordinator is gone", ago(12)]);
     const back = sig([wait()], { "0007 wait stalled": 12 });
     const backCard = model.toCard(b, GH, T3(true), back);
     back.clock.settle(backCard.alarms);

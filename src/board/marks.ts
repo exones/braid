@@ -214,7 +214,7 @@ export function cardMarks(card: BraidCard, details = true): Marks {
   if (needs && card.lane !== "Held") {
     const { reasons: own, review } = ofRow(needRow(card), details, true);
     const running = new Map(rows.flatMap((row) => iconOf(row.activity)).map((a) => [a.kind, a]));
-    return { reasons: own.slice(0, 1), paused: pausedOf(card.pause, !details), pm: pmTip(card.pm), review, activities: [...running.values()], done: false };
+    return { reasons: own.slice(0, 1), paused: pausedOf(card.pause, !details), pm: null, review, activities: [...running.values()], done: false };
   }
   const asking = needs;
   // The card's own need first, so a goal's own question keeps its icon and its text.

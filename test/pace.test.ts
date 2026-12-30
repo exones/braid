@@ -188,7 +188,7 @@ test("a place starts with the first worker: a coordinator, a researcher or a bri
 });
 
 test("a PR that waits only for the user takes none; with checks or an alarm it does; merged or closed it doesn't", () => {
-  const waits = card("0001", { pr: PR, lane: "Waiting", need: ASKED });
+  const waits = card("0001", { pr: PR, lane: "In Progress", need: ASKED });
   assert.deepEqual(ids(snapshot([waits], { idle: [["0001", [agent("worker")]]] }), ["0001"]), []);
   assert.deepEqual(ids(snapshot([{ ...waits, activity: "checks" }])), ["0001"]);
   assert.deepEqual(ids(snapshot([{ ...waits, need: { kind: "checks failed", verb: "for" } }])), ["0001"]);

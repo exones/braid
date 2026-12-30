@@ -165,7 +165,7 @@ test("section: held (every open braid paused or held, or a plan hold with no ope
 
 test("a row takes its state from its braid's lane; only dropped is kept by hand (0162/D)", () => {
   const row = (state: string, braid: string | null = "0001"): any => ({ row: "P1", braid, title: "T", state });
-  const table: [string | null, string][] = [["Done", "done"], ["Held", "held"], ["Queued", "queued"], ["Waiting", "running"], ["In Progress", "running"], ["To Do", "planned"]];
+  const table: [string | null, string][] = [["Done", "done"], ["Held", "held"], ["Queued", "queued"], ["In Progress", "running"], ["To Do", "planned"]];
   for (const [lane, state] of table) {
     assert.equal(shownState(row("planned"), lane), state, `lane ${lane}`);
     assert.equal(shownState(row("done"), lane), state, `a hand-kept done doesn't beat lane ${lane}`);
@@ -189,8 +189,8 @@ test("a row takes its state from its braid's lane; only dropped is kept by hand 
 test("braid check --plan notes a hand-kept state that disagrees, and still passes", () => {
   const plan = parsePlan(planText(["  - P1 | 0001 | One | done", "  - P2 | 0002 | Two | planned", "  - P3 | - | Three | done", "  - P4 | 0003 | Four | stopped", "  - P5 | 0004 | Five | waiting on user", "  - P6 | 0005 | Six | ready to merge"]), "pm/x.md");
   const notes = planNotes(plan, new Map([["0001", false], ["0002", true]]));
-  assert.deepEqual(notes, ["row P1 says done but braid 0001 is not Done: the board reads it from the braid's lane", "row P2 says planned but braid 0002 is Done: the board reads it done", "row P3 says done but names no braid: the board reads it planned", "row P4 says stopped, an older state: the board reads it dropped; write dropped", "row P5 says waiting on user, an older state: the board reads it running (Needs You shows in the braid's lane); write running", "row P6 says ready to merge, an older state: the board reads it running (Needs You shows in the braid's lane); write running"]);
-  assert.deepEqual(planNotes(plan, null), ["row P3 says done but names no braid: the board reads it planned", "row P4 says stopped, an older state: the board reads it dropped; write dropped", "row P5 says waiting on user, an older state: the board reads it running (Needs You shows in the braid's lane); write running", "row P6 says ready to merge, an older state: the board reads it running (Needs You shows in the braid's lane); write running"], "braids unknown: only rows without a braid and the older words");
+  assert.deepEqual(notes, ["row P1 says done but braid 0001 is not Done: the board reads it from the braid's lane", "row P2 says planned but braid 0002 is Done: the board reads it done", "row P3 says done but names no braid: the board reads it planned", "row P4 says stopped, an older state: the board reads it dropped; write dropped", "row P5 says waiting on user, an older state: the board reads it running (what waits for you shows on the braid's card); write running", "row P6 says ready to merge, an older state: the board reads it running (what waits for you shows on the braid's card); write running"]);
+  assert.deepEqual(planNotes(plan, null), ["row P3 says done but names no braid: the board reads it planned", "row P4 says stopped, an older state: the board reads it dropped; write dropped", "row P5 says waiting on user, an older state: the board reads it running (what waits for you shows on the braid's card); write running", "row P6 says ready to merge, an older state: the board reads it running (what waits for you shows on the braid's card); write running"], "braids unknown: only rows without a braid and the older words");
   const root = mkdtempSync(join(scratch, "check-"));
   git(root, "init", "-q", "-b", "main");
   const put = (path: string, text: string) => {

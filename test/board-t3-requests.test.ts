@@ -24,7 +24,7 @@ const { waker }: any = await load("../../dist/board/wake.js");
 const model: any = await load("../../dist/board/model.js");
 const demo: any = await load("../../dist/board/demo.js");
 const { pushesOf }: any = await load("../../dist/notify/message.js");
-const { needsYouCount, laneCards, RANK_LABEL }: any = await load("../../dist/board/question-list.js");
+const { shownCount, NO_FILTER, RANK_LABEL }: any = await load("../../dist/board/question-list.js");
 const { pmNeedsYou }: any = await load("../../dist/board/programme.js");
 
 const NOW = new Date("2026-12-06T12:00:00.000Z");
@@ -260,7 +260,7 @@ test("an older reader: the record with T3 requests reads, the other requests rea
 
 // --- Where it shows, and the push ---
 
-test("the demo board: the group in the Questions panel, Needs You with the thread to open, the programme card's line, and one push", () => {
+test("the demo board: the group in the Questions panel, the card's mark with the thread to open, the programme card's line, and one push", () => {
   const board = model.toBoard("sample", demo.demoBraids(), demo.demoGithub(), demo.demoT3(), { ...demo.demoShown(NOW), plans: demo.demoPlans(NOW) }, demo.DEMO_START);
   // The demo's snoozed T3 approval (0183/C) is out of the group.
   const q = board.questions.filter((x: any) => x.t3 && x.snoozed == null);
@@ -271,7 +271,8 @@ test("the demo board: the group in the Questions panel, Needs You with the threa
   assert.equal(RANK_LABEL.t3, "Waits for your approval in T3");
   assert.equal(q.find((x: any) => x.id === "0009/B").who, "braid 0009 Sample reports · worker of 0009/B");
   const b9 = board.braids.find((b: any) => b.id === "0009");
-  assert.equal(b9.lane, "Waiting");
+  assert.equal(b9.lane, "In Progress", "the lane says how far it is");
+  assert.equal(b9.need.verb, "asked", "and the need that it waits for you");
   const s9 = b9.strands.find((s: any) => s.id === "0009/B");
   assert.equal(s9.need.text, "A worker waits for your approval in T3");
   assert.equal(s9.need.t3, true);
@@ -294,15 +295,20 @@ test("the programme card's line for an approval names the role and the braid", (
   assert.equal(pmNeedsYou([{ id: "0089/D", title: "t", need: { ...need, t3: undefined } }]), null);
 });
 
-test("the banner and the Needs You lane read one count and agree on a mixed set", () => {
-  const cards = [{ lane: "Waiting" }, { lane: "In Progress" }, { lane: "Waiting" }, { lane: "Held" }, { lane: "Done" }, { lane: "Waiting" }];
-  assert.equal(needsYouCount(cards), laneCards(cards, "Waiting").length);
-  assert.equal(needsYouCount(cards), 3);
-  const board = model.toBoard("sample", demo.demoBraids(), demo.demoGithub(), demo.demoT3(), demo.demoShown(NOW), demo.DEMO_START);
-  assert.equal(needsYouCount(board.braids), board.braids.filter((b: any) => b.lane === "Waiting").length);
-  const app = readFileSync(join(import.meta.dirname, "..", "web", "src", "App.tsx"), "utf8");
-  assert.match(app, /needsYou=\{needsYouCount\(board\.braids\)\}/, "the banner reads needsYouCount");
-  assert.match(app, /lane === "Waiting" \? needsYouCount\(data\.braids\)/, "the lane's count reads needsYouCount");
+test("one count: the header, the phone tab, the panel and the programmes' parts read it (0205/D)", () => {
+  const board = model.toBoard("sample", demo.demoBraids(), demo.demoGithub(), demo.demoT3(), { ...demo.demoShown(NOW), plans: demo.demoPlans(NOW) }, demo.DEMO_START);
+  const items = [...board.questions, ...(board.rows ?? [])].map((i: any) => ({ ...i, project: "sample" }));
+  const all = shownCount(items, NO_FILTER);
+  assert.ok(all > 0);
+  const parts = board.programmes.map((p: any) => shownCount(items, { ...NO_FILTER, programmes: [`sample/${p.slug}`] }));
+  const loose = shownCount(items.filter((i: any) => i.owner.programme === null), NO_FILTER);
+  assert.equal(parts.reduce((s: number, n: number) => s + n, loose), all);
+  const source = (file: string): string => readFileSync(join(import.meta.dirname, "..", "web", "src", file), "utf8");
+  const app = source("App.tsx");
+  assert.match(app, /const count = shownCount\(useForYou\(\), filter\);/, "the header's chip");
+  assert.match(app, /needsYou=\{shownCount\(useForYou\(\), filter\)\}/, "the phone's programmes strip");
+  assert.match(app, /shownCount<TaggedQuestion \| TaggedRow>\(\[\.\.\.questions, \.\.\.rows\], filter\)/, "the phone's Requests tab");
+  assert.match(source("Questions.tsx"), /shownCount<Item>\(\[\.\.\.questions, \.\.\.rows\], f\)/, "the panel");
 });
 
 test("a T3 question's text goes public without any local path in it (0158)", () => {

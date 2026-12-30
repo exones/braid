@@ -123,7 +123,7 @@ test("a look request opens, lists and answers; it reads FYI, never as a decision
   const b = model.toBoard("agento", [braid("0001"), braid("0002")], github, t3, readSignals(w.root, github));
   const card = b.braids.find((c: any) => c.id === "0002");
   // An FYI blocks nothing (0149): the item keeps the lane its other state gives, and the FYI is its quiet line and a request.
-  assert.notEqual(card.lane, "Waiting");
+  assert.equal(card.lane, "In Progress");
   assert.equal(card.need, null);
   assert.equal(card.pm.fyi, true);
   assert.equal(card.asks[0].kind, "look");

@@ -44,26 +44,31 @@ export function WaitsMark({ braid, sign }: { braid: TaggedCard; sign: WaitsSign 
   );
 }
 
-export function BrokeMarks({ project, signs }: { project: string; signs: readonly BrokeSign[] }) {
+/** The link of an alarm that is the user's: its row in the panel. */
+function InPanel({ project, row }: { project: string; row: string }) {
   const phone = usePhone();
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        openInPanel(project, row, null);
+      }}
+      className="block cursor-pointer text-left text-[11px] text-slate-500 underline decoration-slate-300 hover:text-blue-700 max-md:min-h-11"
+    >
+      nobody acted · it's in your {phone ? "Requests" : "Questions"} ›
+    </button>
+  );
+}
+
+export function BrokeMarks({ project, signs }: { project: string; signs: readonly BrokeSign[] }) {
   return signs.map((s) => (
     <div key={s.key} data-sign="broke" title={s.detail} className={`mt-1.5 border-l-[3px] py-0.5 pl-2 text-[12.5px] leading-snug ${s.red ? "border-red-600" : "border-slate-400"}`}>
       <b className={s.red ? "text-red-700" : "text-slate-600"}><span aria-hidden>⚠</span> {s.title}</b>
       {s.who !== null && <span className="text-[11px] text-slate-500"> · {s.who}</span>}
       {s.text !== undefined && <span className="block break-words text-[11.5px] text-slate-700">{s.text}</span>}
       {s.line !== null && <small className="block text-[11px] text-slate-500">{s.line}</small>}
-      {s.row !== null && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            openInPanel(project, s.row as string, null);
-          }}
-          className="block cursor-pointer text-left text-[11px] text-slate-500 underline decoration-slate-300 hover:text-blue-700 max-md:min-h-11"
-        >
-          nobody acted · it's in your {phone ? "Requests" : "Questions"} ›
-        </button>
-      )}
+      {s.row !== null && <InPanel project={project} row={s.row} />}
     </div>
   ));
 }

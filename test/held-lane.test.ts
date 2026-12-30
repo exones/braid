@@ -62,14 +62,14 @@ test("a pause whose resume never came still needs the user", () => {
   const overdue = limit({ resumeAt: ago(40), resetsAt: ago(45) });
   for (const strands of [[], ["In Progress"]]) {
     const card = model.toCard(braid("In Progress", strands), gh(), t3(), sig([], [overdue]));
-    assert.equal(card.lane, "Waiting", String(strands.length));
+    assert.equal(card.lane, "Held", String(strands.length));
     assert.equal(card.reason, "stalled");
   }
 });
 
 test("the lane counts leave held and paused braids out of Working", () => {
   const board = model.toBoard("shop", [braid()], gh(), t3(), sig([], [hold()]));
-  assert.deepEqual(board.lanes, ["Waiting", "In Progress", "Queued", "Held", "To Do", "Done"]);
+  assert.deepEqual(board.lanes, ["In Progress", "Queued", "Held", "To Do", "Done"]);
   const counts = combined.projectInfo({ name: "shop", repo: "shop", board, readAt: null, failure: null, problems: [] }).counts;
   assert.equal(counts["In Progress"], 0);
   assert.equal(counts.Held, 1);
@@ -105,7 +105,7 @@ test("a forward under a programme, a merge too, stays on the board without a pus
 
 test("To Review leaves out a PR the PM is checking and one the coordinator merges", () => {
   const accepted = (base: string, requests: any[] = []) => model.derive("In Progress", [], "0001/A", gh([["0001/A", pr({ base })]]), t3(), sig(requests, [], {}), "abc");
-  assert.equal(accepted("main").lane, "Waiting");
+  assert.equal(accepted("main").lane, "In Progress");
   assert.equal(accepted("braid/0001-a").lane, "In Progress");
   const checking = accepted("main", [request("0001/A", "review", { to: "pm", pm: "pm", pr: 7, at: ago(1) })]);
   assert.equal(checking.lane, "In Progress");
@@ -114,8 +114,8 @@ test("To Review leaves out a PR the PM is checking and one the coordinator merge
 test("the demo board has braids in Held: held by the user, by a PM and paused for a limit", () => {
   const board = model.toBoard("sample", demo.demoBraids(), demo.demoGithub(), demo.demoT3(), demo.demoShown(NOW), demo.DEMO_START);
   const held = board.braids.filter((b: any) => b.lane === "Held");
-  assert.deepEqual(held.map((b: any) => b.id), ["0001", "0005", "0025", "0026", "0038"]);
-  assert.deepEqual(held.map((b: any) => b.pause.hold?.who ?? "limit"), ["you", "the PM of ios-beta", "limit", "limit", "the PM"]);
+  assert.deepEqual(held.map((b: any) => b.id), ["0001", "0005", "0025", "0026", "0027", "0038"]);
+  assert.deepEqual(held.map((b: any) => b.pause.hold?.who ?? "limit"), ["you", "the PM of ios-beta", "limit", "limit", "limit", "the PM"]);
   // 0038 is held on its own by the PM since 0180/B (its record names no programme), so it stays held when working-product is released.
   assert.ok(board.questions.some((q: any) => q.id === "0001/B" && q.held?.as === "held"));
 });
@@ -129,7 +129,7 @@ const BROKEN = [
 ] as const;
 const needTexts = (need: any): string[] => (need === null || need === undefined ? [] : [need.text, ...needTexts(need.also)]);
 
-test("a broken pause stays in Needs You with its alarm, beside a question and instead of or beside a handover", () => {
+test("a broken pause keeps its alarm, beside a question and instead of or beside a handover", () => {
   for (const [name, pause, alarm] of BROKEN) {
     for (const kind of ["question", "review"]) {
       // A story, a goal's own number and a goal's strand ask.
@@ -138,7 +138,7 @@ test("a broken pause stays in Needs You with its alarm, beside a question and in
         const r = request(id, kind, kind === "review" ? { pr: 7 } : {});
         const card = model.toCard(braid("In Progress", [...strands]), gh([[id, pr()]]), t3(), sig([r], [pause]));
         const where = `${name} ${kind} on ${id} with ${strands.length} strands`;
-        assert.equal(card.lane, "Waiting", where);
+        assert.equal(card.lane, "Held", where);
         const said = [card, ...card.strands].flatMap((c: any) => needTexts(c.need));
         assert.ok(said.some((s) => alarm.test(s)), `${where}: ${said.join(" | ")}`);
         if (kind === "question") {
@@ -166,13 +166,13 @@ test("a Held card shows what it asks and, with a PR to merge, the review mark, b
   }
 });
 
-test("a paused braid in Needs You doesn't count as running in its programme, unless its pause missed a busy agent", () => {
+test("a paused braid with an alarm doesn't count as running in its programme, unless its pause missed a busy agent", () => {
   const plans = [{ slug: "shop", branch: "pm/shop", error: null, plan: { title: "Shop", goal: "g", state: "running", thread: "pm", hold: null, next: null, digest: null, limit: null, rows: [{ braid: "0001", state: "running", title: "A" }] } }];
   const idle = { ...t3(), idleCoordinators: new Map([["0001", { id: "c" }]]) };
   const working = { ...t3(), coordinators: new Map([["0001", { id: "c" }]]) };
   const running = (pause: any, threads: any) => {
     const b = model.toBoard("shop", [braid()], gh(), threads, sig([], [pause], { plans }));
-    assert.equal(b.braids[0].lane, "Waiting");
+    assert.equal(b.braids[0].lane, "Held");
     return b.programmes[0].running;
   };
   assert.equal(running(BROKEN[0][1], idle), 0);
@@ -181,7 +181,7 @@ test("a paused braid in Needs You doesn't count as running in its programme, unl
   assert.equal(running(BROKEN[2][1], working), 1);
 });
 
-test("an overdue resume stays in Needs You with its alarm whatever is open, for a story and a goal", () => {
+test("an overdue resume keeps its alarm whatever is open, for a story and a goal", () => {
   const overdue = limit({ resumeAt: ago(40), resetsAt: ago(45) });
   const withPm = (id: string, kind: string) => request(id, kind, { to: "pm", pm: "pm", ...(kind === "review" ? { pr: 7 } : {}) });
   const wait = (id: string) => ({ ...request(id, "question", { to: "0002" }), kind: "question" });
@@ -196,7 +196,7 @@ test("an overdue resume stays in Needs You with its alarm whatever is open, for 
     for (const [name, requests, prs, extra] of open) {
       const card = model.toCard(braid("In Progress", [...strands]), prs, t3(), sig(requests, [overdue], extra));
       const where = `${name} on ${id} with ${strands.length} strands`;
-      assert.equal(card.lane, "Waiting", where);
+      assert.equal(card.lane, "Held", where);
       assert.ok(needTexts(card.need).some((s) => /resume was due/.test(s)), `${where}: ${needTexts(card.need).join(" | ")}`);
     }
     // While something of the braid works, the pause isn't dead: Held, no alarm.
@@ -205,7 +205,7 @@ test("an overdue resume stays in Needs You with its alarm whatever is open, for 
   }
 });
 
-test("a goal in wrap-up with an overdue resume is Held while its coordinator works, Needs You when nobody does", () => {
+test("a goal in wrap-up with an overdue resume is Held while its coordinator works, marked when nobody does", () => {
   const overdue = limit({ resumeAt: ago(40), resetsAt: ago(45) });
   const busy = { ...t3(), coordinators: new Map([["0001", { id: "c" }]]) };
   const withPm = (kind: string) => request("0001", kind, { to: "pm", pm: "pm", ...(kind === "review" ? { pr: 7 } : {}) });
@@ -213,7 +213,7 @@ test("a goal in wrap-up with an overdue resume is Held while its coordinator wor
   for (const [name, requests, checks] of [["nothing", [], "passing"], ["a question with the PM", [withPm("question")], "passing"], ["a handover with the PM", [withPm("review")], "passing"], ["pending checks", [], "pending"]] as const) {
     const of = (threads: any) => model.toCard(braid("In Progress", ["Done"]), gh([["0001", pr({ checks })]]), threads, sig([...requests], [overdue]));
     assert.equal(of(busy).lane, "Held", `${name}, coordinator working`);
-    assert.equal(of(t3()).lane, "Waiting", `${name}, nobody working`);
+    assert.equal(of(t3()).lane, "Held", `${name}, nobody working`);
     assert.ok(needTexts(of(t3()).need).some((s) => /resume was due/.test(s)), name);
   }
 });

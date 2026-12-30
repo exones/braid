@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 // 0180/B: the board shows the programme hold as one switch. The Queued lane has one heading and one number 1 per line, the braids
 // held on their own dimmed among them (no stubs, no cut titles), and drags that keep a held braid held; with no filter, Queued, Held and
-// Not started are grouped by project and programme, Needs You mixed by urgency; "continue how?" sends "only", "first" or
+// Not started are grouped by project and programme, "continue how?" sends "only", "first" or
 // nothing; a held programme says so on its card, with Start in the place of Hold (0200); Go all speaks by programme.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const web = fileURLToPath(new URL("../web", import.meta.url));
@@ -156,17 +156,6 @@ test("no filter: Not started and Held have one foldable heading per project and 
   assert.equal(count(wrap(h(app.HeldLane, { cards: held.slice(0, 1), details: false }), scope({ heads: "none" })), /data-group=/g), 0);
 });
 
-test("no filter: Needs You stays mixed across projects, most urgent first", () => {
-  const need = (who: string | null, since: string, act?: string) => ({ kind: act === "merge" ? "review" : "decision", who, since, act });
-  const waiting = [
-    card("a-merge-old", { project: "travel", lane: "Waiting", need: need(null, "2026-12-20T10:00:00Z", "merge") }),
-    card("b-strand", { project: "webshop", lane: "Waiting", need: need("0002/B", "2026-12-20T09:00:00Z") }),
-    card("c-braid-new", { project: "travel", lane: "Waiting", need: need(null, "2026-12-20T12:00:00Z") }),
-    card("d-braid-old", { project: "webshop", lane: "Waiting", need: need(null, "2026-12-20T11:00:00Z") }),
-  ];
-  assert.deepEqual(app.needsYouOrder(waiting).map((c: any) => c.id), ["d-braid-old", "c-braid-new", "b-strand", "a-merge-old"]);
-});
-
 test("continue how?: Only sends { braid, only }, Release … first sends { programme, first }, Cancel sends nothing; the dialog names the line", () => {
   const { braids } = twoLines();
   const braid = braids.find((b: any) => b.id === "0233");
@@ -281,8 +270,8 @@ test("the marks: stopping for the hold, you can answer now, running despite the 
   assert.match(stopping, /then waits first in the line of revamp/);
   assert.match(stopping, /1 of 2 threads answered/);
   assert.match(wrap(h(app.SwitchMarks, { braid: card("0312", { lane: "In Progress", heldWith: heldWith(null) }) })), /Stopping for Hold all/);
-  assert.match(wrap(h(app.SwitchMarks, { braid: card("0227", { lane: "Waiting", heldWith: heldWith("revamp") }) })), /revamp is held: you can answer now, the work goes on after the release/);
-  assert.match(wrap(h(app.SwitchMarks, { braid: card("0227", { lane: "Waiting", heldWith: heldWith("revamp", { all: true }) }) })), /Hold all is on and revamp is held: you can answer now/);
+  assert.match(wrap(h(app.SwitchMarks, { braid: card("0227", { lane: "In Progress", need: { kind: "question", verb: "asked", who: null }, heldWith: heldWith("revamp") }) })), /revamp is held: you can answer now, the work goes on after the release/);
+  assert.match(wrap(h(app.SwitchMarks, { braid: card("0227", { lane: "In Progress", need: { kind: "question", verb: "asked", who: null }, heldWith: heldWith("revamp", { all: true }) }) })), /Hold all is on and revamp is held: you can answer now/);
   const despite = wrap(h(app.SwitchMarks, { braid: card("0236", { lane: "In Progress", despite: { programme: "revamp", since: SINCE } }) }));
   assert.match(despite, /Running despite the hold/);
   assert.match(despite, /you chose “Only 0236” at Dec 20 \d\d:\d\d · the next hold of revamp stops it too/);
