@@ -63,14 +63,15 @@ function sender() {
   const sent: { thread: string; text: string }[] = [];
   let fail = 0;
   let during: ((text: string) => void) | null = null;
-  const t3 = (_root: string, args: readonly string[]) => {
+  const t3 = (_root: string, args: readonly string[], input?: string) => {
     assert.deepEqual(args.slice(0, 2), ["thread", "send"]);
+    const text = args[3] === "-" ? (input as string) : (args[3] as string);
     if (fail > 0) {
       fail--;
       return Promise.resolve({ status: 1, stdout: "", stderr: "t3 is not running" });
     }
-    sent.push({ thread: args[2] as string, text: args[3] as string });
-    during?.(args[3] as string);
+    sent.push({ thread: args[2] as string, text });
+    during?.(text);
     return Promise.resolve({ status: 0, stdout: "", stderr: "" });
   };
   return { t3, sent, failNext: (n: number) => (fail = n), onSend: (f: ((text: string) => void) | null) => (during = f) };
@@ -79,7 +80,8 @@ const warnings: string[] = [];
 const warn = (line: string) => void warnings.push(line);
 const brokeOf = (root: string): Record<string, string> => JSON.parse(readFileSync(join(root, ".braid", "broke.json"), "utf8"));
 const AFTER = "Stalled after a nudge: the coordinator stopped and nothing was asked";
-const NUDGE = "Nudge from the board: 0007 looks idle: no running agent, no open request or wait, no hold. Go on with the next step, or open a request or wait and end your turn.";
+/** The message of a stall of 0007 first seen at `at(0)`, without its last sentence (who hears it next). */
+const NUDGE = /^Nudge from the board: 0007 looks idle: no running agent, no open request or wait, no hold, since \d\d:\d\d\. Go on with the next step, or open a request or wait and end your turn\. Next: the user hears it at \d\d:\d\d\.$/;
 
 for (const [name, b, key] of [["a braid with no strands", lone, "0007"], ["a braid with strands, at its own level", braided, "0007 coordinator"]] as const) {
   test(`${name}: one nudge when the stall has held ten minutes, the card says nothing, and the stall shows ten minutes after the nudge`, async () => {
@@ -98,7 +100,8 @@ for (const [name, b, key] of [["a braid with no strands", lone, "0007"], ["a bra
     const ten = await run(10);
     assert.equal(ten.reason, null, "the nudge is not on the card, and the stall waits");
     assert.equal(ten.need, null);
-    assert.deepEqual(s.sent, [{ thread: CO7, text: NUDGE }]);
+    assert.deepEqual(s.sent.map((x) => x.thread), [CO7]);
+    assert.match(s.sent[0]?.text ?? "", NUDGE);
     assert.equal(brokeOf(w.root)[`${key} stalled nudged`], at(10).toISOString());
     assert.equal((await run(15)).reason, null);
     assert.equal((await run(19)).reason, null, "not until ten minutes after the nudge");
@@ -157,7 +160,8 @@ test("a PM-run braid: after the nudge fails the PM gets one message, once", asyn
   assert.equal(s.sent.length, 1);
   assert.equal((await run(20)).need.text, AFTER);
   assert.deepEqual(s.sent.map((x) => x.thread), [CO7, PM]);
-  assert.match(s.sent[1]?.text ?? "", /^From the board: the coordinator of 0007 was nudged and stopped again ten minutes later, with nothing asked and no agent running\./);
+  assert.match(s.sent[1]?.text ?? "", /^Nudge from the board: 0007 looks idle: .* since \d\d:\d\d\. .* Next: the user hears it at \d\d:\d\d\.$/);
+  assert.match(s.sent[0]?.text ?? "", /Next: the PM hears it at \d\d:\d\d\.$/);
   await run(30);
   await run(40);
   assert.equal(s.sent.length, 2, "the PM is told once");
@@ -221,7 +225,8 @@ test("a programme stall nudges the PM once, then shows the stall after the nudge
   };
   assert.equal((await run(0)).section, "working");
   assert.equal((await run(10)).section, "working", "the nudge first");
-  assert.deepEqual(s.sent, [{ thread: PM, text: "Nudge from the board: the PM of p looks idle: no braid running, no open request, no hold. Go on with the next step, or open a request or wait and end your turn." }]);
+  assert.deepEqual(s.sent.map((x) => x.thread), [PM]);
+  assert.match(s.sent[0]?.text ?? "", /^Nudge from the board: the PM of p looks idle: no braid running, no open request, no hold, since \d\d:\d\d\. Go on with the next step, or open a request or wait and end your turn\. Next: the user hears it at \d\d:\d\d\.$/);
   assert.equal((await run(15)).section, "working");
   const late = await run(20);
   assert.deepEqual([late.section, late.need.kind, late.need.text], ["needs", "stalled", "Stalled after a nudge: the PM stopped and none of its braids is working now"]);
@@ -471,9 +476,10 @@ test("through the gate: the nudge is sent at the flush and recorded at the next 
   await run(11);
   assert.equal(brokeOf(w.root)["0007 stalled nudged"], undefined, "told of the failure: nothing written");
   await run(12);
-  assert.deepEqual(sent, [`${CO7}: ${NUDGE}`]);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0]?.slice(CO7.length + 2) ?? "", NUDGE);
+  assert.equal(brokeOf(w.root)["0007 stalled nudged"], at(12).toISOString(), "written right after the message went, so a restart sends nothing again");
   await run(13);
-  assert.equal(brokeOf(w.root)["0007 stalled nudged"], at(13).toISOString(), "written after the message went");
   await run(14);
   assert.equal(sent.length, 1);
 });
