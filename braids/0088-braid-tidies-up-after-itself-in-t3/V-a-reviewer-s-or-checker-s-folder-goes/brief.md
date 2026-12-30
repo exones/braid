@@ -51,17 +51,25 @@ Each kept case is a test that fails when its rule is loosened: a worker's folder
 
 ## Completion
 
-- [ ] `braid clean <id>` of a running item removes its stopped, reported reviewers' folders and keeps the worker's
+- [x] `braid clean <id>` of a running item removes its stopped, reported reviewers' folders and keeps the worker's
   Proof: tests on a scratch repository with a synthetic store; the kept cases above each fail when their rule is loosened.
-- [ ] The whole-project clean does the same for reviewers and checkers braid has no record of, and for programme checkers
+- [x] The whole-project clean does the same for reviewers and checkers braid has no record of, and for programme checkers
   Proof: tests with titles as T3 stores them, with and without a record; a thread with any other title keeps its folder.
-- [ ] A commit no remote branch holds, but that is at or behind a pull request's head, counts as on the remote; any other keeps the folder
+- [x] A commit no remote branch holds, but that is at or behind a pull request's head, counts as on the remote; any other keeps the folder
   Proof: tests with a scratch remote that has `refs/pull/<n>/head` and no branch: at the head, behind it, beside it, and with the remote unreadable.
-- [ ] A reviewer's checkout with only a moved submodule pointer, its submodule clean and pushed, goes
+- [x] A reviewer's checkout with only a moved submodule pointer, its submodule clean and pushed, goes
   Proof: a test in a repository with a submodule; the same with an unpushed submodule commit is kept.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (docs/cli.md, docs/board.md if it names the rule, docs/decisions.md), or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated (docs/cli.md, docs/board.md if it names the rule, docs/decisions.md), or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI's full suite is the proof of the tests.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. `src/t3/thread-folders.ts`: `StoredThread` also carries the title (no new required column, so the board's read stays as it is).
+2. `src/t3/reported.ts` (new): which subagent of a folder is a reviewer or checker (record with role `review`, else the exact title), and whether it has reported: its last run `completed`, its newest result row at its parent `completed` and delivered, written no earlier than that run. A query of its own.
+3. `src/braids/on-remote.ts` (new): origin's branch tips and `refs/pull/*/head`, read once per run with one `ls-remote`; whether a commit is at or behind one; a stash that may come from the checkout.
+4. `src/commands/clean.ts`: `reportedStays` (the whole rule, asked again right before the removal) and `reportedGoes`, used by `rest` (whole project) and by the item loop for a running item of `braid clean <id>`/`<number>`.
+5. Tests in a new `test/clean-reported.test.ts` with the synthetic store (a subagent's result row added); then docs/cli.md, README, D0088.6, report.

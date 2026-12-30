@@ -33,8 +33,10 @@ const TABLES = {
 /** The statuses of work that is over; any other one, a new one of a later T3 included, counts as going on. */
 const OVER = "'completed', 'interrupted', 'failed', 'cancelled'";
 
-interface StoredThread {
+export interface StoredThread {
   readonly id: string;
+  /** As T3 stores it: cut off when long. Empty when T3 gives none. */
+  readonly title: string;
   /** Neither archived nor deleted. */
   readonly open: boolean;
   /** Keeps the folder it is in: it is open, or it or a subagent of it still works. */
@@ -83,7 +85,7 @@ export function readStoredThreads(listed: Iterable<string> = [], path: string = 
     // `json_type` is SQL null when the key itself is gone (a changed layout) and 'null' when T3 names no folder.
     threads: select(`SELECT thread_id AS id, project_id AS project, archived_at AS archived, deleted_at AS deleted, json_type(payload_json, '$.worktreePath') AS has, json_extract(payload_json, '$.worktreePath') AS folder,
       json_type(payload_json, '$.lineage') AS lineage, json_type(payload_json, '$.lineage.parentThreadId') AS hasParent, json_extract(payload_json, '$.lineage.parentThreadId') AS parent,
-      json_type(payload_json, '$.lineage.relationshipToParent') AS hasRel, json_extract(payload_json, '$.lineage.relationshipToParent') AS rel FROM ${THREADS}`),
+      json_type(payload_json, '$.lineage.relationshipToParent') AS hasRel, json_extract(payload_json, '$.lineage.relationshipToParent') AS rel, json_extract(payload_json, '$.title') AS title FROM ${THREADS}`),
     roots: select(`SELECT project_id AS id, workspace_root AS root FROM ${PROJECTS}`),
     sessions: select(`SELECT s.thread_id AS id, json_extract(s.payload_json, '$.cwd') AS cwd FROM ${SESSIONS} s JOIN ${THREADS} t ON t.thread_id = s.thread_id WHERE json_extract(t.payload_json, '$.worktreePath') IS NULL`),
     runs: select(`SELECT thread_id AS id, status, ifnull(json_type(payload_json, '$.workspacePreparation'), 'null') AS has, json_extract(payload_json, '$.workspacePreparation.type') AS prepares, requested_at AS since FROM ${RUNS} WHERE status IS NULL OR status NOT IN (${OVER}, 'rolled_back')`),
@@ -183,7 +185,7 @@ export function readStoredThreads(listed: Iterable<string> = [], path: string = 
     const holds = open || working.has(id);
     let known: readonly string[] | null | undefined;
     const places = (): readonly string[] | null => (known === undefined ? (known = holds ? (placesOf(row, new Set())?.map(norm) ?? null) : []) : known);
-    threads.set(id, { id, open, holds, parent: row["rel"] === "subagent" ? text(row["parent"]) : null, worksFor: worksFor(row), folder: text(row["folder"]), places, since: cwds.has(id) ? null : (preparing.get(id) ?? null), busy: busy.get(id) ?? null });
+    threads.set(id, { id, title: text(row["title"]) ?? "", open, holds, parent: row["rel"] === "subagent" ? text(row["parent"]) : null, worksFor: worksFor(row), folder: text(row["folder"]), places, since: cwds.has(id) ? null : (preparing.get(id) ?? null), busy: busy.get(id) ?? null });
   }
   for (const id of listed) {
     if (!threads.has(id)) {

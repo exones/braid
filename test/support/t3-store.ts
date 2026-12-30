@@ -30,6 +30,8 @@ export interface StoredThread {
   prepares?: string;
   /** When its run was asked for. */
   requested?: string;
+  /** When its last run ended; when it was asked for, when not given. */
+  ended?: string;
   /** The folders its provider sessions ran in. */
   cwds?: string[];
   /** T3's pending background tasks on its provider thread. */
@@ -38,6 +40,8 @@ export interface StoredThread {
   item?: [type: string, status: string];
   /** The delivery state of a subagent's result it is owed. */
   owed?: string;
+  /** What T3 keeps of the tasks its parent gave it (0088/V), oldest first: the task's status, its result's delivery state, and when it ended. None when not given. */
+  results?: [status: string, state: string | null, ended?: string | null][];
   request?: string;
   /** A scheduled task of it: enabled, its next run (null once a one-off ran) and its schedule's type (`once` when not given). */
   scheduled?: [enabled: 0 | 1, nextRun: string | null, type?: string];
@@ -56,13 +60,16 @@ export function addThreads(file: string, threads: readonly StoredThread[]): void
     const created = new Date(Date.parse("2026-12-01T00:00:00.000Z") + 1000 * ++n).toISOString();
     const payload = { title: t.title ?? "t", worktreePath: t.folder ?? null, branch: null, lineage, settledOverride: t.settled === true ? "settled" : (t.settled || null), pinnedAt: t.pinned === true ? time : null };
     add(`${P}threads`, t.id, t.project ?? "p1", t.archived === true ? time : null, t.deleted === true ? time : null, JSON.stringify(payload), created);
-    add(`${P}runs`, `run-${++n}`, t.id, t.run ?? "completed", t.requested ?? time, JSON.stringify(t.prepares === undefined ? {} : { workspacePreparation: { type: t.prepares } }));
+    add(`${P}runs`, `run-${++n}`, t.id, t.run ?? "completed", t.requested ?? time, JSON.stringify(t.prepares === undefined ? {} : { workspacePreparation: { type: t.prepares } }), String(n), t.ended ?? t.requested ?? time);
     for (const cwd of t.cwds ?? []) {
       add(`${P}provider_sessions`, `ps-${++n}`, t.id, JSON.stringify({ cwd }));
     }
     add(`${P}provider_threads`, `pt-${++n}`, t.id, "idle", JSON.stringify({ pendingBackgroundTasks: t.tasks ?? [] }));
     add(`${P}turn_items`, `i-${++n}`, t.id, t.item?.[0] ?? "command_execution", t.item?.[1] ?? "completed");
-    add(`${P}subagents`, `s-${++n}`, t.id, t.owed ?? "delivered");
+    add(`${P}subagents`, `s-${++n}`, t.id, t.owed ?? "delivered", null, "completed", time, time);
+    for (const [i, [status, state, ended]] of (t.results ?? []).entries()) {
+      add(`${P}subagents`, `s-${++n}`, t.parent ?? null, state, t.id, status, new Date(Date.parse(time) + i).toISOString(), ended === undefined ? "2026-12-23T01:00:00.000Z" : ended);
+    }
     add(`${P}runtime_requests`, `q-${++n}`, t.id, t.request ?? "resolved");
     if (t.scheduled !== undefined) {
       add("scheduled_tasks", `st-${++n}`, t.id, String(t.scheduled[0]), t.scheduled[1], JSON.stringify({ type: t.scheduled[2] ?? "once" }));
@@ -78,11 +85,11 @@ export function t3Store(threads: readonly StoredThread[] = [], roots: Record<str
   const db = new DatabaseSync(file);
   db.exec("PRAGMA synchronous = OFF; BEGIN");
   db.exec(`CREATE TABLE ${P}threads (thread_id TEXT PRIMARY KEY, project_id TEXT, archived_at TEXT, deleted_at TEXT, payload_json TEXT, created_at TEXT);
-    CREATE TABLE ${P}runs (run_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT, requested_at TEXT, payload_json TEXT);
+    CREATE TABLE ${P}runs (run_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT, requested_at TEXT, payload_json TEXT, ordinal INTEGER NOT NULL, completed_at TEXT);
     CREATE TABLE ${P}provider_sessions (provider_session_id TEXT PRIMARY KEY, thread_id TEXT, payload_json TEXT);
     CREATE TABLE ${P}provider_threads (provider_thread_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT, payload_json TEXT);
     CREATE TABLE ${P}turn_items (turn_item_id TEXT PRIMARY KEY, thread_id TEXT NOT NULL, type TEXT NOT NULL, status TEXT NOT NULL);
-    CREATE TABLE ${P}subagents (subagent_id TEXT PRIMARY KEY, thread_id TEXT, completion_delivery_state TEXT);
+    CREATE TABLE ${P}subagents (subagent_id TEXT PRIMARY KEY, thread_id TEXT, completion_delivery_state TEXT, child_thread_id TEXT, status TEXT, started_at TEXT, completed_at TEXT);
     CREATE TABLE ${P}runtime_requests (runtime_request_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT);
     CREATE TABLE scheduled_tasks (task_id TEXT PRIMARY KEY, thread_id TEXT, enabled INTEGER, next_run_at TEXT, schedule_json TEXT);
     CREATE TABLE projection_projects (project_id TEXT PRIMARY KEY, workspace_root TEXT);`);
