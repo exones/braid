@@ -108,11 +108,15 @@ export function notifier(opts: NotifierOptions): Notifier {
 
   /**
    * Whether a stored key stays: the latest snapshot still calls for it; or it is the merges group the phone shows while the
-   * shrunk one isn't sent yet, so a retry after a failed send is quiet too; or it is a limit or long turn key (an event, not
-   * a need: kept until it is a week old).
+   * shrunk one isn't sent yet, so a retry after a failed send is quiet too; or it is a limit event's key (kept until it is a
+   * week old); or it is a row of a braid whose agents T3 can't say now.
    */
   const kept = (key: string, value: string, keys: Readonly<Record<string, string>>): boolean =>
-    key === OUTGOING_KEY || current.has(key) || [...current].some((c) => !(c in keys) && shrankFrom(c, key)) || eventKeyKept(key, value);
+    key === OUTGOING_KEY || current.has(key) || [...current].some((c) => !(c in keys) && shrankFrom(c, key)) || eventKeyKept(key, value) || isUnsure(value);
+
+  /** The braids whose rows the latest snapshot can't say (src/board/rows.ts). */
+  let unsure = new Set<string>();
+  const isUnsure = (item: string): boolean => ROW_NAME.test(item) && unsure.has(item.slice(0, 4));
 
   /** Re-reads the file before writing, so a second board on the same repository loses nothing. */
   const update = (add: Readonly<Record<string, string>>): void => {
@@ -139,8 +143,7 @@ export function notifier(opts: NotifierOptions): Notifier {
             failing = false;
             warn("braid notify: sending again");
           }
-          // A long turn's value is when it was sent, as a limit push's is.
-          update({ [push.key]: push.kind === "long" ? new Date().toISOString() : push.item });
+          update({ [push.key]: push.item });
         },
         (e: unknown) => {
           if (!failing) {
@@ -166,11 +169,13 @@ export function notifier(opts: NotifierOptions): Notifier {
       return;
     }
     const pushes = pushesOf(board);
+    const previous = current;
     current = new Set(pushes.map((p) => p.key));
+    unsure = new Set(board.unsure ?? []);
     const stored = readSent(opts.file);
     const quiet: Record<string, string> = {};
     for (const push of pushes) {
-      if (push.key in stored.keys || flying.has(push.key)) {
+      if (push.key in stored.keys || flying.has(push.key) || (push.settle === true && !previous.has(push.key))) {
         continue;
       }
       if (push.kind === "done" && stored.fresh) {
@@ -186,7 +191,7 @@ export function notifier(opts: NotifierOptions): Notifier {
     const live = new Set(pushes.flatMap((p) => (p.sequence === null ? [] : [p.sequence])));
     const gone = new Set(
       Object.entries(stored.keys)
-        .filter(([k, item]) => k !== OUTGOING_KEY && !current.has(k) && !k.endsWith("|done") && !k.startsWith(LIMIT_KEY) && !k.startsWith(LONG_KEY) && !live.has(sequenceOf(board.repo, item)))
+        .filter(([k, item]) => k !== OUTGOING_KEY && !current.has(k) && !k.endsWith("|done") && !isEvent(k, item) && !isUnsure(item) && !live.has(sequenceOf(board.repo, item)))
         .map(([, item]) => item),
     );
     for (const item of gone) {
@@ -254,9 +259,18 @@ export function notifier(opts: NotifierOptions): Notifier {
 /** How long a limit push's key is kept: past it, the same event can't come again (its key names the reset it waited for). */
 export const LIMIT_KEEP_MS = 8 * 24 * 60 * 60_000;
 
-/** A limit key (`pause:…`) or a long turn's (`long:…`) is kept while it was sent within `LIMIT_KEEP_MS`; its value is when it was sent. */
+/** A panel row's name begins with its braid's number (`0004-B-checks`). */
+const ROW_NAME = /^\d{4}(-[A-Z]+)?-/;
+
+/**
+ * A limit event's key (`pause:…`), or a long turn's from an older run (`long:…`): its value is when it was sent, and no snapshot
+ * clears it. The same keys sent for a panel row name the row instead, and leave with it.
+ */
+const isEvent = (key: string, value: string): boolean => (key.startsWith(LIMIT_KEY) || key.startsWith(LONG_KEY)) && /^\d{4}-\d\d-\d\dT/.test(value);
+
+/** Such a key is kept while it was sent within `LIMIT_KEEP_MS`. */
 function eventKeyKept(key: string, sent: string, now: number = Date.now()): boolean {
-  return (key.startsWith(LIMIT_KEY) || key.startsWith(LONG_KEY)) && now - Date.parse(sent) < LIMIT_KEEP_MS;
+  return isEvent(key, sent) && now - Date.parse(sent) < LIMIT_KEEP_MS;
 }
 
 /**

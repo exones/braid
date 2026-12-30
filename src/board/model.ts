@@ -23,6 +23,7 @@ import { decidedOf, questionsOf, type Decided, type Question } from "./questions
 import type { LimitsView } from "./limits.js";
 import { LONG_MS, longTurnOf, type LongTurn } from "./long.js";
 import type { Climb, Fault } from "./climb.js";
+import { rowsOf, type AgentRow, type PanelRow } from "./rows.js";
 import { agentsOf, alarmName, escalatedKey, nudgedKey, toldLine, hushed } from "./alarms.js";
 import { runByProgramme } from "./pm.js";
 import type { LongRun } from "../braids/longruns.js";
@@ -370,6 +371,10 @@ export interface BoardData {
   readonly queueRows?: readonly QueueRow[];
   /** The programmes of the project (its `pm/*` plans), done and stopped ones included; the panel shows the others. */
   readonly programmes: readonly Programme[];
+  /** The panel's rows that aren't questions, the alarms still with agents, and the braids whose agents T3 can't say (src/board/rows.ts). Absent: a board that doesn't work them out. */
+  readonly rows?: readonly PanelRow[];
+  readonly withAgents?: readonly AgentRow[];
+  readonly unsure?: readonly string[];
   /** What the Questions panel lists: the open requests that are the user's, ranked (src/board/questions.ts). */
   readonly questions: readonly Question[];
   /** The answered requests of braids and programmes, newest first. */
@@ -476,6 +481,10 @@ export interface Signals {
   readonly alarm: (id: string, reason: BrokeReason, holds: boolean | null, fault?: Fault) => string | null;
   /** How far the alarm of a fault has come (src/board/climb.ts); null while that isn't known. Absent: no clock. */
   readonly climb?: (fault: Fault) => Climb | null;
+  /** A stall of this alarm id that was nudged and ended with nothing changed: it shows nowhere until something changes. Absent: none. */
+  readonly silenced?: (id: string) => boolean;
+  /** Whether the user left this fault ("Leave it" in the panel). Absent: none. */
+  readonly left?: (fault: Fault) => boolean;
   /** Set while one braid is derived: its alarms send nothing (`hushed`, src/board/alarms.ts). */
   readonly hush?: "all" | "paused" | undefined;
   /** The failures of idle threads by thread id (src/board/failure.ts); a stall names its thread's. Absent: none. */
@@ -970,7 +979,7 @@ function longsOf(key: string, t3: T3, sig: Signals, out: Alarm[], done: boolean)
     // One fault per thread and turn. A coordinator's own starts at the PM. A declared time that passed is a new fault: the first agent hears it at once.
     const turn = `${long.thread}@${long.run}`;
     const fault: Fault | undefined = agents === undefined ? undefined : {
-      name: alarmName(key, `${role === "worker" ? "long" : `${role}-long`}-${long.thread}`), key: `${turn} long`, who: key, title: "Long turn",
+      name: alarmName(key, `${role === "worker" ? "long" : `${role}-long`}-${long.thread}`), key: `${turn} long`, who: key, title: "Long turn", thread: long.thread, run: long.run,
       since: long.past ?? long.since, after: long.past === undefined ? LONG_MS : 0,
       wrong: long.text.replace(/^Long turn: /, "has a long turn: "), todo: `If it is long on purpose, say so: braid long ${key} <duration> "<what>" --thread ${long.thread}.`,
       agents: role === "coordinator" ? agents.filter((a) => a.role === "pm") : agents,
@@ -1050,13 +1059,14 @@ export function derive(word: Status, labels: readonly string[], key: string, gh:
   };
   const failed = raise(key, "checks failed", known ? pr?.state === "open" && pr.checks === "failing" && agents.length === 0 : null, checksFault, undefined, busy);
   // An accepted PR of a programme's braid with no open request for its merge: the PM is told, then the user.
-  const merging = waitsMerge && runByProgramme(sig.plans, key, sig.closed);
-  const unasked = merging && !asked.coordinator && !asked.own;
+  // A programme's braid tells its PM first; without a PM the user has it at once (no agent to tell, so the card says nothing of a climb).
+  const programme = runByProgramme(sig.plans, key, sig.closed);
+  const unasked = waitsMerge && !asked.coordinator && !asked.own;
   const mergeFault: Fault | undefined = climbers === undefined || !unasked || pr === null ? undefined : {
     name: alarmName(key, "merge"), key: `${key} merge`, who: key, title: `PR #${pr.number} waits for its merge`, merge: true,
-    wrong: `has PR #${pr.number} accepted and no request for its merge open`, todo: "Merge it, or ask for the merge.", agents: climbers.filter((a) => a.role === "pm"),
+    wrong: `has PR #${pr.number} accepted and no request for its merge open`, todo: "Merge it, or ask for the merge.", agents: programme ? climbers.filter((a) => a.role === "pm") : [],
   };
-  raise(key, "merge", known ? merging : null, mergeFault, undefined, asked.coordinator || asked.own);
+  raise(key, "merge", known ? waitsMerge : null, mergeFault, undefined, asked.coordinator || asked.own);
   // The braid's running coordinator (`working()`, as in the braid-level stall) holds the stall off, a strand's too. It still isn't an agent of the card (D46).
   const coordinating = awake.coordinators?.has(key.slice(0, 4)) === true;
   // A started strand behind a sibling it depends on is parked, not stalled.
@@ -1726,7 +1736,7 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
     ...((c.lane !== "To Do" && c.lane !== "Queued") || (off === null && c.heldWith === undefined) ? {} : { start: { ...c.start, reason: off ?? `its programme ${c.heldWith?.programme ?? ""} is held` } }),
   }));
   const queueRows = queueRowsOf(sig.plans ?? [], shown);
-  const board: BoardData = { repo, lanes: LANES, queueRows, github: gh.status, t3: t3.status, holdAll, braids: shown, programmes, questions: questionsOf(cards, programmes, t3, full, gh), decided: decidedOf(cards, programmes, full), inbox: { ...inbox, ideas, base: `origin/${ctx.main}`, expected: ctx.expected === null ? null : `${ctx.expected.provider} / ${ctx.expected.model}` }, remote: false, problems, pausesNote: sig.pausesNote ?? null, warnings, limits };
+  const board: BoardData = { repo, lanes: LANES, queueRows, ...rowsOf(alarms, cards, programmes, t3, full), github: gh.status, t3: t3.status, holdAll, braids: shown, programmes, questions: questionsOf(cards, programmes, t3, full, gh), decided: decidedOf(cards, programmes, full), inbox: { ...inbox, ideas, base: `origin/${ctx.main}`, expected: ctx.expected === null ? null : `${ctx.expected.provider} / ${ctx.expected.model}` }, remote: false, problems, pausesNote: sig.pausesNote ?? null, warnings, limits };
   return { board, alarms };
 }
 

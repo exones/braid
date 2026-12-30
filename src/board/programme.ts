@@ -388,7 +388,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   // The PM thread, known and idle, is told once before the stall shows; without one the stall shows after ten minutes as before.
   const pmThread = thread !== null && pmState !== null && pmState !== "unknown" ? reachable(thread, t3, sig) : null;
   const fault: Fault | undefined = !t3ok ? undefined : {
-    name: alarmName(`pm-${read.slug}`, "stall"), key: `${stallKey} stalled`, who: `the PM of ${read.slug}`, title: "Stalled", stall: true, selfPm: true,
+    name: alarmName(`pm-${read.slug}`, "stall"), key: `${stallKey} stalled`, who: `the PM of ${read.slug}`, title: "Stalled", stall: true, selfPm: true, slug: read.slug, ...(thread === null ? {} : { thread }),
     wrong: "looks idle: no braid running, no open request, no hold", todo: "Go on with the next step, or open a request or wait and end your turn.",
     agents: [{ role: "pm", thread: pmThread }], marks: { pm: nudgedKey(stallKey) },
   };
@@ -406,8 +406,9 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   // Nobody else can be told of the PM's own long turn: it is the user's at once.
   const longFault: Fault | undefined = long === null ? undefined : {
     name: alarmName(`pm-${read.slug}`, "long"), key: `${stallKey} long`, who: read.slug, title: "Long turn", since: long.past ?? long.since, after: long.past === undefined ? LONG_MS : 0,
-    wrong: long.text, todo: "", agents: [],
+    wrong: long.text, todo: "", agents: [], slug: read.slug, thread: long.thread, run: long.run,
   };
+  raise(stallKey, "long", long !== null, longFault);
   const longNeed: Need | null = long === null ? null : { kind: "long turn", text: long.text, verb: "for", age: age(long.since, sig.now), since: long.since, key: null, pr: null, who: null, more: 0, by: "pm", link: long.link ?? link, ...toldLine(sig, longFault) };
   const t3Need = pmNeedsYou(theirs);
   const need = over ? null : (askedNow ?? t3Need ?? longNeed ?? stall);

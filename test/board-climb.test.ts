@@ -126,8 +126,10 @@ for (const alarm of ALARMS) {
   for (const pm of [true, false]) {
     test(`${alarm.name}, ${pm ? "with" : "without"} a PM: each agent hears once, at its time`, async () => {
       const b = board(() => alarm.sc, { pm });
-      await through(b, [0, 9]);
+      const card = await through(b, [0, 9]);
       assert.equal(b.log.length, 0, "not before ten minutes");
+      // The row's alarm is the one raised, also where no agent is sent anything.
+      assert.ok(card.alarms.some((a: any) => a.holds === true && a.fault !== undefined && alarm.text.test(`${a.fault.who} ${a.fault.wrong}`)), "no alarm with this row's text");
       await through(b, [11, 21, 41, 51]);
       assert.deepEqual(b.log.map(([m, who]) => `${m} ${who}`), pm ? alarm.withPm : alarm.without);
       for (const text of b.texts) {

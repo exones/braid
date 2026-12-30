@@ -43,6 +43,14 @@ Expected size: about 750 lines in 16 files, tests included.
 
 - The lanes and the cards' marks (0205/D). How a push is sent, looks and opens (0209).
 
+## Plan
+
+1. `src/board/rows.ts` (new, pure): the panel's rows that aren't questions, worked out from the alarms the derivation raised and `Climb` (never a second "is it the user's"), plus merges without a request, T3 waits without a request, weekly limits and failed pauses grouped by pause event; and the alarms still with agents. `BoardData.rows` and `withAgents`, tagged in `/api/all`.
+2. "Leave it": `<fault key> left` in `.braid/broke.json`, action `alarm-leave`.
+3. Pushes from the rows (same key forms as today's), cleared by row name; the steerer's weekly and failed pushes move there; Done items push PM questions.
+4. Panel: the merges among the questions, "Something broke", "With agents: N", filters and count, the empty texts; demo.
+5. Table test over every row of the braid's table, with and without a PM; notifier, "Leave it" server test; docs.
+
 ## Completion
 
 - [ ] Each kind of row appears when it is the user's, not before, and goes when its reason does

@@ -16,6 +16,7 @@ import type { PaceMode } from "../pace/state.js";
 import { DEFAULT_LIMITS, NOT_MEASURED, type ProviderReading } from "../braids/limits.js";
 import { holdRecord, NO_FACTS } from "../braids/holds.js";
 import { planOf, type PlanRead } from "./plans.js";
+import { climbOf, toldKey, type Role } from "./climb.js";
 import type { AutonomyContext } from "./autonomy.js";
 import { tieSprinters } from "../braids/sprinters.js";
 
@@ -146,6 +147,15 @@ function filesTree(files: Readonly<Record<string, string>>): Tree {
 
 export function demoBraids(): Braid[] {
   return loadTree(demoTree());
+}
+
+/** `demoTree` and three braids of `demoRows`: one nobody works on, one with a PR accepted and no request for its merge, one with failing checks. */
+export function demoRowsTree(): Tree {
+  const braid = (number: string, slug: string, title: string, strand: string): Record<string, string> => ({
+    [`braids/${number}-${slug}/brief.md`]: brief(number, title, "In Progress", "labels:\n  - tier:S\n"),
+    [`braids/${number}-${slug}/A-${strand}/brief.md`]: brief(`${number}/A`, title, "In Progress"),
+  });
+  return filesTree({ ...FILES, ...braid("0043", "sample-signup", "Sample sign-up form", "form"), ...braid("0044", "sample-banner", "Sample release banner", "banner"), ...braid("0045", "sample-feed", "Sample news feed", "feed") });
 }
 
 const demoHead = (number: number): string => `${number.toString(16).padStart(7, "0")}${"0".repeat(33)}`;
@@ -344,6 +354,71 @@ export function demoShown(now: Date = new Date()): ReadSignals {
   ]);
   const snoozedOnes = [snoozedQ, snoozedMerge, snoozedT3, back];
   return { ...sig, pauses, holdFacts, snoozes, requests: new Map([...sig.requests, [forwarded.id, forwarded], [handover.id, handover]]), open: [...(sig.open ?? []), forwarded, held, handover, approval, inT3, ...snoozedOnes], programmes: [...(sig.programmes ?? []), notes], closed: [unsent, ...(sig.closed ?? [])] };
+}
+
+/**
+ * What `braid board --demo` adds so the Questions panel shows every kind of row (0205/C): `demoShown` with a few alarms that have
+ * climbed (two to you, two still with an agent), a silent PM, a weekly limit and an accepted PR nobody asked the merge of.
+ */
+export function demoRows(sig: ReadSignals = demoShown()): ReadSignals {
+  const now = sig.now;
+  const at = (minutes: number): string => new Date(now.getTime() - minutes * MIN).toISOString();
+  /** By alarm name: minutes since the fault began, and since its coordinator and PM were told. */
+  const faults: Readonly<Record<string, readonly [since: number, coordinator: number | null, pm: number | null]>> = {
+    "0045-A-checks": [95, 80, 65],
+    "0043-A-stall": [70, 60, 45],
+    "pm-site-search-stall": [40, null, 30],
+    "0044-A-merge": [80, null, 70],
+    "0011-coordinator-long-demo-6": [25, null, 6],
+    "0027-resume": [17, 7, null],
+  };
+  const climb: NonNullable<ReadSignals["climb"]> = (f) => {
+    const found = faults[f.name];
+    if (found === undefined) {
+      return null;
+    }
+    const [since, coordinator, pm] = found;
+    const seen: Record<string, string> = {};
+    for (const [role, minutes] of [["coordinator", coordinator], ["pm", pm]] as const satisfies readonly (readonly [Role, number | null])[]) {
+      if (minutes !== null) {
+        seen[toldKey(f, role)] = at(minutes);
+      }
+    }
+    // A sample fault has a coordinator and a PM to tell, whatever the demo's T3 lists.
+    return climbOf({ ...f, since: at(since), agents: f.selfPm === true ? [{ role: "pm", thread: "demo-pm-2" }] : [{ role: "coordinator", thread: "demo-coordinator" }, { role: "pm", thread: "demo-pm-1" }] }, seen, now);
+  };
+  const weekly: Pause = {
+    braid: "0042", provider: "Claude_Sample", window: "seven_day", label: "Weekly", usedPercent: 98, resetsAt: at(-3 * 1440), resumeAt: at(-3 * 1440 - 5), task: null, thread: "", by: "board", at: at(50),
+    targets: [{ thread: "demo-coordinator-42", kind: "coordinator", item: "0042" }],
+    replies: { sent: at(50), outcome: "paused", answered: 1, total: 1, got: ["demo-coordinator-42"], failed: [], noAnswer: [], reason: null },
+  };
+  const accepted = { id: "0044/A", events: [{ kind: "accepted" as const, at: at(80), head: demoHead(24), review: "", thread: null }] };
+  return {
+    ...sig,
+    climb,
+    pauses: new Map([...(sig.pauses ?? []), [weekly.braid, weekly]]),
+    lifecycle: new Map([...(sig.lifecycle ?? []), [accepted.id, accepted]]),
+    alarm: (id, reason, holds, fault) => (holds === true && fault !== undefined && faults[fault.name] !== undefined ? at(faults[fault.name]?.[0] ?? 0) : sig.alarm(id, reason, holds, fault)),
+  };
+}
+
+/** `demoGithub`, the accepted PR `demoRows` waits on the merge of and the failing one of its alarm. */
+export function demoRowsGithub(): Github {
+  const gh = demoGithub();
+  return { ...gh, prs: new Map([...gh.prs, ["0044/A", pr(24, "open", "passing")], ["0045/A", pr(25, "open", "failing")]]) };
+}
+
+/** `demoT3` with the idle PM of the silent programme `demoRowsPlans` adds. */
+export function demoRowsT3(down = false, now: Date = new Date()): T3 {
+  const t3 = demoT3(down, now);
+  const idle = (n: string): [string, T3Coordinator] => [n, { id: `demo-co-${n}`, link: `https://t3.example/thread/demo-co-${n}`, provider: "Claude_Everix", model: "claude-opus-5-5" }];
+  return down ? t3 : { ...t3, idleCoordinators: new Map([...(t3.idleCoordinators ?? []), idle("0043"), idle("0044"), idle("0045")]), states: new Map([...(t3.states ?? []), ["demo-pm-7", "idle"]]), links: new Map([...(t3.links ?? []), ["demo-pm-7", "https://t3.example/thread/demo-pm-7"]]) };
+}
+
+/** `demoPlans` and a programme whose PM says nothing: nothing of it runs and it asked for nothing. */
+export function demoRowsPlans(now: Date = new Date()): PlanRead[] {
+  const silent = planOf("site-search", "pm/site-search", plan(["programme: site-search", "title: Site search", "goal: Search over the help pages", "thread: demo-pm-7", "limit: 1", "state: running", "next: P1 search index", "rows:", "  - P1 | - | Search index | planned"]));
+  return [...demoPlans(now), { ...silent, context: DEMO_AUTONOMY }];
 }
 
 /** The requests and broke alarms of the demo, as of `now`: every kind of request, both alarms. Nothing is read or written. */
