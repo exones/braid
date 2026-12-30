@@ -32,6 +32,7 @@ interface Member {
 interface Card {
   id: string;
   lane: string;
+  need?: unknown;
   heldFrom?: string | null;
   heldByLimit?: string | null;
   project?: string;
