@@ -58,25 +58,25 @@ Expected size: about 1,050 lines in 55 files, more than half of them tests.
 
 ## Completion
 
-- [ ] Every card is in its real lane
+- [x] Every card is in its real lane
   Proof: a table test: each stored status, in the line or not, held or not, with each kind of need; the lane is the same with and without the need.
-- [ ] Every reader of a card's lane was looked at
+- [x] Every reader of a card's lane was looked at
   Proof: report.md lists each file that reads `.lane`, with what changes for a card that was in Needs You, or why nothing does; a test for each that changes.
-- [ ] No case is lost
+- [x] No case is lost
   Proof: a test with one item per row of the braid's table: each has a row in the panel or an agent that is told, and a mark on its card.
-- [ ] The same items take a slot and a place as before
+- [x] The same items take a slot and a place as before
   Proof: the slot and place tests of `main` pass with their data unchanged, and a PR that waits only for the user gives its place back.
-- [ ] One count everywhere
+- [x] One count everywhere
   Proof: a test over one set of data compares the header, the phone's tab, the programmes' sum and the panel.
-- [ ] After the update nothing is pushed or sent again
+- [x] After the update nothing is pushed or sent again
   Proof: tests that start with `notified.json` and `broke.json` written by `main`: no push and no nudge on the first refresh.
-- [ ] The board matches the approved mockups
+- [x] The board matches the approved mockups
   Proof: pictures from the demo beside them, desktop and phone, in the PR; every difference named in report.md.
-- [ ] Nothing in `src` or `web` names the lane any more, except the stored keys
+- [x] Nothing in `src` or `web` names the lane any more, except the stored keys
   Proof: the search's output in report.md, with each line left and why.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
