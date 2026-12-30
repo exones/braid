@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>No Needs You lane: mockups on made-up data</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #fff; color: #0f172a; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 0 0 4px; }
+  p { margin: 0; }
+  section { margin-top: 36px; }
+  .frame { display: inline-block; vertical-align: top; padding: 16px; background: #fff; }
+  .why { color: #334155; font-size: 14px; max-width: 760px; margin-bottom: 12px; }
+  .row { display: flex; gap: 16px; align-items: flex-start; }
+  .way { font-size: 14px; font-weight: 700; margin: 0 0 6px; }
+  .way small { display: block; font-weight: 400; color: #475569; font-size: 13px; }
+  .ground { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 10px; }
+
+  /* header */
+  .hdr { display: flex; align-items: center; gap: 10px; background: #fff; border-bottom: 1px solid #e2e8f0; padding: 10px 16px; }
+  .hdr b { font-size: 16px; } .hdr .sp { flex: 1; }
+  .foryou { display: inline-flex; gap: 6px; align-items: center; border: 1px solid #f59e0b; background: #fef3c7; color: #78350f; border-radius: 8px; padding: 3px 10px; font-weight: 700; }
+  .chip { border: 1px solid #e2e8f0; border-radius: 8px; padding: 3px 9px; font-size: 12.5px; background: #fff; }
+
+  /* lanes */
+  .lanes { display: flex; gap: 10px; padding: 12px; align-items: flex-start; flex: 1; }
+  .lane { width: 232px; flex: none; background: #e2e8f0; border-radius: 12px; padding: 8px; }
+  .lane h3 { margin: 2px 4px 8px; font-size: 12px; letter-spacing: .06em; color: #475569; display: flex; gap: 6px; align-items: center; text-transform: uppercase; }
+  .lane h3 b { color: #0f172a; font-size: 14px; }
+  .lane .sub { font-size: 12px; color: #475569; margin: -4px 4px 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .strip { width: 38px; flex: none; background: #e2e8f0; border-radius: 12px; min-height: 220px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 0; font-size: 12px; font-weight: 700; color: #475569; text-transform: uppercase; }
+  .strip span.v { writing-mode: vertical-rl; }
+
+  /* cards */
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 10px; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(15,23,42,.08); }
+  .card .top { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; font-size: 12px; color: #64748b; }
+  .id { font: 700 12px Consolas, monospace; color: #0f172a; }
+  .tier { background: #e2e8f0; border-radius: 4px; padding: 0 5px; font-size: 11px; color: #334155; }
+  .proj { border: 1px solid #ddd6fe; border-radius: 10px; padding: 0 8px; font-size: 11.5px; color: #5b21b6; }
+  .prog { display: inline-block; border: 1px solid #99f6e4; background: #f0fdfa; color: #115e59; border-radius: 10px; padding: 0 8px; font-size: 11.5px; margin-bottom: 4px; }
+  .title { font-size: 14px; font-weight: 600; margin: 3px 0; }
+  .meta2 { font-size: 12.5px; color: #475569; }
+  .bar { height: 5px; border-radius: 3px; background: #e2e8f0; margin: 6px 0 2px; } .bar i { display: block; height: 100%; border-radius: 3px; background: #16a34a; }
+  .btns { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .btn { display: inline-block; border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 3px 10px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .btn.dark { background: #0f172a; border-color: #0f172a; color: #fff; }
+  .btn.blue { border-color: #2563eb; color: #1d4ed8; }
+  .btn.green { background: #16a34a; border-color: #16a34a; color: #fff; }
+  .btn.red { border-color: #fecaca; color: #b91c1c; }
+
+  /* the two marks */
+  .waits { display: flex; gap: 6px; align-items: center; margin-top: 7px; border: 1px solid #fbbf24; background: #fffbeb; color: #78350f; border-radius: 6px; padding: 4px 8px; font-size: 12.5px; font-weight: 700; }
+  .waits .go { margin-left: auto; }
+  .broke { margin-top: 7px; border-left: 3px solid #dc2626; padding: 1px 0 1px 8px; font-size: 12.5px; color: #475569; }
+  .broke b { color: #b91c1c; display: block; font-size: 13px; }
+  .card.loud { border: 2px solid #dc2626; }
+  .loudbox { margin-top: 7px; background: #dc2626; color: #fff; border-radius: 6px; padding: 6px 8px; font-size: 12.5px; }
+  .loudbox b { display: block; font-size: 13px; }
+  .withpm { margin-top: 7px; border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 8px; font-size: 12.5px; color: #475569; }
+  .back-card { border-color: #fca5a5; }
+  .back { margin-top: 7px; border: 1px solid #fecaca; background: #fef2f2; color: #7f1d1d; border-radius: 6px; padding: 5px 8px; font-size: 12.5px; }
+
+  /* programmes rail */
+  .rail { width: 52px; flex: none; background: #fff; border-right: 1px solid #e2e8f0; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .ico { width: 34px; height: 34px; border: 1px solid #e2e8f0; border-radius: 8px; display: flex; align-items: center; justify-content: center; position: relative; }
+  .ico.need { border-color: #fbbf24; background: #fef3c7; }
+  .badge { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; border-radius: 9px; background: #f59e0b; color: #fff; font-size: 10.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; padding: 0 3px; }
+
+  /* questions panel */
+  .panel { width: 390px; flex: none; background: #fff; border-right: 1px solid #e2e8f0; padding: 12px; }
+  .panel .phead { display: flex; gap: 8px; align-items: center; font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+  .panel .phead span.n { color: #64748b; font-weight: 400; font-size: 13px; }
+  .grp { display: flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 700; margin: 12px 0 6px; color: #334155; }
+  .grp span.r { margin-left: auto; font-weight: 400; font-size: 12px; color: #64748b; }
+  .grp.red { color: #b91c1c; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+  .q { border: 1px solid #e2e8f0; border-left: 4px solid #f59e0b; border-radius: 8px; padding: 8px 10px; margin-bottom: 7px; background: #fff; }
+  .q.al { border-left-color: #dc2626; }
+  .q.merge { border-left-color: #16a34a; }
+  .q.limit { border-left-color: #0284c7; }
+  .q .top { display: flex; gap: 6px; align-items: center; font-size: 12px; color: #64748b; margin-bottom: 3px; }
+  .q .top .age { margin-left: auto; }
+  .kind { border-radius: 9px; padding: 0 7px; font-size: 10.5px; font-weight: 800; color: #fff; background: #d97706; }
+  .kind.g { background: #16a34a; } .kind.r { background: #dc2626; } .kind.b { background: #0284c7; }
+  .q .t { font-size: 14px; font-weight: 600; }
+  .q .w { font-size: 12.5px; color: #475569; margin-top: 3px; }
+  .opt { display: flex; gap: 8px; border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 9px; margin-top: 5px; font-size: 13px; }
+  .opt b { border: 1px solid #94a3b8; border-radius: 4px; padding: 0 5px; font-size: 11.5px; }
+  .empty { text-align: center; color: #475569; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 22px 12px; font-size: 14px; }
+  .fold { margin-top: 10px; border-top: 1px solid #e2e8f0; padding-top: 8px; font-size: 13px; color: #475569; font-weight: 600; }
+  .agent { font-size: 13px; border-left: 3px solid #cbd5e1; padding: 3px 0 3px 8px; margin-top: 8px; color: #334155; }
+  .agent small { display: block; color: #64748b; font-size: 12.5px; }
+
+  /* programmes panel */
+  .progs { width: 330px; flex: none; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; }
+  .pcard { border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 10px; margin-bottom: 8px; }
+  .pcard.need { border-color: #fbbf24; background: #fffbeb; }
+  .pcard .t { display: flex; gap: 6px; font-weight: 700; font-size: 14px; align-items: center; }
+  .pcard .t .r { margin-left: auto; }
+  .count { border: 1px solid #f59e0b; background: #fef3c7; color: #78350f; border-radius: 10px; padding: 0 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+
+  /* phone */
+  .phone { width: 360px; min-height: 740px; flex: none; border-radius: 28px; border: 7px solid #1e293b; background: #f1f5f9; overflow: hidden; }
+  .phone .hdr { padding: 12px 14px; }
+  .phone .btn { padding: 10px 15px; font-size: 14px; }
+  .seg { display: flex; gap: 4px; margin: 10px 14px 0; background: #e2e8f0; border-radius: 12px; padding: 4px; }
+  .seg div { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 9px; font-weight: 700; color: #475569; }
+  .seg div.on { background: #fff; color: #0f172a; box-shadow: 0 1px 3px rgba(15,23,42,.2); }
+  .seg .n { background: #f59e0b; color: #fff; border-radius: 10px; min-width: 20px; height: 20px; font-size: 11.5px; display: flex; align-items: center; justify-content: center; padding: 0 5px; }
+  .tabs { display: flex; margin: 10px 14px 0; border-bottom: 1px solid #cbd5e1; }
+  .tabs div { flex: 1; text-align: center; padding: 8px 0 7px; font-size: 12px; font-weight: 700; color: #64748b; white-space: nowrap; }
+  .tabs div b { display: block; font-size: 17px; color: #0f172a; }
+  .tabs div.on { border-bottom: 3px solid #2563eb; color: #0f172a; }
+  .pbody { padding: 10px 14px; }
+  .pbody .card { padding: 11px 12px; }
+  .pbody .title { font-size: 15.5px; }
+  .pbody .waits, .pbody .broke { font-size: 13.5px; } .pbody .broke b { font-size: 14px; }
+  .pbody .waits { min-height: 44px; }
+  .pbody .q { padding: 11px 12px; } .pbody .q .t { font-size: 15px; } .pbody .q .w { font-size: 13.5px; } .pbody .opt { padding: 11px 10px; font-size: 14px; }
+  .strip-p { margin: 10px 14px 0; border: 1px solid #fbbf24; background: #fffbeb; border-radius: 12px; padding: 12px 14px; font-size: 15px; }
+</style>
+</head>
+<body>
+<h1>The board without the Needs You lane</h1>
+<p class="why">Mockups for braid 0205 on made-up data. Nothing here is built. One moment in time: 8 things wait for you, and 2 more broke that agents still have. Times are as at 14:25.</p>
+
+<!-- ============ 1 ============ -->
+<section id="f1" class="frame">
+  <h2>1. The whole board, desktop</h2>
+  <p class="why">No Needs You lane. Each card is in the lane of its work. Amber = waits for you. Red words = something broke. The count <b>8</b> is the same in the header, the panel and the programmes.</p>
+  <div class="ground" style="width:1660px;overflow:hidden">
+    <div class="hdr"><b>braid · attention board</b><span class="sp"></span><span class="foryou">❓ 8 for you</span><span class="chip">Claude_Sample · weekly limit used up</span><span class="chip">Inbox 2</span><span class="chip">Metrics</span></div>
+    <div style="display:flex;align-items:stretch">
+      <div class="rail"><div class="ico need">🧭<span class="badge">5</span></div><div class="ico need">🧭<span class="badge">2</span></div></div>
+      <div class="panel" style="width:350px">
+        <div class="phead">❓ Questions <span class="n">8</span></div>
+        <div class="grp">🧭 programme shop-app <span class="r">5</span></div>
+        <div class="q"><div class="top"><span class="id">0412</span><span class="kind">DECIDE</span><span class="age">40 min</span></div><div class="t">Keep both export formats, or only the new one?</div></div>
+        <div class="q"><div class="top"><span class="id">0398</span><span class="kind">DECIDE</span><span class="age">1 h</span></div><div class="t">Show prices with or without tax?</div></div>
+        <div class="q merge"><div class="top"><span class="id">0377</span><span class="kind g">MERGE</span><span class="age">2 h</span></div><div class="t">Merge PR #88: Saved searches</div><div class="btns"><span class="btn green">Merge</span></div></div>
+        <div class="q merge"><div class="top"><span class="id">0381</span><span class="kind g">MERGE</span><span class="age">3 h</span></div><div class="t">Merge PR #91: Faster list</div><div class="btns"><span class="btn">Open PR</span><span class="btn">Open thread</span></div></div>
+        <div class="grp red">⚠ Something broke <span class="r">4</span></div>
+        <div class="q al"><div class="top"><span class="id">0420/A</span><span class="kind r">CHECKS</span><span class="age">55 min</span></div><div class="t">Checks failed, nobody acted</div></div>
+        <div class="q al"><div class="top"><span class="id">0433</span><span class="kind r">STALL</span><span class="age">48 min</span></div><div class="t">No agent is working on it</div></div>
+        <div class="q limit"><div class="top"><span class="kind b">LIMIT</span><span>Claude_Sample</span><span class="age">1 h</span></div><div class="t">Weekly limit used up</div></div>
+        <div class="q al"><div class="top"><span class="kind r">PM</span><span>docs-site</span><span class="age">35 min</span></div><div class="t">The PM is silent</div></div>
+      </div>
+      <div class="lanes">
+        <div class="lane">
+          <h3><span class="dot" style="background:#2563eb"></span>Working <b>5</b></h3>
+          <p class="sub">2 at work, 3 waiting</p>
+          <div class="card"><div class="top"><span class="id">0412</span><span class="tier">M</span></div><span class="prog">🧭 shop-app</span><div class="title">Export to CSV</div><div class="bar"><i style="width:60%"></i></div><div class="waits">❓ Waits for you<span class="go">›</span></div><div class="broke"><b>⚠ Stalled · 18 min</b>PM next, at 14:27</div></div>
+          <div class="card"><div class="top"><span class="id">0420</span><span class="tier">M</span></div><span class="prog">🧭 shop-app</span><div class="title">Upload retry</div><div class="broke"><b>⚠ Checks failed · 55 min</b>nobody acted · it's in your Questions ›</div></div>
+          <div class="card"><div class="top"><span class="id">0398</span><span class="tier">S</span></div><span class="prog">🧭 shop-app</span><div class="title">Price labels</div><div class="meta2">● at work · coordinator</div><div class="waits">❓ Waits for you<span class="go">›</span></div></div>
+          <div class="card"><div class="top"><span class="id">0431</span><span class="tier">M</span></div><span class="prog">🧭 docs-site</span><div class="title">Search page</div><div class="meta2">● at work · 1 of 3 done</div><div class="broke"><b>⚠ Checks failed · 25 min</b>PM told 14:20 · to you 14:40</div></div>
+          <div class="card"><div class="top"><span class="id">0433</span><span class="tier">S</span></div><span class="prog">🧭 docs-site</span><div class="title">Link checker</div><div class="broke"><b>⚠ Stalled · 48 min</b>nobody acted · it's in your Questions ›</div></div>
+        </div>
+        <div class="lane">
+          <h3><span class="dot" style="background:#64748b"></span>Queued <b>2</b></h3>
+          <div class="card"><div class="top"><span class="id">0440</span><span class="tier">M</span><span style="margin-left:auto">1st</span></div><span class="prog">🧭 shop-app</span><div class="title">Saved filters</div><div class="meta2">Starts when a place is free</div></div>
+          <div class="card"><div class="top"><span class="id">0377</span><span class="tier">S</span><span style="margin-left:auto">2nd</span></div><span class="prog">🧭 shop-app</span><div class="title">Saved searches</div><div class="meta2">PR #88 · all checks green</div><div class="waits">❓ Merge PR #88<span class="go">›</span></div></div>
+        </div>
+        <div class="lane">
+          <h3><span class="dot" style="background:#0284c7"></span>Held <b>2</b></h3>
+          <div class="card"><div class="top"><span class="id">0405</span><span class="tier">M</span></div><div class="title">Audit log</div><div class="meta2">⏸ Paused: weekly limit of Claude_Sample</div></div>
+          <div class="card"><div class="top"><span class="id">0409</span><span class="tier">S</span></div><div class="title">Dark mode</div><div class="meta2">⏸ Held by you since 09:10</div></div>
+        </div>
+        <div class="lane">
+          <h3><span class="dot" style="background:#a1a1aa"></span>Not started <b>2</b></h3>
+          <div class="card"><div class="top"><span class="id">0450</span><span class="tier">L</span></div><div class="title">Offline mode</div><div class="meta2">Planned, not in the line</div></div>
+          <div class="card"><div class="top"><span class="id">0455</span></div><div class="title">Keyboard shortcuts</div><div class="meta2">Idea</div></div>
+        </div>
+        <div class="lane">
+          <h3><span class="dot" style="background:#16a34a"></span>Done <b>9</b></h3>
+          <div class="card"><div class="top"><span class="id">0381</span><span class="tier">S</span></div><div class="title">Faster list</div><div class="meta2">Done · PR #91 not merged</div><div class="waits">❓ Merge PR #91<span class="go">›</span></div></div>
+          <div class="card"><div class="top"><span class="id">0366</span></div><div class="title">Sign-in page</div><div class="meta2">Done yesterday</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section id="f2" class="frame" style="width:760px">
+  <h2>2. One card of each kind</h2>
+  <p class="why">Way A is recommended: a broken thing is a red bar and red words. Only 0204's "came back" keeps a red box and a red edge.</p>
+
+  <div class="row">
+    <div style="width:356px"><p class="way">Waits for you</p>
+      <div class="card"><div class="top"><span class="id">0412</span><span class="tier">M</span></div><div class="title">Export to CSV</div><div class="bar"><i style="width:60%"></i></div><div class="waits">❓ Waits for you: 1 question<span class="go">Open ›</span></div></div>
+      <div class="card"><div class="top"><span class="id">0420</span><span class="tier">M</span></div><div class="title">Upload retry (3 strands)</div><div class="waits">❓ Waits for you: 2 of 3 strands<span class="go">Open ›</span></div></div>
+    </div>
+    <div style="width:356px"><p class="way">The question is with the PM <small>Today's quiet line, unchanged: not a mark.</small></p>
+      <div class="card"><div class="top"><span class="id">0431</span><span class="tier">M</span></div><div class="title">Search page</div><div class="withpm">🧭 The PM is handling: should search match accented letters?<br>to the PM 24 min ago · comes to you if the PM doesn't answer</div></div>
+    </div>
+  </div>
+
+  <p class="way" style="margin-top:14px">Something broke: two strengths</p>
+  <div class="row">
+    <div style="width:356px"><p class="way">A. Quiet (recommended)</p>
+      <div class="card"><div class="top"><span class="id">0431</span><span class="tier">M</span></div><div class="title">Search page</div><div class="broke"><b>⚠ Checks failed 25 min ago</b>the PM was told at 14:20 · comes to you at 14:40</div></div>
+      <div class="card"><div class="top"><span class="id">0420</span><span class="tier">M</span></div><div class="title">Upload retry</div><div class="broke"><b>⚠ Checks failed 55 min ago</b>nobody acted · it's in your Questions ›</div></div>
+      <div class="card"><div class="top"><span class="id">0445</span><span class="tier">S</span></div><div class="title">Image resize</div><div class="broke" style="border-left-color:#94a3b8"><b style="color:#64748b">⚠ Stalled 2 h ago</b>you left it at 13:05</div></div>
+    </div>
+    <div style="width:356px"><p class="way">B. Loud</p>
+      <div class="card loud"><div class="top"><span class="id">0431</span><span class="tier">M</span></div><div class="title">Search page</div><div class="loudbox"><b>⚠ BROKE: checks failed 25 min ago</b>the PM was told at 14:20 · comes to you at 14:40</div></div>
+      <div class="card loud"><div class="top"><span class="id">0420</span><span class="tier">M</span></div><div class="title">Upload retry</div><div class="loudbox"><b>⚠ BROKE: checks failed 55 min ago</b>nobody acted · it's in your Questions ›</div></div>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:14px">
+    <div style="width:356px"><p class="way">Both at once</p>
+      <div class="card"><div class="top"><span class="id">0412</span><span class="tier">M</span></div><div class="title">Export to CSV</div><div class="waits">❓ Waits for you: 1 question<span class="go">Open ›</span></div><div class="broke"><b>⚠ Stalled for 18 min</b>the coordinator was told at 14:17 · the PM is next, at 14:27</div></div>
+    </div>
+  </div>
+
+  <p class="way" style="margin-top:14px">Broke, on a card whose click came back (0204's red)</p>
+  <div class="row">
+    <div style="width:356px"><p class="way">A. Quiet (recommended)</p>
+      <div class="card back-card"><div class="top"><span class="id">0405</span><span class="tier">M</span></div><div class="title">Audit log</div><div class="broke"><b>⚠ Checks failed 25 min ago</b>the PM was told at 14:20 · comes to you at 14:40</div><div class="back"><b>Your Hold didn't go out.</b> GitHub can't be reached from this computer.<div class="btns"><span class="btn">Retry now</span></div></div></div>
+    </div>
+    <div style="width:356px"><p class="way">B. Loud <small>two reds compete</small></p>
+      <div class="card loud"><div class="top"><span class="id">0405</span><span class="tier">M</span></div><div class="title">Audit log</div><div class="loudbox"><b>⚠ BROKE: checks failed 25 min ago</b>the PM was told at 14:20 · comes to you at 14:40</div><div class="back"><b>Your Hold didn't go out.</b> GitHub can't be reached from this computer.<div class="btns"><span class="btn">Retry now</span></div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3 ============ -->
+<section id="f3" class="frame" style="width:1010px">
+  <h2>3. The Questions panel</h2>
+  <p class="why">Everything that waits for you. A merge with a request keeps its Merge button. "Merge PR #91" has no request, so only Open PR and Open thread. Way A (recommended) puts what broke in its own group below the questions.</p>
+  <div class="row">
+    <div>
+      <p class="way">A. Own group below (recommended)</p>
+      <div class="ground" style="overflow:hidden">
+        <div class="panel" style="width:440px;border-right:0">
+          <div class="phead">❓ Questions <span class="n">8</span></div>
+          <div class="grp">🧭 programme shop-app <span class="r">4 · oldest 3 h</span></div>
+          <div class="q"><div class="top"><span class="id">0412</span><span class="kind">DECIDE</span><span class="age">40 min</span></div><div class="t">Keep both export formats, or only the new one?</div><div class="opt"><b>A</b> Keep both</div><div class="opt"><b>B</b> Only the new one</div></div>
+          <div class="q"><div class="top"><span class="id">0398</span><span class="kind">DECIDE</span><span class="age">1 h</span></div><div class="t">Show prices with or without tax?</div></div>
+          <div class="q merge"><div class="top"><span class="id">0377</span><span class="kind g">MERGE</span><span class="age">2 h</span></div><div class="t">Merge PR #88: Saved searches</div><div class="w">The coordinator handed it over. All checks green.</div><div class="btns"><span class="btn green">Merge</span><span class="btn">Open PR</span></div></div>
+          <div class="q merge"><div class="top"><span class="id">0381</span><span class="kind g">MERGE</span><span class="age">3 h</span></div><div class="t">Merge PR #91: Faster list</div><div class="w">Accepted, not merged. No request is open.</div><div class="btns"><span class="btn">Open PR</span><span class="btn">Open thread</span></div></div>
+          <div class="grp red">⚠ Something broke <span class="r">4 · nobody acted</span></div>
+          <div class="q al"><div class="top"><span class="id">0420/A</span><span class="kind r">CHECKS</span><span class="age">55 min ▴</span></div><div class="t">Checks failed: build (windows)</div><div class="w">Failing since 13:30. Coordinator told 13:40, PM 13:50. Nobody acted.</div><div class="btns"><span class="btn blue">Open thread</span><span class="btn blue">Open PR</span><span class="btn">Leave it</span></div></div>
+          <div class="q al"><div class="top"><span class="id">0433</span><span class="kind r">STALL</span><span class="age">48 min ▾</span></div><div class="t">No agent is working on it</div></div>
+          <div class="q limit"><div class="top"><span class="kind b">LIMIT</span><span>Claude_Sample</span><span class="age">1 h</span></div><div class="t">Weekly limit used up</div><div class="w">Only you can move the roles. Resets Fri 07:00. Its braids are in Held.</div></div>
+          <div class="q al"><div class="top"><span class="kind r">PM</span><span>docs-site</span><span class="age">35 min</span></div><div class="t">The PM is silent</div><div class="w">Nobody else can be told.</div><div class="btns"><span class="btn blue">Open thread</span></div></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <p class="way">B. Among the questions <small>in each programme's group, by age</small></p>
+      <div class="ground" style="overflow:hidden">
+        <div class="panel" style="width:440px;border-right:0">
+          <div class="phead">❓ Questions <span class="n">8</span></div>
+          <div class="grp">🧭 programme shop-app <span class="r">5 · oldest 3 h</span></div>
+          <div class="q"><div class="top"><span class="id">0412</span><span class="kind">DECIDE</span><span class="age">40 min</span></div><div class="t">Keep both export formats, or only the new one?</div></div>
+          <div class="q al"><div class="top"><span class="id">0420/A</span><span class="kind r">CHECKS</span><span class="age">55 min</span></div><div class="t">Checks failed: build (windows)</div></div>
+          <div class="q"><div class="top"><span class="id">0398</span><span class="kind">DECIDE</span><span class="age">1 h</span></div><div class="t">Show prices with or without tax?</div></div>
+          <div class="q merge"><div class="top"><span class="id">0377</span><span class="kind g">MERGE</span><span class="age">2 h</span></div><div class="t">Merge PR #88: Saved searches</div><div class="btns"><span class="btn green">Merge</span></div></div>
+          <div class="q merge"><div class="top"><span class="id">0381</span><span class="kind g">MERGE</span><span class="age">3 h</span></div><div class="t">Merge PR #91: Faster list</div></div>
+          <div class="grp">🧭 programme docs-site <span class="r">2</span></div>
+          <div class="q al"><div class="top"><span class="kind r">PM</span><span>docs-site</span><span class="age">35 min</span></div><div class="t">The PM is silent</div></div>
+          <div class="q al"><div class="top"><span class="id">0433</span><span class="kind r">STALL</span><span class="age">48 min</span></div><div class="t">No agent is working on it</div></div>
+          <div class="grp">No programme <span class="r">1</span></div>
+          <div class="q limit"><div class="top"><span class="kind b">LIMIT</span><span>Claude_Sample</span><span class="age">1 h</span></div><div class="t">Weekly limit used up</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4 ============ -->
+<section id="f4" class="frame" style="width:860px">
+  <h2>4. Nothing for you, two alarms still with agents</h2>
+  <p class="why">The count is 0 and nothing shouts. Way A (recommended) lists what the agents have, so an empty panel doesn't read as "all is well".</p>
+  <div class="row">
+    <div><p class="way">A. A quiet list (recommended)</p>
+      <div class="ground" style="overflow:hidden"><div class="panel" style="width:390px;border-right:0">
+        <div class="phead">❓ Questions <span class="n">0</span></div>
+        <div class="empty">Nothing waits for you.</div>
+        <div class="fold">▾ With agents: 2</div>
+        <div class="agent"><b>0431 Search page: checks failed</b><small>25 min · the PM was told at 14:20 · to you at 14:40</small></div>
+        <div class="agent"><b>0412 Export to CSV: stalled</b><small>18 min · the coordinator was told at 14:17 · the PM is next, at 14:27</small></div>
+      </div></div>
+    </div>
+    <div><p class="way">B. Only the empty line <small>the cards still carry the red words</small></p>
+      <div class="ground" style="overflow:hidden"><div class="panel" style="width:390px;border-right:0">
+        <div class="phead">❓ Questions <span class="n">0</span></div>
+        <div class="empty">Nothing waits for you.</div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5 ============ -->
+<section id="f5" class="frame" style="width:770px">
+  <h2>5. The programmes panel: the count, and a silent PM</h2>
+  <p class="why">Each programme shows its part of the one count; the parts add up to 8 (the limit has no programme). On the phone the folded strip says the same number.</p>
+  <div class="row">
+    <div class="progs">
+      <div style="display:flex;gap:8px;font-weight:700;font-size:15px;margin-bottom:10px">🧭 Programmes <span class="sp" style="flex:1"></span><span class="count">8 for you</span></div>
+      <div class="grp" style="margin-top:0">Needs you <span class="r">2</span></div>
+      <div class="pcard need"><div class="t">shop-app <span class="r count">5 for you</span></div><div class="meta2">2 decisions · 2 merges · 1 broke</div><div class="meta2">● PM at work · 2 of 3 places</div></div>
+      <div class="pcard need"><div class="t">docs-site <span class="r count">2 for you</span></div><div class="meta2">1 stall · 1 silent PM</div><div class="broke"><b>⚠ The PM is silent for 35 min</b>nobody else can be told · it's in your Questions ›</div><div class="btns"><span class="btn blue">Open thread</span></div></div>
+      <div class="meta2" style="margin:6px 2px">No programme: 1 (a weekly limit)</div>
+    </div>
+    <div class="phone" style="min-height:0">
+      <div class="hdr"><b>braid · attention board</b></div>
+      <div class="seg"><div class="on">Board</div><div>Requests <span class="n">8</span></div></div>
+      <div class="strip-p">🧭 <b>8 need you</b> <span style="color:#64748b">· 2 working</span> <span style="float:right;color:#64748b">▾</span></div>
+      <div style="height:16px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 6 ============ -->
+<section id="f6" class="frame" style="width:770px">
+  <h2>6. The phone, 360 wide</h2>
+  <p class="why">No Needs You tab. Left: the board. Right: Requests, with an alarm open.</p>
+  <div class="row">
+    <div class="phone">
+      <div class="hdr"><b>braid · attention board</b></div>
+      <div class="seg"><div class="on">Board</div><div>Requests <span class="n">8</span></div></div>
+      <div class="tabs"><div class="on"><b>5</b>Working</div><div><b>2</b>Queued</div><div><b>2</b>Held</div><div><b>2</b>Not started</div><div><b>9</b>Done</div></div>
+      <div class="pbody">
+        <div class="card"><div class="top"><span class="id">0412</span><span class="tier">M</span></div><div class="title">Export to CSV</div><div class="bar"><i style="width:60%"></i></div><div class="waits">❓ Waits for you<span class="go">Open ›</span></div><div class="broke"><b>⚠ Stalled for 18 min</b>the PM is next, at 14:27</div></div>
+        <div class="card"><div class="top"><span class="id">0420</span><span class="tier">M</span></div><div class="title">Upload retry</div><div class="broke"><b>⚠ Checks failed 55 min ago</b>nobody acted · it's in your Requests ›</div></div>
+        <div class="card"><div class="top"><span class="id">0431</span><span class="tier">M</span></div><div class="title">Search page</div><div class="broke"><b>⚠ Checks failed 25 min ago</b>the PM was told at 14:20 · comes to you at 14:40</div></div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="hdr"><b>braid · attention board</b></div>
+      <div class="seg"><div>Board</div><div class="on">Requests <span class="n">8</span></div></div>
+      <div class="pbody">
+        <div class="grp red" style="border-top:0;margin-top:2px;padding-top:0">⚠ Something broke <span class="r">4 · nobody acted</span></div>
+        <div class="q al"><div class="top"><span class="id">0420/A</span><span class="kind r">CHECKS</span><span class="age">55 min ▴</span></div><div class="t">Checks failed: build (windows)</div><div class="w">Failing since 13:30. Coordinator told 13:40, PM 13:50. Nobody acted.</div><div class="btns"><span class="btn blue">Open thread</span><span class="btn blue">Open PR</span><span class="btn">Leave it</span></div></div>
+        <div class="q al"><div class="top"><span class="id">0433</span><span class="kind r">STALL</span><span class="age">48 min ▾</span></div><div class="t">No agent is working on it</div></div>
+        <div class="q limit"><div class="top"><span class="kind b">LIMIT</span><span>Claude_Sample</span><span class="age">1 h</span></div><div class="t">Weekly limit used up</div></div>
+        <div class="q al"><div class="top"><span class="kind r">PM</span><span>docs-site</span><span class="age">35 min</span></div><div class="t">The PM is silent</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+</body>
+</html>
