@@ -1,6 +1,5 @@
 // What each alarm is and who can act on it (0205/B): the pieces the derivation (src/board/model.ts, programme.ts) hands to the climb
 // (src/board/climb.ts). Pure.
-import { planRuns } from "../braids/sprinters.js";
 import { cardLine, type Agent, type Fault } from "./climb.js";
 import type { Signals } from "./model.js";
 import type { T3 } from "./t3.js";
@@ -24,18 +23,25 @@ export function agentsOf(number: string, sig: Signals, t3: T3): readonly Agent[]
   }
   const coordinator = t3.coordinators?.get(number) ?? t3.idleCoordinators?.get(number);
   const pm = pmThreadOf(number, sig.plans);
+  // A PM T3 was asked about and gave no word on isn't gone: nobody is told until it has.
+  if (pm !== null && t3.unanswered?.includes(pm) === true) {
+    return undefined;
+  }
   return [
     { role: "coordinator", thread: reachable(coordinator?.id, t3, sig) },
     ...(pm === null ? [] : [{ role: "pm" as const, thread: reachable(t3.states?.has(pm) === true ? pm : undefined, t3, sig) }]),
   ];
 }
 
-/** Whether a running programme's line lost braid `number` to `braid unqueue`, with no go since: it waits for the PM, not for its coordinator. */
-export const takenOut = (number: string, sig: Pick<Signals, "plans">): boolean => (sig.plans ?? []).some((p) => planRuns(p.plan) && p.unqueued?.includes(number) === true);
+/**
+ * Whether the alarm `what` of a braid sends nothing and says nothing of who was told: the braid is held, snoozed or not active
+ * (`all`), or paused for a limit (`paused`), where only the pause's own alarms go on.
+ */
+export const hushed = (sig: Pick<Signals, "hush">, what: string): boolean => sig.hush !== undefined && !(sig.hush === "paused" && (what === "pause" || what === "resume"));
 
 /** The card's line of an alarm; nothing while the clock can't say how far it has come. */
 export function toldLine(sig: Signals, fault: Fault | undefined): { readonly told?: string } {
-  const at = fault === undefined ? null : (sig.climb?.(fault) ?? null);
+  const at = fault === undefined || hushed(sig, fault.key.slice(fault.key.lastIndexOf(" ") + 1)) ? null : (sig.climb?.(fault) ?? null);
   const line = fault === undefined || at === null ? undefined : cardLine(fault, at, sig.now);
   return line === undefined ? {} : { told: line };
 }

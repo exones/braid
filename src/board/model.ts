@@ -8,7 +8,7 @@ import type { Braid, Item, Source, Tree } from "../braids/store.js";
 import { NO_INBOX, type InboxData } from "./inbox.js";
 import { actOf, age, askerOf, BRAID_TO, handleOf, isQueued, isT3Request, isTimedWait, unblocksOf, type Act, type Request } from "../braids/requests.js";
 import { openItemRequests, requestsOf, rowOf, type RequestRow, type RequestsView } from "./record.js";
-import type { Pause } from "../braids/pauses.js";
+import { reasonOf, type Pause } from "../braids/pauses.js";
 import { holdAllView, startOff, type HoldAllView } from "./holdall.js";
 import { despiteHold, heldItself, NO_FACTS, NO_TIME, switchOver, type HoldFacts } from "../braids/holds.js";
 import { clock, heldMark, holdingOf, limitNeed, pauseView, phaseOf, stalledSince, stalledText, switchHolder, type HeldMark, type Holding, type PauseView } from "./pause.js";
@@ -23,12 +23,12 @@ import { decidedOf, questionsOf, type Decided, type Question } from "./questions
 import type { LimitsView } from "./limits.js";
 import { LONG_MS, longTurnOf, type LongTurn } from "./long.js";
 import type { Climb, Fault } from "./climb.js";
-import { agentsOf, alarmName, escalatedKey, nudgedKey, takenOut, toldLine } from "./alarms.js";
+import { agentsOf, alarmName, escalatedKey, nudgedKey, toldLine, hushed } from "./alarms.js";
 import { runByProgramme } from "./pm.js";
 import type { LongRun } from "../braids/longruns.js";
 import { t3codeUrl } from "./marks.js";
 import type { SnoozeMap } from "../braids/snooze.js";
-import { snoozedNow } from "./snoozed.js";
+import { snoozedNow, programmeOfRequest, programmeSnooze } from "./snoozed.js";
 
 /**
  * Left to right, what needs the user most first (0162/D, "Already decided" 3). Each lane answers "will it move without you?", and its name in
@@ -92,7 +92,7 @@ export interface WaitsView {
 /** What an item shows as the reason it is on the user's side: a request's kind (`look`: a look request or an FYI, which blocks nothing), or a broke alarm. */
 export type Reason = "question" | "decision" | "plan" | "action" | "look" | "checks failed" | "stalled" | "limit" | "long turn" | "unreadable";
 /** A broke alarm, shown only after its condition has held for ten minutes; the rest are the other alarms the clock keeps (0205/B). */
-export type BrokeReason = "checks failed" | "stalled" | "unreadable" | "resume" | "wait" | "pause" | "model" | "merge" | `long ${string}`;
+export type BrokeReason = "checks failed" | "stalled" | "unreadable" | "resume" | "wait" | "pause" | "model" | "merge" | "long";
 /** What is going on in Working: a worker agent, a reviewer, or only CI. */
 export type Activity = "agent" | "review" | "checks";
 
@@ -476,6 +476,8 @@ export interface Signals {
   readonly alarm: (id: string, reason: BrokeReason, holds: boolean | null, fault?: Fault) => string | null;
   /** How far the alarm of a fault has come (src/board/climb.ts); null while that isn't known. Absent: no clock. */
   readonly climb?: (fault: Fault) => Climb | null;
+  /** Set while one braid is derived: its alarms send nothing (`hushed`, src/board/alarms.ts). */
+  readonly hush?: "all" | "paused" | undefined;
   /** The failures of idle threads by thread id (src/board/failure.ts); a stall names its thread's. Absent: none. */
   readonly failures?: ReadonlyMap<string, Failure>;
   /** Whether the stall of this alarm id was nudged (and so is shown as the stall after a nudge). Absent: never. */
@@ -509,11 +511,15 @@ export interface Alarm {
   /** The alarm's id; for `turn`, the thread. */
   readonly id: string;
   /** `turn`: a turn under way, whose first sighting the clock keeps (`run` names it). */
-  readonly reason: BrokeReason | "turn";
+  readonly reason: BrokeReason | "turn" | "turns";
   readonly holds: boolean | null;
   /** What it is and who hears it (src/board/climb.ts); absent: nobody is told. */
   readonly fault?: Fault;
   readonly run?: string;
+  /** Its braid is held, paused, snoozed or not active: nothing is sent, and the marks stay. */
+  readonly quiet?: boolean;
+  /** `turns`: every turn under way (`<thread>@<run>`), so the keys of the ended ones go. */
+  readonly live?: readonly string[];
   /**
    * A stall whose nudge outlives an end of the stall (a programme's): what the programme looks like now. The nudge is re-armed
    * only when this changes; absent, the end of the stall re-arms it.
@@ -527,7 +533,7 @@ export type Raise = (id: string, reason: BrokeReason, holds: boolean | null, fau
 export const raiseTo =
   (sig: Signals, out: Alarm[]): Raise =>
   (id, reason, holds, fault, state) => {
-    out.push({ id, reason, holds, ...(fault === undefined ? {} : { fault }), ...(state === undefined ? {} : { state }) });
+    out.push({ id, reason, holds, ...(fault === undefined ? {} : { fault }), ...(state === undefined ? {} : { state }), ...(hushed(sig, reason) ? { quiet: true } : {}) });
     return sig.alarm(id, reason, holds, fault);
   };
 
@@ -834,18 +840,19 @@ function stallsOf(o: { readonly id: string; readonly key: string; readonly holds
   const number = o.key.slice(0, 4);
   const braid = !o.key.includes("/");
   const paused = sig.pauses?.get(number) ?? null;
-  const agents = agentsOf(number, sig, t3);
-  // A braid taken out of the line waits for the PM's go: its coordinator may not start it, so the PM hears it (0205/B).
-  const out = takenOut(number, sig) && queueSlotOf(number, sig) === null;
+  const agents = agentsOf(number, sig, awake);
   const stallFault: Fault | undefined = agents === undefined ? undefined : {
     name: alarmName(o.key, "stall"), key: `${o.id} stalled`, who: o.key, title: "Stalled", stall: true,
-    wrong: out ? "was taken out of the line and nothing of it runs: it waits for your go" : "looks idle: no running agent, no open request or wait, no hold",
-    todo: out ? "Put it back in the line and take it (braid queue), or drop it." : "Go on with the next step, or open a request or wait and end your turn.",
-    agents: out ? agents.filter((a) => a.role === "pm") : agents,
+    wrong: "looks idle: no running agent, no open request or wait, no hold",
+    todo: "Go on with the next step, or open a request or wait and end your turn.",
+    agents,
     marks: { coordinator: nudgedKey(o.id), pm: escalatedKey(o.id) },
   };
   // A braid waiting on its PR's checks or on its own handover isn't idle: no clock, so no nudge and no stall.
-  const since = raise(o.id, "stalled", paused === null && !(o.waiting && o.holds === true) ? o.holds : false, stallFault);
+  const idleWait = o.waiting && o.holds === true;
+  const since = raise(o.id, "stalled", idleWait ? false : paused === null ? o.holds : o.holds === false ? false : null, stallFault);
+  /** A fault the pause or a hold hides is not over: its marks stay. */
+  const holdsOf = (fault: Fault | undefined): boolean | null => (agents === undefined || (fault === undefined && sig.hush !== undefined) ? null : fault !== undefined);
   const lapsed = paused !== null && phaseOf(paused, sig.now) === "over" ? stalledSince(paused) : null;
   const idle = braid && awake.coordinators?.has(number) !== true && ![...awake.threads].some(([id, running]) => id.slice(0, 4) === number && running.length > 0);
   const lapsedFault: Fault | undefined = agents === undefined || paused === null || lapsed === null || !idle ? undefined : {
@@ -853,7 +860,7 @@ function stallsOf(o: { readonly id: string; readonly key: string; readonly holds
     wrong: `was paused for ${paused.provider ?? "a limit"} and nobody resumed it`, todo: `Resume it: braid resume ${number}.`, agents,
   };
   if (braid) {
-    raise(number, "resume", agents === undefined ? null : lapsedFault !== undefined, lapsedFault);
+    raise(number, "resume", holdsOf(lapsedFault), lapsedFault);
   }
   const late: Need | null = paused !== null && lapsed !== null ? { ...plain, kind: "stalled", text: stalledText(paused, sig.now), verb: "for", age: age(lapsed, sig.now), since: lapsed, ...toldLine(sig, lapsedFault) } : null;
   // A failed thread's reason replaces the generic stall sentence.
@@ -872,16 +879,16 @@ function stallsOf(o: { readonly id: string; readonly key: string; readonly holds
   const pm = agents?.filter((a) => a.role === "pm") ?? [];
   const pauseFault: Fault | undefined = agents === undefined || limit === null || (outcome !== "failed" && outcome !== "partial") ? undefined : {
     name: alarmName(number, "pause"), key: `${number} pause`, who: number, title: "Pause failed", since: limit.since,
-    wrong: `has a usage pause that failed or missed someone. ${limit.text}`, todo: "Open the agents' threads or pause them by hand.", agents: pm.length > 0 ? pm : agents,
+    wrong: `has a usage pause that failed or missed someone. ${limit.text}`, todo: "Open the agents' threads or pause them by hand.", agents: pm.length > 0 ? pm : agents, given: { at: limit.since, unless: `${number} pause owed` },
   };
   if (braid) {
-    raise(number, "pause", agents === undefined ? null : pauseFault !== undefined, pauseFault);
+    raise(number, "pause", holdsOf(pauseFault), pauseFault);
   }
   return {
     stall,
     overdue: late,
     idle,
-    broken: braid ? waitStall(number, sig, t3, raise) : null,
+    broken: braid ? waitStall(number, sig, awake, raise) : null,
     limit: limit === null ? null : { ...plain, kind: "limit", text: limit.text, verb: "for", age: age(limit.since, sig.now), since: limit.since, ...toldLine(sig, pauseFault) },
   };
 }
@@ -952,15 +959,16 @@ function longsOf(key: string, t3: T3, sig: Signals, out: Alarm[], done: boolean)
   }
   const agents = agentsOf(key.slice(0, 4), sig, t3);
   return found.map(({ long, role }) => {
-    // A coordinator's own long turn starts at the PM. A declared time that passed is a new fault: the first agent hears it at once.
+    // One fault per thread and turn. A coordinator's own starts at the PM. A declared time that passed is a new fault: the first agent hears it at once.
+    const turn = `${long.thread}@${long.run}`;
     const fault: Fault | undefined = agents === undefined ? undefined : {
-      name: alarmName(key, role === "worker" ? "long" : `${role}-long`), key: `${key} long ${role}`, who: key, title: "Long turn",
+      name: alarmName(key, `${role === "worker" ? "long" : `${role}-long`}-${long.thread}`), key: `${turn} long`, who: key, title: "Long turn",
       since: long.past ?? long.since, after: long.past === undefined ? LONG_MS : 0,
       wrong: long.text.replace(/^Long turn: /, "has a long turn: "), todo: `If it is long on purpose, say so: braid long ${key} <duration> "<what>" --thread ${long.thread}.`,
       agents: role === "coordinator" ? agents.filter((a) => a.role === "pm") : agents,
     };
     if (fault !== undefined) {
-      out.push({ id: key, reason: `long ${role}`, holds: true, fault });
+      out.push({ id: turn, reason: "long", holds: true, fault });
     }
     return { ...long, ...toldLine(sig, fault) };
   });
@@ -1025,7 +1033,7 @@ export function derive(word: Status, labels: readonly string[], key: string, gh:
   const known = gh.status.state === "ok" && t3.status.state === "ok";
   const checking = pr?.state === "open" && (pr.checks === "pending" || pr.checks === "failing");
   const number = key.slice(0, 4);
-  const climbers = agentsOf(number, sig, t3);
+  const climbers = agentsOf(number, sig, awake);
   const names = pr?.failed ?? [];
   const checksFault: Fault | undefined = climbers === undefined ? undefined : {
     name: alarmName(key, "checks"), key: `${key} checks failed`, who: key, title: "Checks failed",
@@ -1040,7 +1048,7 @@ export function derive(word: Status, labels: readonly string[], key: string, gh:
   };
   raise(key, "merge", known ? mergeFault !== undefined : null, mergeFault);
   // The braid's running coordinator (`working()`, as in the braid-level stall) holds the stall off, a strand's too. It still isn't an agent of the card (D46).
-  const coordinating = t3.coordinators?.has(key.slice(0, 4)) === true;
+  const coordinating = awake.coordinators?.has(key.slice(0, 4)) === true;
   // A started strand behind a sibling it depends on is parked, not stalled.
   const waitingOn = status === "Working" && unfinished.length > 0 && !busy && !checking && agents.length === 0 ? unfinished.join(", ") : null;
   // An open wait of the braid on another braid, or a timed wait still ahead, is the coordinator waiting on purpose: no item of it reads stalled; a broken wait on a braid does, on the braid.
@@ -1193,7 +1201,7 @@ function coordinatorOf(number: string, t3: T3, ctx: StartContext, lane: Lane, st
   const warning = c === undefined ? null : coordinatorWarning(c, ctx);
   // A coordinator on another model than BRAID.md's is an alarm of a started braid: the PM is told, then the user.
   const agents = agentsOf(number, sig, t3);
-  const wrong = agents !== undefined && warning !== null && lane !== "Done" && (statusWord(status) ?? status) === "Working" && !pausedBraid(number, sig);
+  const wrong = agents !== undefined && warning !== null && lane !== "Done" && (statusWord(status) ?? status) === "Working";
   const fault: Fault | undefined = !wrong ? undefined : {
     name: alarmName(number, "model"), key: `${number} model`, who: number, title: "Wrong model",
     wrong: `runs on the wrong model. ${warning}`, todo: "Tell the user, or hand the braid to a coordinator on BRAID.md's model.", agents: agents.filter((a) => a.role === "pm"),
@@ -1226,21 +1234,39 @@ function doneAtOf(item: Item, pr: PullRequest | null, sig: Signals, status: Stat
 /** A card with the broke conditions its derivation saw (nothing is written for them until the step after it). */
 export type Carded = BraidCard & { readonly alarms: readonly Alarm[] };
 
+/**
+ * Whether braid `number`'s alarms send nothing (0205/B): held, snoozed (a question of it or its programme), or not active (queued or
+ * not started, with nothing of it running) is `all`; paused for a limit is `paused`, which leaves the pause's own alarms.
+ */
+function hushOf(braid: Braid, status: Status, gh: Github, t3: T3, sig: Signals): Signals["hush"] {
+  const number = braid.number;
+  const pause = sig.pauses?.get(number);
+  const slug = programmeOfRequest({ id: number }, sig.plans);
+  const word = statusWord(status) ?? status;
+  const asleep = !runsNow(number, gh, t3) && (queueSlotOf(number, sig) !== null || (braid.unreadable === undefined && word !== "Working" && !finished(word)));
+  if ((pause !== undefined && reasonOf(pause) === "hold") || (slug !== null && programmeSnooze(slug, sig) !== null) || snoozedMarks(number, sig).snoozed !== undefined || asleep) {
+    return "all";
+  }
+  return pause === undefined ? undefined : "paused";
+}
+
 export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Signals = noSignals(), ctx: StartContext = NO_START): Carded {
   const t3 = t3For(read, braid.number);
   // Read alone, a braid's requests unblock what its own briefs and waits show; `deriveBoard` gives it every braid's.
-  const sig = withUnblocks([braid], gh, signals);
+  const full = withUnblocks([braid], gh, signals);
   const alarms: Alarm[] = [];
+  // What each item reads as (record, PRs, stored status): the one input of the lanes below.
+  const reviews = new Set(openItemRequests(full).filter((r) => r.kind === "review" && askerOf(r) === "coordinator").map((r) => r.id));
+  const st = braidStatuses(braid, full.lifecycle ?? new Map(), gh.prs, reviews);
+  const statusOfItem = (id: string, stored: Status) => st.get(id) ?? { status: stored, accepted: null };
+  // An item braid can't read is neither To Do nor Done from what it makes of its brief: it stays as it is, in Needs You.
+  const self = braid.unreadable === undefined ? statusOfItem(braid.number, braid.brief.status) : { status: "Planned" as Status, accepted: null };
+  // Held, snoozed, not active or paused: what the braid's alarms send and say of it (`hushOf`).
+  const sig: Signals = { ...full, hush: hushOf(braid, self.status, gh, t3, full) };
   const raise = raiseTo(sig, alarms);
   if (braid.unreadable === undefined) {
     raise(braid.number, "unreadable", false);
   }
-  // What each item reads as (record, PRs, stored status): the one input of the lanes below.
-  const reviews = new Set(openItemRequests(sig).filter((r) => r.kind === "review" && askerOf(r) === "coordinator").map((r) => r.id));
-  const st = braidStatuses(braid, sig.lifecycle ?? new Map(), gh.prs, reviews);
-  const statusOfItem = (id: string, stored: Status) => st.get(id) ?? { status: stored, accepted: null };
-  // An item braid can't read is neither To Do nor Done from what it makes of its brief: it stays as it is, in Needs You.
-  const self = braid.unreadable === undefined ? statusOfItem(braid.number, braid.brief.status) : { status: "Planned" as Status, accepted: null };
   const { lastActivity } = sig;
   const stale = lastActivity !== undefined && isStale(braid, self.status, gh, t3, () => lastActivity(braid), sig.now) ? { stale: true as const } : {};
   const strands: StrandCard[] = braid.strands.map((s) => {
@@ -1606,7 +1632,7 @@ function waitStall(number: string, sig: Signals, t3: T3, raise: Raise): Need | n
     name: alarmName(number, "wait"), key: `${number} wait`, who: number, title: "Wait broken", since: broke.since,
     wrong: `waits on braid ${broke.words}`, todo: "Ask it where it is, or go another way and close the wait.", agents,
   };
-  raise(number, "wait", agents === undefined ? null : fault !== undefined, fault);
+  raise(number, "wait", agents === undefined || (fault === undefined && sig.hush !== undefined) ? null : fault !== undefined, fault);
   return broke === null ? null : { ...plain, kind: "stalled", text: `Stalled: waiting on braid ${broke.words}`, verb: "for", age: age(broke.since, sig.now), since: broke.since, ...toldLine(sig, fault) };
 }
 
@@ -1654,6 +1680,10 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
   const full = withUnblocks(braids, gh, sig);
   const carded = braids.map((b) => toCard(b, gh, t3, full, ctx));
   const alarms = carded.flatMap((c) => c.alarms);
+  // The keys of a turn that ended go; only a read that saw every thread can say which did.
+  if (t3.status.state === "ok" && t3.turns !== undefined && (t3.unanswered?.length ?? 0) === 0 && (t3.unasked?.size ?? 0) === 0) {
+    alarms.push({ id: "", reason: "turns", holds: null, live: [...t3.turns].map(([thread, t]) => `${thread}@${t.run}`) });
+  }
   // A Queued braid whose coordinator's provider (the one BRAID.md's `models.coordinator` names: the limits view lists its roles) is paused for a limit
   // can't start: it reads Held, and the limit's end (the pause's resume) gives it back to the line.
   const limited = limits?.providers.find((p) => p.state === "paused" && p.roles.includes("coordinator"))?.instanceId ?? null;

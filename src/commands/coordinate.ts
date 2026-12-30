@@ -17,7 +17,7 @@ import { prChecksOf, readInputs, readStartContext } from "../board/inputs.js";
 import { readPlans } from "../board/plans.js";
 import { kindWord } from "../board/question-list.js";
 import { age, askerOf, handleOf, isQueued, isTimedWait, isWait, loadRequests, type Request } from "../braids/requests.js";
-import { askWords, progressOf, toCard, type Alarm, type BraidCard, type Lane, type StrandCard } from "../board/model.js";
+import { askWords, progressOf, toCard, withUnblocks, type Alarm, type BraidCard, type Lane, type StrandCard } from "../board/model.js";
 import { problemLine, readiness } from "../braids/readiness.js";
 import { readSignals } from "../board/signals.js";
 import { clock, laneNote, statusLine } from "../board/pause.js";
@@ -378,8 +378,9 @@ export async function read(root: string, number: string, command: string, src: S
   const cardsByNumber = new Map<string, BraidCard>();
   let card: BraidCard | undefined;
   const alarms: Alarm[] = [];
+  const full = withUnblocks(braids, github, sig);
   for (const b of braids) {
-    const c = toCard(b, github, t3, sig, start);
+    const c = toCard(b, github, t3, full, start);
     alarms.push(...c.alarms);
     cards.set(c.id, { lane: c.lane, status: c.status, strand: null });
     cardsByNumber.set(b.number, c);

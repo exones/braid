@@ -44,6 +44,8 @@ export interface Fault {
   readonly after?: number;
   /** The agents in order; a role that never applies (no PM) is left out, a gone one has `thread: null`. */
   readonly agents: readonly Agent[];
+  /** The first agent was told at `at` by someone else (the board's own pause message), unless the clock has the key `unless`. */
+  readonly given?: { readonly at: string; readonly unless: string };
   /** The clock keys a told mark is written under, when not `<key> told <role>` (a stall keeps its own). */
   readonly marks?: Partial<Record<Role, string>>;
 }
@@ -78,13 +80,19 @@ export function climbOf(f: Fault, seen: Readonly<Record<string, string>>, now: D
     return null;
   }
   const t = now.getTime();
-  const base = start + (f.after ?? BROKE_MS);
+  // After a hold, pause or snooze the first agent has its ten minutes again.
+  const resumed = markAt(seen, `${f.key} resumed`, start);
+  const base = Math.max(start + (f.after ?? BROKE_MS), resumed === undefined ? 0 : Date.parse(resumed) + BROKE_MS);
   const told: Partial<Record<Role, string>> = {};
   for (const role of ["coordinator", "pm"] as const) {
     const at = markAt(seen, toldKey(f, role), start);
     if (at !== undefined) {
       told[role] = at;
     }
+  }
+  const first = f.agents[0];
+  if (first !== undefined && told[first.role] === undefined && f.given !== undefined && !(f.given.unless in seen)) {
+    told[first.role] = f.given.at;
   }
   const avail = f.agents.filter((a): a is Agent & { readonly thread: string } => a.thread !== null && markAt(seen, lostKey(f, a.role), start) === undefined);
   const has = (role: Role): boolean => avail.some((a) => a.role === role);
@@ -108,9 +116,8 @@ export function climbOf(f: Fault, seen: Readonly<Record<string, string>>, now: D
     }
     return base;
   })();
-  const first = f.agents[0];
   const firstAt = first === undefined ? undefined : told[first.role];
-  const past = first === undefined || !avail.some((a) => a.role === first.role) || (firstAt !== undefined && t >= Date.parse(firstAt) + PM_STEP_MS);
+  const past = first === undefined || !avail.some((a) => a.role === first.role) || (firstAt !== undefined && t >= Math.max(Date.parse(firstAt), resumed === undefined ? 0 : Date.parse(resumed)) + PM_STEP_MS);
   return {
     since,
     told,

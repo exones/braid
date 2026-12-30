@@ -73,7 +73,7 @@ const stateKey = (id: string): string => `${id} stalled state`;
 const quietKey = (id: string): string => `${id} stalled quiet`;
 
 /** The keys of the marks a condition that ended leaves behind: who was told, and who couldn't be. */
-const marksOf = (key: string): string[] => (["coordinator", "pm"] as const).flatMap((role) => [`${key} told ${role}`, `${key} lost ${role}`]);
+const marksOf = (key: string): string[] => [...(["coordinator", "pm"] as const).flatMap((role) => [`${key} told ${role}`, `${key} lost ${role}`]), `${key} held`, `${key} resumed`, `${key} owed`];
 
 /**
  * The first-seen times of the broke conditions, in memory. `alarm` only reads them (what an alarm shows now); `settle` is the step after a
@@ -114,7 +114,18 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
     dirty = true;
   };
   const settle = (alarms: readonly Alarm[]): void => {
-    for (const { id, reason, holds, fault, run, state } of alarms) {
+    for (const { id, reason, holds, fault, run, state, quiet, live } of alarms) {
+      if (reason === "turns") {
+        const under = new Set(live);
+        for (const k of Object.keys(seen)) {
+          const turn = /^(\S+@\S+) long( |$)/.exec(k)?.[1];
+          if (turn !== undefined && !under.has(turn)) {
+            delete seen[k];
+            dirty = true;
+          }
+        }
+        continue;
+      }
       if (reason === "turn") {
         sawTurn(id, run ?? "");
         continue;
@@ -155,11 +166,22 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
         seen[key] = now.toISOString();
         dirty = true;
       }
+      // A hush stops the sends, not the memory; what ran before it isn't counted against the agent after it.
+      if (quiet === true) {
+        if (key in seen) {
+          keep(`${key} held`, "yes");
+        }
+        continue;
+      }
+      if (`${key} held` in seen) {
+        drop(`${key} held`);
+        keep(`${key} resumed`, now.toISOString());
+      }
       if (holds !== true || fault === undefined || (stalled && quietKey(id) in seen)) {
         continue;
       }
       const at = climb(fault);
-      if (at?.next != null && Date.parse(at.next.at) <= now.getTime() && !due.some((d) => d.fault.name === fault.name)) {
+      if (at?.next != null && Date.parse(at.next.at) <= now.getTime() && !due.some((d) => d.fault.key === fault.key)) {
         if (state !== undefined) {
           keep(stateKey(id), state);
         }
@@ -176,6 +198,10 @@ function merged(file: string, initial: Readonly<Record<string, string>>, seen: R
   for (const key of new Set([...Object.keys(initial), ...Object.keys(seen)])) {
     const value = seen[key];
     if (value === initial[key]) {
+      continue;
+    }
+    // A key another writer (`braid status`, the other board) started since this read keeps its time: no clock starts again.
+    if (initial[key] === undefined && key in next) {
       continue;
     }
     if (value === undefined) {

@@ -22,7 +22,7 @@ export function tellMessage(group: readonly Tell[], now: Date): string {
 /** Whether the mark of this telling is not on the file yet (a mark older than the fault is an earlier one's). */
 const owed = (t: Tell, file: Readonly<Record<string, string>>): boolean => {
   const at = file[toldKey(t.fault, t.role)];
-  return at === undefined || Date.parse(at) < Date.parse(t.climb.since);
+  return !(`${t.fault.key} held` in file) && (at === undefined || Date.parse(at) < Date.parse(t.climb.since));
 };
 
 const idOf = (t: Tell): string => `${t.thread} ${t.fault.name} ${t.role} ${t.climb.since}`;
@@ -32,6 +32,8 @@ export function nudger(t3: T3Runner): Waker {
   const sent = new Set<string>();
   /** Failed sends of one telling. */
   const failures = new Map<string, number>();
+  /** The tellings of the message the gate holds for a thread: asked for again as they are, so that its failure is counted. */
+  const asked = new Map<string, ReadonlySet<string>>();
   return async ({ root, good }, at, warn) => {
     const due = good.sig.nudges?.due() ?? [];
     const file = readBrokeNow(root);
@@ -42,7 +44,11 @@ export function nudger(t3: T3Runner): Waker {
         groups.set(t.thread, [...(groups.get(t.thread) ?? []), t]);
       }
     }
-    for (const [thread, group] of groups) {
+    for (const [thread, all] of groups) {
+      const held = asked.get(thread);
+      const again = all.filter((t) => held?.has(idOf(t)) === true);
+      // A fault that joined since waits for the next message: a new group would be a new send, and the old one's failure never counted.
+      const group = held !== undefined && again.length === held.size ? again : all;
       // A thread whose last run failed on a usage limit since the read counts as paused; only the resume reaches it.
       if (good.sig.failures?.get(thread)?.kind === "limit") {
         continue;
@@ -69,8 +75,10 @@ export function nudger(t3: T3Runner): Waker {
         check: { key: `climb ${group.map(idOf).join(" ")}`, due: () => Promise.resolve(group.some((t) => owed(t, readBrokeNow(root)))), lost: () => {} },
       });
       if (out.queued === true) {
+        asked.set(thread, new Set(group.map(idOf)));
         continue;
       }
+      asked.delete(thread);
       if (out.error === undefined && out.status === 0) {
         group.forEach((t) => failures.delete(idOf(t)));
         await record();

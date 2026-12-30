@@ -27,8 +27,6 @@ export interface PlanRead {
   readonly besideKey?: string;
   /** The commit of `branch` the refs named when this was read (the board's read only): what the branch got after it is news. */
   readonly tip?: string;
-  /** The braids `braid unqueue` took out of the line with no go since (the board's read only). */
-  readonly unqueued?: readonly string[];
   /** The braids a sprinter of this plan's PM works on with no row in any plan (0134, `tieSprinters`); absent: none. */
   readonly sprinters?: readonly SprinterLink[];
   /** The plan's `## Change log` autonomy lines, oldest first, without the leading `- ` (0173/B). */
@@ -89,38 +87,11 @@ async function readPlanFiles(root: string, strict: boolean): Promise<PlanRead[]>
     const tip = p.branch === `pm/${p.slug}` ? t?.local : t?.remote;
     return tip === undefined ? p : { ...p, tip };
   });
-  for (const [i, p] of plans.entries()) {
-    const unqueued = await unqueuedOf(root, p.branch, p.slug);
-    if (unqueued.length > 0) {
-      plans[i] = { ...p, unqueued };
-    }
-  }
   // A failed fallback read isn't cached: the slugs it couldn't settle show their reason and are read again next time.
   if (second !== null) {
     last.set(root, { key: refs.stdout, plans });
   }
   return [...plans];
-}
-
-/** How far back the line's history is read for a braid taken out of it. */
-const LINE_HISTORY = 200;
-
-/**
- * The braids whose newest change of the line was `braid unqueue` (the queue's commit subjects, src/braids/planqueue.ts): a take, a
- * start or a new place since is the PM's go. A Git failure names none.
- */
-async function unqueuedOf(root: string, ref: string, slug: string): Promise<string[]> {
-  const log = await gitAsync(root, ["log", `-${LINE_HISTORY}`, "--format=%s", ref, "--", planPath(slug)]);
-  if (log.status !== 0) {
-    return [];
-  }
-  const newest = new Map<string, string>();
-  for (const [, verb = "", braid = ""] of log.stdout.matchAll(/^docs\(pm\): \S+ (unqueue|queue take|queue|start) (\d{4})\b/gm)) {
-    if (!newest.has(braid)) {
-      newest.set(braid, verb);
-    }
-  }
-  return [...newest].flatMap(([braid, verb]) => (verb === "unqueue" ? [braid] : []));
 }
 
 const REFS = ["for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/pm/", "refs/remotes/origin/pm/"];

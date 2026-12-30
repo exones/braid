@@ -303,6 +303,14 @@ export function steerer(opts: SteererOptions): Steerer {
       if (merged === undefined) {
         continue;
       }
+      // The alarm reads a failed pause as told by this message unless the clock says it is owed (src/board/climb.ts).
+      try {
+        for (const braid of e.braids) {
+          writeBroke(e.root, `${braid} pause owed`, at.toISOString());
+        }
+      } catch {
+        // then it reads as told
+      }
       if (!(await send(e.root, thread, escalation(e.braids, e.records[0]?.provider ?? "", merged)))) {
         warn(`the pause's escalation to ${thread.slice(0, 8)} could not be sent`, `escalate ${thread} ${at.toISOString()}`);
         continue;

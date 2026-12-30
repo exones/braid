@@ -211,7 +211,7 @@ test("a long turn pushes once, even when its mark goes and returns, and a later 
 test("a braid waiting on its PR's checks or its handover isn't stalled or nudged; once nothing is open it is", () => {
   const idle = { ...t3(), idleCoordinators: new Map([["0001", { id: "c", link: null, provider: null, model: null }]]) };
   const stalls = (strands: string[], g: any, requests: any[] = []) =>
-    model.toCard(braid("In Progress", strands), g, idle, sig(requests)).alarms.filter((a: any) => a.reason === "stalled" && a.holds === true && a.nudge !== undefined);
+    model.toCard(braid("In Progress", strands), g, idle, sig(requests)).alarms.filter((a: any) => a.reason === "stalled" && a.holds === true && a.fault !== undefined);
   // Strand B has nobody; strand A's PR or handover is what the coordinator waits on.
   const strands = ["In Progress", "In Progress"];
   assert.equal(stalls(strands, gh([["0001/A", pr({ checks: "pending" })]])).length, 0, "an item PR's checks run");
