@@ -123,7 +123,6 @@ rows:
   - P110 | 0218 | On the phone only the view you look at is drawn | done
   - P111 | - | How big can a strand be: a test of small strands, one big strand and a plain chat | backlog
 queue:
-  - 0088 2026-12-24T08:13:09.833Z
   - 0101 2026-12-24T15:20:50.521Z
   - 0193 2026-12-24T07:37:37.710Z
   - 0190 2026-12-24T03:17:41.373Z
