@@ -1,0 +1,26 @@
+{
+  "code": "q-pp8w",
+  "item": "0088/V",
+  "kind": "decision",
+  "text": "A reported reviewer's folder goes also when its item's PR closed without a merge (amends D0088.4)?",
+  "context": "**Where:** braid (the tool itself), programme \"autonomous dev machine\", 0088/V (A reviewer's or checker's folder goes once it has reported), PR 863 into the braid branch.\n\n**What this is about:** an item whose PR was closed without a merge, and that isn't Done or Dropped. Decision D0088.4 (the PM's, 2026-12-23) keeps its worktree, branch and all its helpers' folders. The user's later answer of 2026-12-29 says a reviewer's folder goes once it has reported, \"also while its item still runs\". The worker read such an item as still running, so its reported reviewer's folder goes. Its worker's folder stays, as D0088.4 says.\n\n**What was checked:** the folder goes only with nothing unsaved or stashed and its commit on the remote. The record and the branch stay. The review and CI are still running.\n\n**What your answer unblocks:** the merge of 0088/V into the braid branch.",
+  "options": [
+    "Yes, it goes (recommended)",
+    "No, keep it"
+  ],
+  "words": "purple carrot",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-30T17:31:49.410Z",
+      "by": "coordinator"
+    }
+  ]
+}
