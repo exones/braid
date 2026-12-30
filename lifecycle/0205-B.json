@@ -6,6 +6,20 @@
       "at": "2026-12-30T11:36:28.676Z",
       "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b",
       "branch": "braid/0205/B-an-alarm-goes-first-to-the-agent-that"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-30T15:04:11.686Z",
+      "head": "eeb14dbed60cec98aae1f579c83787e98f640f66",
+      "review": "https://github.com/exones/braid/pull/860#issuecomment-8224425926",
+      "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-30T15:04:12.586Z",
+      "pr": 860,
+      "merge": "d5190827dae4625e62770e8bc3d1ef9d895c47f3",
+      "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b"
     }
   ]
 }
