@@ -21,6 +21,18 @@
       "by": "pm",
       "about": "P111",
       "beforeStart": true
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-30T18:07:12.359Z",
+      "by": "user",
+      "text": "Can you do those steps?"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-30T18:07:12.359Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
