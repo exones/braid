@@ -23,7 +23,7 @@ import { decidedOf, questionsOf, type Decided, type Question } from "./questions
 import type { LimitsView } from "./limits.js";
 import { LONG_MS, longTurnOf, type LongTurn } from "./long.js";
 import type { Climb, Fault } from "./climb.js";
-import { rowsOf, type AgentRow, type PanelRow } from "./rows.js";
+import { rowsOf, t3Waits, type AgentRow, type PanelRow } from "./rows.js";
 import { agentsOf, alarmName, escalatedKey, nudgedKey, toldLine, hushed } from "./alarms.js";
 import { runByProgramme } from "./pm.js";
 import type { LongRun } from "../braids/longruns.js";
@@ -461,6 +461,8 @@ const AFTER_NUDGE = "Stalled after a nudge: the coordinator stopped and nothing 
 /** What derive needs besides the item itself: the open requests, the clock and the alarm clock. */
 export interface Signals {
   readonly now: Date;
+  /** When the board first saw this thread waiting in T3; null before it was written down. */
+  readonly waitSeen?: (thread: string) => string | null;
   /** The coordinators' open requests by item id, the newest of each; read through `open` when that is set (it holds them all). */
   readonly requests: ReadonlyMap<string, Request>;
   /** The PM's own open requests on an item (`by: pm`), by item id, the newest of each. Absent: none. */
@@ -520,7 +522,8 @@ export interface Alarm {
   /** The alarm's id; for `turn`, the thread. */
   readonly id: string;
   /** `turn`: a turn under way, whose first sighting the clock keeps (`run` names it). */
-  readonly reason: BrokeReason | "turn" | "turns";
+  /** `waits`: the threads that wait in T3 now (`live`), for the first sighting of each (0205/C). */
+  readonly reason: BrokeReason | "turn" | "turns" | "waits";
   readonly holds: boolean | null;
   /** What it is and who hears it (src/board/climb.ts); absent: nobody is told. */
   readonly fault?: Fault;
@@ -1736,6 +1739,9 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
     ...((c.lane !== "To Do" && c.lane !== "Queued") || (off === null && c.heldWith === undefined) ? {} : { start: { ...c.start, reason: off ?? `its programme ${c.heldWith?.programme ?? ""} is held` } }),
   }));
   const queueRows = queueRowsOf(sig.plans ?? [], shown);
+  if (t3.status.state === "ok") {
+    alarms.push({ id: "t3", reason: "waits", holds: true, live: [...t3Waits(t3).keys()] });
+  }
   const board: BoardData = { repo, lanes: LANES, queueRows, ...rowsOf(alarms, cards, programmes, t3, full), github: gh.status, t3: t3.status, holdAll, braids: shown, programmes, questions: questionsOf(cards, programmes, t3, full, gh), decided: decidedOf(cards, programmes, full), inbox: { ...inbox, ideas, base: `origin/${ctx.main}`, expected: ctx.expected === null ? null : `${ctx.expected.provider} / ${ctx.expected.model}` }, remote: false, problems, pausesNote: sig.pausesNote ?? null, warnings, limits };
   return { board, alarms };
 }

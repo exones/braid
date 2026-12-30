@@ -309,9 +309,8 @@ function limitRows(cards: readonly BraidCard[], sig: Signals, base: Base): Panel
   });
 }
 
-/** A thread that waits in T3 and has no request yet: only the user can answer it there. */
-function t3Rows(cards: readonly BraidCard[], t3: T3, sig: Signals, base: Base, ownerOf: (i: Item) => Owner): PanelRow[] {
-  const byId = new Map(cards.map((c) => [c.id, c]));
+/** The threads that wait in T3 now, by thread id. */
+export function t3Waits(t3: T3): ReadonlyMap<string, { readonly item: string; readonly role: string }> {
   const waiting = new Map<string, { item: string; role: string }>();
   for (const [thread, w] of t3.waiting ?? []) {
     waiting.set(thread, { item: w.item, role: w.role });
@@ -323,6 +322,13 @@ function t3Rows(cards: readonly BraidCard[], t3: T3, sig: Signals, base: Base, o
       }
     }
   }
+  return waiting;
+}
+
+/** A thread that waits in T3 and has no request yet: only the user can answer it there. */
+function t3Rows(cards: readonly BraidCard[], t3: T3, sig: Signals, base: Base, ownerOf: (i: Item) => Owner): PanelRow[] {
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  const waiting = t3Waits(t3);
   const asked = new Set(openItemRequests(sig).filter((r) => isT3Request(r)).map((r) => r.thread));
   return [...waiting].flatMap(([thread, w]): PanelRow[] => {
     const item = asked.has(thread) ? null : itemOf(byId, w.item);
@@ -331,7 +337,7 @@ function t3Rows(cards: readonly BraidCard[], t3: T3, sig: Signals, base: Base, o
     }
     const name = alarmName(w.item, `t3-${thread}`);
     return [{
-      ...base(name, w.item, w.item, sig.now.toISOString(), ownerOf(item), `${w.role} of ${titleOf(item)}`), kind: "t3", chip: "t3", text: `A ${w.role} waits for you in T3`, detail: "Waiting for your answer or a permission. Only you can give it.",
+      ...base(name, w.item, w.item, sig.waitSeen?.(thread) ?? sig.now.toISOString(), ownerOf(item), `${w.role} of ${titleOf(item)}`), kind: "t3", chip: "t3", text: `A ${w.role} waits for you in T3`, detail: "Waiting for your answer or a permission. Only you can give it.",
       act: "do", t3: true, rank: "t3", link: linkOfThread(t3, thread), pr: null, leave: [],
       push: { key: `${w.item}|Waiting|question|${thread}`, item: name, subject: w.item, title: "Waits in T3", head: titleOf(item), tag: "question", priority: PRIORITY_HIGH, settle: true },
     }];

@@ -201,6 +201,19 @@ test("an alarm an agent still has is under With agents: in no count and no push,
   assert.equal(rowPushes(later, itemRows(later)).length, 1);
 });
 
+test("a T3 wait says since when the board first saw it, anew after it ended", async () => {
+  let pending = 1;
+  const b = live(() => ({ braid: lone, who: pending > 0 ? { pending } : { worker: true } }), false);
+  await b.look(0);
+  const since = async (m: number): Promise<string[]> => itemRows(await b.look(m)).filter((r: any) => r.kind === "t3").map((r: any) => r.since);
+  assert.deepEqual(await since(5), [iso(0)]);
+  pending = 0;
+  assert.deepEqual(await since(6), []);
+  pending = 1;
+  await b.look(8);
+  assert.deepEqual(await since(9), [iso(8)]);
+});
+
 test("nothing shows twice: a request for the merge takes the row's place, a T3 request hides the T3 row, one weekly limit is one row", async () => {
   const w = world();
   const b = live(() => ({ braid: stranded, gh: pr("passing"), extra: { lifecycle: acceptedLife } }), false, w);

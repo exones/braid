@@ -80,7 +80,7 @@ const marksOf = (key: string): string[] => [...(["coordinator", "pm"] as const).
  * derivation: it starts, keeps or drops the times for the conditions the derivation saw, and notes the agents now due to be told.
  * `changed` says when the times should be written. Who was told when is kept here too (src/board/climb.ts).
  */
-export function brokeClock(initial: Readonly<Record<string, string>>, now: Date): { turnSeen: (thread: string, run: string) => string | null; alarm: Signals["alarm"]; climb: (fault: Fault) => Climb | null; silenced: (id: string) => boolean; left: (fault: Fault) => boolean; settle: (alarms: readonly Alarm[]) => void; nudged: (id: string) => boolean; due: () => readonly Tell[]; seen: () => Record<string, string>; changed: () => boolean } {
+export function brokeClock(initial: Readonly<Record<string, string>>, now: Date): { turnSeen: (thread: string, run: string) => string | null; waitSeen: (thread: string) => string | null; alarm: Signals["alarm"]; climb: (fault: Fault) => Climb | null; silenced: (id: string) => boolean; left: (fault: Fault) => boolean; settle: (alarms: readonly Alarm[]) => void; nudged: (id: string) => boolean; due: () => readonly Tell[]; seen: () => Record<string, string>; changed: () => boolean } {
   const seen: Record<string, string> = { ...initial };
   const due: Tell[] = [];
   let dirty = false;
@@ -121,6 +121,22 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
           const turn = /^(\S+@\S+) long( |$)/.exec(k)?.[1];
           if (turn !== undefined && !under.has(turn)) {
             delete seen[k];
+            dirty = true;
+          }
+        }
+        continue;
+      }
+      if (reason === "waits") {
+        const waiting = new Set((live ?? []).map((thread) => `${thread} waits`));
+        for (const k of Object.keys(seen)) {
+          if (k.endsWith(" waits") && !waiting.has(k)) {
+            delete seen[k];
+            dirty = true;
+          }
+        }
+        for (const k of waiting) {
+          if (!(k in seen)) {
+            seen[k] = now.toISOString();
             dirty = true;
           }
         }
@@ -189,7 +205,8 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
       }
     }
   };
-  return { turnSeen, alarm, climb, silenced: (id) => quietKey(id) in seen, left: (fault) => isLeft(fault, seen), settle, nudged: (id) => nudgedKey(id) in seen, due: () => due, seen: () => seen, changed: () => dirty };
+  const waitSeen = (thread: string): string | null => seen[`${thread} waits`] ?? null;
+  return { turnSeen, waitSeen, alarm, climb, silenced: (id) => quietKey(id) in seen, left: (fault) => isLeft(fault, seen), settle, nudged: (id) => nudgedKey(id) in seen, due: () => due, seen: () => seen, changed: () => dirty };
 }
 
 /** `file`'s content with what this read changed of `initial`: a key someone wrote since the read is kept. */
@@ -333,6 +350,7 @@ function assemble(root: string, github: Github, now: Date, loaded: Loaded | null
     lifecycle,
     alarm: clock.alarm,
     turnSeen: clock.turnSeen,
+    waitSeen: clock.waitSeen,
     longRuns,
     nudged: clock.nudged,
     climb: clock.climb,
