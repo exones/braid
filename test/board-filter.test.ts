@@ -115,3 +115,13 @@ test("a braid with no open request keeps its place in the view; a repeated param
   assert.deepEqual(parseQuestionView("?qkind=fyi,DECIDE&qkind=Merge", choices).filter.kinds, ["decide", "merge", "FYI"]);
   assert.deepEqual(parseQuestionView("?qwho=PM", choices).filter.askers, ["pm"]);
 });
+
+test("a link to a row drops a braid filter that would hide it, and keeps the rest (0205/D)", async () => {
+  const { unhideBraidSearch } = await load("../dist/board/filter.js");
+  const search = "?projects=demo&qgroup=kind&qbraid=demo/0004&qkind=do";
+  assert.equal(unhideBraidSearch(search, "demo/0004"), search, "the filtered braid's own row");
+  for (const braid of ["demo/0005", null]) {
+    assert.equal(unhideBraidSearch(search, braid), "?projects=demo&qgroup=kind&qkind=do");
+  }
+  assert.equal(unhideBraidSearch("?qbraid=demo/0004", null), "");
+});

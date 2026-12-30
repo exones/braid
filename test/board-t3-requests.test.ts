@@ -305,9 +305,9 @@ test("one count: the header, the phone tab, the panel and the programmes' parts 
   assert.equal(parts.reduce((s: number, n: number) => s + n, loose), all);
   const source = (file: string): string => readFileSync(join(import.meta.dirname, "..", "web", "src", file), "utf8");
   const app = source("App.tsx");
-  assert.match(app, /const count = shownCount\(useForYou\(\), filter\);/, "the header's chip");
-  assert.match(app, /needsYou=\{shownCount\(useForYou\(\), filter\)\}/, "the phone's programmes strip");
-  assert.match(app, /shownCount<TaggedQuestion \| TaggedRow>\(\[\.\.\.questions, \.\.\.rows\], filter\)/, "the phone's Requests tab");
+  assert.match(app, /const count = shownCount\(useForYou\(\), NO_FILTER\);/, "the header's chip");
+  assert.match(app, /needsYou=\{shownCount\(useForYou\(\), NO_FILTER\)\}/, "the phone's programmes strip");
+  assert.match(app, /shownCount<TaggedQuestion \| TaggedRow>\(\[\.\.\.questions, \.\.\.rows\], NO_FILTER\)/, "the phone's Requests tab");
   assert.match(source("Questions.tsx"), /shownCount<Item>\(\[\.\.\.questions, \.\.\.rows\], f\)/, "the panel");
 });
 

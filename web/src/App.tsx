@@ -20,7 +20,7 @@ import type { ProgrammeResume, SprinterItem } from "../../src/board/programme.ts
 import type { PmLine as PmHandling } from "../../src/board/pm.ts";
 import { CLOSED_PAGE, requestCount, type RequestRow, type RequestsView } from "../../src/board/record.ts";
 import { QuestionsPanel, StaleReadsContext, closedOf } from "./Questions.tsx";
-import { SEARCH_EVENT, useQuestionView } from "./QuestionControls.tsx";
+import { SEARCH_EVENT } from "./QuestionControls.tsx";
 import { QuestionsContext, RequestChip, RowsContext, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
 import { RefreshContext, Undelivered } from "./Close.tsx";
 import { MarkLine, markEdge, MarksContext, useMark } from "./CardMark.tsx";
@@ -2324,9 +2324,9 @@ function useForYou(): readonly (TaggedQuestion | TaggedRow)[] {
 /** A programme's part of the panel's count. */
 const programmeForYou = (items: readonly (TaggedQuestion | TaggedRow)[]) => (p: TaggedProgramme): number => shownCount(items, { ...NO_FILTER, programmes: [p.key] });
 
-/** The header's chip: the panel's count, a click shows the panel (0205/D). */
-function ForYouChip({ filter }: { filter: Parameters<typeof shownCount>[1] }) {
-  const count = shownCount(useForYou(), filter);
+/** The header's chip: everything the panel counts, whatever it is filtered to, as the programmes' parts; a click shows the panel (0205/D). */
+export function ForYouChip() {
+  const count = shownCount(useForYou(), NO_FILTER);
   if (count === 0) {
     return null;
   }
@@ -2337,9 +2337,9 @@ function ForYouChip({ filter }: { filter: Parameters<typeof shownCount>[1] }) {
   );
 }
 
-/** The phone's programmes strip, with the panel's count. */
-function PhoneProgrammesForYou({ list, filter }: { list: readonly TaggedProgramme[]; filter: Parameters<typeof shownCount>[1] }) {
-  return <PhoneProgrammes list={list} needsYou={shownCount(useForYou(), filter)} />;
+/** The phone's programmes strip, with the header's count. */
+function PhoneProgrammesForYou({ list }: { list: readonly TaggedProgramme[] }) {
+  return <PhoneProgrammes list={list} needsYou={shownCount(useForYou(), NO_FILTER)} />;
 }
 
 /** The PM thread button: the server opens the thread (`open` with the programme's slug); on a phone or over Tailscale the app link. */
@@ -3214,10 +3214,10 @@ function ClickContexts({ questions, panelRows, rows, landed, children }: { quest
 }
 
 /** The two-way switch under the project selector (under the header with one project); Requests counts what waits on the user, red when one is escalated. */
-function PhoneSwitch({ view, setView, filter, rows }: { view: PhoneView; setView: (view: PhoneView) => void; filter: Parameters<typeof shownCount>[1]; rows: readonly TaggedRow[] }) {
+export function PhoneSwitch({ view, setView, rows }: { view: PhoneView; setView: (view: PhoneView) => void; rows: readonly TaggedRow[] }) {
   const questions = useContext(QuestionsContext);
   // Not active questions are out of every count (0183/B).
-  const waiting = shownCount<TaggedQuestion | TaggedRow>([...questions, ...rows], filter);
+  const waiting = shownCount<TaggedQuestion | TaggedRow>([...questions, ...rows], NO_FILTER);
   const escalated = splitQuestions(questions.filter(isActive)).ranked.some((q) => q.rank === "escalated");
   const tab = (name: PhoneView, label: string, count: number) => (
     <button
@@ -3297,8 +3297,6 @@ export function App() {
   }));
   // Not active questions are out of every count (0183/B).
   const waiting = splitQuestions(readQuestions.filter(isActive)).ranked;
-  // The panel's filter, read here too: the Requests tab counts what the panel's header counts.
-  const panelView = useQuestionView([...readQuestions, ...panelRows, ...agentRows], selected);
   const [view, chooseView] = usePhoneView(all.state === "ready", waiting.length + panelRows.length);
   // On the phone only the chosen view is in the page (0218); each view's scroll place is noted on leaving and restored.
   const phone = usePhone();
@@ -3380,7 +3378,7 @@ export function App() {
           {single !== undefined && <span className="text-slate-500 max-md:hidden">Each braid sits in the lane of its work. · {single.repo} · braids/</span>}
           {several && <span className="text-slate-500 max-md:hidden">Each braid sits in the lane of its work.</span>}
           <span className="flex-1" />
-          <ForYouChip filter={panelView.view.filter} />
+          <ForYouChip />
           {all.state === "ready" && <HoldAllButton infos={infos} onHeld={() => setHoldAllOpen(true)} />}
           {limits !== null && <LimitChips view={limits} now={now} onOpen={toggleLimits} />}
           {t3 != null && (
@@ -3446,7 +3444,7 @@ export function App() {
           </div>
         )}
         {all.state === "ready" && <HoldAllBanner infos={infos} programmes={programmes} open={holdAllOpen} setOpen={setHoldAllOpen} />}
-        {!route.inbox && !onMetrics && all.state === "ready" && <PhoneSwitch view={view} setView={setView} filter={panelView.view.filter} rows={panelRows} />}
+        {!route.inbox && !onMetrics && all.state === "ready" && <PhoneSwitch view={view} setView={setView} rows={panelRows} />}
         {onMetrics ? (
           <MetricsPage hash={hashNow} tick={tick} />
         ) : route.inbox ? (
@@ -3460,7 +3458,7 @@ export function App() {
                   {/* Between the programmes and the lanes (0183/B), with its edge to drag; on a phone the Requests tab. */}
                   {showQuestions && <KeptBack value={again.questions}><QuestionsPanel questions={readQuestions} rows={panelRows} withAgents={agentRows} outgoing={rows} decided={decided} open={sides.open.questions} setOpen={(on) => sides.set("questions", on)} refresh={refresh} phone={view === "requests"} width={width} projects={selected} /></KeptBack>}
                   {showBoard && <KeptBack value={again.board}><div className={`min-w-0 flex-1 ${view === "board" ? "" : "max-md:hidden"}`}>
-                    {panel && <PhoneProgrammesForYou list={programmes} filter={panelView.view.filter} />}
+                    {panel && <PhoneProgrammesForYou list={programmes} />}
                     {only !== null && <FilterBar p={only} count={board.braids.length} />}
                     <DragScope><Board data={board} details={details} lanes={lanesOpen} notes={queuedNotes(limits?.pace ?? null, infos.length > 1)} pace={limits?.pace ?? null} onSort={() => setLimitsOpen(true)} /></DragScope>
                   </div></KeptBack>}

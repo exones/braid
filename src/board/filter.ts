@@ -152,6 +152,21 @@ export function ownerChipSearch(search: string, owner: { readonly programme: str
   return questionViewSearch(search, { by, filter });
 }
 
+/**
+ * `search` without the braid filter, when it would hide a row of `braid` (`<project>/<number>`; null: a row of no one braid): a link to
+ * a row shows it (0205/D).
+ */
+export function unhideBraidSearch(search: string, braid: string | null): string {
+  const params = new URLSearchParams(search);
+  const filtered = asked(params, PARAMS.braids);
+  if (filtered.length === 0 || (braid !== null && filtered.includes(braid))) {
+    return search;
+  }
+  params.delete(PARAMS.braids);
+  const text = params.toString().replaceAll("%2F", "/").replaceAll("%2C", ",");
+  return text === "" ? "" : `?${text}`;
+}
+
 /** Whether the address's view is filtered to this programme or braid: the chip's on state, whatever else is filtered. */
 export function viewHasOwner(search: string, owner: { readonly programme: string } | { readonly braid: string }): boolean {
   const key = "programme" in owner ? owner.programme : owner.braid;

@@ -1,7 +1,7 @@
 // The two marks of a card (0205/D): "Waits for you", which opens the panel at what waits, and "Something broke", the quiet way (a red
 // bar and red words; grey once the user left it). What they say comes from src/board/signs.ts; this only draws it.
 import { useContext } from "react";
-import { ownerChipSearch } from "../../src/board/filter.ts";
+import { ownerChipSearch, unhideBraidSearch } from "../../src/board/filter.ts";
 import { cardSigns, type BrokeSign, type Signs, type WaitsSign } from "../../src/board/signs.ts";
 import type { TaggedCard } from "./api.ts";
 import { usePhone } from "./Autonomy.tsx";
@@ -15,10 +15,10 @@ export function useSigns(braid: TaggedCard): Signs {
   return cardSigns(braid, questions.filter((q) => q.project === braid.project), rows.filter((r) => r.project === braid.project));
 }
 
-/** Shows the panel (the phone's Requests tab) with the question or row `code` of `project` open; `braid` filters it to that braid. */
-function openInPanel(project: string, code: string, braid: string | null): void {
-  if (braid !== null) {
-    history.replaceState(null, "", `${location.pathname}${ownerChipSearch(location.search, { braid: `${project}/${braid}` })}${location.hash}`);
+/** Shows the panel (the phone's Requests tab) with the question or row `code` of `project` open, and the panel's filters in `search`. */
+function openInPanel(project: string, code: string, search: string): void {
+  if (search !== location.search) {
+    history.replaceState(null, "", `${location.pathname}${search}${location.hash}`);
     dispatchEvent(new Event(SEARCH_EVENT));
   }
   dispatchEvent(new Event(SHOW_REQUESTS_EVENT));
@@ -34,7 +34,7 @@ export function WaitsMark({ braid, sign }: { braid: TaggedCard; sign: WaitsSign 
       onClick={(e) => {
         // The mark sits on a card, which opens its details on a click.
         e.stopPropagation();
-        openInPanel(braid.project, sign.codes[0] as string, braid.id);
+        openInPanel(braid.project, sign.codes[0] as string, ownerChipSearch(location.search, { braid: `${braid.project}/${braid.id}` }));
       }}
       className="@container mt-1.5 flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-left text-[12.5px] font-semibold text-amber-950 hover:border-amber-500 max-md:min-h-11 max-md:text-[13px]"
     >
@@ -47,12 +47,14 @@ export function WaitsMark({ braid, sign }: { braid: TaggedCard; sign: WaitsSign 
 /** The link of an alarm that is the user's: its row in the panel. */
 function InPanel({ project, row }: { project: string; row: string }) {
   const phone = usePhone();
+  // A limit's or a pause's row is of no one braid.
+  const owner = useContext(RowsContext).find((r) => r.project === project && r.name === row)?.owner.braid ?? null;
   return (
     <button
       type="button"
       onClick={(e) => {
         e.stopPropagation();
-        openInPanel(project, row, null);
+        openInPanel(project, row, unhideBraidSearch(location.search, owner === null ? null : `${project}/${owner}`));
       }}
       className="block cursor-pointer text-left text-[11px] text-slate-500 underline decoration-slate-300 hover:text-blue-700 max-md:min-h-11"
     >

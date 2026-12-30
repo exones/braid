@@ -217,3 +217,38 @@ test("a goal in wrap-up with an overdue resume is Held while its coordinator wor
     assert.ok(needTexts(of(t3()).need).some((s) => /resume was due/.test(s)), name);
   }
 });
+
+const ONE_ROW = [{ slug: "shop", branch: "pm/shop", error: null, plan: { title: "Shop", goal: "g", state: "running", thread: "pm", hold: null, next: null, digest: null, limit: null, rows: [{ braid: "0001", state: "running", title: "A" }] } }];
+
+test("a failed pause under a question or failed checks keeps its slot and its threads (0205/D)", async () => {
+  const { tidyState } = await load("../dist/board/tidy.js");
+  const busy = { ...t3(), coordinators: new Map([["0001", { id: "c" }]]) };
+  const failed = BROKEN[1][1];
+  for (const [name, requests, prs] of [
+    ["a question", [request("0001", "question")], gh()],
+    ["failed checks", [], gh([["0001", pr({ checks: "failing" })]])],
+  ] as const) {
+    const b = model.toBoard("shop", [braid()], prs, busy, sig([...requests], [failed], { plans: ONE_ROW }));
+    assert.equal(b.braids[0].lane, "Held", name);
+    assert.equal(b.programmes[0].running, 1, name);
+    assert.equal(tidyState(b.braids[0]), null, name);
+  }
+});
+
+test("a braid of the line that waits for you keeps its slot and place under a weekly limit (0205/D)", async () => {
+  const taken: any = await load("../dist/pace/taken.js");
+  const plans = [{ ...ONE_ROW[0], plan: { ...ONE_ROW[0]!.plan, queue: [{ braid: "0001", since: ago(10) }] } }];
+  const limits = { providers: [{ instanceId: "claude", state: "paused", roles: ["coordinator"] }] };
+  const idle = { ...t3(), idleCoordinators: new Map([["0001", { id: "c" }]]), idle: new Map([["0001", [{ id: "w", role: "worker", provider: "claude", pending: 0, link: null }]]]), lastRuns: new Map([["w", ago(5)]].map(([k, v]) => [k, Date.parse(v as string)])) };
+  const of = (requests: any[], view: any) => {
+    const braids = [{ ...braid(), committed: Math.floor(Date.parse(ago(5)) / 1000) }];
+    const signals_ = sig(requests, [], { plans, open: requests });
+    const b = model.toBoard("shop", braids, gh(), idle, signals_, undefined, undefined, [], view);
+    const places = taken.takenIn("shop", { braids, github: gh(), t3: idle, sig: signals_, board: b }, [], [], NOW.getTime(), () => []);
+    return { lane: b.braids[0].lane, running: b.programmes[0].running, queued: b.programmes[0].queued, places: places.map((p: any) => p.id) };
+  };
+  const asked = [request("0001", "question")];
+  assert.deepEqual(of(asked, null), { lane: "Queued", running: 1, queued: 0, places: ["0001"] });
+  assert.deepEqual(of(asked, limits), { lane: "Held", running: 1, queued: 0, places: ["0001"] });
+  assert.deepEqual(of([], limits), { lane: "Held", running: 0, queued: 0, places: [] });
+});

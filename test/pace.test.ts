@@ -227,3 +227,21 @@ test("the pace's code reads no token table", () => {
     assert.doesNotMatch(readFileSync(new URL(`../src/pace/${file}.ts`, import.meta.url), "utf8"), /\b(FROM|JOIN) (calls|threads|prices)\b/, file);
   }
 });
+
+test("under a limit a braid that waits for the user counts as it did; so does a broken pause's between two strands (0205/D)", () => {
+  const limited = { lane: "Held", heldFrom: "Queued", heldByLimit: "Claude_Everix", need: { kind: "question", verb: "asked" } };
+  assert.deepEqual(ids(snapshot([card("0001", limited)]), ["0001"]), ["0001"]);
+  assert.deepEqual(ids(snapshot([card("0001", { ...limited, need: null })]), ["0001"]), []);
+  assert.deepEqual(ids(snapshot([card("0001", { ...limited, pr: PR, need: ASKED })]), ["0001"]), [], "a PR that waits only for the user gives its place back");
+  const broken = { lane: "Held", pause: { state: "paused", record: { at: new Date(at(-1)).toISOString() } }, heldFrom: "Queued", need: { kind: "limit", verb: "for" } };
+  assert.deepEqual(ids(snapshot([card("0001", broken)]), ["0001"]), ["0001"]);
+
+  const between = (more: object) => {
+    const strands = [card("0002/A", { lane: "Done", status: "Done", pr: { ...PR, state: "merged", mergedAt: new Date(at(0) - 60_000).toISOString() } }), card("0002/B", { status: "To Do", lane: "Held" })];
+    const good = snapshot([card("0002", { strands, ...more })]);
+    good.braids[0].strands[1].brief.dependencies = [];
+    return Taken.betweenStrands("shop", good, LINES, at(0)).map((x: any) => x.id);
+  };
+  assert.deepEqual(between(broken), ["0002/B"]);
+  assert.deepEqual(between({ lane: "Held", pause: broken.pause }), []);
+});

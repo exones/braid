@@ -16,7 +16,7 @@ import type { Fault } from "./climb.js";
 import { STATE_VERSION, alarmName, nudgedKey, reachable, toldLine } from "./alarms.js";
 import { GONE, routeOf, throughPm } from "./pm.js";
 import type { PlanRead } from "./plans.js";
-import { kindWord, needsSomeone } from "./question-list.js";
+import { heldAndAsking, kindWord, needsSomeone } from "./question-list.js";
 import { openItemRequests } from "./record.js";
 import type { T3 } from "./t3.js";
 import { inactiveOf } from "./questions.js";
@@ -180,7 +180,7 @@ const handled = (card: BraidCard): boolean => card.pm !== null && card.pm.forwar
 function runs(card: BraidCard, t3: T3): boolean {
   // Held and paused braids don't work (0086/D): only a pause that didn't reach everyone counts, while something of the braid is
   // in fact busy. A braid in the line that needs nobody waits for its turn: no slot.
-  if ((card.lane === "Held" && card.need?.kind !== "limit") || (card.lane === "Queued" && !needsSomeone(card))) {
+  if ((card.lane === "Held" && !heldAndAsking(card)) || (card.lane === "Queued" && !needsSomeone(card))) {
     return false;
   }
   // A braid waiting on a snoozed question takes no slot while nothing of it runs (0183, decision 19): other work can start.
@@ -319,7 +319,8 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const counted = rows.filter((r) => r.state !== "dropped");
   const done = counted.filter((r) => r.state === "done").length;
   const running = mine.filter((c) => runs(c, t3)).length;
-  const queued = mine.filter((c) => c.lane === "Queued").length;
+  // One in the line that waits for the user waits for no PM (0205/D).
+  const queued = mine.filter((c) => c.lane === "Queued" && !needsSomeone(c)).length;
   // The real waits (0145); the `line` badge is a braid finishing its step, so it runs.
   const waiting = mine.filter((c) => c.waitsOn != null && c.waitsOn.reason !== "line" && c.waitsOn.reason !== "hold" && c.lane !== "Held").length;
   const onHold = mine.filter((c) => c.lane === "Held").length;

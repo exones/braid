@@ -173,6 +173,10 @@ test("tidyState reads the card: Done, Dropped, Planned (not Backlog), Queued, He
   assert.equal(T.tidyState(card({ lane: "Queued", heldWith: { by: "programme" } })), "Held");
   assert.equal(T.tidyState(card({})), null);
   assert.equal(T.tidyState(card({ lane: "To Do", section: "Planned", need: { kind: "question" } })), null, "one that needs someone keeps its threads");
+  const limit = { kind: "limit" };
+  for (const more of [{ need: { kind: "checks failed", also: limit } }, { ownNeed: limit }, { strands: [{ need: { kind: "question", also: limit } }] }]) {
+    assert.equal(T.tidyState(card({ lane: "Held", ...more })), null, "a failed pause anywhere under the headline");
+  }
 });
 
 // The step.

@@ -7,7 +7,7 @@ The board has no Needs You lane. A card is in the lane that says how far its wor
 - **Lane.** `laneOfWork` (`src/board/model.ts`): Done, else Held, else Queued in the line, else Working when started or an agent runs, else Not started. A brief that can't be read keeps the lane of its last status on the record.
 - **Need.** Kept on the card (`need`, `ownNeed`), with the alarm in parts (`need.alarm`: title, line, left, user, merge). Readers that asked for the lane `Waiting` ask for the need.
 - **Marks.** `src/board/signs.ts` (pure) and `web/src/Signs.tsx`. They stand beside 0204's line about a click.
-- **Counts.** The header chip "N for you", the phone's Requests tab, the programmes and the panel read one function (`shownCount`).
+- **Counts.** The header chip "N for you", the phone's Requests tab and the programmes read one function with no filter (`shownCount`); only the panel's own heading follows its filters. A row link drops a braid filter that would hide its row.
 - **Phone.** No Needs You tab; the first visit still opens Requests when something waits.
 - **`braid status`** prints the lane, then `waits for you: <kind>` or `broke: <kind>`.
 - **Old state.** The browser's `Waiting` key is ignored. `.braid/notified.json` keys are unchanged. The PM's nudge state has a version, so the update sends no nudge again.
@@ -35,6 +35,22 @@ Differences from the mockups:
 - The empty panel keeps the demo's "came back" and "already answered" cards above "Nothing waits for you": they are the demo's outgoing clicks.
 
 The demo's numbers, names and programmes are its own sample data, not the mockups'.
+
+## Readers of more than the headline need
+
+A card shows one need; a second one stands under it (`need.also`), on the braid (`ownNeed`) or on a strand. Where a hidden one changes the result, the reader now looks at all of them (`brokenPause`, `heldAndAsking` in `src/board/question-list.ts`).
+
+| Reader | What it does now | Test |
+| --- | --- | --- |
+| `runs` (`src/board/programme.ts`) | a failed or partial pause keeps its slot under a question or failed checks; a braid of the line that waits for you keeps it under a weekly limit, which shows it in Held | `held-lane` |
+| `tidyState` (`src/board/tidy.ts`) | a Held braid whose pause needs you keeps its threads, wherever the alarm stands | `board-tidy`, `held-lane` |
+| `takenIn` (`src/pace/taken.ts`) | the same two cards keep their places; a PR that waits only for you gives its place back there too | `pace`, `held-lane` |
+| `betweenStrands` (`src/pace/taken.ts`) | a Held braid with a broken pause is between two strands as when it was in Needs You; one in the line was left out before and still is | `pace` |
+| programme's `queued` | a braid of the line that waits for you isn't "waiting for the PM" | `held-lane` |
+| `brokeOf` (`src/board/signs.ts`) | a merge row hides only its own item's merge alarm, not another strand's grey mark | `signs` |
+| `waitsOf` (`src/board/signs.ts`) | a Not active question gets no "Waits for you": the card keeps its "not active" chip | `signs` |
+
+Headline only, and unchanged because `main` read the headline there too: `onlyTheUser`'s `verb` (`taken.ts`), `rank.ts` ("waits for you" in Working's counts), `needsSomeone`, `braid status`'s "waits for you / broke" words, `marks.ts`' icons, `Hold.tsx`'s words. The notifier builds its pushes from requests and alarms, not from the headline; the nudge reads lanes and requests. Left as it is: an FYI beside a question shows no chip on the card (the panel shows and counts it), and a broken pause's braid with a wait counts as held, not waiting, in its programme's status line.
 
 ## Readers of a card's lane
 
@@ -117,6 +133,8 @@ Needs the user: none
 - Docs: `braid check` and `scripts/Test-DocsGate.ps1` (links and anchors, line endings) pass.
 - Type check: `npm run typecheck` (`tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit`), exit 0.
 - The lane table fails on the old code (15 of 15) and passes now.
+- The fix round's new assertions fail without its source changes and pass with them (`signs`, `board-filter`, `board-tidy`, `pace`, `held-lane`, `signs-page`, `board-t3-requests`).
+- `board-click-shows` failed on 9ba3ef3a and 884e325a (CI and here): with one lane fewer both side panels fit at 1600 px, and a programme the panel counts something for stands under Needs you. The test now opens no panel and expects one held programme.
 - Test files run one at a time and passing: every file this branch changes, and `board-climb`, `board-working`, `board-rows`, `board-question-first`, `board-moves-pairs`, `board-tap`, among others.
 - The page shows no script error on desktop and phone: headless Chrome over `braid board --demo`, `screens/`.
 - One count: `board-t3-requests`, "one count: …".

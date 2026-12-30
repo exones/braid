@@ -3,7 +3,7 @@
 // the card's needs, told with who was told of it (src/board/climb.ts). Pure and free of Node imports: the page and the tests share it.
 // The pause's mark, a click's and an FYI's are other marks, each its own.
 import type { BraidCard, Need, StrandCard } from "./model.js";
-import { isSnoozed } from "./question-list.js";
+import { isActive } from "./question-list.js";
 import type { Question } from "./questions.js";
 import type { PanelRow } from "./rows.js";
 
@@ -54,7 +54,7 @@ interface Entry {
 
 function waitsOf(card: Card, questions: readonly Question[], rows: readonly PanelRow[]): WaitsSign | null {
   const asked: Entry[] = questions
-    .filter((q) => q.programme === null && q.id.slice(0, 4) === card.id && q.kind !== "look" && !isSnoozed(q))
+    .filter((q) => q.programme === null && q.id.slice(0, 4) === card.id && q.kind !== "look" && isActive(q))
     .map((q) => ({ code: q.code, item: q.id, merge: q.kind === "review" ? (q.pr?.number ?? null) : null, question: q.kind !== "review", since: q.since }));
   const rowed: Entry[] = rows
     .filter((r) => (r.kind === "merge" || r.kind === "t3") && r.owner.braid === card.id)
@@ -85,7 +85,8 @@ function brokeOf(card: Card, rows: readonly PanelRow[]): BrokeSign[] {
     ...chain(card.ownNeed).map((need) => ({ need, who: null })),
     ...card.strands.flatMap((s: StrandCard) => chain(s.need).map((need) => ({ need, who: s.id }))),
   ];
-  const merging = rows.some((r) => r.kind === "merge" && r.owner.braid === card.id);
+  // A merge in the panel is its row's mark; another item's merge of the braid keeps its own.
+  const merging = (need: Need, who: string | null): boolean => rows.some((r) => r.kind === "merge" && r.owner.braid === card.id && (r.id === (who ?? card.id) || (need.pr !== null && r.pr?.number === need.pr)));
   // A limit used up for the week, or a pause that failed: one row over several braids, which says it for the card too.
   const shared = rows.filter((r) => (r.kind === "limit" || r.chip === "pause") && r.braids?.includes(card.id) === true);
   const out: BrokeSign[] = [];
@@ -99,7 +100,7 @@ function brokeOf(card: Card, rows: readonly PanelRow[]): BrokeSign[] {
   for (const { need, who } of found) {
     const alarm = need.alarm;
     // A request and a T3 wait are questions; a merge in the panel is its row's.
-    if (need.code !== undefined || need.t3 === true || need.kind === "question" || (need.kind === "limit" && shared.length > 0) || (need.kind === "review" && (alarm === undefined || merging))) {
+    if (need.code !== undefined || need.t3 === true || need.kind === "question" || (need.kind === "limit" && shared.length > 0) || (need.kind === "review" && (alarm === undefined || merging(need, who)))) {
       continue;
     }
     const row = alarm === undefined || alarm.left !== null ? undefined : rows.find((r) => r.name === alarm.name);

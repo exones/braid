@@ -25,7 +25,7 @@ import { readOrphans } from "./orphans-read.js";
 import { FULL_EVERY_MS, LIVE_STATUSES, listUnsettled, projectIdAt } from "./t3-mcp.js";
 import { working, type Json, type WorkingContext } from "./t3.js";
 import type { Waker } from "./wake.js";
-import { needsSomeone } from "./question-list.js";
+import { brokenPause, needsSomeone } from "./question-list.js";
 
 /** A braid's state as the tidy step reads it from its card; null: a state it leaves alone (Working, one that needs someone, Backlog). */
 export type TidyState = "Done" | "Dropped" | "Planned" | "Queued" | "Held";
@@ -75,13 +75,13 @@ const LIVE: ReadonlySet<string> = new Set(LIVE_STATUSES);
 const CHECK = /^(?:[^\x00-\x7F]+\s+)?(\S+) pm check: (.*)$/;
 
 /** The card's state for the tidy rules: Done or Dropped; Not started only when Planned; Queued; Held unless for a usage limit. */
-export function tidyState(card: Pick<BraidCard, "lane" | "dropped" | "section" | "heldByLimit" | "heldWith" | "need">): TidyState | null {
+export function tidyState(card: Pick<BraidCard, "lane" | "dropped" | "section" | "heldByLimit" | "heldWith" | "need" | "ownNeed" | "strands">): TidyState | null {
   if (card.lane === "Done") {
     return card.dropped === null ? "Done" : "Dropped";
   }
   if (card.lane === "Held") {
     // A pause that failed or is overdue still has threads to act on (0205/D).
-    return card.heldByLimit === null && card.need?.kind !== "limit" && card.need?.kind !== "stalled" ? "Held" : null;
+    return card.heldByLimit === null && !brokenPause(card) ? "Held" : null;
   }
   if (card.heldWith !== undefined) {
     return "Held"; // held by its programme's hold or Hold all, in whatever lane it keeps

@@ -34,6 +34,18 @@ test("what doesn't wait: an FYI, a snoozed question, a programme's own, another 
   assert.equal(waits(card(), [q("0001", "q-a", { kind: "look" }), q("0001", "q-b", { snoozed: { by: "question", until: "2026-12-31T00:00:00Z" } }), q("pm/p", "q-c", { programme: "p" }), q("0002", "q-d")]), null);
 });
 
+test("a Not active question doesn't wait: the card keeps its chip instead (0183/B)", () => {
+  const idle = q("0001", "q-a", { inactive: "held" });
+  assert.equal(waits(card(), [idle]), null);
+  assert.deepEqual(waits(card(), [idle, q("0001", "q-b")]), ["Waits for you: 1 question", ["q-b"]]);
+});
+
+test("a merge in the panel hides its own item's merge alarm, not another strand's", () => {
+  const merge = (who: string, pr: number): any => ({ id: who, need: { kind: "review", text: "Merge", age: null, who, pr, alarm: alarm({ name: `${who} merge`, title: `PR #${pr} waits`, merge: true }) } });
+  const two = card({ total: 2, strands: [merge("0001/A", 7), merge("0001/B", 8)] });
+  assert.deepEqual(broke(two, [row("merge", { id: "0001/A", pr: { number: 7 } })]).map((b: any) => b[0]), ["PR #8 waits"]);
+});
+
 const alarm = (extra: object = {}): any => ({ name: "0001 stalled", title: "Stalled 25 min ago", line: "coordinator told 10:10 · to you at 10:40", left: null, user: false, merge: false, ...extra });
 const stalled = (extra: object = {}): any => ({ kind: "stalled", text: "Stalled", age: "25 min", who: null, ...extra });
 const broke = (c: any, rows: any[] = []): unknown[] => cardSigns(c, [], rows).broke.map((b: any) => [b.title, b.line, b.row, b.red]);
