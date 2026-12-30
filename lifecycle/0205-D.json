@@ -6,6 +6,20 @@
       "at": "2026-12-30T17:01:07.278Z",
       "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b",
       "branch": "braid/0205/D-the-lane-is-gone-each-card-stays-in-its"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-30T23:41:45.357Z",
+      "head": "d6335e9a8891d402965013189e8b10b01bd0e8ca",
+      "review": "https://github.com/exones/braid/pull/862#issuecomment-8237464608",
+      "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-30T23:41:46.171Z",
+      "pr": 862,
+      "merge": "ded7a4772303a2e82c284aabd7966e8a0b9aa1bb",
+      "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b"
     }
   ]
 }
