@@ -89,3 +89,16 @@ Run order: A, G, H, D, E, F (G and H first, as the disk is full); one worker at 
 ## Autonomy
 
 PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward: always ask. architecture, dependency and scope: ask when expensive to reverse (the platform or technology, the form of the product, a contract with another braid); scope: also ask for any change to the goal or the Completion boxes; otherwise decide and log it. Before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
+
+**Trial until 2027-01-01, from the PM (2026-12-30): decide inside the braid.** Decide, log it (`Decided:`) and go on. Ask the PM only when it:
+- touches another braid, a shared file or a shared machine;
+- changes a format or command others use, or goes against a recorded decision;
+- loosens the goal or a Completion box;
+- can't be undone, or concerns security, lost data or anything sent outside;
+- needs something missing (data, a machine, access, an environment);
+- would mean going around a check that refuses;
+- still fails after three fix rounds.
+
+What only the user can answer goes straight to the user, not through the PM.
+
+**Trial until 2027-01-01, from the PM (2026-12-30): fewer messages.** Message the PM only for: a request; a finding, risk or change that touches another braid, a shared file or a shared machine; a changed plan or next step; the braid done, dropped, stopped or ready for `main`. A merged strand needs none; other news goes into the log. At a strand's start, the log names the files other braids may change too. Don't answer what asks nothing.

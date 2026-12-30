@@ -27,7 +27,7 @@ Expected size: about 450 lines in 7 files, half of them tests.
 - **When it has reported.** Its last run ended `completed`, nothing of it or its subagents goes on (`childGoesOn`), and its result was delivered to its parent. A failed, interrupted or cancelled run hasn't reported: today's rules hold.
 - **What may go.** Its own `t3-*` checkout of this repository, when no other thread, record or item has it, by every check clean makes today. Its commit must be on the remote: on a remote branch, or at or behind the head of a pull request, read once per run from the remote (`refs/pull/*/head`). It need not be merged. A commit whose relation to a pull request's head can't be told keeps the folder and says so.
 - **Where.** `braid clean <id>` and `braid clean <number>` for a running item remove only these folders of the item; the whole-project run also removes the unrecorded ones and the programme checkers'.
-- The record of a removed reviewer goes when its item is finished, as today; until then the board still shows the reviewer. Check what else reads the record's folder.
+- The record of a removed reviewer goes when its item is finished, as today; until then the board still shows the reviewer. Check what else reads the record's folder. `reviewsReadable` (in `main` since 0204) tells an unreadable record from an empty one: with the record unreadable, no folder goes by this rule.
 - Shared: `folderHeld` and `childGoesOn`, also used by the board's archiving of orphaned subagents, whose behaviour must not change.
 
 ## Already decided
@@ -37,6 +37,8 @@ Expected size: about 450 lines in 7 files, half of them tests.
 - A re-check always gets a fresh reviewer, so a finished one isn't needed again. If somebody does write to it after its folder is gone, the thread can't work in the folder: the report says what T3 does then.
 - The leftover part of the dropped 0088/L (clean lets go of a folder only finished records hold) is here: finished programme checkers. The rest of 0088/L is not built.
 - No agent runs a real clean of a whole project, removes a real scratchpad or writes to T3's database: tests use scratch repositories, a scratch home and a synthetic store (0088/K's).
+
+- Related to 0205 (The board has no Needs You lane, in work beside this): it changes `src/board/*`, `src/notify/*`, `src/commands/board.ts` and `src/commands/coordinate.ts`; leave those files alone. The second of the two to merge into `main` merges `main` first.
 
 ## Out of scope
 
