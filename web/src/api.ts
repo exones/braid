@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ItemDetail } from "../../src/board/model.ts";
+import type { Tap } from "../../src/board/tap.ts";
 import { failedRead, readReply, readUrl, type Loaded, type Shown } from "../../src/board/reply.ts";
 import { keepLive, type LiveEnv } from "../../src/board/live.ts";
 import type { AllBoard } from "../../src/board/combined.ts";
@@ -121,12 +122,15 @@ async function sessionToken(): Promise<string> {
 }
 
 /** Runs the board action `name` on the server with the session token; the reply is the action's result. The body carries the `project` the action is for (docs/board.md, "Several projects"). */
-export async function postAction<T = unknown>(name: string, body: object = {}): Promise<T> {
+export async function postAction<T = unknown>(name: string, body: object = {}, closing = false): Promise<T> {
+  // A page being closed gets no later turn: the stored token at once, and a request that outlives the page.
+  const token = closing ? (sessionStorage.getItem(TOKEN_KEY) ?? "") : await sessionToken();
   const response = await fetch(`/api/action/${encodeURIComponent(name)}`, {
     method: "POST",
     // x-braid-request: a header a cross-site page can't send without a CORS preflight; the Tailscale listener requires it (D60).
-    headers: { "content-type": "application/json", "x-braid-token": await sessionToken(), "x-braid-request": "1" },
+    headers: { "content-type": "application/json", "x-braid-token": token, "x-braid-request": "1" },
     body: JSON.stringify(body),
+    ...(closing ? { keepalive: true } : {}),
   });
   return readReply<T>(response);
 }
@@ -154,30 +158,62 @@ export interface Answered {
   readonly warning: string | null;
 }
 
+/** What a click that is saved first replies (0204/A): it is on the board's computer, under the id the page gave it. */
+export interface Saved {
+  readonly ok: true;
+  readonly saved: string;
+}
+
+/** A new click's id; `getRandomValues` also works on the plain-http Tailscale address, where `randomUUID` doesn't. */
+export const clickId = (): string => `c-${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+
+/** Tries a click of the board's list again now, a refused one too; takes one back that nothing has begun. */
+export const retryOutgoing = (project: string, id: string): Promise<unknown> => postAction("outgoing-retry", { project, id });
+export const takeBackOutgoing = (project: string, id: string): Promise<unknown> => postAction("outgoing-take-back", { project, id });
+/** Closes a click that came back, on the board's list. */
+export const closeOutgoing = (project: string, id: string): Promise<unknown> => postAction("outgoing-close", { project, id });
+
 /** The longest answer the board takes: one line (src/commands/requests.ts `BOARD_ANSWER_MAX`). */
 export const ANSWER_MAX = 500;
 
 /**
  * Answers an open request of `project` from the board (0082/D): `text` is an option letter (`A`) or one line of free text, sent at
- * once with no confirmation (D118). A request answered, withdrawn or met meanwhile is refused: the promise rejects with the
- * board's reason, which the page shows. Text that isn't one line, or is longer than `ANSWER_MAX`, is refused here without a call.
+ * once with no confirmation (D118). A request the board knows as answered, withdrawn or met is refused: the promise rejects with the
+ * board's reason, which the page shows; what the record refuses later comes back on the board's list. Text that isn't one line, or is longer than `ANSWER_MAX`, is refused here without a call.
  */
-export async function answerRequest(project: string, handle: string, text: string): Promise<Answered> {
+export async function answerRequest(project: string, handle: string, text: string, id: string, { tap }: From = {}, change?: string): Promise<Saved> {
   const answer = text.trim();
   if (answer === "" || /[\r\n]/.test(answer) || answer.length > ANSWER_MAX) {
     throw new Error(`An answer is an option letter or one line of text, at most ${ANSWER_MAX} characters`);
   }
-  return postAction<Answered>("answer", { project, handle, text: answer });
+  return postAction<Saved>("answer", { project, id, handle, text: answer, ...(change === undefined ? {} : { change }), ...(tap === undefined ? {} : { tap }) });
 }
 
+/** What is known of a closed request's answer before it is changed (0194): `closed` and the lines in words. */
+export interface Facts {
+  readonly closed: { readonly at: string };
+  readonly lines: readonly string[];
+}
+export const answerFactsOf = (project: string, handle: string): Promise<{ readonly facts: Facts }> => postAction("answer", { project, handle, facts: true });
+
 /** Snoozes a question (`handle`) or a programme (`programme`, its slug) until an ISO time, or brings it back (`until: null`) (0183/C). */
-export function snoozeAction(project: string, target: { readonly handle: string } | { readonly programme: string }, until: string | null): Promise<{ readonly ok: true; readonly until: string | null; readonly warning: string | null }> {
-  return postAction("snooze", { project, ...target, ...(until === null ? { lift: true } : { until }) });
+export function snoozeAction(project: string, target: { readonly handle: string } | { readonly programme: string }, until: string | null, id: string): Promise<Saved> {
+  return postAction("snooze", { project, id, ...target, ...(until === null ? { lift: true } : { until }) });
 }
 
 /** Closes an open request without an answer (0084/C): `ack` (an FYI, seen) or `dismiss`. */
-export function closeRequest(project: string, handle: string, close: "ack" | "dismiss"): Promise<Answered> {
-  return postAction<Answered>("answer", { project, handle, close });
+export function closeRequest(project: string, handle: string, close: "ack" | "dismiss", id: string, { tap }: From = {}): Promise<Saved> {
+  return postAction<Saved>("answer", { project, id, handle, close, ...(tap === undefined ? {} : { tap }) });
+}
+
+/** A send from the phone: the tap's numbers for the board's log. */
+export interface From {
+  readonly tap?: Tap | undefined;
+}
+
+/** A Change's numbers, for the board's log; nothing is recorded anywhere else. */
+export function tapBack(project: string, handle: string, tap: Tap): Promise<unknown> {
+  return postAction("tap", { project, handle, tap }, true);
 }
 
 /** Sends again the wakes of an answered request the record has as not delivered. */
@@ -199,8 +235,9 @@ function useLoad<T>(url: string | null, tick: Tick): Loaded<T> {
       return;
     }
     let live = true;
+    const began = Date.now();
     get<T>(tick.fresh ? `${url}${url.includes("?") ? "&" : "?"}fresh=1` : url).then(
-      (data) => live && setResult({ url, value: { state: "ready", data, at: Date.now() } }),
+      (data) => live && setResult({ url, value: { state: "ready", data, at: Date.now(), began } }),
       (error: unknown) => live && setResult((shown) => failedRead(shown, url, error)),
     );
     return () => {
@@ -259,9 +296,18 @@ const browser: LiveEnv = {
   clearTimeout: (timer) => window.clearTimeout(timer as number | undefined),
 };
 
+const reloads = new Set<() => void>();
+/** Reads the board's snapshot again at once, without a new read of GitHub and T3: after a click was saved. */
+export const reload = (): void => reloads.forEach((run) => run());
+
 /** The reload requests: the server pushes one every 30 s and when a braid file changes, and the page asks one itself when it resumes or polls (src/board/live.ts); `refresh` is the button. */
 export function useTick(): { tick: Tick; refresh: () => void } {
   const [tick, setTick] = useState<Tick>({ n: 0, fresh: false });
   useEffect(() => keepLive(browser, (fresh) => setTick((t) => ({ n: t.n + 1, fresh }))), []);
+  useEffect(() => {
+    const run = () => setTick((t) => ({ n: t.n + 1, fresh: false }));
+    reloads.add(run);
+    return () => void reloads.delete(run);
+  }, []);
   return { tick, refresh: () => setTick((t) => ({ n: t.n + 1, fresh: true })) };
 }

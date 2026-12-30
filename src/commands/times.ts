@@ -48,9 +48,17 @@ export function span(from: string | null | undefined, to: string | null | undefi
   return h < 48 ? `${h}h${String(m % 60).padStart(2, "0")}m` : `${Math.floor(h / 24)}d${h % 24}h`;
 }
 
+/** How many pull requests GitHub is asked for; a list that long may leave older ones out. */
+export const PR_LIMIT = 1000;
+
 /** The PRs of item branches by item key; of several for one key, the newest merged one, else the newest opened. */
 export function prsByItem(run: GhRunner, root: string): Map<string, Pr> {
-  const r = run(root, ["pr", "list", "--state", "all", "--limit", "1000", "--json", "number,headRefName,createdAt,mergedAt"]);
+  return readPrs(run, root).prs;
+}
+
+/** `prsByItem`, and whether the list came back as long as asked for. */
+export function readPrs(run: GhRunner, root: string): { prs: Map<string, Pr>; cut: boolean } {
+  const r = run(root, ["pr", "list", "--state", "all", "--limit", String(PR_LIMIT), "--json", "number,headRefName,createdAt,mergedAt"]);
   if (r.error !== undefined || r.status !== 0) {
     throw new UsageError(`can't read the PRs from GitHub: ${(r.stderr.trim().split(/\r?\n/)[0] ?? "") || r.error?.message || "gh failed"}`);
   }
@@ -70,7 +78,7 @@ export function prsByItem(run: GhRunner, root: string): Map<string, Pr> {
       out.set(key, pr);
     }
   }
-  return out;
+  return { prs: out, cut: rows.length >= PR_LIMIT };
 }
 
 /** The times of every item with a launch, a handover or a PR, oldest first. */

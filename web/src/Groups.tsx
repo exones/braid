@@ -1,7 +1,7 @@
 // The lanes grouped by project and programme (0180/B, design point 8; mockups in braids/0180-…/B-…/mockups): Queued, Held and Not
 // started have one foldable heading per project and programme, "no programme" included, with the headings the filter leaves (none:
-// project and programme; one project: the programme; one programme: none). Needs You and Working stay mixed, most urgent first. The
-// page decides nothing about holds: a line's hold is what the board's programmes and Hold all say.
+// project and programme; one project: the programme; one programme: none). Working is grouped too, sorted by the pace's rule
+// (web/src/Working.tsx, 0135/N); Needs You stays mixed, most urgent first. The page decides nothing about holds: a line's hold is what the board's programmes and Hold all say.
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { TaggedCard, TaggedProgramme } from "./api.ts";
 import type { HoldAllOn } from "../../src/board/holdall.ts";
@@ -84,15 +84,6 @@ export function needsYouOrder<T extends Pick<TaggedCard, "need">>(cards: readonl
   return cards.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || at(a.c) - at(b.c) || a.i - b.i).map((x) => x.c);
 }
 
-/** Working's order across projects (the same verdict): braids stopping for a hold first, then the longest-running step; a step whose start T3 doesn't say last. */
-export function workingOrder<T extends Pick<TaggedCard, "heldWith" | "stepSince">>(cards: readonly T[]): T[] {
-  const at = (c: T): number => {
-    const t = Date.parse(c.stepSince ?? "");
-    return Number.isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
-  };
-  return cards.map((c, i) => ({ c, i })).sort((a, b) => (a.c.heldWith === undefined ? 1 : 0) - (b.c.heldWith === undefined ? 1 : 0) || at(a.c) - at(b.c) || a.i - b.i).map((x) => x.c);
-}
-
 /** Folded headings, per lane and group, remembered in this browser. */
 const FOLD_KEY = "braid-folded-groups";
 function readFolded(): Set<string> {
@@ -124,10 +115,11 @@ export function useFolded(lane: string): [(key: string) => boolean, (key: string
 }
 
 /**
- * The one heading of Queued, Held and Not started: "<project> · <programme>" (or the programme alone), its count, a fold. A held
- * line's heading says what holds it and who joins it when its step ends. Null when the filter leaves no headings.
+ * The one heading of Working, Queued, Held and Not started: "<project> · <programme>" (or the programme alone), its count, a fold,
+ * and `sub`, the lane's own lines under it. A held line's heading says what holds it and who joins it when its step ends. Null when
+ * the filter leaves no headings.
  */
-export function GroupHeading({ project, programme, count, hold = null, note = null, folded, onToggle, foldedNote = null }: { project: string; programme: string | null; count: number; hold?: LineHold | null; note?: string | null; folded: boolean; onToggle: () => void; foldedNote?: string | null }) {
+export function GroupHeading({ project, programme, count, hold = null, note = null, folded, onToggle, foldedNote = null, sub = null }: { project: string; programme: string | null; count: number; hold?: LineHold | null; note?: string | null; folded: boolean; onToggle: () => void; foldedNote?: string | null; sub?: ReactNode }) {
   const scope = useContext(GroupContext);
   if (scope.heads === "none") {
     return null;
@@ -145,6 +137,7 @@ export function GroupHeading({ project, programme, count, hold = null, note = nu
         )}
         <span className="ml-auto text-xs text-slate-500">{count}</span>
       </button>
+      {sub !== null && <div className="pl-4 text-xs text-slate-600">{sub}</div>}
       {hold !== null && (
         <div className="mt-0.5 pl-4 text-xs text-sky-900">
           <span className="inline-flex items-center gap-1"><PauseIcon /> held: {holdWords(hold)}</span>

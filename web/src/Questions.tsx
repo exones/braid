@@ -1,27 +1,35 @@
 // The Questions panel (docs/board.md, "The Questions panel"), between the programmes and the lanes (0183/B), its width dragged
 // at its right edge: every active open question of the shown projects, each answered in place; then the folded Not active
 // group, the folded Snoozed group (0183/C), and Decided. Below `md` it is the Requests tab, full screen, and the board is the other tab (0084/C).
-import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { Tooltip } from "radix-ui";
 import { FYI, OUTCOME_LABEL, filterQuestions, groupQuestions, isFiltered, kindWord, nextAfter, onceLettered, outcomeText, idleBraids, ownerCode, shownCount, splitActive, splitQuestions, visibleOrder, withoutOwnLetter, type QuestionGroup } from "../../src/board/question-list.ts";
 import { KEY_STEP, QUESTIONS_FIRST, QUESTIONS_MIN, SHIFT_STEP, TWO_LINES_BELOW, keyWidth } from "../../src/board/widths.ts";
 import { Controls, useQuestionView } from "./QuestionControls.tsx";
 import { CLOSED_PAGE } from "../../src/board/record.ts";
-import type { TaggedDecided, TaggedQuestion } from "../../src/board/combined.ts";
-import { ANSWER_MAX } from "./api.ts";
-import { CloseButton, SendLine, Sending, Undelivered, useRequestSend } from "./Close.tsx";
-import { submit } from "./sends.ts";
-import { boxText, openedAfter, refusedText, sendKey, type After, type Closed } from "../../src/board/sends.ts";
+import type { TaggedDecided, TaggedOutgoing, TaggedQuestion } from "../../src/board/combined.ts";
+import { afterClicks, cameBack, type CameBack } from "../../src/board/outgoing-view.ts";
+import { AlreadyCard, BackNote, CameMark } from "./CameBack.tsx";
+import { ANSWER_MAX, type From } from "./api.ts";
+import { CloseButton, SendLine, TakenBack, Undelivered, WaitCard, useRequestSend } from "./Close.tsx";
+import { useKept } from "./kept.ts";
+import { isPhone, scrollSelf, tapOf, useGuard, useWait, useWaits, waits } from "./waits.ts";
+import type { Tap, Wait } from "../../src/board/tap.ts";
+import { openCard, openedCard, submit, useOpened, useSendList } from "./sends.ts";
+import { openedAfter, refusedText, sendKey, type Closed } from "../../src/board/sends.ts";
 import { ContextMd } from "./Md.tsx";
 import { t3codeUrl } from "../../src/board/marks.ts";
 import { clock } from "../../src/board/time.ts";
 import { OPEN_IN_T3 } from "../../src/board/question-list.ts";
+import { MarkLine, useMark } from "./CardMark.tsx";
 import { AskingLink, BlockLine, CodeChip, MergeButton, ProjectContext, ProjectTag, go, goProgramme, useRemembered } from "./App.tsx";
 import { BackMark, SnoozeButton, SnoozedGroup, SnoozedLine, kindOf } from "./Snooze.tsx";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
 
 const keyOf = (q: { readonly project: string; readonly code: string }): string => `${q.project}/${q.code}`;
+/** How a request's clicks know it: by its name, not its code (sends, waiting taps and what came back). */
+const clickKey = (q: { readonly project: string; readonly handle: string }): string => sendKey(q.project, q.handle);
 
 /** `35m` as "35 min", `2h` as "2 h", `3d` as "3 d". */
 const waitText = (age: string): string => `${age.slice(0, -1)} ${age.endsWith("m") ? "min" : age.slice(-1)}`;
@@ -40,7 +48,7 @@ function StaleNote({ note }: { note: string | undefined }) {
 export const closedOf = (decided: readonly TaggedDecided[]): ReadonlyMap<string, Closed> => new Map(decided.map((d) => [sendKey(d.project, d.handle), d]));
 
 /** An icon-only button with its words in the tooltip. */
-function IconButton({ tip, onClick, children, className = "border-slate-200 bg-white text-slate-700", type = "button", disabled = false }: { tip: string; onClick?: () => void; children: ReactNode; className?: string; type?: "button" | "submit"; disabled?: boolean }) {
+function IconButton({ tip, onClick, children, className = "border-slate-200 bg-white text-slate-700", type = "button", disabled = false }: { tip: string; onClick?: (event: MouseEvent<HTMLElement>) => void; children: ReactNode; className?: string; type?: "button" | "submit"; disabled?: boolean }) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
@@ -115,19 +123,23 @@ export function aboutLine(q: Pick<TaggedQuestion, "programme" | "about">): strin
 
 /** A review request's PR link and the card's Merge button, with its confirmation. */
 function MergeLine({ q }: { q: TaggedQuestion }) {
+  const mark = useMark(q.project, q.id);
   if (q.pr === null) {
     return null;
   }
   return (
-    <div className="mt-1.5 flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-      {q.pr.url === null ? <span className="text-xs">PR #{q.pr.number}</span> : <a href={q.pr.url} target="_blank" rel="noreferrer" className="text-xs text-blue-700 hover:underline">PR #{q.pr.number} ↗</a>}
-      <MergeButton id={q.id} merge={q.merge} />
+    <div onClick={(e) => e.stopPropagation()}>
+      <div className="mt-1.5 flex items-center gap-2">
+        {q.pr.url === null ? <span className="text-xs">PR #{q.pr.number}</span> : <a href={q.pr.url} target="_blank" rel="noreferrer" className="text-xs text-blue-700 hover:underline">PR #{q.pr.number} ↗</a>}
+        <MergeButton id={q.id} merge={q.merge} />
+      </div>
+      {mark?.of === "merge" && <MarkLine mark={mark} />}
     </div>
   );
 }
 
 /** What a row or an opened card does without an answer (0084/C): `ack` (an FYI) or `dismiss`, sent at once. */
-type Close = (how: "ack" | "dismiss") => void;
+type Close = (how: "ack" | "dismiss", tap?: Tap) => void;
 
 /** The "✎ Answer" button beside Acknowledge and Dismiss. */
 const AnswerButton = ({ onClick, disabled = false }: { onClick: () => void; disabled?: boolean }) => (
@@ -156,7 +168,7 @@ export function OpenInT3({ link }: { link: string | null }) {
   );
 }
 
-const KIND_TONE: Readonly<Record<string, string>> = { decide: "bg-amber-600", do: "bg-violet-600", merge: "bg-green-600", [FYI]: "bg-slate-500", t3: "bg-sky-700" };
+export const KIND_TONE: Readonly<Record<string, string>> = { decide: "bg-amber-600", do: "bg-violet-600", merge: "bg-green-600", [FYI]: "bg-slate-500", t3: "bg-sky-700" };
 
 /** What a request blocks, in the one badge a line carries: `stops braid`, `can't start`, `stops programme` only when true (0183/B, decision 10), else `blocks 3`; nothing when it blocks nothing. A Not active row has none. */
 function BlocksBadge({ q }: { q: TaggedQuestion }) {
@@ -199,7 +211,7 @@ function Line({ q, onOpen, pinned, twoLines, refresh }: { q: TaggedQuestion; onO
         <span className={twoLines ? "" : "max-md:hidden"}><BlocksBadge q={q} /></span>
         {q.back != null && q.snoozed == null && <BackMark />}
         <span className="flex-none whitespace-nowrap text-[11.5px] text-slate-500">{waitText(q.age)}</span>
-        {q.snoozed == null && <span className="max-md:hidden"><SnoozeButton project={q.project} target={{ handle: q.handle }} label={q.text} kind={kindOf(q)} refresh={refresh} /></span>}
+        {q.snoozed == null && <span className="max-md:hidden"><SnoozeButton project={q.project} target={{ handle: q.handle }} of={q.id} label={q.text} kind={kindOf(q)} refresh={refresh} /></span>}
       </div>
       {twoLines && <div data-two-lines className="ml-4 line-clamp-2 break-words text-[13px] font-semibold">{q.text}</div>}
       {!twoLines && (
@@ -237,23 +249,32 @@ function ItemLink({ q }: { q: TaggedQuestion }) {
 }
 
 /**
- * The roomy card: the context (open, can be folded), the question, one button per likely answer that sends at once, and
+ * The roomy card: the context (open, can be folded), the question, one button per likely answer that sends at once (on a phone it picks), and
  * ✎ Custom, which swaps the buttons for a one-line field. A request without options shows the field only.
  */
-export function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuestion; onSend: (text: string) => void; onClose: () => void; onDone: Close; refresh: () => void }) {
-  const { send: pending, at, disabled: busy, done, sending } = useRequestSend(q.project, q.handle);
-  const [context, setContext] = useState(true);
+export function Opened({ q, onSend, onClose, onDone, refresh, came = null }: { q: TaggedQuestion; onSend: (text: string, tap?: Tap) => void; onClose: () => void; onDone: Close; refresh: () => void; came?: CameBack | null }) {
+  const { send: pending, at, disabled: busy, done } = useRequestSend(q.project, q.handle);
+  const [context, setContext] = useKept(`context:${q.project}/${q.handle}`, true);
+  const wait = useWait(q.project, q.handle);
+  // A tap that sends is ignored on the phone when its buttons have just moved.
+  const answers = useGuard();
+  const closes = useGuard();
+  const sendTap = useRef<Tap | undefined>(undefined);
   // A refused answer stays in its box, also when the card opens again (before the refusal came, too) or the page was reloaded (0093/B).
   // Both are null until the user acts on this card: what they typed or pressed since is never replaced.
-  const [draft, setDraft] = useState<string | null>(null);
-  const [pressed, setPressed] = useState<boolean | null>(null);
-  const typed = boxText(draft, pending);
-  const custom = pressed ?? refusedText(pending) !== "";
+  const [draft, setDraft] = useKept<string | null>(`draft:${q.project}/${q.handle}`, null);
+  const [pressed, setPressed] = useKept<boolean | null>(`custom:${q.project}/${q.handle}`, null);
+  // What came back keeps its answer: marked on its option, or in the box.
+  const kept = came === null || came.snooze || came.close ? null : came.text;
+  const mine = kept === null ? -1 : OPTION_LETTERS.findIndex((l) => l === kept.toUpperCase());
+  const keptText = kept !== null && mine < 0 ? kept : "";
+  const typed = draft ?? (refusedText(pending) || keptText);
+  const custom = pressed ?? (refusedText(pending) || keptText) !== "";
   const box = useRef<HTMLDivElement>(null);
   const stale = useContext(StaleReadsContext).get(q.project);
   // A block body: returning what scrollIntoView gives (a promise in newer Chrome) would make React call it as the cleanup.
   useEffect(() => {
-    void box.current?.scrollIntoView({ block: "nearest" });
+    scrollSelf(box.current);
   }, []);
   // A look is seen, not asked: its field opens from "✎ Answer".
   const field = custom || (q.options.length === 0 && q.kind !== "look");
@@ -263,15 +284,21 @@ export function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuest
       // The text sent again stays in the box while it goes.
       setDraft(typed);
       setPressed(true);
-      onSend(typed);
+      onSend(typed, sendTap.current);
+    }
+  };
+  const closeWith = (how: "ack" | "dismiss", event: MouseEvent<HTMLElement>) => {
+    if (closes.allows()) {
+      onDone(how, tapOf(event, how));
     }
   };
   const placeholder = q.act === "do" ? "Say what you did, in one line" : q.act === "merge" ? "Or ask for changes, in one line" : "Your answer, in one line";
   return (
-    <div ref={box} data-question={q.handle} className={`mb-2 rounded-xl border bg-white px-4 py-3.5 shadow-md ${q.escalated !== null ? "border-red-600" : "border-blue-600"} ${stale === undefined ? "" : "border-dashed"}`}>
+    <div ref={box} data-question={q.handle} className={`mb-2 rounded-xl border bg-white px-4 py-3.5 shadow-md ${q.escalated !== null || came !== null ? "border-red-600" : "border-blue-600"} ${stale === undefined ? "" : "border-dashed"}`}>
       <Head q={q}>
+        {came !== null && <CameMark />}
         {q.back != null && q.snoozed == null && <BackMark />}
-        {q.snoozed == null && <span className="max-md:hidden"><SnoozeButton project={q.project} target={{ handle: q.handle }} label={q.text} kind={kindOf(q)} refresh={refresh} /></span>}
+        {q.snoozed == null && <span className="max-md:hidden"><SnoozeButton project={q.project} target={{ handle: q.handle }} of={q.id} label={q.text} kind={kindOf(q)} refresh={refresh} /></span>}
         <IconButton tip="Close the card" onClick={onClose}>▴</IconButton>
       </Head>
       <div className="mt-1.5"><Who q={q} /></div>
@@ -284,6 +311,7 @@ export function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuest
       <StaleNote note={stale} />
       <div className="my-3 break-words text-[15.5px] font-semibold leading-snug">{q.text}</div>
       {q.note !== null && <div className="mb-2 text-xs text-slate-500">The PM's note: {q.note}</div>}
+      {came !== null && <BackNote came={came} refresh={refresh} onElse={() => setPressed(true)} />}
       {q.context !== null && (
         <div className="mb-2.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
           <button type="button" aria-expanded={context} onClick={() => setContext(!context)} className="block w-full cursor-pointer text-left text-[11.5px] font-bold uppercase tracking-wide text-slate-500 max-md:min-h-11">
@@ -306,46 +334,63 @@ export function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuest
             onChange={(e) => setDraft(e.target.value)}
             className="min-w-0 flex-1 rounded-lg border border-blue-600 bg-white px-2.5 py-1.5 max-md:min-h-11"
           />
-          <IconButton tip="Send" type="submit" disabled={busy || typed.trim() === ""} className="border-blue-600 bg-blue-600 text-white">
-            {sending("text") ? <span className="block size-3 animate-spin rounded-full border-2 border-white border-t-transparent" /> : "➤"}
+          <IconButton tip="Send" type="submit" onClick={(e) => (sendTap.current = tapOf(e, "send"))} disabled={busy || typed.trim() === ""} className="border-blue-600 bg-blue-600 text-white">
+            ➤
           </IconButton>
           {q.options.length > 0 && <IconButton tip="Back to the options" onClick={() => setPressed(false)}>✕</IconButton>}
         </form>
       ) : (
         q.options.length > 0 && (
-          <div className="flex flex-col gap-1.5">
+          <div ref={answers.ref} onPointerDown={answers.onPointerDown} className="flex flex-col gap-1.5">
             {q.options.map((option, i) => (
               <button
                 key={i}
                 type="button"
                 disabled={busy}
-                onClick={() => onSend(OPTION_LETTERS[i] ?? option)}
-                className={`flex w-full cursor-pointer items-baseline gap-2.5 rounded-lg border bg-white px-3 py-2 text-left hover:border-blue-600 hover:bg-slate-50 disabled:cursor-wait max-md:min-h-11 ${sending(OPTION_LETTERS[i] ?? option) ? "border-blue-600" : "border-slate-200 disabled:opacity-60"}`}
+                onClick={(e) => {
+                  if (answers.allows()) {
+                    onSend(OPTION_LETTERS[i] ?? option, tapOf(e, OPTION_LETTERS[i] ?? ""));
+                  }
+                }}
+                className={`flex w-full cursor-pointer items-baseline gap-2.5 rounded-lg border px-3 py-2 text-left hover:border-blue-600 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60 max-md:min-h-11 ${mine === i ? "border-blue-600 bg-blue-50" : "border-slate-200 bg-white"}`}
               >
                 <b className="rounded border border-slate-400 px-1.5 text-xs">{OPTION_LETTERS[i]}</b>
                 <span className="min-w-0 break-words">{withoutOwnLetter(option, OPTION_LETTERS[i] ?? "")}</span>
-                {sending(OPTION_LETTERS[i] ?? option) && <span className="ml-auto flex-none text-xs font-semibold"><Sending /></span>}
+                {mine === i && <span className="ml-auto flex-none text-xs font-semibold text-blue-700 max-md:hidden">your answer</span>}
               </button>
             ))}
           </div>
         )
       )}
+      {wait?.state === "back" && <TakenBack />}
       {!done && !q.t3 && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {q.kind === "look" && <CloseButton close="ack" handle={q.handle} disabled={busy} sending={sending("ack")} onClose={() => onDone("ack")} />}
+        <div ref={closes.ref} onPointerDown={closes.onPointerDown} className="mt-2 flex flex-wrap items-center gap-1.5">
+          {q.kind === "look" && <CloseButton close="ack" handle={q.handle} disabled={busy} onClose={(e) => closeWith("ack", e)} />}
           {q.kind === "look" && !field && <AnswerButton onClick={() => setPressed(true)} disabled={busy} />}
           {q.kind !== "look" && !field && <IconButton tip="Custom answer" disabled={busy} onClick={() => setPressed(true)}>✎</IconButton>}
           <span className="flex-1" />
-          <CloseButton close="dismiss" handle={q.handle} disabled={busy} sending={sending("dismiss")} onClose={() => onDone("dismiss")} />
+          <CloseButton close="dismiss" handle={q.handle} disabled={busy} onClose={(e) => closeWith("dismiss", e)} />
         </div>
       )}
       {/* On a phone the snooze action has its words, beside the answers (frame 8). */}
-      {!done && q.snoozed == null && <div className="md:hidden"><SnoozeButton project={q.project} target={{ handle: q.handle }} label={q.text} kind={kindOf(q)} refresh={refresh} phone /></div>}
+      {!done && q.snoozed == null && <div className="md:hidden"><SnoozeButton project={q.project} target={{ handle: q.handle }} of={q.id} label={q.text} kind={kindOf(q)} refresh={refresh} phone /></div>}
       <SendLine send={pending} at={at} />
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         {!q.t3 && <AskingLink link={q.link} />}
         {q.context === null && <ItemLink q={q} />}
       </div>
+    </div>
+  );
+}
+
+/** A request answered or withdrawn elsewhere while its tap waited: it has left the list, and stays until seen. */
+function StoppedCard({ wait }: { wait: Wait }) {
+  return (
+    <div data-question={wait.handle} role="status" className="mb-2 rounded-xl border border-amber-600 bg-amber-50 px-4 py-3 text-[13px]">
+      <CodeChip code={wait.handle} />
+      <div className="my-1.5 text-[15px] font-semibold">Nothing was sent: {wait.why}</div>
+      <div className="break-words text-slate-600">You had tapped “{wait.label}”.</div>
+      <button type="button" onClick={() => waits.dismiss(wait.key)} className="mt-2 min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-white font-semibold">OK</button>
     </div>
   );
 }
@@ -377,29 +422,36 @@ function DecidedRow({ d }: { d: TaggedDecided }) {
 }
 
 /** The panel's content and the answering: what is open; what each send does is kept by request (web/src/sends.ts). `order` is the keys as shown. */
-function useAnswering(questions: readonly TaggedQuestion[], order: readonly string[], refresh: () => void) {
-  const [opened, setOpened] = useState<string | null>(null);
-  const open = (key: string | null) => setOpened(key);
-  const [after, setAfter] = useState<After | null>(null);
-  const listed = new Set(questions.map(keyOf));
-  if (after !== null && !listed.has(after.key)) {
-    setAfter(null);
-    setOpened(openedAfter(opened, after, listed));
-  }
-  /** Sends. A recorded one keeps its card, saying "sent", until a read drops it; then the question under it opens. */
-  const go = async (q: TaggedQuestion, press: string, label: string, text?: string) => {
+function useAnswering(order: readonly string[], came: ReadonlyMap<string, CameBack>, refresh: () => void) {
+  const opened = useOpened();
+  const open = openCard;
+  const waiting = useWaits().some((w) => w.state === "waiting");
+  /** Sends, and moves on at once: the question leaves and the one under it opens. A second answer to one that came back stays until the reply. */
+  const go = (q: TaggedQuestion, press: string, label: string, next: string | null, from: From, text?: string) => {
     const key = keyOf(q);
-    // The order as shown when the answer was given: the next question is the one under it.
-    if (await submit(q.project, q.handle, press, label, refresh, text)) {
-      setAfter({ key, next: nextAfter(order, key) });
+    const again = came.get(clickKey(q))?.kind === "unrecorded";
+    void submit(q.project, q.handle, press, label, refresh, text, from, { of: q.id, again });
+    if (!again) {
+      openCard(openedAfter(openedCard(), key, next, waiting));
     }
   };
-  const send = (q: TaggedQuestion, text: string) => {
+  /** A tapped button: on the phone it is only picked, and waits for Send. */
+  const tapped = (q: TaggedQuestion, press: string, label: string, tap: Tap | undefined) => {
+    // The order as shown when the answer was given: the next question is the one under it.
+    const next = nextAfter(order, keyOf(q));
+    waits.start({ project: q.project, handle: q.handle, press, label, data: q, send: () => void go(q, press, label, next, { tap }) }, isPhone());
+  };
+  const send = (q: TaggedQuestion, text: string, tap?: Tap) => {
     const letter = OPTION_LETTERS.indexOf(text as (typeof OPTION_LETTERS)[number]);
     const option = letter >= 0 ? q.options[letter] : undefined;
-    return option !== undefined ? go(q, text, `${text} · ${withoutOwnLetter(option, text)}`) : go(q, "text", text.trim(), text);
+    // The typed answer takes a second step already: it goes at once.
+    if (option !== undefined) {
+      tapped(q, text, `${text} · ${withoutOwnLetter(option, text)}`, tap);
+    } else {
+      go(q, "text", text.trim(), nextAfter(order, keyOf(q)), { tap }, text);
+    }
   };
-  const close = (q: TaggedQuestion, how: "ack" | "dismiss") => go(q, how, how === "ack" ? "Acknowledge" : "Dismiss");
+  const close = (q: TaggedQuestion, how: "ack" | "dismiss", tap?: Tap) => tapped(q, how, how === "ack" ? "Acknowledge" : "Dismiss", tap);
   return { opened, open, send, close };
 }
 
@@ -450,25 +502,42 @@ function NotActive({ list, open, onToggle, item }: { list: readonly TaggedQuesti
   );
 }
 
-function List({ a, grouped, notActive, notActiveOpen, toggleNotActive, snoozed, snoozedOpen, toggleSnoozed, refresh, shut, toggle, twoLines, decided, filtered, idle, clear }: { a: Answering; grouped: ReturnType<typeof groupQuestions<TaggedQuestion>>; notActive: readonly TaggedQuestion[]; notActiveOpen: boolean; toggleNotActive: () => void; snoozed: readonly TaggedQuestion[]; snoozedOpen: boolean; toggleSnoozed: () => void; refresh: () => void; shut: ReadonlySet<string>; toggle: (key: string) => void; twoLines: boolean; decided: readonly TaggedDecided[]; filtered: boolean; idle: boolean; clear: () => void }) {
-  const [decidedOpen, setDecidedOpen] = useState(false);
-  const [shown, setShown] = useState(CLOSED_PAGE);
+function List({ a, came, grouped, notActive, notActiveOpen, toggleNotActive, snoozed, snoozedOpen, toggleSnoozed, refresh, shut, toggle, twoLines, decided, filtered, idle, clear, present }: { present: ReadonlySet<string>; a: Answering; came: ReadonlyMap<string, CameBack>; grouped: ReturnType<typeof groupQuestions<TaggedQuestion>>; notActive: readonly TaggedQuestion[]; notActiveOpen: boolean; toggleNotActive: () => void; snoozed: readonly TaggedQuestion[]; snoozedOpen: boolean; toggleSnoozed: () => void; refresh: () => void; shut: ReadonlySet<string>; toggle: (key: string) => void; twoLines: boolean; decided: readonly TaggedDecided[]; filtered: boolean; idle: boolean; clear: () => void }) {
+  const [decidedOpen, setDecidedOpen] = useKept("decided-open", false);
+  const [shown, setShown] = useKept("decided-shown", CLOSED_PAGE);
+  const taps = useWaits();
   // Each question acts in its own project (Merge reads it from the context).
   const item = (q: TaggedQuestion, pinned: boolean) => (
     <ProjectContext key={keyOf(q)} value={q.project}>
-      {a.opened === keyOf(q) ? <Opened q={q} refresh={refresh} onSend={(text) => void a.send(q, text)} onClose={() => a.open(null)} onDone={(how) => void a.close(q, how)} /> : <Line q={q} pinned={pinned} twoLines={twoLines} refresh={refresh} onOpen={() => a.open(keyOf(q))} />}
+      {((wait) =>
+        wait?.state === "waiting" ? (
+          <div data-question={q.handle}><WaitCard wait={wait} onTakeBack={() => a.open(keyOf(q))} /></div>
+        ) : wait?.state === "closed" ? (
+          <StoppedCard wait={wait} />
+        ) : came.get(clickKey(q))?.kind === "already" ? (
+          <AlreadyCard came={came.get(clickKey(q)) as CameBack} question={q} decided={decided} refresh={refresh} />
+        ) : a.opened === keyOf(q) || came.has(clickKey(q)) ? (
+          <Opened q={q} came={came.get(clickKey(q)) ?? null} refresh={refresh} onSend={(text, tap) => a.send(q, text, tap)} onClose={() => a.open(null)} onDone={(how, tap) => a.close(q, how, tap)} />
+        ) : (
+          <Line q={q} pinned={pinned} twoLines={twoLines} refresh={refresh} onOpen={() => a.open(keyOf(q))} />
+        ))(taps.find((w) => w.key === clickKey(q)))}
     </ProjectContext>
   );
+  // What came back stands at the top of its group.
+  const first = (list: readonly TaggedQuestion[]): TaggedQuestion[] => [...list].sort((x, y) => Number(came.has(clickKey(y))) - Number(came.has(clickKey(x))));
   const section = (g: QuestionGroup<TaggedQuestion>, level: 1 | 2) => (
     <div key={g.key} className={level === 2 ? "ml-2.5" : ""}>
       <GroupHeader g={g} level={level} open={!shut.has(g.key)} onToggle={() => toggle(g.key)} />
-      {!shut.has(g.key) && (g.children.length > 0 ? g.children.map((c) => section(c, 2)) : <div className={level === 2 ? "ml-2.5" : ""}>{g.items.map((q) => item(q, false))}</div>)}
+      {!shut.has(g.key) && (g.children.length > 0 ? g.children.map((c) => section(c, 2)) : <div className={level === 2 ? "ml-2.5" : ""}>{first(g.items).map((q) => item(q, false))}</div>)}
     </div>
   );
   // A filter naming a braid with no open request already has its own line (Controls): no second "nothing matches".
   const empty = grouped.pinned.length === 0 && grouped.groups.length === 0 && !(filtered && idle);
   return (
     <>
+      {[...came.values()].filter((c) => !present.has(c.key)).map((c) => (
+        <AlreadyCard key={c.id} came={c} decided={decided} refresh={refresh} />
+      ))}
       {empty && (
         <p className="mx-0.5 mt-3 text-xs text-slate-500">
           {filtered ? "No open request matches." : "No open questions."}
@@ -481,7 +550,7 @@ function List({ a, grouped, notActive, notActiveOpen, toggleNotActive, snoozed, 
             <span aria-hidden>📌</span> Pinned: escalated and T3
             <span className="ml-auto text-[11.5px] font-normal text-slate-500"><b className="mr-1 rounded-full bg-white px-1.5 text-slate-800">{grouped.pinned.length}</b></span>
           </div>
-          {grouped.pinned.map((q) => item(q, true))}
+          {first(grouped.pinned).map((q) => item(q, true))}
         </div>
       )}
       {grouped.groups.map((g) => section(g, 1))}
@@ -581,24 +650,31 @@ const SNOOZED_KEY = "braid-questions-snoozed";
  * collapsed to a rail with the open count (Not active left out) and an escalation mark. On a phone it is the Requests tab
  * (`phone`), with no rail, no edge and no collapsing. `projects`: the projects the board shows, for the filters.
  */
-export function QuestionsPanel({ questions, decided, open, setOpen, refresh, phone, width, projects }: { questions: readonly TaggedQuestion[]; decided: readonly TaggedDecided[]; open: boolean; setOpen: (open: boolean) => void; refresh: () => void; phone: boolean; width: PanelWidth; projects: readonly string[] }) {
+export function QuestionsPanel({ questions: read, outgoing = [], decided, open, setOpen, refresh, phone, width, projects }: { outgoing?: readonly TaggedOutgoing[]; questions: readonly TaggedQuestion[]; decided: readonly TaggedDecided[]; open: boolean; setOpen: (open: boolean) => void; refresh: () => void; phone: boolean; width: PanelWidth; projects: readonly string[] }) {
+  const sends = useSendList();
+  const cameList = cameBack(outgoing, sends);
+  const came = new Map(cameList.map((c) => [c.key, c]));
+  const questions = afterClicks(read, sends, cameList);
   const control = useQuestionView(questions, projects);
   const f = control.view.filter;
   const { active, notActive, snoozed } = splitActive(questions);
-  const shown = filterQuestions(active, f);
-  const shownNotActive = filterQuestions(notActive, f);
-  const shownSnoozed = filterQuestions(snoozed, f);
+  // A request that left the list while its tap waited keeps its place until the user has seen why nothing was sent.
+  const stopped = useWaits().flatMap((w) => (w.state === "closed" && w.data !== undefined && !questions.some((q) => clickKey(q) === w.key) ? [w.data as TaggedQuestion] : []));
+  const lists = stopped.length === 0 ? { active, notActive, snoozed } : splitActive([...questions, ...stopped]);
+  const shown = filterQuestions(lists.active, f);
+  const shownNotActive = filterQuestions(lists.notActive, f);
+  const shownSnoozed = filterQuestions(lists.snoozed, f);
   const [snoozedKept, keepSnoozed] = useRemembered(SNOOZED_KEY, "0");
   const snoozedOpen = snoozedKept === "1";
   const grouped = groupQuestions(shown, control.by);
   // The folded groups (0183/B, leftover d1u8): kept here, so the next question after an answer is taken only from what shows.
-  const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
-  const toggle = (key: string) => setShut((now) => (now.has(key) ? new Set([...now].filter((k) => k !== key)) : new Set([...now, key])));
+  const [shut, setShut] = useKept<ReadonlySet<string>>("shut", new Set());
+  const toggle = (key: string) => setShut(shut.has(key) ? new Set([...shut].filter((k) => k !== key)) : new Set([...shut, key]));
   // Not active unfolds by itself when a braid's chip filters the panel to braids with such questions (decision 9), or a programme's
   // chip to one that has nothing else, until folded again.
   const [kept, keep] = useRemembered(NOT_ACTIVE_KEY, "0");
   const braids = f.braids.join(",");
-  const [foldedFor, setFoldedFor] = useState<string | null>(null);
+  const [foldedFor, setFoldedFor] = useKept<string | null>("folded-for", null);
   const filtered = braids === "" ? f.programmes.join(",") : braids;
   const auto = filtered !== "" && foldedFor !== filtered && shownNotActive.length > 0 && (braids !== "" || shown.length === 0);
   const notActiveOpen = kept === "1" || auto;
@@ -610,7 +686,8 @@ export function QuestionsPanel({ questions, decided, open, setOpen, refresh, pho
       keep("1");
     }
   };
-  const a = useAnswering([...shown, ...shownNotActive, ...shownSnoozed], visibleOrder(grouped, shut, shownNotActive, notActiveOpen, shownSnoozed, snoozedOpen).map(keyOf), refresh);
+  const a = useAnswering(visibleOrder(grouped, shut, shownNotActive, notActiveOpen, shownSnoozed, snoozedOpen).map(keyOf), came, refresh);
+  const present = new Set(questions.map(clickKey));
   const open_ = splitQuestions(active).ranked;
   const count = shownCount(questions, f);
   const escalated = open_.filter((q) => q.rank === "escalated").length;
@@ -649,7 +726,7 @@ export function QuestionsPanel({ questions, decided, open, setOpen, refresh, pho
             <span className="max-md:hidden"><IconButton tip="Collapse the Questions panel" onClick={() => setOpen(false)}>«</IconButton></span>
           </div>
           <Controls control={control} questions={active} all={questions} shown={count} />
-          <List a={a} grouped={grouped} notActive={shownNotActive} notActiveOpen={notActiveOpen} toggleNotActive={toggleNotActive} snoozed={shownSnoozed} snoozedOpen={snoozedOpen} toggleSnoozed={() => keepSnoozed(snoozedOpen ? "0" : "1")} refresh={refresh} shut={shut} toggle={toggle} twoLines={panelWidth < TWO_LINES_BELOW} decided={decided} filtered={isFiltered(f)} idle={idleBraids(questions, f).length > 0} clear={control.clear} />
+          <List a={a} came={came} present={present} grouped={grouped} notActive={shownNotActive} notActiveOpen={notActiveOpen} toggleNotActive={toggleNotActive} snoozed={shownSnoozed} snoozedOpen={snoozedOpen} toggleSnoozed={() => keepSnoozed(snoozedOpen ? "0" : "1")} refresh={refresh} shut={shut} toggle={toggle} twoLines={panelWidth < TWO_LINES_BELOW} decided={decided} filtered={isFiltered(f)} idle={idleBraids(questions, f).length > 0} clear={control.clear} />
         </aside>
         {open && <Edge width={width} drag={drag} setDrag={setDrag} />}
       </div>

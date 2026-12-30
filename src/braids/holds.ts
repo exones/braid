@@ -11,7 +11,7 @@ import type { Hold, Plan } from "./plan.js";
 import { rowOf, type PlanSource, type SprinterLink } from "./sprinters.js";
 import { editPauses, editResumed, knownPauses, loadPauses, NO_TIME, patchPauses, patchTold, reasonOf, resumedAt, resumedValue, toldIn, type Holder, type Pause, type ToldOf } from "./pauses.js";
 import { loadLifecycle } from "./lifecycle.js";
-import { HOLD_ALL, loadPublicHolds, pauseOfPublic, publicOf, UNREADABLE_RUN, type HoldsRead, type PublicHold } from "./holdrecord.js";
+import { HOLD_ALL, loadPublicHolds, pauseOfPublic, publicOf, UNREADABLE_RUN, type HoldsRead, type SwitchChange } from "./holdrecord.js";
 import { checkPublicText } from "./private-text.js";
 import { REQUESTS_BRANCH } from "./requests.js";
 
@@ -514,15 +514,21 @@ const sameHold = (a: Pause, b: Pause): boolean =>
  * Holds one braid (`braid pause <n> --hold`, the board's card Hold): replaces any record of it, in one locked write. A limit pause it
  * replaces is kept under the hold (`limit`), so the braid's Go puts it back and the limit's own resume still reaches its agents. The
  * same hold again is `unchanged` and keeps the board's targets and replies (nothing is sent twice). `refuseHeld` (the board's Hold):
- * a braid that already has a hold is left as it is and `held` returned, so two Holds at once can't overwrite each other.
+ * a braid that already has a hold is left as it is and `held` returned, so two Holds at once can't overwrite each other. `despite`: it is
+ * let run despite these switches first (`letRun`), in the same write, so its own hold is all that is left on it.
  */
-export function holdBraid(root: string, braid: string, h: HoldInput, o: { readonly refuseHeld?: boolean } = {}): { readonly record: Pause; readonly done: "recorded" | "updated" | "unchanged" | "held" } {
+export function holdBraid(root: string, braid: string, h: HoldInput, o: { readonly refuseHeld?: boolean; readonly despite?: Despite | null } = {}): { readonly record: Pause; readonly done: "recorded" | "updated" | "unchanged" | "held" } {
   checkHoldText(root, h);
   type Out = { readonly record: Pause; readonly done: "recorded" | "updated" | "unchanged" | "held" };
   return editPauses<Out>(root, (list) => {
     const prior = list.find((p) => p.braid === braid);
     if (prior !== undefined && ownHold(prior) && o.refuseHeld === true) {
       return { next: null, out: { record: prior, done: "held" as const } };
+    }
+    if (o.despite != null) {
+      const [was] = ranDespite(prior, o.despite);
+      const next = [...list.filter((p) => p.braid !== braid), over(holdRecord(braid, h), was === undefined || ownHold(was) ? limitUnder(was) : was)];
+      return { next, out: { record: next.at(-1) as Pause, done: "recorded" as const }, also: despiteEvent(braid, o.despite) };
     }
     const record = over(holdRecord(braid, h), prior);
     if (prior !== undefined && sameHold(prior, record)) {
@@ -536,7 +542,7 @@ export function holdBraid(root: string, braid: string, h: HoldInput, o: { readon
  * The list with the first holder of each of these records lifted: where Hold all holds it too, Hold all is the holder that stays;
  * else the record goes, and a limit pause it kept is put back in its place.
  */
-function release(list: readonly Pause[], gone: readonly Pause[]): Pause[] {
+export function release(list: readonly Pause[], gone: readonly Pause[]): Pause[] {
   return list.flatMap((p) => {
     if (!gone.includes(p)) {
       return [p];
@@ -561,15 +567,23 @@ export function goBraid(root: string, braid: string, plans: readonly PlanSource[
   });
 }
 
+/** The switches a braid is let run despite, and since when the last of them is on. */
+export interface Despite {
+  readonly programme: string | null;
+  readonly all: boolean;
+  readonly since: string;
+}
+const despiteEvent = (braid: string, o: Despite): SwitchChange => ({ despite: { braid, programme: o.programme, all: o.all, after: Date.parse(o.since) } });
+/** What is left of the braid's record then: Hold all where that isn't one of them, else a limit pause, or nothing. */
+const ranDespite = (p: Pause | undefined, o: Despite): Pause[] =>
+  p === undefined ? [] : !holdsIt(p) || (p.all !== undefined && !o.all) ? [p] : p.heldAll !== undefined && !o.all ? [{ ...p.heldAll, ...delivery(p) }] : p.limit === undefined ? [] : [p.limit];
+
 /**
  * Lets one braid run while the switches that hold it stay on ("Only <n>", 0180): one `despite` event in its own file, later than the
  * holds it goes against, whatever this machine's clock says. A hold of its own and a record from before 0180 go with it.
  */
-export function letRun(root: string, braid: string, o: { readonly programme: string | null; readonly all: boolean; readonly since: string }): void {
-  editPauses(root, (list) => {
-    const next = list.flatMap((p) => (p.braid !== braid || !holdsIt(p) ? [p] : p.heldAll !== undefined && !o.all ? [{ ...p.heldAll, ...delivery(p) }] : p.limit === undefined ? [] : [p.limit]));
-    return { next, out: null, also: { despite: { braid, programme: o.programme, all: o.all, after: Date.parse(o.since) } } };
-  });
+export function letRun(root: string, braid: string, o: Despite): void {
+  editPauses(root, (list) => ({ next: list.flatMap((p) => (p.braid === braid ? ranDespite(p, o) : [p])), out: null, also: despiteEvent(braid, o) }));
 }
 
 /** Clears the records from before 0180 tagged with a programme, the last step of its release; the records it cleared. */
@@ -593,13 +607,15 @@ export interface AllHeld {
 /**
  * Hold all (0086/F, 0180; `braid hold --all`, the board's header button): `holds/all.json` says every open braid is held, later ones too.
  * The same commit marks each of `braids` (the open ones now) with its own `all` hold, for an older braid, which can't read that file; a
- * braid with a hold of its own keeps it and gets Hold all as its second holder, and a limit record goes under the mark.
+ * braid with a hold of its own keeps it and gets Hold all as its second holder, and a limit record goes under the mark. `anew`: one that is
+ * on is turned off first (`goAll`), in the same commit.
  */
-export function holdAll(root: string, braids: readonly string[], given: HoldInput): AllHeld {
+export function holdAll(root: string, braids: readonly string[], given: HoldInput, anew = false): AllHeld {
   checkHoldText(root, given);
-  return editPauses<AllHeld>(root, (list, read) => {
+  return editPauses<AllHeld>(root, (before, read) => {
+    const list = anew ? withoutAll(before) : before;
     // Later than every release under an earlier Hold all, whatever the clock that wrote it said: else it would read as let run despite this one.
-    const past = [...read.despite.values()].map((by) => (by.get(HOLD_ALL) ?? 0) + 1);
+    const past = [...[...read.despite.values()].map((by) => by.get(HOLD_ALL) ?? 0), ...(read.all === null ? [] : [Date.parse(read.all.hold.at)])].map((x) => x + 1);
     const h = { ...given, at: new Date(Math.max(given.at.getTime(), ...past)) };
     const held: string[] = [];
     const joined: string[] = [];
@@ -618,7 +634,7 @@ export function holdAll(root: string, braids: readonly string[], given: HoldInpu
       next = [...next.filter((p) => p.braid !== braid), over(mine, old)];
       held.push(braid);
     }
-    const also: { all: PublicHold } | null = read.all === null && on !== null ? { all: on } : null;
+    const also: SwitchChange | null = on === null || (read.all !== null && !anew) ? null : { all: on, ...(read.all === null ? {} : { anew: true as const }) };
     return { next: held.length + joined.length === 0 && also === null ? null : next, out: { held, joined }, ...(also === null ? {} : { also }) };
   });
 }
@@ -631,18 +647,19 @@ export interface AllGone {
   readonly on: boolean;
 }
 
-/** A record without Hold all as its second holder. */
-function withoutAll(p: Pause): Pause {
-  const { heldAll: _all, ...rest } = p;
-  return rest;
-}
+/** The records without Hold all, first or second holder. */
+const withoutAll = (list: readonly Pause[]): Pause[] =>
+  release(list, list.filter((p) => holdsIt(p) && p.all !== undefined)).map((p) => {
+    const { heldAll, ...rest } = p;
+    return heldAll === undefined || !holdsIt(p) ? p : rest;
+  });
 
 /** Go all (0086/F): turns Hold all off and lifts its marks, first or second holder, and no other holder or record; `on`: whether it was on. */
 export function goAll(root: string): AllGone {
   return editPauses<AllGone>(root, (list, read) => {
     const released = list.filter((p) => reasonOf(p) === "hold" && p.all !== undefined);
     const under = list.filter((p) => reasonOf(p) === "hold" && p.all === undefined && p.heldAll !== undefined);
-    const next = release(list, released).map((p) => (under.includes(p) ? withoutAll(p) : p));
+    const next = withoutAll(list);
     const on = read.all !== null || released.length + under.length > 0;
     return { next: on ? next : null, out: { released, stays: under.map((p) => p.braid), on }, ...(read.all === null ? {} : { also: { all: null } }) };
   });

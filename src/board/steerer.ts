@@ -26,6 +26,7 @@ import { limitsHere } from "../braids/machine-limits.js";
 import { factsIn, holdsOf } from "../braids/holds.js";
 import { primeHolds } from "../braids/holdrecord.js";
 import { byBoard, claimPauses, clearPause, holderOf, knownPauses, landed, loadPauses, oweGo, patchPauses, patchTold, reasonOf, resumedAt, toldIn, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
+import { titleRepoName } from "../braids/title.js";
 import { recordEventRow } from "../trace/events.js";
 import { deliver, DELIVER_TRIES } from "./deliver.js";
 import { holdsNow, lateGo, latePmGo, reread, sendOwed, type Read, type Sender } from "./released.js";
@@ -517,7 +518,7 @@ ${c.pause.provider ?? ""}`;
       const claimed: Held[] = wanted.flatMap((x) => claimPauses(x.at.project.root, x.records).map((pause) => ({ at: x.at, pause })));
       for (const h of claimed) {
         // A board pause is a state change the CLI wrapper never sees (0132/D).
-        recordEventRow(() => ({ at: Date.now(), kind: "pause", braid: h.pause.braid, actorThread: null, exitCode: 0 }));
+        recordEventRow(() => ({ at: Date.now(), kind: "pause", project: titleRepoName(h.at.project.root), braid: h.pause.braid, actorThread: null, exitCode: 0 }));
       }
       const first = wanted.find((x) => claimed.some((h) => h.at === x.at));
       if (first === undefined || claimed.length === 0) {
@@ -615,16 +616,19 @@ ${c.pause.provider ?? ""}`;
   };
   /**
    * Whether this hold is still on as the board sent it (`sent`): a Go that cleared it, or a new hold, stops every further send.
-   * An unreadable hold file is no Go (0086/F): the hold texts go on.
+   * An unreadable hold file is no Go (0086/F): the hold texts go on. `words`: what the hold says now, null when unknown: the copy this tick
+   * began with can be of a hold that a new one has replaced since (0204/C).
    */
-  const stillHeld = async (root: string, braid: string, sent: string | null): Promise<boolean> => {
+  const stillHeld = async (root: string, braid: string, sent: string | null): Promise<false | { readonly words: HoldWords | null }> => {
     await reread(sender, root);
     const { pauses } = knownPauses(root);
     const read = pauses === null ? null : await holdsNow(sender, root, pauses, [braid], now());
     const p = read?.holds.get(braid);
     // Unknown, the records or the plans: no Go.
-    return read === null || (p !== undefined && (p.replies?.sent ?? null) === sent);
+    return read === null ? { words: null } : p !== undefined && (p.replies?.sent ?? null) === sent ? { words: wordsOf(p) } : false;
   };
+  const wordsOf = (p: Pause): HoldWords => ({ who: holderOf(p), words: p.words ?? "", waitsFor: p.waitsFor });
+  const firstWords = (on: readonly (false | { readonly words: HoldWords | null })[]): HoldWords | undefined => on.flatMap((o) => (o === false || o.words === null ? [] : [o.words]))[0];
   /**
    * One rule after every hold send (0086/E): when it returns, the record is read again; if the braid has no hold any more (a Go came
    * while the send ran, or between its two tries), the thread gets its go text, so a hold text that arrived after the Go is never the
@@ -710,7 +714,7 @@ ${c.pause.provider ?? ""}`;
       }
       const held: Held = { at: h.at, pause: mine };
       inFlight.push(held);
-      const words: HoldWords = { who: holderOf(p), words: p.words ?? "", waitsFor: p.waitsFor };
+      const words = wordsOf(p);
       for (const pm of pms) {
         const key = `${root}\n${pm.thread}\n${p.programme ?? ""}`;
         const e = pmTexts.get(key) ?? { at: h.at, thread: pm.thread, programme: p.programme ?? null, words, held: [] };
@@ -729,14 +733,15 @@ ${c.pause.provider ?? ""}`;
         oweGo(root, targets.filter((t) => stopped.has(t.thread)).map((t) => ({ braid: p.braid, thread: t.thread, kind: t.kind, item: t.item })), false);
         const failed: string[] = [];
         for (const [i, x] of targets.entries()) {
-          if (!(await stillHeld(root, p.braid, replies.sent))) {
+          const on = await stillHeld(root, p.braid, replies.sent);
+          if (on === false) {
             // Go came: no hold text after it. A thread stopped for this hold may have been stopped after its go text: it gets one again.
             for (const y of targets.slice(i).filter((t) => stopped.has(t.thread))) {
               await goAfter(root, p.braid, y);
             }
             break;
           }
-          if (!(await holdSend(root, p.braid, x, holdText(x, p.braid, words, stopped.has(x.thread))))) {
+          if (!(await holdSend(root, p.braid, x, holdText(x, p.braid, on.words ?? words, stopped.has(x.thread))))) {
             failed.push(x.thread);
           }
         }
@@ -760,7 +765,7 @@ ${c.pause.provider ?? ""}`;
       if (held.length === 0) {
         continue;
       }
-      if (!(await pmHoldSend(root, e.thread, held.map((h) => h.pause.braid).sort(), pmHoldText(held.map((h) => h.pause.braid).sort(), e.programme, e.words)))) {
+      if (!(await pmHoldSend(root, e.thread, held.map((h) => h.pause.braid).sort(), pmHoldText(held.map((h) => h.pause.braid).sort(), e.programme, firstWords(on) ?? e.words)))) {
         patch(held, (q) => (q.replies === undefined ? q : { ...q, replies: { ...q.replies, failed: [...new Set([...q.replies.failed, e.thread])] } }));
       }
     }
@@ -798,7 +803,7 @@ ${c.pause.provider ?? ""}`;
       const p = h.pause;
       const r = p.replies as Replies;
       const root = h.at.project.root;
-      const words: HoldWords = { who: holderOf(p), words: p.words ?? "", waitsFor: p.waitsFor };
+      const words = wordsOf(p);
       const unfinished = r.sending === true ? (p.targets ?? []).map((t) => t.thread).filter((t) => !r.got.includes(t)) : [];
       const due = new Set([...r.failed, ...unfinished]);
       if (r.sending === true) {
@@ -817,13 +822,14 @@ ${c.pause.provider ?? ""}`;
           pmRetries.set(key, e);
           continue;
         }
-        if (!(await stillHeld(root, p.braid, r.sent))) {
+        const on = await stillHeld(root, p.braid, r.sent);
+        if (on === false) {
           break;
         }
         inFlight.push(h);
         patch([h], (q) => (q.replies?.sent !== r.sent ? q : { ...q, replies: { ...q.replies, sending: true } }));
         failedOf(h, r.sent, (f) => f.filter((y) => y !== x.thread));
-        if (await holdSend(root, p.braid, x, holdText(x, p.braid, words))) {
+        if (await holdSend(root, p.braid, x, holdText(x, p.braid, on.words ?? words))) {
           reached.push(x.thread);
         } else {
           failedOf(h, r.sent, (f) => [...f, x.thread]);
@@ -845,7 +851,7 @@ ${c.pause.provider ?? ""}`;
         patch([x.h], (q) => (q.replies?.sent !== x.sent ? q : { ...q, replies: { ...q.replies, sending: true } }));
         failedOf(x.h, x.sent, (f) => f.filter((y) => y !== e.thread));
       }
-      if (!(await pmHoldSend(root, e.thread, held.map((x) => x.h.pause.braid).sort(), pmHoldText(held.map((x) => x.h.pause.braid).sort(), e.programme, e.words)))) {
+      if (!(await pmHoldSend(root, e.thread, held.map((x) => x.h.pause.braid).sort(), pmHoldText(held.map((x) => x.h.pause.braid).sort(), e.programme, firstWords(on) ?? e.words)))) {
         for (const x of held) {
           failedOf(x.h, x.sent, (f) => [...f, e.thread]);
         }
@@ -1013,7 +1019,7 @@ ${c.pause.provider ?? ""}`;
     for (const s of opts.wake === undefined ? [] : readable.filter((x) => repos.has(x.project.root))) {
       try {
         // Read the clock again: the steps above may have taken a while.
-        await opts.wake?.({ root: s.project.root, good: s.good }, now(), warn);
+        await opts.wake?.({ root: s.project.root, good: s.good, name: s.project.name }, now(), warn);
       } catch (error) {
         warn(`the wake of ${s.project.name} failed this refresh (${error instanceof Error ? error.message : String(error)})`, `wake ${s.project.name}`);
       }

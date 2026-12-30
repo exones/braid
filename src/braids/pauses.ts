@@ -679,8 +679,11 @@ function editView<T>(root: string, change: Change<T>, unreadable: (note: string)
             return { files: new Map(), message: "" };
           }
           const after = decompose(r.next).pub;
-          const changes = pubChanges(pub.holds, after);
-          const parts = decompose(r.next, runsAfter(pub, after, at));
+          // A braid let run despite one hold starts a new run of what still holds it: its file says a release, then that hold.
+          const free = r.also?.despite;
+          const before = new Map([...pub.holds].filter(([braid]) => braid !== free?.braid));
+          const changes = pubChanges(before, after);
+          const parts = decompose(r.next, runsAfter({ ...pub, holds: before }, after, at));
           const files = holdChanges(view, changes, at, r.also);
           result = {
             out: r.out,
@@ -689,11 +692,10 @@ function editView<T>(root: string, change: Change<T>, unreadable: (note: string)
               noteHolds(root, writtenHolds(view, files));
             },
           };
-          const free = r.also?.despite;
           const said = [
             ...(r.also?.all === undefined ? [] : [`all ${r.also.all === null ? "released" : "held"}`]),
             ...(free === undefined ? [] : [`${free.braid} released despite ${[...(free.programme === null ? [] : [free.programme]), ...(free.all ? ["Hold all"] : [])].join(" and ")}`]),
-            ...[...changes].filter(([braid]) => braid !== free?.braid).map(([braid, h]) => `${braid} ${h === null ? "released" : "held"}`),
+            ...[...changes].filter(([braid, h]) => braid !== free?.braid || h !== null).map(([braid, h]) => `${braid} ${h === null ? "released" : "held"}`),
           ];
           return { files, message: `docs(record): hold ${said.join(", ")}` };
         });

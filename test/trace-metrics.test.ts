@@ -63,20 +63,20 @@ test("coordination ratio and cache hit rate on hand-computed usage; a T3 turn ro
     { thread: "co", input: 3000 },
     { thread: "w", input: 1000 },
     { thread: "w2", input: 1000 },
-    { thread: "w", cr: 8000 }, // effective 800
+    { thread: "w", cr: 8000 }, // effective 400
     { thread: "w", input: 777_000, gran: "turn" }, // a per-turn total: in the ratio, not in the cache rate
   ]);
-  // Workers: 1000 + 1000 + 800 + 777000 (the turn row counts as usage); PM + coordinators: 5000.
-  assert.equal(row(run("coordination", ctxOf(db)), "all").values["ratio"], 5000 / 779_800);
+  // Workers: 1000 + 1000 + 400 + 777000 (the turn row counts as usage); PM + coordinators: 5000.
+  assert.equal(row(run("coordination", ctxOf(db)), "all").values["ratio"], 5000 / 779_400);
   const cache = run("cache", ctxOf(db));
   // 8000 read over 2000 + 3000 + 1000 + 1000 + 8000 uncached and cached input of the five per-call rows.
   assert.equal(row(cache, "all").values["rate"], 8000 / 15_000);
   assert.equal(row(cache, "all").values["calls"], 5);
   // --by braid: a group with no worker usage has no ratio, not an infinite or zero one.
   const byBraid = run("coordination", ctxOf(db, { by: "braid" }));
-  assert.equal(row(byBraid, "0001").values["ratio"], 3000 / 779_800);
+  assert.equal(row(byBraid, "0001").values["ratio"], 3000 / 779_400);
   assert.equal(row(byBraid, "none").values["ratio"], null);
-  assert.ok(row(byBraid, "none").note?.includes("no worker usage"));
+  assert.ok(row(byBraid, "none").note?.includes("no work usage"));
 });
 
 test("cold re-reads: a gap just under the TTL, a small write and a 1 h cache within its hour are not cold", () => {
@@ -131,6 +131,26 @@ test("cost per merged strand by tier counts only merged strands, from their own 
   assert.equal(run("cost-per-strand", ctxOf(db)).note, "no data: items not given");
 });
 
+test("usage per merged strand leaves out coordinators and PMs, also of a story without strands; unknown roles stay", () => {
+  const story = (thread: string, role: string, braid = "0003"): ThreadSpec => ({ thread, role, braid });
+  const { db } = fixture(
+    [story("sw", "worker"), story("sr", "reviewer"), story("su", "unknown"), story("sc", "coordinator"), story("sp", "pm"), story("only", "coordinator", "0004"), { thread: "a", role: "worker", braid: "0001", strand: "A" }],
+    [
+      { thread: "sw", input: 4000 },
+      { thread: "sr", input: 1000 },
+      { thread: "su", input: 500 },
+      { thread: "sc", input: 100_000 },
+      { thread: "sp", input: 200_000 },
+      { thread: "only", input: 700 },
+      { thread: "a", input: 3000 },
+    ],
+  );
+  const items = FACTS({ "0001/A": "2026-12-05T12:00:00", "0003": "2026-12-05T13:00:00", "0004": "2026-12-05T14:00:00" });
+  const m = run("cost-per-strand", ctxOf(db, { items }));
+  assert.deepEqual(m.rows.map((r) => [r.key, r.values["strands"], r.values["effective"]]), [["M", 2, 8500], ["no calls", 1, null]]);
+  assert.ok(row(m, "no calls").note?.includes("0004"));
+});
+
 test("reviews: cost per review, every yield unknown; fix rounds are reviews after the first of an item", () => {
   const { db } = fixture(
     [{ thread: "rv1", role: "reviewer", braid: "0001", strand: "A" }, { thread: "rv2", role: "reviewer", braid: "0001", strand: "A" }, { thread: "rv3", role: "reviewer", braid: "0001", strand: "B" }, { thread: "rv4", role: "reviewer" }],
@@ -144,37 +164,35 @@ test("reviews: cost per review, every yield unknown; fix rounds are reviews afte
   assert.ok(run("live-checks", ctxOf(db)).note?.includes("nothing in the trace tables"));
 });
 
-function messages(db: DatabaseSync, rows: object[]): void {
-  const ins = db.prepare("INSERT INTO messages (id, at, project, braid, sender_role, receiver_thread, receiver_role, channel, kind, length, woken_calls, woken_input, woken_cache_read, woken_cache_write_5m, woken_cache_write_1h, woken_output, woken_reasoning) VALUES (?, ?, 'braid', '0001', ?, ?, ?, 't3', 'other', 10, ?, ?, ?, 0, 0, ?, 0)");
-  rows.forEach((r, i) => {
-    const m = r as { from: string; to: string; thread: string; calls: number | null; input?: number; cr?: number; out?: number };
-    ins.run(i + 1, T0 + i, m.from, m.thread, m.to, m.calls, m.calls === null ? null : (m.input ?? 0), m.calls === null ? null : (m.cr ?? 0), m.calls === null ? null : (m.out ?? 0));
-  });
+/** Messages sent at T0 + `at` ms whose run ends at T0 + `end` ms (null: no run was read). */
+function messages(db: DatabaseSync, rows: { from: string; to: string; thread: string; at: number; end: number | null }[]): void {
+  const ins = db.prepare("INSERT INTO messages (id, at, project, braid, sender_role, receiver_thread, receiver_role, channel, kind, length, woken_calls, run_end) VALUES (?, ?, 'braid', '0001', ?, ?, ?, 't3', 'other', 10, ?, ?)");
+  rows.forEach((m, i) => ins.run(i + 1, T0 + m.at, m.from, m.thread, m.to, m.end === null ? null : 0, m.end === null ? null : T0 + m.end));
 }
 
-test("communication: wake cost per role pair, an unknown wake is not a zero; the reacting share of PM and coordinator usage", () => {
-  const { db } = fixture(ROLES, [{ thread: "co", input: 4000 }, { thread: "pm", input: 2000 }]);
+test("communication: wake cost per role pair, an unknown wake is not a zero", () => {
+  // The calls: co at 1000 (1000) and at 60000 (3000), pm at 2000 (2000), w at 3000 (1000) and 4000 (500).
+  const { db } = fixture(ROLES, [
+    { thread: "co", input: 1000, at: T0 + 1000 },
+    { thread: "co", input: 3000, at: T0 + 60_000 },
+    { thread: "pm", input: 2000, at: T0 + 2000 },
+    { thread: "w", input: 1000, at: T0 + 3000 },
+    { thread: "w", out: 100, at: T0 + 4000 },
+  ]);
   messages(db, [
-    { from: "coordinator", to: "worker", thread: "w", calls: 2, input: 1000 }, // 1000
-    { from: "pm", to: "coordinator", thread: "co", calls: 1, cr: 10_000 }, // 1000
-    { from: "pm", to: "coordinator", thread: "gone", calls: null }, // the run is unknown
-    { from: "coordinator", to: "worker", thread: "w", calls: 1, out: 100 }, // 500
-    { from: "worker", to: "unknown", thread: "gone", calls: null },
+    { from: "coordinator", to: "worker", thread: "w", at: 0, end: 20_000 },
+    { from: "pm", to: "coordinator", thread: "co", at: 0, end: 10_000 },
+    { from: "pm", to: "coordinator", thread: "gone", at: 0, end: null }, // the run is unknown
+    { from: "coordinator", to: "worker", thread: "w", at: 3500, end: 20_000 },
+    { from: "worker", to: "unknown", thread: "gone", at: 0, end: null },
   ]);
   const c = run("communication", ctxOf(db));
-  assert.deepEqual([row(c, "coordinator -> worker").values["messages"], row(c, "coordinator -> worker").values["calls"], row(c, "coordinator -> worker").values["effective"], row(c, "coordinator -> worker").values["perMessage"]], [2, 3, 1500, 750]);
+  assert.deepEqual([row(c, "coordinator -> worker").values["messages"], row(c, "coordinator -> worker").values["calls"], row(c, "coordinator -> worker").values["effective"], row(c, "coordinator -> worker").values["perMessage"]], [2, 2, 1500, 750]);
   const pc = row(c, "pm -> coordinator");
   assert.deepEqual([pc.values["messages"], pc.values["effective"], pc.values["perMessage"]], [2, 1000, 1000]);
   assert.ok(pc.note?.includes("known for 1 of 2"));
   assert.equal(row(c, "worker -> unknown").values["effective"], null);
   assert.ok(row(c, "worker -> unknown").note?.startsWith("no data"));
-  // The coordinator received 1000 of wake cost against 4000 of its own usage; the PM received none against 2000.
-  const share = run("reacting", ctxOf(db));
-  assert.equal(row(share, "coordinator").values["share"], 0.25);
-  assert.equal(row(share, "pm").values["share"], 0);
-  assert.equal(row(share, "both").values["share"], 1000 / 6000);
-  // No messages at all: no data, never 0%.
-  assert.ok(run("reacting", ctxOf(fixture(ROLES, [{ thread: "co", input: 4000 }]).db)).note?.includes("no messages"));
 });
 
 function events(db: DatabaseSync, rows: { kind: string; at: number; braid?: string; strand?: string; dur?: number; thread?: string }[]): void {

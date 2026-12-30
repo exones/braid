@@ -82,6 +82,8 @@ interface Gathered {
   readonly pr: PrView;
   readonly item: Item | null;
   readonly facts: Fact[];
+  /** The line for a PR taken for the item by its URL alone, or null. */
+  readonly note: string | null;
 }
 
 function gather(root: string, run: GhRunner, prNumber: number, repo: string | null = null, expect: { id: string; branch: string } | null = null): Gathered {
@@ -92,9 +94,7 @@ function gather(root: string, run: GhRunner, prNumber: number, repo: string | nu
       throw new UsageError(`PR #${pr.number} is in ${repo}, not in this repository (${own ?? "no origin"}); facts reads the PR's branches here, so run it in ${repo}'s checkout`);
     }
   }
-  if (expect !== null) {
-    requireItemPr({ number: prNumber, repo }, pr, expect.id, expect.branch, root);
-  }
+  const note = expect === null ? null : requireItemPr({ number: prNumber, repo }, pr, expect.id, expect.branch, root, false);
   const fetched = git(root, ["fetch", "-q", REMOTE, `+refs/heads/${pr.baseRefName}:refs/remotes/${REMOTE}/${pr.baseRefName}`, `+refs/heads/${pr.headRefName}:refs/remotes/${REMOTE}/${pr.headRefName}`]);
   if (fetched.status !== 0) {
     const gone = /couldn't find remote ref|no such ref|not found/i.test(fetched.stderr);
@@ -102,7 +102,7 @@ function gather(root: string, run: GhRunner, prNumber: number, repo: string | nu
   }
   const id = keyOfBranch(pr.headRefName);
   const item = id === null ? null : itemAt(root, pr.headRefOid, id);
-  return { pr, item, facts: diffFacts(root, `${REMOTE}/${pr.baseRefName}`, pr.headRefOid, item === null ? null : expectedSize(item.brief)) };
+  return { pr, item, note, facts: diffFacts(root, `${REMOTE}/${pr.baseRefName}`, pr.headRefOid, item === null ? null : expectedSize(item.brief)) };
 }
 
 function factLines(facts: readonly Fact[]): string[] {
@@ -133,10 +133,10 @@ export async function factsCommand(root: string, args: readonly string[], opts: 
     throw new UsageError(braidIdHint(rest[0] ?? "") ?? FACTS_USAGE);
   }
   const branch = itemId === undefined ? null : { id: normaliseId(itemId), branch: itemBranch(root, itemId, "facts") };
-  const { pr, item, facts } = gather(root, opts.gh ?? runGh, ref.number, ref.repo, branch);
-  const head = `PR #${pr.number}: ${pr.baseRefName} <- ${pr.headRefName} at ${pr.headRefOid}${item === null ? " (no braid item found for this branch: no size check)" : ""}`;
+  const { pr, item, note, facts } = gather(root, opts.gh ?? runGh, ref.number, ref.repo, branch);
+  const head = `PR #${pr.number}: ${pr.baseRefName} <- ${pr.headRefName} at ${pr.headRefOid}${item !== null ? "" : note === null ? " (no braid item found for this branch: no size check)" : " (no size check: an extra PR)"}`;
   const gate = mergeGateLine(root, pr.baseRefName);
-  return `${[head, ...factLines(facts), ...(gate === null ? [] : [gate])].join("\n")}\n`;
+  return `${[head, ...(note === null ? [] : [note]), ...factLines(facts), ...(gate === null ? [] : [gate])].join("\n")}\n`;
 }
 
 /** The `Decided:` entries of the logs at `head` and the requests the user or the PM answered (from the record): the item's own, and for a braid's final PR (`whole`) those of its strands too, oldest first. */

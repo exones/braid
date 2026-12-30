@@ -1,16 +1,16 @@
 // Hold and Go on a braid's card and a programme's card (0086/E, frames 4 and 5 of 0086/A's mockups): an icon-only Hold (⏸) with a
 // small form (a reason is required, what it waits for is optional), the Holding box while the threads answer, and Go (▶) with one
 // confirmation. The server records and sends (src/board/holding.ts); the page reads the board again after each.
-import { Face, isRowItem, toast, type RowItem } from "./Lanes.tsx";
+import { Face, isRowItem, type RowItem } from "./Lanes.tsx";
 import { createContext } from "react";
 import type { TaggedCard, TaggedProgramme } from "./api.ts";
-import { useContext, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { Dialog } from "radix-ui";
 import { Hinted } from "./Hint.tsx";
 import type { Holding, HoldingThread } from "../../src/board/pause.ts";
-import { postAction } from "./api.ts";
+import { useMark } from "./CardMark.tsx";
+import { act } from "./sends.ts";
 import { clock } from "../../src/board/time.ts";
-import { RefreshContext } from "./Close.tsx";
 
 const BUTTON = "flex size-6 items-center justify-center gap-1.5 rounded-md border max-md:size-auto max-md:min-h-11 max-md:min-w-11 max-md:px-4 max-md:text-sm max-md:font-semibold";
 const SKY = "cursor-pointer border-sky-600 bg-sky-600 text-white hover:bg-sky-700";
@@ -64,7 +64,6 @@ export const Alert = ({ children }: { children: ReactNode }) => <p role="alert" 
  * threads"), `title` and `sub` the form's head.
  */
 export function HoldButton({ project, tip, title, sub, body }: { project: string; tip: string; title: string; sub: string; body: object }) {
-  const refresh = useContext(RefreshContext);
   const [open, setOpen] = useState(false);
   const [words, setWords] = useState("");
   const [waits, setWaits] = useState("");
@@ -85,7 +84,6 @@ export function HoldButton({ project, tip, title, sub, body }: { project: string
       setOpen(false);
       setWords("");
       setWaits("");
-      refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -112,121 +110,36 @@ export function HoldButton({ project, tip, title, sub, body }: { project: string
   );
 }
 
-/**
- * Sends `hold` and shows what the server says of it: the braids GitHub didn't answer for, held as if open. `label` (the project)
- * leads the toast where one button sends for several.
- */
-export async function postHold(body: { readonly project: string } & Record<string, unknown>, label?: string): Promise<void> {
-  const out = await postAction<{ text?: string }>("hold", body);
-  if (out.text !== undefined && out.text !== "") {
-    toast(label === undefined ? out.text : `${label}: ${out.text}`);
-  }
-}
-
-/**
- * Sends `go` and shows what the server says of it (a finished braid's hold cleared, places in the line), `otherwise` when it says
- * nothing. Every button that releases a hold goes through here.
- */
-export async function postGo(body: { readonly project: string } & Record<string, unknown>, { label, otherwise }: { readonly label?: string; readonly otherwise?: string } = {}): Promise<GoReply> {
-  const out = await postAction<GoReply>("go", body);
-  const said = out.text !== undefined && out.text !== "" ? out.text : otherwise;
-  if (said !== undefined) {
-    toast(label === undefined ? said : `${label}: ${said}`);
-  }
-  return out;
-}
-
-/** What the server's Go answered: who was told and whose send failed. */
-interface GoReply {
-  readonly text?: string;
-  readonly told?: readonly { item: string; kind: string }[];
-  readonly failed?: readonly { item: string; kind: string; reason: string }[];
-  readonly limits?: readonly string[];
-  readonly stillHeld?: readonly string[];
-}
-
-/** A Go just sent, per card (`project/id` or `project/programme`): kept in the page until a thread of it works again (frame 4f). */
-export interface GoSent {
-  readonly at: number;
-  readonly told: number;
-  readonly failed: readonly string[];
-  readonly limits: readonly string[];
-  /** Braids another hold keeps held. */
-  readonly stillHeld: readonly string[];
-}
-const goSent = new Map<string, GoSent>();
-
-/** The cards whose Go is under way, by `sentKey`: a programme's card and details say so while the dialog is closed too. */
-const starting = new Set<string>();
-const startingListeners = new Set<() => void>();
-export function markStarting(key: string, on: boolean): void {
-  if (on) {
-    starting.add(key);
-  } else {
-    starting.delete(key);
-  }
-  startingListeners.forEach((l) => l());
-}
-const useStarting = (key: string): boolean => {
-  const subscribe = (l: () => void) => {
-    startingListeners.add(l);
-    return () => void startingListeners.delete(l);
-  };
-  const read = () => starting.has(key);
-  return useSyncExternalStore(subscribe, read, read);
-};
-/** How long "Go sent" stays at most when no thread starts working. */
-const GO_SENT_MS = 15 * 60_000;
-/** How long a Go with failed sends stays on the card. */
-const GO_FAILED_MS = 60 * 60_000;
-
-export function goSentOf(key: string, working: boolean): GoSent | null {
-  const g = goSent.get(key);
-  if (g === undefined) {
-    return null;
-  }
-  // A Go whose sends failed stays until it is old: a failed send is never hidden by a thread that works again.
-  if ((working && g.failed.length === 0) || Date.now() - g.at > (g.failed.length === 0 ? GO_SENT_MS : GO_FAILED_MS)) {
-    goSent.delete(key);
-    return null;
-  }
-  return g;
-}
-
-const who = (t: { item: string; kind: string }): string => (t.kind === "pm" ? "the PM" : `${t.item} ${t.kind}`);
+// After a saved click nothing here asks for a whole new read: it would drop the quick one that shows the click (`deliver` asks for that),
+// and can take a minute. The board reads again itself once the click is on the record.
+/** Sends `hold` or `go` (0204/C): resolves once the board has saved it, or once it is kept while the board is away; a refusal is thrown, for the dialog. */
+const post = (name: "hold" | "go") => ({ project, ...body }: { readonly project: string } & Record<string, unknown>): Promise<void> => act(project, name, body, () => undefined, true);
+export const postHold = post("hold");
+export const postGo = post("go");
 
 /**
  * Go (▶): one confirmation, then `go` with `{ project, ...body }`. `alt`: a second Go the dialog offers (a braid held with its
- * programme: the programme's Go). A send that failed keeps the dialog open and names who wasn't told.
+ * programme: the programme's Go). It closes once the board has saved it; an agent T3
+ * can't reach is named by an FYI.
  */
-export function GoButton({ project, sentKey, tip, title, sub, rows, body, alt, confirm = "Go" }: { project: string; sentKey: string; tip: string; title: string; sub: string; rows: readonly (readonly [string, ReactNode])[]; body: object; alt?: { readonly label: string; readonly body: object; readonly key: string }; confirm?: string }) {
-  const refresh = useContext(RefreshContext);
+export function GoButton({ project, tip, title, sub, rows, body, alt, confirm = "Go" }: { project: string; tip: string; title: string; sub: string; rows: readonly (readonly [string, ReactNode])[]; body: object; alt?: { readonly label: string; readonly body: object }; confirm?: string }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [failed, setFailed] = useState<GoReply["failed"] | null>(null);
-  const go = async (b: object, key: string) => {
+  const go = async (b: object) => {
     setBusy(true);
     setError(null);
-    markStarting(key, true);
     try {
-      const out = await postGo({ project, ...b });
-      goSent.set(key, { at: Date.now(), told: out.told?.length ?? 0, failed: (out.failed ?? []).map(who), limits: out.limits ?? [], stillHeld: out.stillHeld ?? [] });
-      refresh();
-      if ((out.failed ?? []).length > 0) {
-        setFailed(out.failed ?? []);
-      } else {
-        setOpen(false);
-      }
+      await postGo({ project, ...b });
+      setOpen(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      markStarting(key, false);
       setBusy(false);
     }
   };
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); setError(null); setFailed(null); }}>
+    <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); setError(null); }}>
       <IconButton tip={tip} tone={SKY}><PlayIcon /></IconButton>
       <Shell title={title} sub={sub}>
         <dl className="grid grid-cols-[100px_1fr] gap-x-3 gap-y-1.5 text-[13px]">
@@ -238,23 +151,16 @@ export function GoButton({ project, sentKey, tip, title, sub, rows, body, alt, c
           ))}
         </dl>
         {error !== null && <Alert>{error}</Alert>}
-        {failed != null && (
-          <Alert>
-            Released, but not told: {failed.map((f) => `${who(f)} (${f.reason})`).join(", ")}. Tell them by hand from their threads.
-          </Alert>
-        )}
         <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <Dialog.Close className="cursor-pointer rounded-md border border-slate-200 bg-white px-3 py-1 hover:border-blue-600 max-md:min-h-11">{failed != null ? "Close" : "Cancel"}</Dialog.Close>
-          {failed == null && alt !== undefined && (
-            <button type="button" disabled={busy} onClick={() => void go(alt.body, alt.key)} className="flex cursor-pointer items-center gap-1.5 rounded-md border border-sky-600 bg-white px-3 py-1 font-semibold text-sky-800 hover:bg-sky-50 disabled:cursor-wait disabled:opacity-60 max-md:min-h-11">
+          <Dialog.Close className="cursor-pointer rounded-md border border-slate-200 bg-white px-3 py-1 hover:border-blue-600 max-md:min-h-11">Cancel</Dialog.Close>
+          {alt !== undefined && (
+            <button type="button" disabled={busy} onClick={() => void go(alt.body)} className="flex cursor-pointer items-center gap-1.5 rounded-md border border-sky-600 bg-white px-3 py-1 font-semibold text-sky-800 hover:bg-sky-50 disabled:cursor-wait disabled:opacity-60 max-md:min-h-11">
               <PlayIcon /> {alt.label}
             </button>
           )}
-          {failed == null && (
-            <button type="button" disabled={busy} onClick={() => void go(body, sentKey)} className="flex cursor-pointer items-center gap-1.5 rounded-md border border-sky-600 bg-sky-600 px-3 py-1 font-semibold text-white hover:bg-sky-700 disabled:cursor-wait disabled:opacity-60 max-md:min-h-11">
-              <PlayIcon /> {busy ? "Sending…" : confirm}
-            </button>
-          )}
+          <button type="button" disabled={busy} onClick={() => void go(body)} className="flex cursor-pointer items-center gap-1.5 rounded-md border border-sky-600 bg-sky-600 px-3 py-1 font-semibold text-white hover:bg-sky-700 disabled:cursor-wait disabled:opacity-60 max-md:min-h-11">
+            <PlayIcon /> {busy ? "Sending…" : confirm}
+          </button>
         </div>
       </Shell>
     </Dialog.Root>
@@ -316,20 +222,6 @@ export function HoldingBox({ holding }: { holding: Holding }) {
   );
 }
 
-/** "Go sent" (frame 4f): on the card until a thread of it works again. */
-export function GoSentLine({ sent }: { sent: GoSent }) {
-  const at = clock(new Date(sent.at).toISOString(), new Date());
-  return (
-    <div className={`mt-1.5 rounded-md border-l-[3px] px-1.5 py-1 text-[12.5px] leading-snug ${sent.failed.length > 0 ? "border-amber-500 bg-amber-50 text-amber-900" : "border-sky-600 bg-sky-50 text-sky-900"}`}>
-      <b>Go sent</b> at {at} to {sent.told} thread{sent.told === 1 ? "" : "s"}
-      {sent.failed.length > 0 && <div>Not told: {sent.failed.join(", ")}: tell them from their threads</div>}
-      {sent.stillHeld.length > 0 && <div>Still held by another hold: {sent.stillHeld.join(", ")}</div>}
-      {sent.limits.length > 0 && <div>Still paused for {sent.limits.join(", ")} until its resume</div>}
-      <small className="mt-px block text-[11px] text-slate-500">{sent.failed.length > 0 ? "the line stays an hour" : "the line goes when a thread starts working"}</small>
-    </div>
-  );
-}
-
 /* ---- a programme's hold as one switch (0180/B; mockups in braids/0180-…/A-…/mockups) ---- */
 
 /** Since when a hold is on, as a programme's card and the dialogs say it: `since 13:05`, with the date on another day; a hold with no time says so. */
@@ -361,6 +253,15 @@ const BOX = "mt-1.5 rounded-md border-l-[3px] px-1.5 py-1 text-[12.5px] leading-
 export function SwitchMarks({ braid }: { braid: TaggedCard }) {
   const w = braid.heldWith;
   const d = braid.despite;
+  // Recorded, and its agents not all told yet: nothing here reads as if it stood still (0204/C).
+  const going = useMark(braid.project, w?.by === "programme" ? `pm/${w.programme ?? ""}` : "all");
+  if (w !== undefined && going?.kind === "holding") {
+    return braid.lane !== "In Progress" && braid.lane !== "Waiting" ? null : (
+      <div role="note" className={`${BOX} border-sky-600 bg-sky-50 text-sky-900`}>
+        <b className="inline-flex items-center gap-1"><PauseIcon /> Holding for {w.by === "all" ? "Hold all" : w.programme}: </b>{going.text}
+      </div>
+    );
+  }
   return (
     <>
       {w !== undefined && braid.lane === "In Progress" && (
@@ -444,7 +345,6 @@ export function ContinueChoices({ braid, slug, braids, rows, busy, send, cancel 
 
 /** Continue… on a started braid of a held programme, Start… on one not started: it opens "continue how?". The server decides; a refusal is shown and nothing moves. */
 export function ContinueButton({ braid }: { braid: TaggedCard }) {
-  const refresh = useContext(RefreshContext);
   const { braids, rows } = useContext(LinesContext);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -459,16 +359,15 @@ export function ContinueButton({ braid }: { braid: TaggedCard }) {
     setBusy(true);
     setError(null);
     try {
-      await postGo({ project: braid.project, ...body }, { otherwise: `${braid.id}: go sent` });
+      await postGo({ project: braid.project, ...body });
       setOpen(false);
-      refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   };
-  const where = `${braid.title} · ${started(braid) ? `started${braid.total === 0 ? "" : ` ${braid.done}/${braid.total}`}` : "not started yet"}${braid.queue === null ? "" : `, place ${braid.queue.place}`}`;
+  const where = `${braid.title} · ${started(braid) ? `started${braid.total === 0 ? "" : ` ${braid.done}/${braid.total}`}` : "not started yet"}${braid.queue === null ? "" : `, position ${braid.queue.place}`}`;
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); setError(null); }}>
       <Hinted tip={`${verb}…: ${slug} is held; choose how`}>
@@ -506,7 +405,6 @@ export function startQuestion(p: TaggedProgramme & { held: NonNullable<TaggedPro
   const h = p.held;
   return {
     project: p.project,
-    sentKey: `${p.project}/programme/${p.slug}`,
     tip: `Start: end the hold of ${p.slug}`,
     title: `Start ${p.slug}?`,
     sub: `Held ${sinceWords(h.since)}${h.words === null ? "" : `: “${h.words}”`}.`,
@@ -524,14 +422,14 @@ export function StartProgramme({ p }: { p: TaggedProgramme }) {
 
 /**
  * A held programme's hold, on its card and in its details: since when, by whom, the words and what it waits for. Long words are
- * cut to two lines until clicked. It says so while a start is under way.
+ * cut to two lines until clicked.
  */
 export function HeldNote({ p }: { p: TaggedProgramme }) {
-  const busy = useStarting(`${p.project}/programme/${p.slug}`);
   const [full, setFull] = useState(false);
   const h = p.held;
-  if (h === null) {
-    return null;
+  const going = useMark(p.project, `pm/${p.slug}`)?.kind === "holding";
+  if (h === null || going) {
+    return null; // not "On hold" before its agents were told: its mark says how far it is
   }
   const cut = full ? "block whitespace-pre-line break-words" : "line-clamp-2 break-words";
   return (
@@ -544,7 +442,6 @@ export function HeldNote({ p }: { p: TaggedProgramme }) {
           {h.waitsFor !== null && <span className={cut}>waits for {h.waitsFor}</span>}
         </button>
       )}
-      {busy && <b role="status" className="block">Starting…</b>}
     </div>
   );
 }

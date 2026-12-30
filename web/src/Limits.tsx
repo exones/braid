@@ -1,11 +1,11 @@
 // The provider limits on the page (docs/board.md, "Provider limits"): the header chips, the phone strip and the limits panel.
 import type { ReactNode } from "react";
 import { Dialog } from "radix-ui";
-import { percent, thresholdText } from "../../src/braids/percent.ts";
+import { percent, thresholdText, usedWhole } from "../../src/braids/percent.ts";
 import { actingText, agentsText, badgeText, blindReason, chipNote, chipText, chipTitle, meterOf, resetText, STATE_TONE, repliesLine } from "../../src/board/limits-view.ts";
 import { t3codeUrl } from "../../src/board/marks.ts";
-import { chipPace, chipPlaces, mainWindow, ONLY_MEASURING, paceLine, placesPill, spanOf, type PaceBoard, type PaceProviderView } from "../../src/board/pace-view.ts";
-import { ChipWindow, PACE_CHIP, PACE_PILL, PaceSection, ReadAgain, type Titles } from "./Pace.tsx";
+import { chipPace, chipPlaces, evenWords, mainWindow, MODE_WORDS, paceLine, placesPill, spanOf, type PaceBoard, type PaceProviderView } from "../../src/board/pace-view.ts";
+import { ChipWindow, GoesBackSetting, PACE_CHIP, PACE_PILL, PaceSection, ReadAgain, type Titles } from "./Pace.tsx";
 import type { LimitsView, ProviderView, WindowReading } from "./api.ts";
 
 const TONE_CHIP = {
@@ -73,14 +73,14 @@ function Chip({ p, pace, now, onOpen }: { p: ProviderView; pace: PaceBoard | nul
       <button
         type="button"
         onClick={onOpen}
-        title={chipTitle(p, now)}
+        title={[chipTitle(p, now), ...windows.flatMap((w) => evenWords(w, now) ?? [])].join("\n")}
         aria-label={`${p.instanceId}: ${[...windows.map((w) => `${w.label} ${Math.round(w.left)}% left`), places ?? "", pill].filter((s) => s !== "").join(", ")}. Open the limits`}
         data-limits-chip={p.state}
         data-pace-tone={paced.tone}
         className={`inline-flex flex-none items-center gap-2 whitespace-nowrap rounded-lg border px-2 py-0.5 text-xs max-md:min-h-11 max-md:px-3 ${PACE_CHIP[paced.tone]}`}
       >
         <b>{p.instanceId}</b>
-        {windows.map((w) => <ChipWindow key={w.id} w={w} tone={paced.tone} />)}
+        {windows.map((w) => <ChipWindow key={w.id} w={w} tone={paced.tone} now={now} />)}
         {places !== null && <span>{places}</span>}
         <span className={`rounded-full px-2 text-[11px] font-semibold ${PACE_PILL[paced.tone]}`}>{pill}</span>
       </button>
@@ -171,7 +171,7 @@ export function ProviderBlock({ p, pace, watching, page, ask, titles, now }: { p
       {v !== null && main !== null && pace !== null && settings !== null && <PaceSection p={v} w={main} board={pace} settings={settings} watching={watching} page={page} titles={titles} now={now} />}
       {rows.map((w) => <WindowRow key={w.id} w={w} state={p.state} pace={paceLineOf(w.id)} now={now} />)}
       {others.filter((w) => !rows.some((r) => r.id === w.id)).map((w) => (
-        <p key={w.id} className="mt-1.5 text-xs text-slate-600">{w.label}: {Math.round(w.used)}% used at the last reading.</p>
+        <p key={w.id} className="mt-1.5 text-xs text-slate-600">{w.label}: {usedWhole(w.used)}% used at the last reading.</p>
       ))}
       {p.state === "unmeasured" && <p className="mt-1.5 text-xs text-slate-600">T3 can’t read this provider’s usage; its agents are never paused for it.</p>}
       {p.state === "blind" && (
@@ -252,34 +252,39 @@ export function LimitsPanel({ view, now, onClose, project = null, ask = null, ti
               e.preventDefault();
             }
           }}
-          className={`fixed right-5 top-[52px] z-40 flex max-h-[calc(100vh-70px)] ${pace !== null && pace.providers.length > 0 ? "w-[min(700px,calc(100vw-40px))]" : "w-[520px]"} flex-col overflow-auto rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-[0_10px_25px_rgba(0,0,0,0.18)] max-md:inset-0 max-md:max-h-none max-md:w-auto max-md:rounded-none max-md:border-0`}
+          className={`fixed right-5 top-[52px] z-40 flex max-h-[calc(100vh-70px)] ${pace !== null && pace.providers.length > 0 ? "w-[min(700px,calc(100vw-40px))]" : "w-[520px]"} flex-col overflow-auto rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-[0_10px_25px_rgba(0,0,0,0.18)] max-md:inset-0 max-md:max-h-none max-md:w-auto max-md:overflow-clip max-md:rounded-none max-md:border-0 max-md:p-0`}
         >
-          <div className="flex items-center gap-2">
-            <Dialog.Title className="text-[15px] font-semibold">Provider limits</Dialog.Title>
-            {pace !== null && pace.error !== null && <span className={`rounded-full px-2 text-[11px] font-semibold ${PACE_PILL.over}`}>no pace</span>}
-            <span className="flex-1" />
-            <Dialog.Close aria-label="Close the limits" title="Close (Esc)" className="flex size-7 items-center justify-center rounded-md border border-slate-200 bg-white hover:border-blue-600 max-md:size-11">✕</Dialog.Close>
+          {/* On the phone the panel fills the window, so it scrolls inside a box that clips: Chrome takes no such scroller for
+              the page, and the address bar stays where it is (0217). From `md` up the panel itself scrolls, as before. */}
+          <div className="max-md:flex max-md:h-full max-md:flex-col max-md:overflow-auto max-md:px-4 max-md:py-3.5 md:contents">
+            <div className="flex items-center gap-2">
+              <Dialog.Title className="text-[15px] font-semibold">Provider limits</Dialog.Title>
+              {pace !== null && pace.error !== null && <span className={`rounded-full px-2 text-[11px] font-semibold ${PACE_PILL.over}`}>no pace</span>}
+              <span className="flex-1" />
+              <Dialog.Close aria-label="Close the limits" title="Close (Esc)" className="flex size-7 items-center justify-center rounded-md border border-slate-200 bg-white hover:border-blue-600 max-md:size-11">✕</Dialog.Close>
+            </div>
+            <p className="mb-2 text-xs text-slate-500">
+              From <code className={code}>braid limits</code> at each refresh (read {readAge(new Date(view.readAt), now)}). Holds at: session {thresholdText(view.limits.sessionLeft)}% left, weekly {thresholdText(view.limits.weeklyLeft)}% left, for this machine (<code className={code}>braid limits set</code>); buffer {view.limits.buffer} min (BRAID.md <code className={code}>limits</code>).
+            </p>
+            {pace !== null && pace.error !== null && (
+              <p data-pace-error className="mb-2 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1 text-xs text-amber-900">
+                braid can’t read <code className={code}>pace.json</code>: no speed, forecast or places. The file is left as it is; <code className={code}>braid pace</code> says why.
+              </p>
+            )}
+            {pace !== null && pace.mode !== null && (
+              <p className="mb-2 text-xs text-slate-600" data-pace-mode={pace.mode}>
+                {pace.mode === "off" ? <>The pace is off (<code className={code}>braid pace shadow</code> turns it on).</> : MODE_WORDS[pace.mode]}
+              </p>
+            )}
+            {pace?.settings != null && pace.mode !== null && <GoesBackSetting rule={pace.settings.goesBack} project={ask} />}
+            {view.note !== null && <p className="mb-2 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1 text-xs text-amber-900">{view.note}</p>}
+            {(actingText(view) ?? []).map((line) => (
+              <p key={line} data-acting className="mb-2 text-xs text-slate-600">
+                {line}
+              </p>
+            ))}
+            {view.providers.map((p) => <ProviderBlock key={p.instanceId} p={p} pace={pace} watching={paceOf(pace, p.instanceId) === null ? null : watchingOf(view, p.instanceId)} page={project} ask={ask} titles={titles} now={now} />)}
           </div>
-          <p className="mb-2 text-xs text-slate-500">
-            From <code className={code}>braid limits</code> at each refresh (read {readAge(new Date(view.readAt), now)}). Holds at: session {thresholdText(view.limits.sessionLeft)}% left, weekly {thresholdText(view.limits.weeklyLeft)}% left, for this machine (<code className={code}>braid limits set</code>); buffer {view.limits.buffer} min (BRAID.md <code className={code}>limits</code>).
-          </p>
-          {pace !== null && pace.error !== null && (
-            <p data-pace-error className="mb-2 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1 text-xs text-amber-900">
-              braid can’t read <code className={code}>pace.json</code>: no speed, forecast or places. The file is left as it is; <code className={code}>braid pace</code> says why.
-            </p>
-          )}
-          {pace !== null && pace.mode !== null && (
-            <p className="mb-2 text-xs text-slate-600" data-pace-mode={pace.mode}>
-              {pace.mode === "off" ? <>The pace is off (<code className={code}>braid pace shadow</code> turns it on).</> : ONLY_MEASURING}
-            </p>
-          )}
-          {view.note !== null && <p className="mb-2 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1 text-xs text-amber-900">{view.note}</p>}
-          {(actingText(view) ?? []).map((line) => (
-            <p key={line} data-acting className="mb-2 text-xs text-slate-600">
-              {line}
-            </p>
-          ))}
-          {view.providers.map((p) => <ProviderBlock key={p.instanceId} p={p} pace={pace} watching={paceOf(pace, p.instanceId) === null ? null : watchingOf(view, p.instanceId)} page={project} ask={ask} titles={titles} now={now} />)}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

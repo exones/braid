@@ -232,5 +232,93 @@ test('probe', () => {
       $run.Seen.temp | Should -Match 'braid-test-run-'
       Test-Path -LiteralPath $run.Seen.temp | Should -BeFalse
     }
+
+    It 'fails a run that leaves a braid-* folder and lists what it holds' {
+      Set-Content -LiteralPath (Join-Path $script:Work 'leak.test.mjs') -Value @'
+import { test } from 'node:test';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+test('leaves a folder', () => {
+  const left = mkdtempSync(join(tmpdir(), 'braid-left-'));
+  mkdirSync(join(left, 'w/proj'), { recursive: true });
+  mkdirSync(join(left, 'w/none'));
+  writeFileSync(join(left, 'w/proj/click.json'), '');
+  mkdirSync(join(left, 'many'));
+  for (let i = 10; i < 40; i++) writeFileSync(join(left, `many/${i}`), '');
+  mkdtempSync(join(tmpdir(), 'braid-bare-'));
+});
+'@
+      $run = Invoke-TestNode @('leak.test.mjs') @{ CI = $null }
+      $run.Code | Should -Be 1 -Because $run.Text
+      $run.Text | Should -Match 'left 2 braid-\* item'
+      $lines = @($run.Text -split '\r?\n')
+      # The first 20 of the folder's 32 paths.
+      $lines | Should -Contain '    many/10'
+      $lines | Should -Contain '    many/29'
+      $lines | Should -Not -Contain '    many/30'
+      $lines | Should -Contain '    ... 12 more'
+      $lines | Should -Contain '    (empty)'
+    }
+
+    It 'names the files and empty folders, relative to the folder left' {
+      Set-Content -LiteralPath (Join-Path $script:Work 'leak.test.mjs') -Value @'
+import { test } from 'node:test';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+test('leaves a folder', () => {
+  const left = mkdtempSync(join(tmpdir(), 'braid-left-'));
+  mkdirSync(join(left, 'w/proj'), { recursive: true });
+  mkdirSync(join(left, 'w/none'));
+  writeFileSync(join(left, 'w/proj/click.json'), '');
+});
+'@
+      $run = Invoke-TestNode @('leak.test.mjs') @{ CI = $null }
+      $run.Code | Should -Be 1 -Because $run.Text
+      $lines = @($run.Text -split '\r?\n')
+      $lines | Should -Contain '    w/proj/click.json'
+      $lines | Should -Contain '    w/none'
+      $lines | Should -Not -Contain '    w/proj'
+    }
+  }
+
+  Context 'a shard' {
+    BeforeEach {
+      foreach ($name in 'b', 'c', 'd', 'e') {
+        Set-Content -LiteralPath (Join-Path $script:Work "test/$name.test.mjs") -Value ''
+      }
+    }
+
+    It 'splits every test file over the parts, each in exactly one, and keeps the options' {
+      $seen = @()
+      foreach ($part in 1..3) {
+        $run = Invoke-WithFakeNode @("--test-shard=$part/3", '--test-only')
+        $run.Code | Should -Be 0 -Because $run.Text
+        $run.Args | Should -Contain '--test-only'
+        @($run.Args -like '--test-shard*').Count | Should -Be 0
+        $files = @($run.Args -like '*.test.mjs' | ForEach-Object { $_ -replace '\\', '/' })
+        $run.Text | Should -Match "shard $part/3: $($files.Count) of 5 test file"
+        $seen += $files
+      }
+      ($seen | Sort-Object) | Should -Be @('test/a.test.mjs', 'test/b.test.mjs', 'test/c.test.mjs', 'test/d.test.mjs', 'test/e.test.mjs')
+    }
+
+    It 'takes the value as a separate argument too' {
+      $run = Invoke-WithFakeNode @('--test-shard', '2/2')
+      $run.Code | Should -Be 0 -Because $run.Text
+      @($run.Args -like '*.test.mjs').Count | Should -Be 2
+    }
+
+    It 'fails before node starts for <Shard>' -ForEach @(
+      @{ Shard = '6/6' }
+      @{ Shard = '0/3' }
+      @{ Shard = '4/3' }
+      @{ Shard = '2' }
+    ) {
+      $run = Invoke-WithFakeNode @("--test-shard=$Shard")
+      $run.Code | Should -Not -Be 0
+      $run.Args | Should -BeNullOrEmpty
+    }
   }
 }

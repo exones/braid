@@ -37,17 +37,23 @@ Expected size: about 60 lines in 5 files, skill text only.
 
 - Code. The order over Working and Queued: 0135/K adds its own lines if it needs any. Holds and the pause texts.
 
+## Plan
+
+- One section, `No free place`, in `references/limits.md` holds the rules (what waits, what never does, exit 4, the way past); both skills point to it.
+- The PM's part (the take, the board's message, finishing first, the flag) is one bullet beside "Auto-advance". Short pointers in the coordinator's launch step and "The line", the workflow's tables, the fast lane and the plan format.
+- Every quoted message is checked against the code.
+
 ## Completion
 
-- [ ] Both skills say what to do without a free place and what wakes the thread afterwards
+- [x] Both skills say what to do without a free place and what wakes the thread afterwards
   Proof: the skill diff, its quoted output matching 0135/J's code.
-- [ ] They say what never waits, and how the places differ from the pause and from a hold
+- [x] They say what never waits, and how the places differ from the pause and from a hold
   Proof: the skill diff; no text left about "waiting for a slot" for the pace; the skills' own tests pass in CI.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section; the CI runs on both systems for the tests.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 Failure modes (tier L, agent instructions): a coordinator that reads the refusal as a hold and stops its reviews; one that retries the launch in a loop; a PM that goes past the places by itself.
