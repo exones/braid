@@ -161,6 +161,43 @@ export function cardLine(f: Fault, c: Climb, now: Date): string | undefined {
   return [`${f.title} ${turnSpan(Math.max(0, now.getTime() - Date.parse(c.since)))} ago`, ...told, ...waits, `${c.user ? "came" : "comes"} to you at ${at(c.userAt)}`].join(" · ");
 }
 
+/** An alarm as a card's mark says it (0205/D): the climb in parts. */
+export interface BrokeMark {
+  /** The alarm's name: the panel's row of it has the same. */
+  readonly name: string;
+  /** `Checks failed 25 min ago`, `Stalled for 18 min`. */
+  readonly title: string;
+  /** Who was told and who is next; null once it is the user's, or left. */
+  readonly line: string | null;
+  /** The user left it ("Leave it"): when. */
+  readonly left: string | null;
+  /** It has come to the user. */
+  readonly user: boolean;
+  /** A merge that waits, nothing broken. */
+  readonly merge: boolean;
+}
+
+export function brokeMark(f: Fault, c: Climb, now: Date, left: string | null): BrokeMark {
+  const at = (iso: string): string => clock(iso, now);
+  const span = turnSpan(Math.max(0, now.getTime() - Date.parse(c.since)));
+  const told = (["coordinator", "pm"] as const).flatMap((r) => (c.told[r] === undefined ? [] : [`${ROLE_WORDS[r]} was told at ${at(c.told[r])}`]));
+  const next = c.next !== null && Date.parse(c.next.at) > now.getTime() ? c.next : null;
+  const then =
+    next !== null && told.length === 0
+      ? `${ROLE_WORDS[next.role]} is told at ${at(next.at)}`
+      : next?.role === "pm"
+        ? `${ROLE_WORDS.pm} is next, at ${at(next.at)}`
+        : `comes to you at ${at(c.userAt)}`;
+  return {
+    name: f.name,
+    title: f.stall === true && left === null ? `${f.title} for ${span}` : `${f.title} ${span} ago`,
+    line: left !== null || c.user ? null : [...told, then].join(" · "),
+    left: left === null ? null : at(left),
+    user: c.user,
+    merge: f.merge === true,
+  };
+}
+
 /** Who hears it after `role`, and when: the end of a message. `c` is the climb before this telling. */
 export function nextWords(f: Fault, c: Climb, role: Role, now: Date): string {
   const at = (ms: number): string => clock(new Date(ms).toISOString(), now);

@@ -168,10 +168,10 @@ test("the lanes and the line before, under and after a programme's hold, one bra
   Rec.openRequest(d.root, { id: "0014", kind: "question", text: "Which one?", at: at(-5).toISOString(), thread: "co-0014" });
   Holds.holdBraid(d.root, "0016", H("its own reason", -10));
   const before = await boardOf(d, t3(), at(-1));
-  assert.deepEqual(lanes(before), { "0010": "In Progress", "0011": "In Progress", "0012": "Queued 1", "0013": "Queued 2", "0014": "Waiting", "0015": "To Do", "0016": "Held", "0017": "Done" });
+  assert.deepEqual(lanes(before), { "0010": "In Progress", "0011": "In Progress", "0012": "Queued 1", "0013": "Queued 2", "0014": "In Progress", "0015": "To Do", "0016": "Held", "0017": "Done" });
   holdDemo(d);
   const busy = await boardOf(d, t3(), at(1));
-  assert.deepEqual(lanes(busy), { "0010": "In Progress 1", "0011": "Queued 2", "0012": "Queued 4", "0013": "Queued 5", "0014": "Waiting 3", "0015": "To Do", "0016": "Held", "0017": "Done" });
+  assert.deepEqual(lanes(busy), { "0010": "In Progress 1", "0011": "Queued 2", "0012": "Queued 4", "0013": "Queued 5", "0014": "Queued 3", "0015": "To Do", "0016": "Held", "0017": "Done" });
   assert.deepEqual([cardOf(busy, "0010").heldWith.stopping, cardOf(busy, "0010").waitsOn.words, cardOf(busy, "0011").heldWith.stopping], [true, "stopping for the hold", false]);
   for (const n of ["0010", "0011", "0012", "0013", "0014", "0015"]) {
     const { by, programme, words, who, waitsFor } = cardOf(busy, n).heldWith;

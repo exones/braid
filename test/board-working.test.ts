@@ -133,6 +133,15 @@ test("the server's facts: at work by an agent, a run or a coordinator, not by CI
   assert.deepEqual(withRanks(board, braids, records, life, gh, { status: { state: "unavailable" } }).braids.map((c: any) => c.atWork), [undefined, undefined, undefined, undefined, undefined, undefined]);
 });
 
+test("a Working card that waits for the user counts as waiting, whoever still runs beside the question (0205/D)", () => {
+  const braid = (number: string) => ({ number, brief: { status: "Working", labels: [], dependencies: [] }, strands: [] });
+  const need = (verb: string, kind: string) => ({ kind, verb, who: null });
+  const board = { braids: [card("0001", { running: true, need: need("asked", "question") }), card("0002", { running: true, need: need("for", "checks failed") })].map(({ atWork: _, ...c }: any) => c) };
+  const t3 = { status: { state: "ok" }, coordinators: new Map([["0001", {}]]), pmChecks: ["Live check of 0001 on main"] };
+  const made = withRanks(board, ["0001", "0002"].map(braid), [], new Map(), { prs: new Map() }, t3).braids;
+  assert.deepEqual(made.map((c: any) => [c.atWork, c.pmCheck === true]), [[false, false], [true, false]], "an alarm doesn't stop the work; a question to the user does");
+});
+
 test("Queued: a held braid of the line stands dimmed at its own position and isn't counted", () => {
   const placed = (id: string, place: number, more: object = {}) => card(id, { lane: "Queued", status: "Planned", queue: { programme: "one", place, of: 3, since: NOW.toISOString() }, ...more });
   const held = placed("0002", 2, { lane: "Held", pause: { hold: { who: "you", since: "11:05", words: "wait for the rules" } } });

@@ -64,13 +64,13 @@ const cards = model.toBoard("demo", demo.demoBraids(), demo.demoGithub(), demo.d
 const card = (id: string): Card => cards.find((c) => c.id === id) as Card;
 const strand = (id: string): Strand => cards.flatMap((c) => c.strands).find((s) => s.id === id) as Strand;
 
-test("lanes show as Needs You, Working, Queued, Held, Not started, Done", () => {
-  assert.deepEqual(Object.values(marks.LANE_LABEL), ["Needs You", "Working", "Queued", "Held", "Not started", "Done"]);
+test("lanes show as Working, Queued, Held, Not started, Done", () => {
+  assert.deepEqual(Object.values(marks.LANE_LABEL), ["Working", "Queued", "Held", "Not started", "Done"]);
 });
 
 test("strand rows carry the live lane, not the stored status", () => {
-  assert.equal(marks.LANE_LABEL[strand("0001/B").lane], "Needs You"); // stored In Progress, a review request is open
-  assert.equal(marks.LANE_LABEL[strand("0002/B").lane], "Needs You"); // red checks, no agent, for 14 min
+  assert.equal(marks.LANE_LABEL[strand("0001/B").lane], "Working"); // stored In Progress, a review request is open
+  assert.equal(marks.LANE_LABEL[strand("0002/B").lane], "Working"); // red checks, no agent, for 14 min
   assert.equal(marks.LANE_LABEL[strand("0002/A").lane], "Working");
   assert.equal(marks.LANE_LABEL[strand("0001/C").lane], "Not started");
   assert.equal(marks.LANE_LABEL[strand("0001/A").lane], "Done");
@@ -130,8 +130,8 @@ test("the activity icon says whether an agent, a review or only CI runs", () => 
   assert.deepEqual(marks.strandMarks(strand("0005/A")).activities, [{ kind: "checks", tooltip: "checks running" }]);
   assert.deepEqual(marks.strandMarks(strand("0002/B")).activities, []);
   assert.deepEqual([kinds(card("0009")), kinds(card("0010")), kinds(card("0005"))], [["agent"], ["review"], ["checks"]]);
-  // a card on the user's side carries only its one icon
-  assert.deepEqual(kinds(card("0002")), []);
+  // a card that needs someone carries one reason icon and still says what runs (0205/D: its lane is its work's)
+  assert.deepEqual(kinds(card("0002")), ["agent"]);
 });
 
 test("the eye marks a strand to review, and a card on the user's side once", () => {
@@ -139,32 +139,32 @@ test("the eye marks a strand to review, and a card on the user's side once", () 
   assert.equal(marks.strandMarks(strand("0003/C")).review, "PR #17 to review");
   assert.equal(marks.strandMarks(strand("0002/B")).review, null);
   assert.equal(marks.cardMarks(card("0001")).review, "PR #12 to review");
-  // 0003 needs you first (a question); its card carries that icon, not the eye
-  assert.equal(marks.LANE_LABEL[card("0003").lane], "Needs You");
+  // 0003 waits for you first (a question); its card carries that icon, not the eye
+  assert.equal(marks.LANE_LABEL[card("0003").lane], "Working");
   assert.deepEqual([marks.cardMarks(card("0003")).review, marks.cardMarks(card("0003")).reasons.map((r) => r.kind)], [null, ["question"]]);
 });
 
 test("a braid shows the most urgent of its strands and its own request", () => {
   assert.deepEqual(cards.map((c) => [c.id, marks.LANE_LABEL[c.lane]]), [
-    ["0001", "Needs You"],
-    ["0002", "Needs You"],
-    ["0003", "Needs You"],
-    ["0004", "Needs You"],
+    ["0001", "Working"],
+    ["0002", "Working"],
+    ["0003", "Working"],
+    ["0004", "Working"],
     ["0005", "Working"],
-    ["0006", "Needs You"], // its strand is Done; the braid's own decision request is open
-    ["0007", "Needs You"], // every strand To Do; the plan waits for approval
+    ["0006", "Working"], // its strand is Done; the braid's own decision request is open
+    ["0007", "Working"], // every strand To Do; the plan waits for approval
     ["0008", "Done"],
     ["0009", "Working"],
     ["0010", "Working"],
-    ["0011", "Needs You"], // To Do, its coordinator on one turn for 72 minutes
+    ["0011", "Working"], // To Do, its coordinator on one turn for 72 minutes
     ["0012", "Not started"],
     ["0013", "Working"], // To Do, but its coordinator runs
     ...Array.from({ length: 11 }, (_, i) => [`00${14 + i}`, "Done"]), // older Done braids
     ["0025", "Held"], // paused: its pause holds back stalled
     ["0026", "Held"], // paused, resume overdue: still not stalled
-    ["0027", "Needs You"], // the resume never came: stalled, naming the pause
+    ["0027", "Held"], // the resume never came: stalled, naming the pause
     ["0028", "Working"], // working-product's sprinters (0134): its sprinter runs as its coordinator
-    ["0029", "Needs You"], // handed over for your merge
+    ["0029", "Working"], // handed over for your merge
     ["0030", "Done"], // merged today
     ["0031", "Working"], // 0145: nothing runs, waits for the PM's go (the waits badge)
     ["0032", "Working"], // the PM's go, until five days ahead

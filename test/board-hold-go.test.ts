@@ -340,17 +340,15 @@ test("Hold refuses what it can't hold, with the reason", async () => {
   await assert.rejects(goAction(x.root, x.t3.run, () => snapshot(), () => NOW)({ braid: "0062" }, board(x.root)), /0062 is not held/);
 });
 
-test("Hold on a card: braids with a thread in Needs You, To Review and Working, or paused for a limit; never held, To Do or Done", () => {
+test("Hold on a card: braids with a thread in Working, or paused for a limit; never held, To Do or Done", () => {
   const limit = { record: {} };
   const held = { record: {}, hold: {} };
   const rows: [string, unknown, boolean, boolean][] = [
-    ["Waiting", null, true, true],
-    ["Waiting", null, true, true],
     ["In Progress", null, true, true],
     ["In Progress", null, false, false],
     ["Held", limit, true, true],
     ["Held", held, true, false],
-    ["Waiting", held, true, false],
+    ["Queued", held, true, false],
     ["To Do", null, true, false],
     ["Done", null, true, false],
   ];

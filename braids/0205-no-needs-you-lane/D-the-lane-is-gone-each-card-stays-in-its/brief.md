@@ -47,27 +47,36 @@ Expected size: about 1,050 lines in 55 files, more than half of them tests.
 
 - A new phone layout (0209/D). New kinds of rows or alarms.
 
+## Plan
+
+1. `test/lane-table.test.ts`: one table (stored status, in the line, held, kind of need), red on the current code.
+2. `model.ts`: `Waiting` leaves `LANES`; the lane comes from the work alone; a need is a field beside it. An unreadable brief takes its status from the record.
+3. Each reader of a card's lane that asked for Waiting asks for the need: the merge button, Start, the pace (`taken.ts`), the programmes' line and nudge, the Hold and Resume buttons, `tidy`, `braid status`, the shown state of a plan row.
+4. The two marks: a pure module (`src/board/signs.ts`) from the card, the questions and the panel's rows; the page shows them, the count chips use `shownCount`.
+5. The PM nudge's stored `state` gets a version, and a state written by `main` is taken over without a nudge.
+6. Tests to the new lanes, docs, pictures beside the mockups, report.
+
 ## Completion
 
-- [ ] Every card is in its real lane
+- [x] Every card is in its real lane
   Proof: a table test: each stored status, in the line or not, held or not, with each kind of need; the lane is the same with and without the need.
-- [ ] Every reader of a card's lane was looked at
+- [x] Every reader of a card's lane was looked at
   Proof: report.md lists each file that reads `.lane`, with what changes for a card that was in Needs You, or why nothing does; a test for each that changes.
-- [ ] No case is lost
+- [x] No case is lost
   Proof: a test with one item per row of the braid's table: each has a row in the panel or an agent that is told, and a mark on its card.
-- [ ] The same items take a slot and a place as before
+- [x] The same items take a slot and a place as before
   Proof: the slot and place tests of `main` pass with their data unchanged, and a PR that waits only for the user gives its place back.
-- [ ] One count everywhere
+- [x] One count everywhere
   Proof: a test over one set of data compares the header, the phone's tab, the programmes' sum and the panel.
-- [ ] After the update nothing is pushed or sent again
+- [x] After the update nothing is pushed or sent again
   Proof: tests that start with `notified.json` and `broke.json` written by `main`: no push and no nudge on the first refresh.
-- [ ] The board matches the approved mockups
+- [x] The board matches the approved mockups
   Proof: pictures from the demo beside them, desktop and phone, in the PR; every difference named in report.md.
-- [ ] Nothing in `src` or `web` names the lane any more, except the stored keys
+- [x] Nothing in `src` or `web` names the lane any more, except the stored keys
   Proof: the search's output in report.md, with each line left and why.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

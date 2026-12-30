@@ -292,8 +292,8 @@ test("braid notify send pushes the PM's line opening its thread, and never print
 
 test("a push carries the repo, id, lane, title, need line, tag, priority and app link only", () => {
   const b = boardOf([
-    card("0007", "Waiting", need("decision", "Pick the database", "2026-11-20T10:00:00.000Z", { key: "architecture", link: "http://127.0.0.1:3773/env1/th1" })),
-    card("0008", "Waiting", need("review", "Merge PR #12", "2026-11-20T10:05:00.000Z", { pr: 12 })),
+    card("0007", "In Progress", need("decision", "Pick the database", "2026-11-20T10:00:00.000Z", { key: "architecture", link: "http://127.0.0.1:3773/env1/th1" })),
+    card("0008", "In Progress", need("review", "Merge PR #12", "2026-11-20T10:05:00.000Z", { pr: 12 })),
     card("0009", "In Progress", null),
   ]);
   const pushes = message.pushesOf(b);
@@ -308,10 +308,10 @@ test("a push carries the repo, id, lane, title, need line, tag, priority and app
 });
 
 test("a braid card with strands pushes per strand request, and no alarm", () => {
-  const s1 = strand("0010/A", "Waiting", need("question", "Which name?", "2026-11-20T09:00:00.000Z", { link: "http://127.0.0.1:3773/e/asker" }));
-  const s2 = strand("0010/B", "Waiting", need("review", "Merge PR #3", "2026-11-20T09:30:00.000Z", { pr: 3 }));
-  const s3 = strand("0010/D", "Waiting", need("checks failed", "Checks failed: verify; fix or retry", "2026-11-20T09:00:00.000Z", { verb: "for" }));
-  const b = boardOf([card("0010", "Waiting", { ...s1.need!, who: "0010/A", more: 2 }, { strands: [s1, s2, s3, strand("0010/C", "In Progress", null)], coordinator: { link: "http://127.0.0.1:3773/e/coord" } })]);
+  const s1 = strand("0010/A", "In Progress", need("question", "Which name?", "2026-11-20T09:00:00.000Z", { link: "http://127.0.0.1:3773/e/asker" }));
+  const s2 = strand("0010/B", "In Progress", need("review", "Merge PR #3", "2026-11-20T09:30:00.000Z", { pr: 3 }));
+  const s3 = strand("0010/D", "In Progress", need("checks failed", "Checks failed: verify; fix or retry", "2026-11-20T09:00:00.000Z", { verb: "for" }));
+  const b = boardOf([card("0010", "In Progress", { ...s1.need!, who: "0010/A", more: 2 }, { strands: [s1, s2, s3, strand("0010/C", "In Progress", null)], coordinator: { link: "http://127.0.0.1:3773/e/coord" } })]);
   const pushes = message.pushesOf(b);
   assert.deepEqual(
     pushes.map((p) => [p.key, p.title, p.tags[0], p.thread]),
@@ -342,7 +342,7 @@ test("one push per new need, none again across a restart, and again when the nee
   const file = join(dir(), ".braid", "notified.json");
   const f = fakeSender();
   const a = setupNotifier(file, f);
-  const waiting = boardOf([card("0001", "Waiting", Q)]);
+  const waiting = boardOf([card("0001", "In Progress", Q)]);
   a.notify(waiting);
   await a.notify.idle();
   a.notify(waiting);
@@ -410,7 +410,7 @@ test("a corrupt sent file starts empty: current needs may go again once, old Don
   writeFileSync(file, "garbage");
   const f = fakeSender();
   const { notify } = setupNotifier(file, f);
-  notify(boardOf([card("0004", "Done", null), card("0005", "Waiting", Q)]));
+  notify(boardOf([card("0004", "Done", null), card("0005", "In Progress", Q)]));
   await notify.idle();
   assert.deepEqual(
     f.sent.map((s) => s.push.title),
@@ -423,16 +423,16 @@ test("GitHub or T3 unreadable, or notifications off: no push and the sent keys s
   const f = fakeSender();
   let cfg: Config | null = CFG;
   const { notify } = setupNotifier(file, f, { config: () => cfg });
-  notify(boardOf([card("0006", "Waiting", Q)]));
+  notify(boardOf([card("0006", "In Progress", Q)]));
   await notify.idle();
   const before = readFileSync(file, "utf8");
-  notify(boardOf([card("0006", "In Progress", null), card("0007", "Waiting", Q)], false));
+  notify(boardOf([card("0006", "In Progress", null), card("0007", "In Progress", Q)], false));
   await notify.idle();
   assert.equal(readFileSync(file, "utf8"), before);
   cfg = { ...CFG, enabled: false };
-  notify(boardOf([card("0007", "Waiting", Q)]));
+  notify(boardOf([card("0007", "In Progress", Q)]));
   cfg = null;
-  notify(boardOf([card("0008", "Waiting", Q)]));
+  notify(boardOf([card("0008", "In Progress", Q)]));
   await notify.idle();
   assert.equal(f.sent.length, 1);
 });
@@ -441,7 +441,7 @@ test("a failed send is retried at the next refresh, not marked sent, and reporte
   const file = join(dir(), ".braid", "notified.json");
   const f = fakeSender();
   const { notify, warnings } = setupNotifier(file, f);
-  const b = boardOf([card("0009", "Waiting", Q)]);
+  const b = boardOf([card("0009", "In Progress", Q)]);
   f.set("fail");
   notify(b);
   await notify.idle();
@@ -464,7 +464,7 @@ test("a hanging send returns at once, isn't sent twice while in flight, and time
   const file = join(dir(), ".braid", "notified.json");
   const f = fakeSender();
   const { notify, warnings } = setupNotifier(file, f, { timeoutMs: 150 });
-  const b = boardOf([card("0012", "Waiting", Q)]);
+  const b = boardOf([card("0012", "In Progress", Q)]);
   let calls = 0;
   const counting: Sender = (c, p, t) => (calls++, new Promise<void>(() => {}).then(() => f.send(c, p, t)));
   const hung = notifierMod.notifier({ file, config: () => CFG, send: counting, token: () => null, warn: (l) => warnings.push(l), timeoutMs: 150 });
@@ -494,7 +494,7 @@ test("a send that succeeds after its need left is not recorded, so the need's re
     return Promise.resolve();
   };
   const notify = notifierMod.notifier({ file, config: () => CFG, send, token: () => null, warn: () => {}, timeoutMs: 2_000 });
-  const waiting = boardOf([card("0013", "Waiting", Q)]);
+  const waiting = boardOf([card("0013", "In Progress", Q)]);
   notify(waiting);
   await new Promise((done) => setImmediate(done));
   notify(boardOf([card("0013", "In Progress", null)]));

@@ -66,6 +66,8 @@ export interface PanelRow {
   /** The clock keys "Leave it" writes; empty: the row has no such button. */
   readonly leave: readonly string[];
   readonly push: RowPush;
+  /** The braids of a row that stands for several (a limit, a failed pause). */
+  readonly braids?: readonly string[];
 }
 
 /** An alarm an agent still has: in no count and no push. */
@@ -269,7 +271,7 @@ export function rowsOf(alarms: readonly Alarm[], cards: readonly BraidCard[], pr
       const told = toldWords(p.climb, now);
       rows.push({
         ...base(name, p.braids.join(", "), p.braids.join(", "), p.since, owner, p.provider), kind: "alarm", chip: "pause", text: p.text, detail: `Since ${clock(p.since, now)}. ${told === null ? "No agent could be told." : `${told} Nobody acted.`}`,
-        act: "broke", t3: false, link: owner.braid === null ? null : threadOf({ id: owner.braid, card: byId.get(owner.braid) as BraidCard, strand: null }), pr: null, leave: p.leave,
+        act: "broke", t3: false, link: owner.braid === null ? null : threadOf({ id: owner.braid, card: byId.get(owner.braid) as BraidCard, strand: null }), pr: null, leave: p.leave, braids: p.braids,
         push: { key: p.key, item: name, subject: p.provider, title: "pause failed", head: p.braids.join(", "), tag: "x", priority: PRIORITY_HIGH },
       });
     } else {
@@ -328,7 +330,7 @@ function limitRows(cards: readonly BraidCard[], tags: ReadonlyMap<string, string
     const braids = mine.map((p) => p.braid).sort();
     return {
       ...base(name, provider, provider, first.at, sharedOwner(braids, provider, byId, tags), provider), kind: "limit", chip: "limit", text: "Weekly limit used up",
-      detail: `Only you can move the roles. Resets ${resets === null ? "at the reset" : clock(resets, sig.now)}. Its braids are in Held: ${braids.join(", ")}.`, act: "broke", t3: false, link: null, pr: null, leave: [],
+      detail: `Only you can move the roles. Resets ${resets === null ? "at the reset" : clock(resets, sig.now)}. Its braids are in Held: ${braids.join(", ")}.`, act: "broke", t3: false, link: null, pr: null, leave: [], braids,
       // Two weekly windows of a provider are one row: every window's key is its key, so it isn't pushed again when the first leaves.
       push: { key: `${pauseKey(first)}:weekly`, also: [...new Set(mine.map((p) => `${pauseKey(p)}:weekly`))].filter((k) => k !== `${pauseKey(first)}:weekly`), item: name, subject: provider, title: "weekly limit", head: braids.join(", "), tag: "scales", priority: PRIORITY_HIGH },
     };

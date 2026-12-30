@@ -89,24 +89,24 @@ test("the store keys by item and asker: all stay open, each asker's closed on it
 
 test("the board shows a PM request and the coordinator's on the same braid, both", () => {
   const both = model.toCard(braidOf(false), gh(), t3(), sig([req("0001", "question", 4)], [ask("0001", "decision", 9)]));
-  assert.equal(both.lane, "Waiting");
+  assert.equal(both.lane, "In Progress");
   assert.equal(both.need.text, "a question text", "the newer request, here the coordinator's, is the need");
   const pmNewer = model.toCard(braidOf(false), gh(), t3(), sig([req("0001", "question", 9)], [ask("0001", "decision", 4)]));
   assert.equal(pmNewer.need.text, "The PM asks you: a decision text", "the newest wins whoever asked");
   assert.equal(both.pmAsk.text, "The PM asks you: a decision text");
   assert.equal(both.pmAsk.by, "pm");
   const only = model.toCard(braidOf(false), gh(), t3(), sig([], [ask("0001", "decision", 4)]));
-  assert.equal(only.lane, "Waiting");
+  assert.equal(only.lane, "In Progress");
   assert.equal(only.reason, "decision");
   assert.equal(only.need.text, "The PM asks you: a decision text");
   // On a braid with strands: the strand's, and the braid's own.
   const strand = model.toCard(braidOf(true), gh(), t3(), sig([], [ask("0001/A", "question", 4)]));
-  assert.equal(strand.lane, "Waiting");
+  assert.equal(strand.lane, "In Progress");
   assert.equal(strand.strands[0].pmAsk.text, "The PM asks you: a question text");
   const own = model.toCard(braidOf(true), gh(), t3(), sig([req("0001/A", "plan", 8)], [ask("0001", "question", 4)]));
   assert.equal(own.need.by, "pm");
   assert.equal(own.strands[0].need.text, "a plan text");
-  assert.equal(own.lane, "Waiting");
+  assert.equal(own.lane, "In Progress");
   // A request that isn't the PM's reads as before.
   assert.equal(model.toCard(braidOf(false), gh(), t3(), sig([req("0001", "question", 9)])).pmAsk, null);
 });
@@ -147,7 +147,7 @@ test("a PM request is pushed under its braid at high priority with the compass t
   assert.deepEqual(message.pushesOf(board(strand)).map((p: any) => p.title), ["agento 0001/A: the PM asks"]);
 });
 
-test("braid ask pm/<slug> opens a programme request; an unknown slug is refused; it shows in Needs You and is pushed", () => {
+test("braid ask pm/<slug> opens a programme request; an unknown slug is refused; it shows on the board and is pushed", () => {
   const root = project();
   assert.throws(() => askCommand(root, ["--context", "Why.", "pm/nothing", "x"], opts), /pm\/nothing is not a programme of this project/);
   assert.throws(() => askCommand(root, ["--context", "Why.", "pm/working-product", "x", "--by", "coordinator"], opts), /is the PM's/);

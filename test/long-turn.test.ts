@@ -82,33 +82,33 @@ const finalPr = () => gh([["0001", pr()], ["0001/A", pr({ number: 5, state: "mer
 // The table of the brief's plan.
 const TABLE: readonly Row[] = [
   { n: 1, card: story(t3({ worker: "0001", turns: [turn("worker", 59)] })), lane: "In Progress", need: null, marks: 0 },
-  { n: 2, card: story(longWorker()), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 3, card: story(longCoordinator()), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 4, card: story(longWorker(), sig([question()])), lane: "Waiting", need: "question", marks: 1 },
-  { n: 5, card: story(longWorker(), sig([review()]), gh([["0001", pr()]])), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 6, card: story(longWorker(), sig([review(), question()]), gh([["0001", pr()]])), lane: "Waiting", need: "question", marks: 1 },
-  { n: 7, card: story(longWorker(), sig([request("0001", "decision", { to: "pm", pm: "pm" })])), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 8, card: story(longWorker({ pending: 1, turns: [turn("worker", 72, { pending: 1 })] })), lane: "Waiting", need: "question", marks: 0 },
+  { n: 2, card: story(longWorker()), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 3, card: story(longCoordinator()), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 4, card: story(longWorker(), sig([question()])), lane: "In Progress", need: "question", marks: 1 },
+  { n: 5, card: story(longWorker(), sig([review()]), gh([["0001", pr()]])), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 6, card: story(longWorker(), sig([review(), question()]), gh([["0001", pr()]])), lane: "In Progress", need: "question", marks: 1 },
+  { n: 7, card: story(longWorker(), sig([request("0001", "decision", { to: "pm", pm: "pm" })])), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 8, card: story(longWorker({ pending: 1, turns: [turn("worker", 72, { pending: 1 })] })), lane: "In Progress", need: "question", marks: 0 },
   { n: 9, card: story(longWorker(), sig([], [hold])), lane: "Held", need: null, marks: 0 },
   { n: 10, card: story(longWorker(), sig([review()], [hold]), gh([["0001", pr()]])), lane: "Held", need: "review", marks: 0 },
-  { n: 11, card: story(longWorker(), sig([], [broken])), lane: "Waiting", need: "limit", marks: 0 },
+  { n: 11, card: story(longWorker(), sig([], [broken])), lane: "Held", need: "limit", marks: 0 },
   { n: 12, card: story(longCoordinator(), sig(), gh(), "Done"), lane: "Done", need: null, marks: 0 },
-  { n: 13, card: goal(["In Progress"], t3({ worker: "0001/A", turns: [turn("worker", 72)] })), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 14, card: goal(["In Progress"], longCoordinator()), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 15, card: goal(["In Progress"], longCoordinator(), sig([review("0001/A")]), gh([["0001/A", pr()]])), lane: "Waiting", need: "long turn", marks: 1 },
+  { n: 13, card: goal(["In Progress"], t3({ worker: "0001/A", turns: [turn("worker", 72)] })), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 14, card: goal(["In Progress"], longCoordinator()), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 15, card: goal(["In Progress"], longCoordinator(), sig([review("0001/A")]), gh([["0001/A", pr()]])), lane: "In Progress", need: "long turn", marks: 1 },
   { n: 16, card: goal(["In Progress"], longCoordinator(), sig([], [hold])), lane: "Held", need: null, marks: 0 },
-  { n: 17, card: goal(["Done"], longCoordinator(), sig(), finalPr()), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 18, card: goal(["Done"], longCoordinator(), sig([review()]), finalPr()), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 19, card: goal(["Done"], t3({ reviewer: "0001", turns: [turn("reviewer", 72)] }), sig([review(), question()]), finalPr()), lane: "Waiting", need: "question", marks: 1 },
+  { n: 17, card: goal(["Done"], longCoordinator(), sig(), finalPr()), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 18, card: goal(["Done"], longCoordinator(), sig([review()]), finalPr()), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 19, card: goal(["Done"], t3({ reviewer: "0001", turns: [turn("reviewer", 72)] }), sig([review(), question()]), finalPr()), lane: "In Progress", need: "question", marks: 1 },
   { n: 20, card: story(longWorker(), sig([], [], { longRuns: declared(ago(-30)) })), lane: "In Progress", need: null, marks: 0 },
-  { n: 21, card: story(longWorker(), sig([], [], { longRuns: declared(ago(2)) })), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 22, card: story(longWorker(), sig([], [], { longRuns: declared(ago(-30), "an-earlier-run") })), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 23, card: goal(["In Progress"], longCoordinator(), sig([question("0001/A")])), lane: "Waiting", need: "question", marks: 1, more: 0 },
-  { n: 24, card: goal(two, t3({ worker: "0001/A", turns: [turn("worker", 72)] }), sig([question("0001/B")])), lane: "Waiting", need: "question", marks: 1, more: 0 },
-  { n: 25, card: goal(["In Progress"], strandsT3([["0001/A", "asks", 1]], { coordinator: true, turns: [turn("coordinator", 72)] })), lane: "Waiting", need: "question", marks: 1, more: 0 },
-  { n: 26, card: goal(two, strandsT3([["0001/A", "worker", 0], ["0001/B", "asks", 1]], { turns: [turn("worker", 72)] })), lane: "Waiting", need: "question", marks: 1, more: 0 },
+  { n: 21, card: story(longWorker(), sig([], [], { longRuns: declared(ago(2)) })), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 22, card: story(longWorker(), sig([], [], { longRuns: declared(ago(-30), "an-earlier-run") })), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 23, card: goal(["In Progress"], longCoordinator(), sig([question("0001/A")])), lane: "In Progress", need: "question", marks: 1, more: 0 },
+  { n: 24, card: goal(two, t3({ worker: "0001/A", turns: [turn("worker", 72)] }), sig([question("0001/B")])), lane: "In Progress", need: "question", marks: 1, more: 0 },
+  { n: 25, card: goal(["In Progress"], strandsT3([["0001/A", "asks", 1]], { coordinator: true, turns: [turn("coordinator", 72)] })), lane: "In Progress", need: "question", marks: 1, more: 0 },
+  { n: 26, card: goal(two, strandsT3([["0001/A", "worker", 0], ["0001/B", "asks", 1]], { turns: [turn("worker", 72)] })), lane: "In Progress", need: "question", marks: 1, more: 0 },
   { n: 27, card: () => model.toCard(braid("Done", ["In Progress"]), gh(), t3({ worker: "0001/A", turns: [turn("worker", 72)] }), sig()), lane: "Done", need: null, marks: 0 },
-  { n: 28, card: goal(["Done", "In Progress"], longCoordinator(), sig([question("0001/A")])), lane: "Waiting", need: "question", marks: 1, more: 0 },
+  { n: 28, card: goal(["Done", "In Progress"], longCoordinator(), sig([question("0001/A")])), lane: "In Progress", need: "question", marks: 1, more: 0 },
 ];
 
 /** Every need of a card or strand, the ones under it too. */
@@ -152,7 +152,7 @@ test("the mark names the thread, how long and its link; it goes when the turn en
   assert.equal(card.need.text, "Long turn: the 0001 worker, 1 h 12 min on one turn");
   assert.equal(card.need.link, link("worker"));
   assert.equal(card.reason, "long turn");
-  assert.equal(story(t3({ worker: "0001", turns: [turn("worker", 60)] }))().lane, "Waiting", "at 60 minutes");
+  assert.equal(story(t3({ worker: "0001", turns: [turn("worker", 60)] }))().lane, "In Progress", "at 60 minutes");
   assert.equal(story(t3({ worker: "0001" }))().lane, "In Progress", "no turn under way");
   assert.match(story(longWorker(), sig([], [], { longRuns: declared(ago(2)) }))().need.text, /\(past its declared run until \d\d:\d\d: the gate\)$/);
 });
@@ -164,7 +164,7 @@ test("without T3's start time the turn counts from the first refresh that saw it
   assert.equal(first.lane, "In Progress");
   clock.settle(first.alarms);
   const later = signals.brokeClock(clock.seen(), NOW);
-  assert.equal(model.toCard(braid(), gh(), read, sig([], [], { turnSeen: later.turnSeen })).lane, "Waiting");
+  assert.equal(model.toCard(braid(), gh(), read, sig([], [], { turnSeen: later.turnSeen })).lane, "In Progress");
   const next = t3({ worker: "0001", turns: [["worker", { run: "run-2", startedAt: null, pending: 0, link: null }]] });
   assert.equal(model.toCard(braid(), gh(), next, sig([], [], { turnSeen: later.turnSeen })).lane, "In Progress", "a new turn starts again");
 });

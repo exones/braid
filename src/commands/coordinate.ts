@@ -479,15 +479,15 @@ function checksText(names: readonly string[], card: StrandCard | BraidCard): str
   return names.map((n) => `${n}: ${runs.find((r) => r.name === n)?.result ?? "pending"}`).join(", ");
 }
 
-/** A card's lane in words, with what the lane alone doesn't say: its reason, the line it is in, where a hold gives it back, its section, that it was dropped. */
+/**
+ * A card's lane in words, with what the lane alone doesn't say: the line it is in, where a hold gives it back, its section, that it was
+ * dropped; and after it what the card needs, `waits for you: …` or `broke: …` (0205/D). An FYI asks nothing.
+ */
 export function laneWords(card: StrandCard | BraidCard): string {
   const label = LANE_LABEL[card.lane];
+  const need = card.need === null || card.need.kind === "look" ? null : `${card.need.verb === "asked" ? "waits for you" : "broke"}: ${kindWord(card.need.kind)}`;
   const note =
-    card.reason !== null
-      ? kindWord(card.reason)
-      : card.lane === "Waiting" && card.need?.kind === "review"
-        ? "review"
-        : card.pause !== null && laneNote(card.pause) !== "held"
+    card.pause !== null && laneNote(card.pause) !== "held"
           ? laneNote(card.pause)
           : "queue" in card && card.lane === "Queued" && card.queue !== null
             ? `${card.queue.outside === true ? "not in the line" : `#${card.queue.place} of ${card.queue.of}`}${progressOf(card) === null ? "" : ` · ${progressOf(card) ?? ""}`}`
@@ -496,7 +496,7 @@ export function laneWords(card: StrandCard | BraidCard): string {
               : card.lane === "Done" && card.dropped !== null
                 ? "dropped"
                 : null;
-  return note === null ? label : `${label} (${note})`;
+  return `${note === null ? label : `${label} (${note})`}${need === null ? "" : ` · ${need}`}`;
 }
 
 function line(names: readonly string[], w: World, card: StrandCard | BraidCard, letter: string | null): string[] {

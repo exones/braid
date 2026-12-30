@@ -207,7 +207,7 @@ test("0012/B: a timed wait shows quietly as waiting until its time, is never pus
   assert.equal(s.sent.length, 2, "the nudge");
   assert.equal(s.sent[1]?.thread, CO7);
   const late = await run(35);
-  assert.deepEqual([late.card.lane, late.card.reason], ["Waiting", "stalled"]);
+  assert.deepEqual([late.card.lane, late.card.reason], ["In Progress", "stalled"]);
 });
 
 test("a timed wait whose time passed holds nothing off, even before the board's wake closes it", () => {

@@ -186,9 +186,9 @@ test("after Hold, Release, Go all, Hold all, continue how and a held programme's
     await click("Go: release the hold");
     await click(/^Go$/);
   }, /going out: released/);
-  // The programmes panel, where a held programme's Start is.
-  await click("Open the programmes panel");
-  await click("Held / paused, 2");
+  // The programmes panel, where a held programme's Start is: open at this width, one lane fewer leaving room for both panels. A held
+  // programme the panel counts something for stands under Needs you, so ios-beta alone is left under Held (0205/D).
+  await click("Held / paused, 1");
   await stays("a held programme's start", async () => {
     await click("Start: end the hold of ios-beta");
     await click(/^Start$/);

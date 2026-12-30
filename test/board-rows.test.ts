@@ -1,6 +1,6 @@
 // 0205/C: what nobody acted on comes to the Questions panel. A table over the kinds of row (the braid's "What each case of today's
 // lane becomes"), with and without a PM: no row before its time, a row at it, counted and pushed once, and gone with its reason. Then:
-// nothing shows twice, the notifier (also from a `notified.json` written before), "Leave it", and the demo board.
+// nothing shows twice (each case also with the mark its card carries, 0205/D), the notifier (also from a `notified.json` written before), "Leave it", and the demo board.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -20,6 +20,7 @@ const list: any = await load("../../dist/board/question-list.js");
 const message: any = await load("../../dist/notify/message.js");
 const notifierMod: any = await load("../../dist/notify/notifier.js");
 const board: any = await load("../../dist/commands/board.js");
+const { cardSigns }: any = await load("../../dist/board/signs.js");
 
 const CO = "c0007777-aaaa-4bbb-8ccc-333333333333";
 const PM = "pm000000-aaaa-4bbb-8ccc-333333333333";
@@ -94,6 +95,8 @@ function live(scene: () => Scene, pm: boolean, w: { root: string } = world()) {
 const count = (b: any): number => list.shownCount([...b.questions, ...b.rows], list.NO_FILTER);
 /** The braid's rows: with a PM, its own silence is a row too (its own test below). */
 const itemRows = (b: any): any[] => b.rows.filter((r: any) => r.kind !== "pm");
+/** The mark of card 0007 (0205/D): "waits" for what only the user does, "broke" for an alarm. */
+const marked = (b: any): { waits: unknown; broke: unknown[] } => cardSigns(b.braids.find((c: any) => c.id === "0007"), b.questions, b.rows);
 const rowPushes = (b: any, rows: any[] = b.rows): any[] => message.pushesOf(b).filter((p: any) => p.kind === "need" && rows.some((r: any) => r.push.key === p.key));
 
 interface Case {
@@ -132,9 +135,11 @@ for (const c of CASES) {
       const b = live(() => (over ? c.ended : c.scene), pm);
       let shown: any = await b.look(0);
       let first: number | null = itemRows(shown).length > 0 ? 0 : null;
+      let agentHadIt = false;
       for (let m = 1; m <= (due ?? 100) + 1 && first === null; m += 1) {
         shown = await b.look(m);
         first = itemRows(shown).length > 0 ? m : null;
+        agentHadIt ||= first === null && shown.withAgents.length > 0;
       }
       if (due === null) {
         assert.equal(first, null);
@@ -147,6 +152,10 @@ for (const c of CASES) {
       assert.equal(count(shown), shown.questions.length + shown.rows.length, "counted");
       const pushes = rowPushes(shown, rows);
       assert.equal(pushes.length, 1);
+      // No case is lost (0205/D): before its row an agent had it, and the card carries its mark.
+      assert.ok(agentHadIt || !pm || (first ?? 0) <= 10 || c.kind === "merge", "with a PM an agent had it before the user; without one its message goes with the row");
+      const signs = marked(shown);
+      assert.ok(c.kind === "merge" || c.kind === "t3" ? signs.waits !== null : signs.broke.length > 0, JSON.stringify(signs));
       assert.match(pushes[0].title, c.title);
       assert.doesNotMatch(`${pushes[0].title}\n${pushes[0].body}`, /secret-line|\/Users\/|[A-Z]:\\/);
       over = true;

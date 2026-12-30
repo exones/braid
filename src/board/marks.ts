@@ -5,9 +5,8 @@ import { ROLES } from "../braids/roles.js";
 import { FYI } from "./question-list.js";
 import type { Activity, BraidCard, Lane, Need, StrandCard, ThreadRole } from "./model.js";
 
-/** The words the board shows for each lane (0162): the lane names in code that differ are Waiting (Needs You), In Progress (Working) and To Do (Not started). */
+/** The words the board shows for each lane (0162): the lane names in code that differ are In Progress (Working) and To Do (Not started). */
 export const LANE_LABEL: Readonly<Record<Lane, string>> = {
-  Waiting: "Needs You",
   "In Progress": "Working",
   Queued: "Queued",
   Held: "Held",
@@ -156,7 +155,7 @@ function ofRow(row: Row, details: boolean, braid: boolean): { reasons: ReasonIco
   if (row.ask !== null && row.reason !== "decision") {
     reasons.push({ kind: "ask", tooltip: askTooltip(row.ask) });
   }
-  let review = (row.lane === "Waiting" || row.lane === "Held") && row.need?.kind === "review" ? reviewTip(row) : null;
+  let review = row.lane !== "Done" && row.need?.kind === "review" ? reviewTip(row) : null;
   if (!details && row.need !== null) {
     const questions = questionsIn(row.asks ?? []);
     const several = questions.length > 1;
@@ -184,7 +183,7 @@ export function strandMarks(strand: Row, details = true): Marks {
 }
 
 /**
- * A card on the user's side (Needs You, To Review) carries only its most urgent icon, the one of the
+ * A card that needs someone carries only its most urgent icon, the one of the
  * request or alarm it shows. Any other card shows each distinct activity of its strands once. A Held card keeps its pause
  * icon and adds the icon of what it asks and, with a PR to merge anywhere in it, the review mark.
  */
@@ -208,14 +207,16 @@ function heldReview(card: BraidCard, details: boolean): string | null {
 }
 
 export function cardMarks(card: BraidCard, details = true): Marks {
-  if (card.lane === "Waiting" && card.need !== null) {
-    const { reasons, review } = ofRow(needRow(card), details, true);
-    return { reasons: reasons.slice(0, 1), paused: null, pm: null, review, activities: [], done: false };
-  }
   const rows: Row[] = card.strands.length === 0 ? [card] : [...card.strands];
   const reasons = new Map<ReasonKind, ReasonIcon>();
   const activities = new Map<Activity, ActivityIcon>();
-  const asking = card.lane === "Held" && card.need !== null;
+  const needs = card.need !== null && card.lane !== "Done";
+  if (needs && card.lane !== "Held") {
+    const { reasons: own, review } = ofRow(needRow(card), details, true);
+    const running = new Map(rows.flatMap((row) => iconOf(row.activity)).map((a) => [a.kind, a]));
+    return { reasons: own.slice(0, 1), paused: pausedOf(card.pause, !details), pm: null, review, activities: [...running.values()], done: false };
+  }
+  const asking = needs;
   // The card's own need first, so a goal's own question keeps its icon and its text.
   for (const r of asking ? ofRow(needRow(card), details, true).reasons : []) {
     reasons.set(r.kind, r);

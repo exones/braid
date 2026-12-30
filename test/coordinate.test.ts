@@ -224,10 +224,10 @@ test("status prints the request's text and age under its item, as the board show
   openRequest(root, { id: "0001", kind: "plan", text: "Approve the plan: 2 strands", at: new Date(Date.now() - 20 * 60_000).toISOString(), thread: null });
   const out = await statusCommand(root, ["1"], src());
   const lines = out.split("\n");
-  assert.match(lines[0] ?? "", /^0001 {2}Working {2}Needs You \(plan\) /); // the braid's own request first on a tie
+  assert.match(lines[0] ?? "", /^0001 {2}Working {2}Working · waits for you: plan /); // the braid's own request first on a tie
   assert.match(lines[1] ?? "", /^ {4}[a-z]+-[a-z]+-[a-z0-9]{4} {2}Approve the plan: 2 strands \(asked 20 min ago\)$/); // its name first
   const b = lines.findIndex((l) => l.includes("0001/B"));
-  assert.match(lines[b] ?? "", /^ {2}0001\/B {2}Planned {2}Needs You \(question\) /);
+  assert.match(lines[b] ?? "", /^ {2}0001\/B {2}Planned {2}Not started · waits for you: question /);
   assert.match(lines[b + 1] ?? "", /^ {6}[a-z]+-[a-z]+-[a-z0-9]{4} {2}Which date format, ISO or local\? \(asked 35 min ago\)$/);
 });
 
@@ -240,10 +240,10 @@ test("stalled and checks failed show only after the condition has held for ten m
   // Nine minutes in: still nothing.
   writeFileSync(file, JSON.stringify({ "0001/A stalled": new Date(Date.now() - 9 * 60_000).toISOString() }));
   assert.doesNotMatch(await statusCommand(root, ["1"], src()), /stalled/);
-  // Eleven minutes in: Needs You.
+  // Eleven minutes in: the mark.
   writeFileSync(file, JSON.stringify({ "0001/A stalled": new Date(Date.now() - 11 * 60_000).toISOString() }));
   const out = await statusCommand(root, ["1"], src());
-  assert.match(out, /0001\/A {2}Working {2}Needs You \(stalled\) /);
+  assert.match(out, /0001\/A {2}Working {2}Working · broke: stalled /);
   assert.match(out, /Stalled: nobody is working and nothing was asked \(for 11 min\)/);
   // An agent shows up: the clock is forgotten, and a later gap starts from zero.
   const busy = await statusCommand(root, ["1"], { gh: ghWith([]), t3: t3With([{ threadId: "w", status: "running" }], { w: "0001-A" }, root) });
@@ -256,13 +256,13 @@ test("stalled and checks failed show only after the condition has held for ten m
   await statusCommand(root, ["1"], src(red));
   writeFileSync(file, JSON.stringify({ "0001/A checks failed": new Date(Date.now() - 12 * 60_000).toISOString() }));
   resetGithubMemory();
-  assert.match(await statusCommand(root, ["1"], src(red)), /Needs You \(checks failed\)[\s\S]*Checks failed: verify \(ubuntu-latest\); fix or retry \(for 12 min\)/);
+  assert.match(await statusCommand(root, ["1"], src(red)), /broke: checks failed[\s\S]*Checks failed: verify \(ubuntu-latest\); fix or retry \(for 12 min\)/);
 });
 
 test("an item with an open request is still ready for next (start closing it is tested in requests.test.ts)", async () => {
   const root = repo([{ letter: "A", status: "To Do", order: 10 }]);
   openRequest(root, { id: "0001/A", kind: "decision", text: "Which layout?", at: new Date().toISOString(), thread: null });
-  assert.match(await statusCommand(root, ["1"], src()), /0001\/A {2}Planned {2}Needs You \(decision\)/);
+  assert.match(await statusCommand(root, ["1"], src()), /0001\/A {2}Planned {2}Not started · waits for you: decision/);
   assert.match(await nextCommand(root, ["1"], src()), /^0001\/A {2}T 0001\/A\n/);
 });
 
@@ -299,7 +299,7 @@ test("braid status, the board and the Merge action read the same inputs, so they
     const line = out.split("\n").find((l) => l.trimStart().startsWith(`${id} `)) ?? "";
     assert.ok(line.includes(`  ${LANE_LABEL[lane]}`), `${id}: status reads ${lane} like the board: ${line}`);
   }
-  assert.deepEqual([lanes.get("0001/A"), lanes.get("0001/B")], ["Waiting", "Waiting"]);
+  assert.deepEqual([lanes.get("0001/A"), lanes.get("0001/B")], ["In Progress", "To Do"]);
   // The Merge action reads the same inputs (T3 too): the board's merge button and the action agree on the open review request.
   const sent: string[][] = [];
   const merged = await mergeAction(sources, root, (_r: string, args: readonly string[]) => {

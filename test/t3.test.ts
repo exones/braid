@@ -119,12 +119,12 @@ test("only threads in braid's worker worktrees are agents: workers and their que
   assert.deepEqual(data.t3, { state: "ok" });
   const s = Object.fromEntries(data.braids[0].strands.map((x: any) => [x.id.slice(5), x]));
   assert.deepEqual([s.A.lane, s.A.activity, s.A.running], ["In Progress", "agent", true]); // stored To Do, but an agent runs
-  assert.deepEqual([s.B.lane, s.B.reason, s.B.need.kind], ["Waiting", "question", "question"]);
+  assert.deepEqual([s.B.lane, s.B.reason, s.B.need.kind], ["In Progress", "question", "question"]);
   assert.deepEqual([s.C.lane, s.C.running], ["In Progress", false]); // an interrupted thread is nothing; stalled shows only after 10 minutes
   assert.deepEqual([s.D.lane, s.D.activity, s.D.running], ["In Progress", null, false]); // a running thread in `0001-D-review` is no reviewer any more
   assert.deepEqual([s.E.lane, s.E.running], ["In Progress", false]); // a thread started by hand elsewhere is no agent
   assert.deepEqual([s.F.lane, s.F.running], ["In Progress", false]);
-  assert.equal(data.braids[0].lane, "Waiting");
+  assert.equal(data.braids[0].lane, "In Progress");
   assert.equal(data.braids[0].need.text, "An agent asked a question: answer it in its thread");
   assert.equal(data.braids[0].need.who, "0001/B");
   assert.equal((await get("api/item?id=0001/B")).reason, "question");

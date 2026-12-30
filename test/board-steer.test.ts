@@ -293,7 +293,7 @@ test("replies are counted from the threads: a Paused line after the board's text
   assert.equal(b.pushes.length, 1);
 });
 
-test("a silent target at 10 minutes makes the card Needs You and sends one message to the PM; the push is the panel row's", async () => {
+test("a silent target at 10 minutes marks the card and sends one message to the PM; the push is the panel row's", async () => {
   const { root, caches } = project();
   cache(caches, "claude", 98, NOW);
   cache(caches, "codex", 20, NOW);
@@ -485,7 +485,7 @@ test("a resume missed while no board ran happens at the first refresh after a st
   assert.equal(b.pushes.at(-1)?.title, `claude resumed (was due ${pause.clock(iso(55), later)})`);
 });
 
-test("a weekly window reads Needs You until the reset; its push is the panel row's", async () => {
+test("a weekly window marks the card until the reset; its push is the panel row's", async () => {
   const { root, caches } = project();
   cache(caches, "claude", 40, NOW, 96);
   cache(caches, "codex", 20, NOW);
@@ -974,9 +974,9 @@ test("every percent shown is a whole number, also for cursor's unrounded values"
   assert.match(steer.limitPush("extended", [record], NOW)?.body ?? "", /Session 27% left at the resume time/);
 });
 
-// ---- 0074/H: a failed pause's Needs You card has Resume now; a Done braid's board record goes with no send.
+// ---- 0074/H: a failed pause's marked card has Resume now; a Done braid's board record goes with no send.
 
-test("a failed pause puts the card in Needs You, and it still has Resume now", async () => {
+test("a failed pause marks the card, and it still has Resume now", async () => {
   const { root, caches } = project();
   cache(caches, "claude", 98, NOW);
   cache(caches, "codex", 20, NOW);
@@ -985,10 +985,10 @@ test("a failed pause puts the card in Needs You, and it still has Resume now", a
   const [r] = records(root);
   assert.equal(r.replies.outcome, "failed");
   const card = toCard(braidsOf()[0], { status: { state: "ok" }, prs: new Map() }, undefined, { now: NOW, requests: new Map(), alarm: () => null, pauses: new Map([["0070", r]]) });
-  assert.equal(card.lane, "Waiting");
+  assert.equal(card.lane, "Held");
   assert.equal(pause.resumeOnCard(card.pause, card.lane), true);
   assert.equal(pause.resumeOnCard(card.pause, "Done"), false);
-  assert.equal(pause.resumeOnCard(null, "Waiting"), false);
+  assert.equal(pause.resumeOnCard(null, "In Progress"), false);
 });
 
 test("a braid that turns Done during a pause loses its board record with no send and is left out of the PM's resume ask", async () => {

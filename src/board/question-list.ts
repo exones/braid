@@ -21,8 +21,22 @@ export const laneCards = <T extends { readonly lane: string; readonly queue?: { 
   return lane === "Queued" ? [...shown].sort((a, b) => (a.queue?.place ?? Number.MAX_SAFE_INTEGER) - (b.queue?.place ?? Number.MAX_SAFE_INTEGER)) : shown;
 };
 
-/** The one count of what needs you (0086/K): the Needs You lane's cards. The lane's header and the programmes strip both read it, so they can't disagree. */
-export const needsYouCount = (cards: readonly { readonly lane: string }[]): number => laneCards(cards, "Waiting").length;
+/**
+ * Whether a card needs someone (0205/D): a question, a merge or an alarm of it or of a strand that isn't Done; an FYI asks nothing. It
+ * is no lane: the pace, the programmes' slots and Working's counts go by it beside the lane.
+ */
+export function needsSomeone(card: { readonly lane: string; readonly need?: { readonly kind: string; readonly who?: string | null } | null; readonly strands?: readonly { readonly id: string; readonly lane: string }[] }): boolean {
+  const need = card.need;
+  return card.lane !== "Done" && need != null && need.kind !== "look" && !(card.strands ?? []).some((s) => s.id === need.who && s.lane === "Done");
+}
+
+/**
+ * A Held card the slots and places count as they count one that needs someone (0205/D): its pause needs the user (`pauseBroken`), or
+ * it is a braid of the line that needs someone and that a provider's limit turned from Queued to Held.
+ */
+export function heldAndAsking(card: Parameters<typeof needsSomeone>[0] & { readonly pauseBroken?: true | undefined; readonly heldByLimit?: string | null; readonly pause?: unknown }): boolean {
+  return card.lane === "Held" && (card.pauseBroken === true || (card.heldByLimit != null && card.pause == null && needsSomeone(card)));
+}
 
 /** How the user reads the stored kind `look` (D128): every such word comes from here. */
 export const FYI = "FYI";

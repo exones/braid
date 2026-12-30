@@ -225,7 +225,7 @@ export function shrankFrom(newer: string, older: string): boolean {
 export const LONG_KEY = "long:";
 
 /**
- * What a request's push is keyed and ranked by: every request puts its item in Needs You (0162 folds To Review into it), but a review keeps the key and
+ * What a request's push is keyed and ranked by: every request is the user's to see (the stored key words are older than the lanes: `Waiting` is no lane), and a review keeps the key and
  * the default priority it had as To Review, so a push already sent for a PR to merge isn't sent again after the upgrade.
  */
 export type PushLane = "Waiting" | "In Review";
