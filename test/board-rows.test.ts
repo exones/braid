@@ -323,7 +323,7 @@ test("\"Leave it\" takes the alarm out of the panel, the count and the pushes, o
 });
 
 test("braid board --demo shows every kind of row, and alarms with agents", async () => {
-  const src = board.demoSources();
+  const src = board.demoRowsSources();
   const [braids, gh, t3, sig, p] = await Promise.all([src.braids(), src.github(), src.t3(), src.signals(), src.plans()]);
   const b = model.toBoard("demo", braids, gh, t3, { ...sig, plans: p }, demo.DEMO_START);
   assert.deepEqual([...new Set(b.rows.map((r: any) => r.kind))].sort(), ["alarm", "limit", "merge", "pm", "t3"]);

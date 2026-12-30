@@ -19,7 +19,7 @@ import { loadLifecycleAsync } from "../braids/lifecycle.js";
 import type { Braid, Item, Tree, WorkingFiles } from "../braids/store.js";
 import { loadTree } from "../braids/store.js";
 import { readWorkingTree } from "../braids/worktree.js";
-import { apiBraids, apiGithub, apiPanelSignals, apiPanelTree, apiPlans, apiProblems, apiSignals, apiT3, apiTree, DEMO_START, demoInbox, demoLimits, demoProblems, demoRows, demoRowsGithub, demoRowsPlans, demoRowsT3, demoRowsTree, EMPTY_INBOX, notesProblems } from "../board/demo.js";
+import { apiBraids, apiGithub, apiPanelSignals, apiPanelTree, apiPlans, apiProblems, apiSignals, apiT3, apiTree, DEMO_START, demoBraids, demoGithub, demoInbox, demoLimits, demoPlans, demoProblems, demoRows, demoRowsGithub, demoRowsPlans, demoRowsT3, demoRowsTree, demoShown, demoT3, demoTree, EMPTY_INBOX, notesProblems } from "../board/demo.js";
 import { combine, projectInfo, projectsParam, tagProgrammes, type Held } from "../board/combined.js";
 import { feed, READ_TIMEOUT_MS, type Feed, type Good } from "../board/feed.js";
 import { noticeGate, type NoticeGate, type NoticeRunner } from "../board/notices.js";
@@ -1010,6 +1010,19 @@ const demoAction: Action = async () => {
 /** What "Change it to mine" shows on the demo board. */
 const demoFacts = () => ({ closed: { at: new Date(Date.now() - 3 * 3600_000).toISOString() }, lines: ["Answered by the PM 3 h ago: Yes, net of refunds.", "The agent was told and has worked since (sample)."] });
 
+/** The demo project as `braid board --demo` serves it: `demoSources` and the samples that show every kind of panel row (0205/C). */
+export function demoRowsSources(t3Down = false, notReady = false, paceMode: PaceMode = "on"): Sources {
+  return {
+    ...demoSources(t3Down, notReady, paceMode),
+    braids: () => loadTree(demoRowsTree()),
+    github: () => demoRowsGithub(),
+    t3: () => Promise.resolve(demoRowsT3(t3Down)),
+    signals: () => demoRows(),
+    plans: () => Promise.resolve(demoRowsPlans()),
+    tree: () => demoRowsTree(),
+  };
+}
+
 export function demoSources(t3Down = false, notReady = false, paceMode: PaceMode = "on"): Sources {
   const list = demoOutgoing();
   /** The list's own buttons work on the demo's list. */
@@ -1019,13 +1032,13 @@ export function demoSources(t3Down = false, notReady = false, paceMode: PaceMode
     ...(notReady ? { readiness: () => demoProblems() } : {}),
     repo: "demo",
     sample: true,
-    braids: () => loadTree(demoRowsTree()),
-    github: () => demoRowsGithub(),
-    t3: () => Promise.resolve(demoRowsT3(t3Down)),
+    braids: demoBraids,
+    github: () => demoGithub(),
+    t3: () => Promise.resolve(demoT3(t3Down)),
     limits: (threads, pauses) => demoLimits(threads, pauses, new Date(), paceMode),
-    signals: () => demoRows(),
-    plans: () => Promise.resolve(demoRowsPlans()),
-    tree: () => demoRowsTree(),
+    signals: () => demoShown(),
+    plans: () => Promise.resolve(demoPlans()),
+    tree: () => demoTree(),
     watch: null,
     start: () => DEMO_START,
     inbox: () => demoInbox(),
@@ -1927,7 +1940,7 @@ export function demoMembers(t3Down = false, notReady = false, paceMode: PaceMode
     },
   };
   return [
-    { name: "demo", src: demoSources(t3Down, notReady, paceMode) },
+    { name: "demo", src: demoRowsSources(t3Down, notReady, paceMode) },
     { name: "api", src: small("api", () => loadTree(apiPanelTree(), [], true), apiGithub, () => apiPanelSignals(), apiPanelTree, apiProblems, apiPlans) },
     { name: "mail", src: mail },
     { name: "notes", src: small("notes", () => [], () => ({ status: { state: "ok" }, prs: new Map() }), () => ({ ...apiSignals(), requests: new Map() }), apiTree, notesProblems) },

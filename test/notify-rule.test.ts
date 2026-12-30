@@ -46,11 +46,11 @@ test("a request to the user pushes and opens its asking thread, any kind", () =>
   for (const kind of ["question", "decision", "plan", "action"]) {
     const [p, ...rest] = pushes(boardOf([request(kind, 3)]));
     assert.equal(rest.length, 0);
-    assert.equal(p.title, "agento 0001: Needs You");
+    assert.equal(p.title, `agento 0001: ${{ question: "Question", decision: "Decision", plan: "Plan to approve", action: "Action for you" }[kind as "question"]}`);
     assert.equal(p.thread, url(ASKER), kind);
   }
   const [r] = pushes(boardOf([request("review", 3, { pr: 7 })], { github: gh(PR) }));
-  assert.deepEqual([r.title, r.thread], ["agento 0001: Needs You", url(ASKER)]);
+  assert.deepEqual([r.title, r.thread], ["agento 0001: Merge PR #7", url(ASKER)]);
   const [u] = pushes(boardOf([request("question", 3, { to: "user" })]));
   assert.equal(u.thread, url(ASKER), "to: user is the same");
 });
@@ -88,10 +88,10 @@ test("a request the PM forwarded is the PM asking: 🧭, high, the PM's thread (
 
 test("the PM's own request and a programme's stall push, opening the PM's thread", () => {
   const clock = signals.brokeClock({ "agento/working-product pm stalled": ago(30), "agento/working-product pm stalled nudged": ago(15) }, NOW);
-  const sig = { now: NOW, requests: new Map(), alarm: clock.alarm, plans: [plan()] };
+  const sig = { now: NOW, requests: new Map(), alarm: clock.alarm, climb: clock.climb, plans: [plan()] };
   const board = model.toBoard("agento", [braid()], gh(), t3(), sig);
   const [stall] = pushes(board);
-  assert.deepEqual([stall.title, stall.tags, stall.thread], ["agento working-product: Needs You", ["hourglass"], url(PM)]);
+  assert.deepEqual([stall.title, stall.tags, stall.thread], ["agento working-product: The PM is silent", ["hourglass"], url(PM)]);
   const asked = { ...sig, programmes: [{ id: "pm/working-product", kind: "action", by: "pm", text: "protect main", at: ago(1), thread: PM }], asks: new Map([["0001", { id: "0001", kind: "question", by: "pm", text: "which?", at: ago(1), thread: PM }]]) };
   const out = pushes(model.toBoard("agento", [braid()], gh(), t3(), asked));
   assert.deepEqual(out.map((p) => [p.item, p.title, p.thread]), [
@@ -127,7 +127,7 @@ test("0069/F: a Done push opens the idle coordinator's thread too, the card stil
   assert.equal(board.braids[0].coordinator, null);
 });
 
-test("nothing else pushes: an alarm, a pending question, a Done waiting for its merge, a strand PR with no request, a Done braid a programme runs", () => {
+test("nothing else pushes: an alarm with an agent, a pending question more than its row, a Done waiting for its merge, a strand PR with no request, a Done braid a programme runs", () => {
   // A broke alarm: checks failing on an open PR (held 20 min), and a stalled braid.
   const clock = signals.brokeClock({ "0001 checks failed": ago(20), "0001 stalled": ago(30) }, NOW);
   const failing = model.toBoard("agento", [braid()], gh({ ...PR, checks: "failing", failed: ["verify"] }), t3(), { now: NOW, requests: new Map(), alarm: clock.alarm });
@@ -140,7 +140,8 @@ test("nothing else pushes: an alarm, a pending question, a Done waiting for its 
   const asking = t3({ threads: new Map([["0001", [{ role: "worker", pending: 1, link: base + "w" }]]]) });
   const q = model.toBoard("agento", [braid()], gh(), asking, { now: NOW, requests: new Map(), alarm: () => null });
   assert.equal(q.braids[0].need.kind, "question");
-  assert.deepEqual(pushes(q), []);
+  // With no request yet it is the panel's T3 row, pushed once a second read has it.
+  assert.deepEqual(pushes(q).map((p) => [p.title, p.settle]), [["agento 0001: Waits in T3", true]]);
   // A story stamped Done, its PR open, no request: waiting for the handover.
   const waiting = model.toBoard("agento", [braid("Done")], gh(PR), t3(), { now: NOW, requests: new Map(), alarm: () => null });
   assert.equal(waiting.braids[0].lane, "Waiting");

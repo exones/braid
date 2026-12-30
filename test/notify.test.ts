@@ -300,9 +300,9 @@ test("a push carries the repo, id, lane, title, need line, tag, priority and app
   assert.equal(pushes.length, 2);
   assert.deepEqual(
     { ...pushes[0] },
-    { key: "0007|Waiting|decision|2026-11-20T10:00:00.000Z", item: "0007", kind: "need", title: "agento 0007: Needs You", body: "Title of 0007\nPick the database", tags: ["scales"], priority: "high", thread: "t3code://threads/env1/th1", sequence: "braid-agento-0007" },
+    { key: "0007|Waiting|decision|2026-11-20T10:00:00.000Z", item: "0007", kind: "need", title: "agento 0007: Decision", body: "Title of 0007\nPick the database", tags: ["scales"], priority: "high", thread: "t3code://threads/env1/th1", sequence: "braid-agento-0007" },
   );
-  assert.deepEqual({ ...pushes[1] }, { key: "0008|In Review|review|2026-11-20T10:05:00.000Z", item: "0008", kind: "need", title: "agento 0008: Needs You", body: "Title of 0008\nMerge PR #12\nOpen the board", tags: ["eyes"], priority: "default", thread: null, sequence: "braid-agento-0008" });
+  assert.deepEqual({ ...pushes[1] }, { key: "0008|In Review|review|2026-11-20T10:05:00.000Z", item: "0008", kind: "need", title: "agento 0008: Merge PR #12", body: "Title of 0008\nMerge PR #12\nOpen the board", tags: ["eyes"], priority: "default", thread: null, sequence: "braid-agento-0008" });
   // No thread to open (no request thread, no coordinator): the body says where to go.
   assert.equal(pushes[1]?.body, "Title of 0008\nMerge PR #12\nOpen the board");
 });
@@ -316,8 +316,8 @@ test("a braid card with strands pushes per strand request, and no alarm", () => 
   assert.deepEqual(
     pushes.map((p) => [p.key, p.title, p.tags[0], p.thread]),
     [
-      ["0010/A|Waiting|question|2026-11-20T09:00:00.000Z", "agento 0010/A: Needs You", "question", "t3code://threads/e/asker"],
-      ["0010/B|In Review|review|2026-11-20T09:30:00.000Z", "agento 0010/B: Needs You", "eyes", "t3code://threads/e/coord"],
+      ["0010/A|Waiting|question|2026-11-20T09:00:00.000Z", "agento 0010/A: Question", "question", "t3code://threads/e/asker"],
+      ["0010/B|In Review|review|2026-11-20T09:30:00.000Z", "agento 0010/B: Merge PR #3", "eyes", "t3code://threads/e/coord"],
     ],
   );
 });
@@ -414,7 +414,7 @@ test("a corrupt sent file starts empty: current needs may go again once, old Don
   await notify.idle();
   assert.deepEqual(
     f.sent.map((s) => s.push.title),
-    ["agento 0005: Needs You"],
+    ["agento 0005: Question"],
   );
 });
 

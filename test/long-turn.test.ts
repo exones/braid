@@ -177,33 +177,36 @@ test("a T3 read gives a running thread's turn only while T3 names an active run"
   assert.equal((await read(null)).turns.size, 0);
 });
 
+/** The alarms' climb as it reads once an alarm is the user's: a long turn pushes then, from the panel's row. */
+const usersTurn = { climb: () => ({ since: ago(12), told: {}, next: null, userAt: ago(1), user: true, past: true }) };
+
 test("a PM's long turn shows on its programme and pushes; a held programme's doesn't", () => {
   const plan = (state: string) => [{ slug: "shop", branch: "pm/shop", error: null, plan: { title: "Shop", goal: "g", state, thread: "pm", hold: null, next: null, digest: null, limit: null, rows: [{ braid: "0001", state: "running", title: "A" }] } }];
   const read = t3({ turns: [turn("pm", 90)] });
-  const of = (state: string) => model.toBoard("shop", [braid()], gh(), read, sig([], [], { plans: plan(state) }));
+  const of = (state: string) => model.toBoard("shop", [braid()], gh(), read, sig([], [], { plans: plan(state), ...usersTurn }));
   const board = of("running");
   assert.equal(board.programmes[0].need.kind, "long turn");
   assert.equal(board.programmes[0].section, "needs");
   assert.equal(board.programmes[0].long.text, "Long turn: the PM of shop, 1 h 30 min on one turn");
-  assert.deepEqual(message.pushesOf(board).map((p: any) => [p.kind, p.thread]), [["long", "t3code://threads/env/pm"]]);
+  assert.deepEqual(message.pushesOf(board).filter((p: any) => p.item === "pm/shop").map((p: any) => [p.title, p.thread]), [["shop shop: The PM is on a long turn", "t3code://threads/env/pm"]]);
   assert.equal(of("held").programmes[0].long, null);
 });
 
-test("a long turn pushes once, even when its mark goes and returns, and a later turn pushes again", async (t) => {
+test("a long turn pushes once while it is the user's, its push goes with the turn, and a later turn pushes again", async (t) => {
   const home = mkdtempSync(join(tmpdir(), "braid-long-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const sent: any[] = [];
-  const notify = notifier.notifier({ file: join(home, "notified.json"), config: () => ({ server: "https://ntfy.sh", topic: "t", enabled: true }), send: async (_c: unknown, p: unknown) => void sent.push(p), clear: async () => assert.fail("nothing to clear"), token: () => null });
+  const cleared: number[] = [];
+  const notify = notifier.notifier({ file: join(home, "notified.json"), config: () => ({ server: "https://ntfy.sh", topic: "t", enabled: true }), send: async (_c: unknown, p: unknown) => void sent.push(p), clear: async () => void cleared.push(1), token: () => null });
   const refresh = async (read: any) => {
-    notify(model.toBoard("shop", [braid()], gh(), read, sig()));
+    notify(model.toBoard("shop", [braid()], gh(), read, sig([], [], usersTurn)));
     await notify.idle();
   };
   await refresh(longWorker());
   await refresh(longWorker());
-  assert.deepEqual(sent.map((p) => [p.title, p.body, p.priority, p.thread]), [["shop 0001: Needs You", "A\nLong turn: the 0001 worker, 1 h 12 min on one turn", "high", "t3code://threads/env/worker"]]);
+  assert.deepEqual(sent.map((p) => [p.title, p.body, p.priority, p.thread]), [["shop 0001: Long turn", "A\nLong turn: the 0001 worker, 1 h 12 min on one turn", "high", "t3code://threads/env/worker"]]);
   await refresh(t3({ worker: "0001" }));
-  await refresh(longWorker());
-  assert.equal(sent.length, 1, "the same turn");
+  assert.equal(cleared.length, 1, "its push goes with the turn");
   await refresh(longWorker({ turns: [turn("worker", 65, { run: "run-2" })] }));
   assert.equal(sent.length, 2, "a later turn");
 });
@@ -246,8 +249,8 @@ test("reminders of one request come after 1 h, 3 h more, then every 6 h; a new e
 
 test("a push has a Thread action where it has a thread, else none; no click link, no token and no board address", async () => {
   const config = { server: "https://ntfy.sh", topic: "t", enabled: true };
-  const pushes = message.pushesOf(model.toBoard("shop", [braid()], gh(), longWorker(), sig([question()])));
-  assert.deepEqual(pushes.map((p: any) => p.kind), ["long", "need"]);
+  const pushes = message.pushesOf(model.toBoard("shop", [braid()], gh(), longWorker(), sig([question()], [], usersTurn)));
+  assert.equal(pushes.length, 2);
   const bodies: any[] = [];
   const send = sender.ntfySender(async (_url: string, init: any) => (bodies.push(JSON.parse(init.body)), new Response("")), 1000);
   for (const p of [...pushes, { ...pushes[0], thread: null }]) {

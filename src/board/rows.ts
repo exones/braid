@@ -150,6 +150,9 @@ function wordsOf(reason: string, f: Fault, i: Item | null): { readonly chip: str
 
 const SINCE_WORDS: Readonly<Record<string, string>> = { "checks failed": "Failing" };
 
+/** A thread's link: its running turn's (a long turn's thread may be listed nowhere else), else T3's. */
+const threadLink = (t3: T3, thread: string | undefined): string | null => (thread === undefined ? null : (t3.turns?.get(thread)?.link ?? linkOfThread(t3, thread)));
+
 /** Where a row stands in `.braid/notified.json`: the same form as before for what was pushed before (a long turn, a silent PM). */
 function keyOf(reason: string, f: Fault, id: string, since: string): string {
   if (reason === "long" && f.run !== undefined) {
@@ -184,7 +187,7 @@ export function rowsOf(alarms: readonly Alarm[], cards: readonly BraidCard[], pr
     const early = !c.user && Object.keys(c.told).length === 0 && now.getTime() - Date.parse(c.since) < (f.after ?? BROKE_MS);
 
     if (f.slug !== undefined) {
-      const link = linkOfThread(t3, f.thread) ?? programmes.find((p) => p.slug === f.slug)?.link ?? null;
+      const link = threadLink(t3, f.thread) ?? programmes.find((p) => p.slug === f.slug)?.link ?? null;
       const owner: Owner = { programme: f.slug, braid: null, title: programmes.find((p) => p.slug === f.slug)?.title ?? f.slug };
       const id = `pm/${f.slug}`;
       const long = a.reason === "long";
@@ -215,7 +218,7 @@ export function rowsOf(alarms: readonly Alarm[], cards: readonly BraidCard[], pr
     }
 
     const words = wordsOf(a.reason, f, item);
-    const link = a.reason === "long" ? linkOfThread(t3, f.thread) : threadOf(item);
+    const link = a.reason === "long" ? threadLink(t3, f.thread) : threadOf(item);
     const owner = ownerOf(item);
     if (a.reason === "merge") {
       const pr = prOf(item);

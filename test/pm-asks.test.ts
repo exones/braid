@@ -131,7 +131,7 @@ test("a PM request is pushed under its braid at high priority with the compass t
   const card = model.toCard(braidOf(false), gh(), t3(), sig([req("0001", "question", 9)], [ask("0001", "decision", 4)]));
   const pushes = message.pushesOf(board(card));
   assert.equal(pushes.length, 2);
-  const coordinator = pushes.find((p: any) => p.title === "agento 0001: Needs You");
+  const coordinator = pushes.find((p: any) => p.title === "agento 0001: Question");
   const pm = pushes.find((p: any) => p.title === "agento 0001: the PM asks");
   assert.ok(coordinator !== undefined && pm !== undefined);
   assert.equal(pm.priority, "high");
