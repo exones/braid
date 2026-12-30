@@ -40,17 +40,24 @@ Expected size: about 250 lines in 15 files.
 - An agent under the old words waits for a card to reach "Needs You", or takes an alarm for a question and answers the board. Check: search the skills for every use of the lane, and read each changed passage as a coordinator, a worker and a PM would.
 - The skills and the board say different times. Check: the times stand in `docs/board.md` once, and the skills name none.
 
+## Plan
+
+1. Search every use of the lane and of its older words in the docs, the help text and the skills; fix each against the code.
+2. Take the pictures that explain the board of today again from the demo; mark the others.
+3. Change the skill passages, quote them beside the messages in report.md, and write the news text.
+4. Docs gate, type check, PR.
+
 ## Completion
 
-- [ ] No doc, help text or skill names the lane as something that exists
+- [x] No doc, help text or skill names the lane as something that exists
   Proof: the search for `Needs You` over README.md, `docs`, `src` and `.agents/skills`, with each line left and why, in report.md.
-- [ ] A coordinator and a PM know from the skills what to do with an alarm's message
+- [x] A coordinator and a PM know from the skills what to do with an alarm's message
   Proof: the changed passages quoted in report.md beside the messages 0205/B sends; the skill tests are green in CI.
-- [ ] The running coordinators and PMs can be told in a few lines what changed
+- [x] The running coordinators and PMs can be told in a few lines what changed
   Proof: the text is in report.md, for the PM to send after the merge.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
