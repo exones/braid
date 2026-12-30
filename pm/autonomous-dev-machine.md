@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "Feature stop. 0204 is installed: watch the first Start and Merge. Thursday: the test (P111), then 0088's drive part"
+next: "0205: mockups, your word. Thursday after 07:00: the test (P111), then 0088's drive part"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -111,7 +111,7 @@ rows:
   - P98 | 0202 | The question stands above its context, easy to read | done
   - P99 | 0203 | A request on the board shows its pictures and full text | dropped
   - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | done
-  - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | queued
+  - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | running
   - P102 | 0206 | A braid's plan is checked against today before it starts | backlog
   - P103 | 0209 | braid on the phone as an app: a notification opens its question | running
   - P104 | 0212 | The board asks git only when something moved | planned
@@ -1681,3 +1681,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-30 09:24: main's CI on 2057d99d (0204) was red: one Windows test hung for 15 minutes (Hold of a programme under held locks, leftover 2026-12-30-jwy7) and a macOS job was cancelled; the failed jobs run again. The same code was green on PR #855.
 - 2026-12-30 09:24: drive C: fell from 94 to 34 GB in a day: 18 new worktrees of the first other project (75 GB). Its PM is asked to remove the finished, clean ones and to start none that can wait until 50 GB are free. 0088 (braid tidies up after itself in T3) still starts after Thursday's reset, although the drive is under 50 GB: its work would free nothing today and the usage is needed for what runs.
 - 2026-12-30 10:15: main's CI on 2057d99d is green on its second attempt; the hung Windows test passed (once in two runs of the same commit; stays leftover 2026-12-30-jwy7). The macOS first run never got a machine from GitHub (capacity), started a third time; look at it at the wake of 2026-12-31 07:05. Drive C: has 135 GB free: the first other project's PM removed 27 finished review folders. New leftover 2026-12-30-9m1m: a false idle nudge while a request on the parent braid is open.
+- 2026-12-30 12:25: the user in chat: "start 0205" (The board has no Needs You lane). An exception to the feature stop of 2026-12-29 for this braid only; the rest of the line stays put. Taken over the places by name; Go sent to its coordinator in a fresh session, with both trial texts, the plan check against 2057d99d and leftover 2026-12-30-9m1m for 0205/B. Until Thursday 07:00 only 0205/A (Mockups), as 81% of the week is used. From Thursday braid's own limit is 1: 0088's narrowed part (V, I, X) runs while 0205 waits for the user's word on the mockups, else after it.
