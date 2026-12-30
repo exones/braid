@@ -28,6 +28,11 @@ The review's two unverified points about the steerer, each tried with a test:
 - A long turn past its declared time is a fault from that time, told at once.
 - A PM that can't be told is skipped when its turn comes.
 
+Fix round 3:
+- The table's row for a wait whose addressee is gone never sent anything, since its PM counted as the addressee. Its PM thread is now gone, and every row first proves that its alarm is sent with no condition. With `src` from `4bbed233` the row fails under held and limit pause.
+- A gone wait beside a live one no longer loses its clock while its addressee is paused.
+- `test/board-release-last-word.test.ts:237` failed once on Windows at `6a59ab75` (leftover 2026-12-24-xfbj, seen before this PR). Read: nothing here can delay or drop that send. The test drives the steerer with its own fake T3, with no notice gate and no nudger; `src/board/notices.ts` differs from the braid branch only in a comment, and the steerer only in the escalation of a failed limit pause, which a hold never reaches.
+
 For later items:
 - 0205/C and /D can read `Climb` (`user`, `userAt`, `told`) and `Signals.climb`; a `Need` has the card's line in `told`.
 - Proposal, needs the user's go: `braid-pm`'s "The board's messages" could name the alarm messages (`From the board: <item> …, since …`) beside the missed estimate and the stall.
@@ -45,7 +50,7 @@ Needs the user: none
 ## Verified
 
 - Type check: `braid gate` (`npm run typecheck`, `tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit`) exit 0.
-- Test files, one at a time under `braid gate`: `board-climb` 110/0 (with a table of every alarm against held, limit pause, snoozed question, snoozed programme, queued and not started), `board-steer` 52/0, `board-nudge` 27/0, `long-turn` 12/0, `lanes` 19/0, `board-remind` 16/0, `board-valve` 32/0.
+- Test files, one at a time under `braid gate`: `board-climb` 111/0 (with a table of every alarm against held, limit pause, snoozed question, snoozed programme, queued and not started), `board-steer` 52/0, `board-nudge` 27/0, `long-turn` 12/0, `lanes` 19/0, `board-remind` 16/0, `board-valve` 32/0.
 - The first head on the base branch (`1485a04e`): 29 of the 32 tests of `board-climb` then failed. Not measured again for the tests added in the fix round.
 - CI at `0965a9e0`: `verify (ubuntu-latest)` failed one test of `long-turn` that still looked for the removed `nudge` field; fixed.
 

@@ -1638,7 +1638,9 @@ function waitStall(number: string, sig: Signals, t3: T3, raise: Raise): Need | n
   /** Every wait is behind a pause (the braid's or its addressee's): neither over nor to be told. */
   const hidden = open.length > 0 && live.length === 0;
   const gone = live.find((r) => addresseeOf(r, t3, sig.plans)?.to === "gone");
-  const since = raise(`${number} wait`, "stalled", hidden || (live.length > 0 && t3.status.state !== "ok") ? null : gone !== undefined);
+  /** A gone addressee behind a pause: beside a live wait too, its clock is neither over nor running. */
+  const behind = gone === undefined && open.some((r) => !live.includes(r) && addresseeOf(r, t3, sig.plans)?.to === "gone");
+  const since = raise(`${number} wait`, "stalled", hidden || behind || (live.length > 0 && t3.status.state !== "ok") ? null : gone !== undefined);
   const late = live.flatMap((r) => {
     const missed = missedEta(r, sig.now);
     return missed === null ? [] : [{ r, missed }];
@@ -1649,7 +1651,7 @@ function waitStall(number: string, sig: Signals, t3: T3, raise: Raise): Need | n
     name: alarmName(number, "wait"), key: `${number} wait`, who: number, title: "Wait broken", since: broke.since,
     wrong: `waits on braid ${broke.words}`, todo: "Ask it where it is, or go another way and close the wait.", agents,
   };
-  raise(number, "wait", agents === undefined || hidden ? null : fault !== undefined, fault);
+  raise(number, "wait", agents === undefined || hidden || (fault === undefined && behind) ? null : fault !== undefined, fault);
   return broke === null ? null : { ...plain, kind: "stalled", text: `Stalled: waiting on braid ${broke.words}`, verb: "for", age: age(broke.since, sig.now), since: broke.since, ...toldLine(sig, fault) };
 }
 

@@ -39,6 +39,8 @@ interface Who {
   model?: string;
   worker?: boolean;
   turns?: Map<string, unknown>;
+  /** Other braids with an idle coordinator. */
+  others?: string[];
 }
 const t3Of = (o: Who = {}): any => {
   const co = o.coordinator ?? "idle";
@@ -48,7 +50,7 @@ const t3Of = (o: Who = {}): any => {
     status: { state: "ok" },
     threads: new Map<string, unknown[]>(o.worker === true ? [["0007", [{ id: "w1", role: "worker", pending: 0, link: null, provider: null }]]] : []),
     coordinators: new Map(co === "running" ? [["0007", c]] : []),
-    idleCoordinators: new Map(co === "idle" ? [["0007", c]] : []),
+    idleCoordinators: new Map([...(co === "idle" ? [["0007", c] as const] : []), ...(o.others ?? []).map((n) => [n, { ...c, id: `c-${n}` }] as const)]),
     states: new Map<string, string>([...(co === "none" ? [] : [[CO, co] as [string, string]]), ...(pm === "none" ? [] : [[PM, pm] as [string, string]])]),
     links: new Map(),
     ...(o.turns === undefined ? {} : { turns: o.turns }),
@@ -359,7 +361,8 @@ const TABLE: readonly { name: string; sc: Scenario; first?: number; owed?: boole
     ...(a.name === "an unreadable brief" ? { sent: { "not started": "a brief that can't be read says no status" } } : {}),
   })),
   { name: "the braid's own stall", sc: { braid: between } },
-  { name: "a wait whose addressee is gone", sc: { braid: lone, extra: { waits: [goneWait] } } },
+  // A PM alive would be reminded instead, so the wait is broken only with its thread gone; the programme stays, to be snoozed.
+  { name: "a wait whose addressee is gone", sc: { braid: lone, t3: { pm: "none" }, extra: { waits: [goneWait] } } },
   { name: "a worker's long turn", sc: { braid: lone, t3: { worker: true, turns: turnOf("w1") } }, first: 61, sent: { queued: "its turn runs: the braid is active", "not started": "its turn runs: the braid is active" } },
   { name: "a coordinator's long turn", sc: { braid: lone, t3: { coordinator: "running", turns: turnOf(CO) } }, first: 61, sent: { queued: "its turn runs: the braid is active", "not started": "its turn runs: the braid is active" } },
 ];
@@ -369,14 +372,21 @@ for (const row of TABLE) {
     const meant = row.sent?.[condition];
     test(`${row.name} × ${condition}: ${meant === undefined ? "nobody is told while it lasts, and nobody twice" : `sent, since ${meant}`}`, async () => {
       const first = row.first ?? 11;
-      // The condition comes after the first agent was told, and from the start.
-      for (const [from, to] of [[first + 4, first + 90], [0, first + 90]] as const) {
+      const start = (sc: () => Scenario): ReturnType<typeof board> => {
         const w = world();
         if (row.owed === true) {
           signals.writeBroke(w.root, "0007 pause owed", new Date(0).toISOString());
         }
+        return board(sc, { pm: true, w });
+      };
+      // Without the condition the alarm is sent: a row that never sends would prove nothing.
+      const control = start(() => row.sc);
+      await through(control, [0, first, first + 12]);
+      assert.ok(control.log.length > 0, "sent with no condition");
+      // The condition comes after the first agent was told, and from the start.
+      for (const [from, to] of [[first + 4, first + 90], [0, first + 90]] as const) {
         let on = false;
-        const b = board(() => (on ? lay(row.sc) : row.sc), { pm: true, w });
+        const b = start(() => (on ? lay(row.sc) : row.sc));
         const at_ = async (minutes: readonly number[], lasting: boolean): Promise<void> => {
           on = lasting;
           await through(b, minutes);
@@ -399,6 +409,18 @@ for (const row of TABLE) {
     });
   }
 }
+
+test("a gone wait whose addressee is paused, beside a live one, keeps its clock and is told once", async () => {
+  const waits = [goneWait, { ...goneWait, code: "q-3", to: "0001" }];
+  let held = false;
+  const b = board(() => ({ braid: lone, t3: { others: ["0001"] }, extra: { waits, ...(held ? { pauses: new Map([["0002", { braid: "0002", reason: "limit", by: "coordinator", thread: "x", provider: "codex", window: "five_hour", label: null, usedPercent: null, resetsAt: null, resumeAt: iso(5000), task: null, at: iso(0) }]]) } : {}) } }), { pm: false });
+  await through(b, [0, 11]);
+  held = true;
+  await through(b, [15, 30]);
+  held = false;
+  await through(b, [31, 42, 60]);
+  assert.deepEqual(b.log.map(([m, who]) => `${m} ${who}`), ["11 coordinator"]);
+});
 
 test("a refresh while the board's pause message is being sent tells nothing beside it; one that failed or had nobody to go to is told", async () => {
   const sc = ALARMS.find((a) => a.name === "a pause that failed")?.sc as Scenario;
