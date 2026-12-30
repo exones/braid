@@ -1,0 +1,21 @@
+{
+  "code": "q-c18i",
+  "item": "0205",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "hand-off 2026-12-30T234333Z-after-D.md; a fresh session is needed",
+  "words": "round zebra",
+  "by": "coordinator",
+  "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-30T23:43:40.976Z",
+      "by": "coordinator"
+    }
+  ]
+}
