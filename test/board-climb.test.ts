@@ -323,51 +323,98 @@ test("a programme's stall keeps its PM's failed turn while T3 can't be read, so 
 const hold = (extra: object = {}): Map<string, unknown> => paused({ reason: "hold", by: "user", thread: null, hold: { words: "wait", waitsFor: null }, ...extra });
 const snooze = (): Map<string, unknown> => new Map([["pm/p", { at: iso(-30), until: iso(5000), by: "user", note: null }]]);
 
-/** The braid's alarms that a hold, a limit pause or a snooze hushes: every one but the pause's own two. */
-const HUSHED = ALARMS.filter((a) => !/pause|resume/.test(a.name));
+/** A condition under which a braid's alarms send nothing, laid over a scenario. */
+type Lay = (sc: Scenario) => Scenario;
+const over = (sc: Scenario, extra: object): Scenario => ({ ...sc, extra: { ...sc.extra, ...extra } });
+const question = { id: "0007", code: "q-hush", kind: "question", text: "Which?", at: iso(-1), state: "open", thread: CO, events: [] };
+const queuedPlans = (): any[] => [planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", `thread: ${PM}`, "state: running", "rows:", "  - P1 | 0007 | Seven | running", "queue:", `  - 0007 ${iso(-60)}`, "---", ""].join("\n"))];
 
-for (const alarm of HUSHED) {
-  test(`${alarm.name}: a held, paused or snoozed braid is told nothing and says nothing of who was told`, async () => {
-    for (const extra of [{ pauses: hold() }, { pauses: paused({ resumeAt: iso(5000) }) }, { snoozes: snooze() }]) {
-      const b = board(() => ({ ...alarm.sc, extra: { ...alarm.sc.extra, ...extra } }), { pm: true });
-      const card = await through(b, [0, 11, 21, 41, 61]);
-      assert.equal(b.log.length, 0);
-      for (const need of [card.need, card.strands[0]?.need]) {
-        assert.equal(need?.told, undefined);
+const CONDITIONS: Readonly<Record<string, Lay>> = {
+  held: (sc) => over(sc, { pauses: hold() }),
+  // The overdue resume and the failed pause are a limit pause's own: theirs stays on the record.
+  "a limit pause": (sc) => (sc.extra !== undefined && "pauses" in sc.extra ? sc : over(sc, { pauses: paused({ resumeAt: iso(5000) }) })),
+  "a snoozed question": (sc) => over(sc, { requests: new Map([["0007", question]]), open: [question], snoozes: new Map([[question.code, { at: iso(-1), until: iso(5000), by: "user", note: null }]]) }),
+  "a snoozed programme": (sc) => over(sc, { snoozes: snooze() }),
+  queued: (sc) => over(sc, { plans: queuedPlans() }),
+  "not started": (sc) => ({ ...sc, braid: { ...sc.braid, brief: { ...sc.braid.brief, status: "Planned" } } }),
+};
+
+const turnOf = (id: string): Map<string, unknown> => new Map([[id, { run: "r1", startedAt: iso(0), pending: 0, link: null }]]);
+/** A strand-less wait whose addressee has no coordinator and no PM. */
+const goneWait = { id: "0007", code: "q-2", to: "0002", state: "open", at: iso(-5), eta: null, doneWhen: "braid:0002", thread: CO, events: [], text: "w", kind: "question" };
+/** Every strand not started: the braid's own stall is the coordinator's. */
+const between = { ...stranded, strands: stranded.strands.map((s: any) => ({ ...s, brief: { ...s.brief, status: "To Do" } })) };
+
+/**
+ * Every alarm of the braid's table. `first`: the minute its first agent hears. `sent`: the conditions under which it is meant to be
+ * sent, each with why.
+ */
+const TABLE: readonly { name: string; sc: Scenario; first?: number; owed?: boolean; sent?: Readonly<Record<string, string>> }[] = [
+  ...ALARMS.map((a) => ({
+    name: a.name,
+    sc: a.sc,
+    ...(a.name === "a pause that failed" ? { owed: true, sent: { "a limit pause": "it is the pause's own" } } : {}),
+    ...(a.name === "an overdue resume" ? { sent: { "a limit pause": "it is the pause's own" } } : {}),
+    ...(a.name === "a coordinator on another model" ? { sent: { queued: "its coordinator runs: the braid is active" } } : {}),
+    ...(a.name === "an unreadable brief" ? { sent: { "not started": "a brief that can't be read says no status" } } : {}),
+  })),
+  { name: "the braid's own stall", sc: { braid: between } },
+  { name: "a wait whose addressee is gone", sc: { braid: lone, extra: { waits: [goneWait] } } },
+  { name: "a worker's long turn", sc: { braid: lone, t3: { worker: true, turns: turnOf("w1") } }, first: 61, sent: { queued: "its turn runs: the braid is active", "not started": "its turn runs: the braid is active" } },
+  { name: "a coordinator's long turn", sc: { braid: lone, t3: { coordinator: "running", turns: turnOf(CO) } }, first: 61, sent: { queued: "its turn runs: the braid is active", "not started": "its turn runs: the braid is active" } },
+];
+
+for (const row of TABLE) {
+  for (const [condition, lay] of Object.entries(CONDITIONS)) {
+    const meant = row.sent?.[condition];
+    test(`${row.name} × ${condition}: ${meant === undefined ? "nobody is told while it lasts, and nobody twice" : `sent, since ${meant}`}`, async () => {
+      const first = row.first ?? 11;
+      // The condition comes after the first agent was told, and from the start.
+      for (const [from, to] of [[first + 4, first + 90], [0, first + 90]] as const) {
+        const w = world();
+        if (row.owed === true) {
+          signals.writeBroke(w.root, "0007 pause owed", new Date(0).toISOString());
+        }
+        let on = false;
+        const b = board(() => (on ? lay(row.sc) : row.sc), { pm: true, w });
+        const at_ = async (minutes: readonly number[], lasting: boolean): Promise<void> => {
+          on = lasting;
+          await through(b, minutes);
+        };
+        if (from > 0) {
+          await at_([0, first], false);
+        }
+        const before = b.log.length;
+        await at_([from, from + 1, from + 12, from + 25, to], true);
+        const during = b.log.length - before;
+        if (meant === undefined) {
+          assert.equal(during, 0, `told while it lasts, from ${from}: ${b.log.join(" ")}`);
+        } else if (from === 0) {
+          assert.ok(during > 0, "sent while it lasts");
+        }
+        await at_([to + 1, to + 5, to + 12, to + 23, to + 45, to + 90], false);
+        const told = b.log.map(([, who]) => who);
+        assert.equal(new Set(told).size, told.length, `each agent once: ${b.log.join(" ")}`);
       }
-    }
-  });
-
-  test(`${alarm.name}: a hold and its release repeat nothing`, async () => {
-    let held = false;
-    const b = board(() => (held ? { ...alarm.sc, extra: { ...alarm.sc.extra, pauses: hold() } } : alarm.sc), { pm: true });
-    await through(b, [0, 11]);
-    const before = b.log.map(([, who]) => who);
-    held = true;
-    await through(b, [15, 30, 100]);
-    assert.equal(b.log.length, before.length, "nothing while held");
-    held = false;
-    await through(b, [101, 105]);
-    assert.equal(b.log.length, before.length, "nothing at once after the release");
-    await through(b, [112, 125, 160]);
-    const after = b.log.map(([, who]) => who);
-    assert.equal(new Set(after).size, after.length, `each agent once: ${after.join(", ")}`);
-  });
+    });
+  }
 }
 
-test("the pause's own alarms stay for a paused braid, and go quiet under a hold or a snooze", async () => {
-  for (const extra of [{ snoozes: snooze() }]) {
-    const b = board(() => ({ braid: lone, extra: { pauses: paused({ resumeAt: iso(-25) }), ...extra } }), { pm: true });
-    await through(b, [0, 11, 21, 41]);
-    assert.equal(b.log.length, 0);
-  }
-});
-
-test("a queued or not started braid is told nothing", async () => {
-  const later = { ...stranded, brief: { ...stranded.brief, status: "Planned" } };
-  const b = board(() => ({ braid: later, gh: pr("failing") }), { pm: true });
-  await through(b, [0, 11, 21, 41]);
-  assert.equal(b.log.length, 0);
+test("a refresh while the board's pause message is being sent tells nothing beside it; one that failed or had nobody to go to is told", async () => {
+  const sc = ALARMS.find((a) => a.name === "a pause that failed")?.sc as Scenario;
+  const sending = world();
+  signals.writeBroke(sending.root, "0007 pause owed", iso(11));
+  const during = board(() => sc, { pm: true, w: sending });
+  await through(during, [0, 11, 12]);
+  assert.equal(during.log.length, 0);
+  signals.writeBroke(sending.root, "0007 pause told pm", iso(12));
+  await through(during, [21, 31, 41]);
+  assert.equal(during.log.length, 0);
+  const failed = world();
+  signals.writeBroke(failed.root, "0007 pause owed", new Date(0).toISOString());
+  const after = board(() => sc, { pm: false, w: failed });
+  await through(after, [0, 11]);
+  assert.deepEqual(after.log.map(([, who]) => who), ["coordinator"]);
 });
 
 /** A goal in wrap-up: every strand Done, the final PR open, the coordinator running. */

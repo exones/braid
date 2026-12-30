@@ -17,7 +17,13 @@ Decisions: the user's, from the plan: an agent first, times 10/20/40 minutes and
 - A programme's own stall keeps today's timing: the PM is nudged at 10 minutes, the user gets it 10 minutes later.
 - A PM told of a coordinator's stall gets `From the board:` with "The coordinator was told at …", so `braid-pm`'s reading of `From the board` still holds.
 - Alarm messages go to `t3 thread send` on standard input.
-- A failed pause's first message is the steerer's escalation, as today. The steerer writes `<braid> pause owed` before it sends; without that key (a pause from before the update) the alarm reads as told.
+- A failed pause's first message is the steerer's escalation, as today. Without a `<braid> pause owed` key (a pause from before the update) the alarm reads as told.
+- Every alarm is raised through one function (`raiseTo`), which takes what is wrong apart from what keeps the alarm off, so a hush never reads as the fault's end. A long turn goes through it too.
+- A queued or not started braid with a thread on its turn or running is active: its long turn is told (both), and a queued braid's coordinator on another model. An unreadable brief says no status, so it isn't "not started".
+
+The review's two unverified points about the steerer, each tried with a test:
+- A refresh between `<braid> pause owed` and the told mark did send the climb's message beside the escalation (read, and the key's presence alone allowed it). Fixed: `owed` holds the time the send started, and it counts as owed only after 10 minutes.
+- A failed pause with no PM and no coordinator target did read as told. Fixed: the steerer writes `owed` as never sent, and the same for an escalation that failed.
 - While the gate holds a message, a fault that joins waits for the next one, so a refused send is counted.
 - A long turn past its declared time is a fault from that time, told at once.
 - A PM that can't be told is skipped when its turn comes.
@@ -39,7 +45,7 @@ Needs the user: none
 ## Verified
 
 - Type check: `braid gate` (`npm run typecheck`, `tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit`) exit 0.
-- Test files, one at a time under `braid gate`: `board-climb` 51/0, `board-nudge` 27/0, `long-turn` 12/0, `lanes` 19/0.
+- Test files, one at a time under `braid gate`: `board-climb` 110/0 (with a table of every alarm against held, limit pause, snoozed question, snoozed programme, queued and not started), `board-steer` 52/0, `board-nudge` 27/0, `long-turn` 12/0, `lanes` 19/0, `board-remind` 16/0, `board-valve` 32/0.
 - The first head on the base branch (`1485a04e`): 29 of the 32 tests of `board-climb` then failed. Not measured again for the tests added in the fix round.
 - CI at `0965a9e0`: `verify (ubuntu-latest)` failed one test of `long-turn` that still looked for the removed `nudge` field; fixed.
 

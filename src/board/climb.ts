@@ -20,6 +20,9 @@ export const USER_STEP_MS = 20 * 60_000;
 /** A merge with no request reaches the user this long after it began, as a handover does. */
 export const MERGE_USER_MS = 60 * 60_000;
 
+/** The value of an `owed` key when no send is under way: it failed, or there was nobody to send to. */
+export const NEVER = new Date(0).toISOString();
+
 export interface Fault {
   /** The alarm's lasting name, `<item>-<what>` (`0123-A-checks`), the same until the fault ends. */
   readonly name: string;
@@ -44,7 +47,10 @@ export interface Fault {
   readonly after?: number;
   /** The agents in order; a role that never applies (no PM) is left out, a gone one has `thread: null`. */
   readonly agents: readonly Agent[];
-  /** The first agent was told at `at` by someone else (the board's own pause message), unless the clock has the key `unless`. */
+  /**
+   * The first agent was told at `at` by someone else (the board's own pause message), unless the clock says under `unless` that the
+   * message is still owed: the time its send started, or `NEVER`. A send gets `BROKE_MS` before it counts as not gone out.
+   */
   readonly given?: { readonly at: string; readonly unless: string };
   /** The clock keys a told mark is written under, when not `<key> told <role>` (a stall keeps its own). */
   readonly marks?: Partial<Record<Role, string>>;
@@ -91,7 +97,8 @@ export function climbOf(f: Fault, seen: Readonly<Record<string, string>>, now: D
     }
   }
   const first = f.agents[0];
-  if (first !== undefined && told[first.role] === undefined && f.given !== undefined && !(f.given.unless in seen)) {
+  const owed = f.given === undefined ? undefined : seen[f.given.unless];
+  if (first !== undefined && told[first.role] === undefined && f.given !== undefined && (owed === undefined || t - Date.parse(owed) < BROKE_MS)) {
     told[first.role] = f.given.at;
   }
   const avail = f.agents.filter((a): a is Agent & { readonly thread: string } => a.thread !== null && markAt(seen, lostKey(f, a.role), start) === undefined);
