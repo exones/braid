@@ -1,0 +1,26 @@
+{
+  "code": "q-nti6",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Two clicks are left for the test: confirm the Codex sign-in in your browser, and restart Agent Orchestrator",
+  "context": "**Where:** braid (the tool itself), programme \"autonomous dev machine\", the test of four ways to build the same small app (P111), Thursday 31 December.\n\n**What this is about:** you asked the PM to do the two setup steps. Two clicks are left that only you can make.\n\n- **Codex sign-in:** the sign-in page is open in the browser on your computer. Choose your usual ChatGPT account and confirm. Your normal Codex stays signed in.\n- **Agent Orchestrator:** quit it once, also its icon beside the clock, and start it again. Its usage data is switched off from that start on.\n\n**What was checked:** the off switch is the one its own documentation names. The app's page can't be operated from outside.\n\n**What your answer unblocks:** the GPT judge of the test, and the preparation on Thursday morning.",
+  "options": [
+    "Done",
+    "The sign-in page is gone or looks different"
+  ],
+  "words": "salty comet",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-30T18:08:51.466Z",
+      "by": "pm",
+      "about": "P111",
+      "beforeStart": true
+    }
+  ]
+}
