@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0205: mockups, your word. Thursday after 07:00: the test (P111), then 0088's drive part"
+next: "0205: 0205/C to E, then its final PR. Thursday after 07:00: the test (P111); 0088's drive part after 0205"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1686,3 +1686,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-30 12:28: the user on 0205 (The board has no Needs You lane): "take into consideration what changed, adjust and continue given we have enough usage". Sent to its coordinator: adjust the plan to today's main itself, go on before the reset while at least 8% of the week is left (82% used, forecast 90% now), one worker at a time; the mockups still stop for the user's word, parts that don't depend on the look may go on meanwhile.
 - 2026-12-30 15:42: 0205 (The board has no Needs You lane) reported at its start: plan adjusted to main 2057d99d, Completion boxes unchanged, 0205/A (Mockups) running; about 2,800 lines in 75 files.
 - 2026-12-30 15:42: pace: 3 -> 4 places in all at 15:40, by method 3's own rule (83% used, 0.42% an hour over 24 hours, forecast 89% at the reset). 5 are at work, so no place is free and nothing new starts; the other PMs aren't messaged, as nothing changes for them. The caps stay until Thursday 07:00: too little of the week is left to raise them for.
+- 2026-12-30 16:09: 0205 (The board has no Needs You lane): the user approved the look at 14:17 (brown-rabbit-r608: A, all three choices as recommended). 0205/A (Mockups, #859) and 0205/B (An alarm goes first to the agent that can act on it, #860, three fix rounds, last review not blocking, checks green) are merged into the braid branch. Hand-off 2026-12-30T150649Z-after-B.md; fresh session sent, it goes on with 0205/C (What nobody acted on comes to the Questions panel). As 0205 no longer waits for the user's word, 0088's narrowed part (V, I, X) comes after 0205 (braid's limit is 1 from Thursday).
