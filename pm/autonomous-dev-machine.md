@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0205: 0205/D and E, then its final PR. Thursday after 07:00: the test (P111); 0088's drive part after 0205"
+next: "0205: 0205/D and E, then its final PR; 0088/V tonight. Thursday after 07:00: the test (P111)"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1689,3 +1689,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-30 16:50: last trial report on impact tracking (0124, Changes know their impact) from the other project's 0027: two real misses, both in or in front of shared code, both found by the reviewer's repeat of the search and none by the worker's; time not measured. Kept as leftover 2026-12-30-j6n8 (one sentence for the worker skill: also look at what checks the input before the change); a skill change, so the user's word, after the feature stop. Its second point, no squash in braid accept --merge, is known (2026-12-25-ipmw, 2026-12-22-z4it) and belongs to 0193 (An accepted change stays accepted, and squash merges work).
 - 2026-12-30 18:00: 0205/C (What nobody acted on comes to the Questions panel, #861) merged into the braid branch, one fix round, last review not blocking, checks green. Hand-off 2026-12-30T165921Z-after-C.md; fresh session sent, it goes on with 0205/D (The lane is gone). 84% of the week used, forecast 90%.
 - 2026-12-30 18:09: the user tried Agent Orchestrator: 'it looks like a poor clone of T3 so far: slower, less convenient. How to use its orchestration tools?' Measured: only imported chats so far, no orchestrator started; usage data is on; automatic review is on in the projects (our notes said off by default). Explained how to start one; the test's start sheet for run 3 corrected (path, usage data, review default). Still missing for P111: usage data off, Codex sign-in.
+- 2026-12-30 18:11: pace: 3 at work, 4 places, 84% used, forecast 90%. The free place went to 0088 (braid tidies up after itself in T3), as the other programmes' work waits for the reset or for test machines (their lines and waits read) and braid's limit is 2 until Thursday 07:00. Go sent, fresh session: tonight only 0088/V (a reviewer's or checker's folder goes once it has reported), then back in line behind 0205; 0088/I and 0088/X later; 0088/W, D and F wait for the end of the feature stop. This replaces 'after 0205' of 16:09. Caps not raised.
