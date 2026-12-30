@@ -26,6 +26,7 @@ test("what waits: one merge by its number, else a count, of strands when two or 
   assert.deepEqual(waits(card(), [q("0001", "q-a")]), ["Waits for you: 1 question", ["q-a"]]);
   assert.deepEqual(waits(card(), [review("0001", "q-a", 9), review("0001", "q-b", 10)]), ["Waits for you: 2 merges", ["q-a", "q-b"]]);
   assert.deepEqual(waits(card({ total: 3 }), [q("0001/A", "q-a"), q("0001/B", "q-b"), q("0001/B", "q-c")]), ["Waits for you: 2 of 3 strands", ["q-a", "q-b", "q-c"]]);
+  assert.deepEqual(waits(card(), [review("0001", "q-a", 9), q("0001", "q-b")]), ["Waits for you: 1 question, 1 merge", ["q-a", "q-b"]]);
   assert.deepEqual(waits(card(), [], [row("t3")]), ["Waits for you: 1 question", ["0001 t3"]]);
 });
 
@@ -54,5 +55,6 @@ test("what broke: each strand's, the coordinator's model, and a limit's row on e
   assert.deepEqual(cardSigns(model, [], []).broke.map((b: any) => [b.title, b.text]), [["Wrong model 12 min ago", "it runs on another model"]]);
   const limit = row("limit", { name: "limit codex", text: "Weekly limit used up", braids: ["0001", "0002"], owner: { braid: null } });
   assert.deepEqual(broke(card(), [limit]), [["Weekly limit used up", null, "limit codex", true]]);
+  assert.deepEqual(broke(card({ need: { kind: "limit", text: "Weekly limit of codex", age: "50m", who: null } }), [limit]), [["Weekly limit used up", null, "limit codex", true]], "the row says it once");
   assert.deepEqual(broke(card({ id: "0003" }), [limit]), []);
 });

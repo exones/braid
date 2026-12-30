@@ -36,10 +36,10 @@ export function WaitsMark({ braid, sign }: { braid: TaggedCard; sign: WaitsSign 
         e.stopPropagation();
         openInPanel(braid.project, sign.codes[0] as string, braid.id);
       }}
-      className="mt-1.5 flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-left text-[12.5px] font-semibold text-amber-950 hover:border-amber-500 max-md:min-h-11 max-md:text-[13px]"
+      className="@container mt-1.5 flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-left text-[12.5px] font-semibold text-amber-950 hover:border-amber-500 max-md:min-h-11 max-md:text-[13px]"
     >
       <span><span aria-hidden>❓</span> {sign.text}</span>
-      <span aria-hidden className="whitespace-nowrap">Open ›</span>
+      <span aria-hidden className="whitespace-nowrap"><span className="hidden @[15rem]:inline">Open </span>›</span>
     </button>
   );
 }

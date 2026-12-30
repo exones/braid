@@ -75,7 +75,7 @@ function waitsOf(card: Card, questions: readonly Question[], rows: readonly Pane
           ? `Waits for you: ${all.length} question${all.length === 1 ? "" : "s"}`
           : merges === all.length
             ? `Waits for you: ${merges} merges`
-            : `Waits for you: ${all.length}`;
+            : `Waits for you: ${all.length - merges} question${all.length - merges === 1 ? "" : "s"}, ${merges} merge${merges === 1 ? "" : "s"}`;
   return { text, codes: all.map((w) => w.code) };
 }
 
@@ -86,6 +86,8 @@ function brokeOf(card: Card, rows: readonly PanelRow[]): BrokeSign[] {
     ...card.strands.flatMap((s: StrandCard) => chain(s.need).map((need) => ({ need, who: s.id }))),
   ];
   const merging = rows.some((r) => r.kind === "merge" && r.owner.braid === card.id);
+  // A limit used up for the week, or a pause that failed: one row over several braids, which says it for the card too.
+  const shared = rows.filter((r) => (r.kind === "limit" || r.chip === "pause") && r.braids?.includes(card.id) === true);
   const out: BrokeSign[] = [];
   const seen = new Set<string>();
   const add = (sign: BrokeSign): void => {
@@ -97,7 +99,7 @@ function brokeOf(card: Card, rows: readonly PanelRow[]): BrokeSign[] {
   for (const { need, who } of found) {
     const alarm = need.alarm;
     // A request and a T3 wait are questions; a merge in the panel is its row's.
-    if (need.code !== undefined || need.t3 === true || need.kind === "question" || (need.kind === "review" && (alarm === undefined || merging))) {
+    if (need.code !== undefined || need.t3 === true || need.kind === "question" || (need.kind === "limit" && shared.length > 0) || (need.kind === "review" && (alarm === undefined || merging))) {
       continue;
     }
     const row = alarm === undefined || alarm.left !== null ? undefined : rows.find((r) => r.name === alarm.name);
@@ -117,9 +119,8 @@ function brokeOf(card: Card, rows: readonly PanelRow[]): BrokeSign[] {
     const row = model.left === null ? rows.find((r) => r.name === model.name) : undefined;
     add({ key: model.name, title: model.title, detail: card.coordinator?.warning ?? "", ...(card.coordinator?.warning == null ? {} : { text: card.coordinator.warning }), line: model.left !== null ? `you left it at ${model.left}` : row === undefined ? model.line : null, row: row?.name ?? null, red: model.left === null, who: null });
   }
-  // A limit used up for the week, or a pause that failed: one row over several braids.
-  for (const r of rows) {
-    if ((r.kind === "limit" || r.chip === "pause") && r.braids?.includes(card.id) === true && !out.some((s) => s.row === r.name)) {
+  for (const r of shared) {
+    if (!out.some((s) => s.row === r.name)) {
       add({ key: r.name, title: r.text, detail: r.detail, line: null, row: r.name, red: true, who: null });
     }
   }
