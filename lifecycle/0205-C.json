@@ -1,0 +1,11 @@
+{
+  "id": "0205/C",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-30T15:09:00.780Z",
+      "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b",
+      "branch": "braid/0205/C-what-nobody-acted-on-comes-to-the"
+    }
+  ]
+}
