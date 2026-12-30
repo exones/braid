@@ -6,6 +6,20 @@
       "at": "2026-12-30T11:28:40.206Z",
       "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b",
       "branch": "braid/0205/A-mockups-the-board-without-needs-you-on-a"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-30T13:21:03.697Z",
+      "head": "b1898807624469b92a92458c2b192debcc374e44",
+      "review": "https://github.com/exones/braid/pull/859#issuecomment-8222205040",
+      "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-30T13:21:05.094Z",
+      "pr": 859,
+      "merge": "457ffab2f8c3a4e306558c2c4beec52c908bc433",
+      "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b"
     }
   ]
 }
