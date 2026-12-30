@@ -28,7 +28,7 @@ Expected size: about 120 lines in 5 files.
 
 ## Out of scope
 
-- Skills: this braid no longer changes them.
+- Skills: the two sentences the user approved on 2026-12-30 (silver-piano-fmn1) are in 0088/I.
 
 ## Completion
 

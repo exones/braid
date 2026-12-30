@@ -11,7 +11,7 @@ order: 37
 
 A removal that was stopped half way never leaves a folder nobody finishes: the next `braid clean` finishes it, or names it with the true reason. In the largest project, whose checkouts have submodules, 35 removals took over 30 minutes and one was cut off inside a folder.
 
-Expected size: about 300 lines in 4 files, half of them tests.
+Expected size: about 310 lines in 7 files, half of them tests.
 
 ## Start here
 
@@ -25,8 +25,11 @@ Expected size: about 300 lines in 4 files, half of them tests.
 - A run after a stop at any point finishes the folder, or names it as half deleted with what keeps it, never as "uncommitted changes" only because files are gone.
 - The 2-minute stop counts progress, not total time, so many folders in one run need no common limit; the run says how many are left when it is stopped by its own limit.
 
+- **Two skill sentences** (rides here so that it is in the early PR; nothing else in the skills changes): `.agents/skills/braid/SKILL.md`: the coordinator runs `braid clean <id> --yes` for that item after it has read a review; `.agents/skills/braid-pm/SKILL.md`: the PM does the same after a live check. Correct a sentence there that says a reviewer's checkout goes only after the merge. Read 0088/V's report for what the command then removes, and keep to the item, never the whole project.
+
 ## Already decided
 
+- The user, 2026-12-30 (silver-piano-fmn1): "A. Yes, add the two sentences", to a request that named exactly these two.
 - Done in `main` and not built again: folders whose git record is gone are listed with their size and reason (2026-12-22-cfys), leftovers show size and reason in clean and doctor (2026-12-22-357t), and a checkout without submodules is finished after a stop (0097/G, most of 2026-12-22-m735).
 - The user, 2026-12-22 (lazy-forest-nsjl): finishing a half-deleted worktree of a finished item deletes ignored files too, as a normal clean does. It covers only what is committed or ignored.
 - The checks before a removal don't change: this strand changes how a folder that may go is deleted, not which one may go.
@@ -48,6 +51,8 @@ A stop right after `.git` went, in the middle of a submodule, between the submod
   Proof: tests with an unpushed commit, a stash and an uncommitted file; each fails when its check is taken out.
 - [ ] A half-deleted folder that stays is named as half deleted, with what keeps it
   Proof: a test on the line's text for each kept case.
+- [ ] The braid skill and the braid-pm skill each say when to run `braid clean` for the item, and no sentence in them contradicts it
+  Proof: the diff of the two files, and a search for `braid clean` and for the reviewer's checkout over `.agents/skills/` in report.md.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (docs/cli.md, docs/decisions.md), or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes
