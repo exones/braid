@@ -1,6 +1,6 @@
 The docs and the skills describe the board without the Needs You lane, and a coordinator and a PM know what to do with an alarm's message.
 
-- **`docs/board.md`:** the 22 places that still spoke of the lane, or of what the page no longer shows, now follow the code (broken waits, requests, the cleanup request, holds, long turns, tidy, pushes, the details boxes, the phone). The part on `.braid/broke.json` names `<key> left` and `<thread> waits` beside who was told.
+- **`docs/board.md`:** the places that still spoke of the lane, or of what the page no longer shows, now follow the code (broken waits, requests, the cleanup request, holds, long turns, tidy, pushes, the details boxes, the phone). The part on `.braid/broke.json` names `<key> left` and `<thread> waits` beside who was told.
 - **Pictures:** 17 are new from `braid board --demo` (the board, expanded, Details off, the Held lane, a held programme, the Questions panel six times, the programme chip twice, a braid with no request, the headings, the projects twice). 39 whose subject is something else keep the old picture and say "*Older lanes.*" beside it; the page's top says what that means.
 - **Skills:** the lanes' table loses its row, and `braid` and `braid-pm` say what to do with an alarm. They name no times; those stand in `docs/board.md`.
 - No product code changed. The docs show no fault in the code.
@@ -41,10 +41,10 @@ Over README.md, `docs`, `src`, `web/src` and `.agents/skills`, without regard to
 | Where | Why |
 | --- | --- |
 | `docs/board.md` 7, 23 | say that the lane is gone |
-| `docs/board.md` 250, 255, 475 to 497, 659; `docs/cli.md` 72; `docs/braids-format.md` 467; `docs/getting-started.md` 10; `src/cli.ts` 109; `src/commands/requests.ts` 654; `src/board/programme.ts` 153, 368 | the group "Needs you" of the programmes panel, which exists |
+| `docs/board.md` 250, 253, 255, 475 to 497, 659; `docs/cli.md` 72; `docs/braids-format.md` 467; `docs/getting-started.md` 10; `src/cli.ts` 109; `src/commands/requests.ts` 654; `src/board/programme.ts` 153, 368 | the group "Needs you" of the programmes panel, which exists |
 | `docs/roadmap.md` 12 | the lanes over time, with its end in 0205 |
 | `docs/decisions.md`, `docs/decisions-history.md`, `docs/design/board-mockups/` | past records; 0205/D noted the change on the decisions it touches |
-| "needs you" as plain words (README.md 64; `docs/board.md` 3, 44, 47, 247, 290, 523, 571; `docs/autonomy.md` 149; `src/board/marks.ts`, `model.ts`, `demo.ts`) | no lane is meant |
+| "needs you" as plain words (README.md 64; `docs/board.md` 3, 46, 49, 57, 210, 247, 290, 523, 571, 669, 760, 1232, 1258; `docs/autonomy.md` 149; `src/board/marks.ts`, `model.ts`, `demo.ts`) | no lane is meant |
 
 ## Docs checked
 
