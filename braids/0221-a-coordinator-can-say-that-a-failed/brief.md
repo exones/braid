@@ -33,15 +33,17 @@ Since 0205 (The board has no Needs You lane) an alarm that nobody ends climbs fr
 
 ## Plan
 
-Tests beside the existing ones of the climb and the rows, shown failing on today's code; then the rule in `src/board/model.ts` (and `climb.ts` for the message), and the docs.
+1. `derive` (`src/board/model.ts`): a timed wait of the item or its braid, opened after each red check was first seen, makes the failed-checks condition false; the card gets `expected`.
+2. `.braid/broke.json` gets `<id> red` (check name to first sighting), kept until the PR is green or gone (`src/board/signals.ts`).
+3. The quiet line in `web/src/App.tsx`, the message's text, tests (shown failing on the base code), docs.
 
 ## Completion
 
-- [ ] A timed wait opened after the checks failed keeps the alarm from the PM and the user until its time; the card says it is expected, until when and why.
+- [x] A timed wait opened after the checks failed keeps the alarm from the PM and the user until its time; the card says it is expected, until when and why.
   Proof: tests in `test/board-climb.test.ts` and `test/board-rows.test.ts` that fail on today's code: wait opened after the failure (no message, row or count), and before it (as today).
-- [ ] It comes back when the time has passed, when the wait is closed, and when another check fails.
+- [x] It comes back when the time has passed, when the wait is closed, and when another check fails.
   Proof: one test each, also over a restart (the state read again from the file).
-- [ ] The message to the agent names the command.
+- [x] The message to the agent names the command.
   Proof: a test of the text.
-- [ ] The docs describe the behaviour this braid built.
+- [x] The docs describe the behaviour this braid built.
   Proof: `docs/board.md` ("Alarms climb", "Broke") and `docs/cli.md` (`wait`) say it; `docs/decisions.md` has the decision with its why.
