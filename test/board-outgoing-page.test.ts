@@ -3,7 +3,7 @@ import "./support/git-pin.ts";
 // board didn't confirm arrives once, a failed save comes back on its question, and the phone hears once of a list that stays unsent. The
 // page's own modules against a real board server.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { join } from "node:path";
@@ -496,10 +496,10 @@ test("the line counts and turns red, and the list says each step and what went w
   assert.doesNotMatch(second.error, /could not resolve/);
   assert.deepEqual(second.acts, ["retry"]);
   assert.deepEqual(second.steps.map((s: any) => s.state), ["done", "done", "failed", "later"]);
-  // One refused as it was sent is counted too, with its time in words, and a kept one asks after ten minutes.
+  // One refused as it was sent for coming second is a note, with its time in words, and a kept one asks after ten minutes.
   const old = { project: NOW, handle: "calm-otter-7k2m", press: "A", label: "A · Now", started: Date.now() - 11 * 60_000, note: `already answered by the PM at ${new Date(Date.now() - 20_000).toISOString()}: B` };
   const own = View.entries([], [{ ...old, id: clickId(8), phase: "closed" }, { ...old, id: clickId(9), phase: "kept", note: null }], () => false, Date.now(), false);
-  assert.deepEqual(View.lineOf(own), { text: "Outgoing: 2, not saved yet", red: true });
+  assert.deepEqual(View.lineOf(own), { text: "Outgoing: 1, not saved yet", red: true });
   assert.match(own.find((e: any) => e.id === clickId(8)).error, /answered by the PM 20 s ago: B/);
   assert.match(own.find((e: any) => e.id === clickId(9)).error, /Send it now\?/);
   // What came back is in view, also for a question that was folded under Not active.
@@ -535,4 +535,138 @@ test("the phone hears once, ten minutes after the oldest click, of the project a
   restarted.outgoing("demo", [new Date(start + 32 * 60_000).toISOString()], start + 43 * 60_000);
   await restarted.idle();
   assert.equal(sent.length, 2, "a new spell");
+});
+
+/** The panel as text, with what the record shows closed. */
+const read = (page: any, outgoing: any[], decided: any[]): string =>
+  page
+    .renderToStaticMarkup(page.createElement(page.Tooltip.Provider, null, page.createElement(page.QuestionsPanel, { questions: [], outgoing, decided, open: true, setOpen: () => {}, refresh: () => {}, phone: true, width: { now: 400, max: 600, set: () => {} }, projects: [NOW] })))
+    .replace(/<[^>]+>/g, "")
+    .replaceAll("&#x27;", "'");
+const recorded = (over: object): any => ({ project: NOW, code: "q-7k2m", handle: "calm-otter-7k2m", id: "0001", programme: null, act: "decide", text: "First question?", who: "coordinator of 0001", answer: "B. Later", by: "user", outcome: null, reason: null, at: new Date(Date.now() - 20_000).toISOString(), undelivered: false, retry: false, ...over });
+const second = (over: object = {}): any => row({ back: true, state: "refused", label: "Answer to 0001: A. Now", error: `calm-otter-7k2m (0001) is already answered by the user at 2026-12-20 10:00Z: B. Later`, ...over });
+
+test("the user's own differing second answer says so, with the recorded one kept or theirs of now used instead; the PM's reads as before", async () => {
+  local.clear();
+  const page = await openPage();
+  // Pressed after the recorded answer, and before it.
+  for (const pressed of [1_000, 60_000]) {
+    const said = read(page, [second({ at: new Date(Date.now() - pressed).toISOString() })], [recorded({})]);
+    assert.match(said, /You answered this twice\. On the record: “B\. Later”; the agent works with it\. Your press here was “A, Now”\./);
+    assert.match(said, /Keep the recorded oneUse “A” instead/);
+    assert.doesNotMatch(said, /Keep theirs|Change it to mine|after you|Came back/);
+  }
+  // A long typed answer is cut on the button only.
+  const long = "Only after we have measured it on the big repository";
+  const typed = read(page, [second({ body: { handle: "calm-otter-7k2m", text: long }, label: `Answer to 0001: ${long}` })], [recorded({})]);
+  assert.match(typed, new RegExp(`Your press here was “${long}”\\.`));
+  assert.match(typed, /Use “Only after we have measured it…” instead/);
+  // The same after the user dismissed it.
+  assert.match(read(page, [second({})], [recorded({ answer: "", outcome: "dismissed" })]), /You answered this twice\. On the record: “dismissed”/);
+  const pm = read(page, [second({})], [recorded({ by: "pm", at: new Date(Date.now() - 1_000).toISOString() })]);
+  assert.match(pm, /The PM answered \d+ s after you: “B\. Later”\. Yours was “A, Now”\. The agent works with the PM's\./);
+  assert.match(pm, /Keep the PM'sChange it to mine/);
+});
+
+test("a click that came second isn't red or counted as failing; every other refusal is", () => {
+  const line = (rows: any[], sends: any[] = []) => View.lineOf(View.entries(rows, sends, () => false, Date.now(), false));
+  const note = { text: "1 note to read", red: false, notes: true };
+  assert.deepEqual(line([second({})]), note);
+  assert.deepEqual(line([second({ error: "calm-otter-7k2m (0001) is already answered by the PM at 2026-12-20 10:00Z: B. Later" })]), note);
+  assert.deepEqual(View.entries([second({})], [], () => false, Date.now(), false)[0].steps.map((s: any) => s.text), ["✓ saved here", "already answered"]);
+  const sent = { project: NOW, id: clickId(8), handle: "calm-otter-7k2m", press: "A", label: "A · Now", started: Date.now(), note: "already answered by the user: B", phase: "closed" };
+  assert.deepEqual(line([], [sent]), note);
+  const red = { text: "Outgoing: 1, 1 failing", red: true };
+  assert.deepEqual(line([second({ error: "calm-otter-7k2m is a wait" })]), red);
+  assert.deepEqual(line([], [{ ...sent, phase: "failed", note: "one line of text" }]), red);
+});
+
+test("the same answer twice leaves nothing: a click on the board's list, and one the page kept", async () => {
+  const w = world();
+  const [q, z] = [ask(w, "First question?"), ask(w, "Second question?")];
+  // The list is another board's for now: the clicks are only saved.
+  mkdirSync(join(w.root, ".braid"), { recursive: true });
+  const lock = join(w.root, ".braid", "outgoing.lock");
+  writeFileSync(lock, "another board");
+  const board = await served(w);
+  try {
+    connect(board);
+    const page = await openPage();
+    local.clear();
+    await page.submit(NOW, q.handle, "A", "A · Now", () => {});
+    await page.submit(NOW, z.handle, "A", "A · Now", () => {});
+    // The agents recorded what was said in their threads before the board's own write: the same, and not the same.
+    const said = Board.answerAction(() => new Map(), w.root, sender().t3);
+    await said({ handle: q.handle, text: "a" });
+    await said({ handle: z.handle, text: "A BUT can't we measure it" });
+    rmSync(lock);
+    board.src.outgoing.start({ changed: () => {}, refresh: () => {}, good: () => undefined });
+    await until("both clicks are done with", () => saved(w).length === 1 && JSON.parse(readFileSync(join(folder(w), saved(w)[0] ?? ""), "utf8")).state === "refused");
+    assert.equal(JSON.parse(readFileSync(join(folder(w), saved(w)[0] ?? ""), "utf8")).body.handle, z.handle, "the differing one stays, for its card");
+  } finally {
+    await board.close();
+  }
+  // One the board refused as the page sent it goes with the next read that shows the user's same answer.
+  const Sends: any = await load("../../dist/board/sends.js");
+  const kept = { project: NOW, id: clickId(9), handle: "calm-otter-7k2m", press: "text", label: " later ", phase: "closed", note: "already answered", started: Date.now() };
+  const left = (send: object, closed: object) => Sends.settle([send], new Set(), Date.now(), new Set(), new Map([[Sends.sendKey(NOW, "calm-otter-7k2m"), closed]])).length;
+  assert.equal(left(kept, { by: "user", answer: "Later", outcome: null }), 0);
+  assert.equal(left({ ...kept, press: "A", label: "A · both" }, { by: "user", answer: "A. A: both", outcome: null }), 0);
+  assert.equal(left({ ...kept, press: "A", label: "A · Now" }, { by: "user", answer: "A BUT can't we measure it", outcome: null }), 1);
+  assert.equal(left({ ...kept, press: "A", label: "A · Now" }, { by: "user", answer: "A. Now, but measure it first", outcome: null }), 1);
+  assert.equal(left(kept, { by: "pm", answer: "Later", outcome: null }), 1);
+});
+
+test("a request the coordinator or the board withdrew or met has no answer: its refused click stays red", () => {
+  const line = (rows: any[], sends: any[] = []) => View.lineOf(View.entries(rows, sends, () => false, Date.now(), false));
+  const red = { text: "Outgoing: 1, 1 failing", red: true };
+  const sent = { project: NOW, id: clickId(8), handle: "calm-otter-7k2m", press: "A", label: "A · Now", started: Date.now(), phase: "closed" };
+  for (const how of ["withdrawn by the coordinator at 2026-12-20 10:00Z: replaced by teal-newt-1a2b", "withdrawn by the board at 2026-12-20 10:00Z: PR #5 merged", "met by the board at 2026-12-20 10:00Z"]) {
+    const said = `calm-otter-7k2m (0001) is already ${how}`;
+    assert.deepEqual(line([second({ error: said })]), red, how);
+    assert.deepEqual(line([], [{ ...sent, note: said }]), red, how);
+  }
+  const note = { text: "1 note to read", red: false, notes: true };
+  const dismissed = "calm-otter-7k2m (0001) is already withdrawn by the user at 2026-12-20 10:00Z: dismissed";
+  assert.deepEqual(line([second({ error: dismissed })]), note);
+  assert.deepEqual(line([], [{ ...sent, note: dismissed }]), note);
+});
+
+test("a typed letter the page kept is the same as its recorded option; another answer that starts with it isn't", async () => {
+  const Sends: any = await load("../../dist/board/sends.js");
+  const same = (label: string, answer: string) => Sends.ownAnswer({ project: NOW, handle: "calm-otter-7k2m", press: "text", label }, { by: "user", answer, outcome: null, options: ["Now", "Later"] });
+  for (const typed of ["a", "a.", "A)", " A "]) {
+    assert.equal(same(typed, "A. Now"), true, typed);
+    assert.equal(same(typed, "A BUT can't we measure it"), false, typed);
+    assert.equal(same(typed, "A. but measure it first"), false, typed);
+  }
+});
+
+test("the board keeps a click behind the PM's same answer and behind a dismissal it doesn't say, and drops a second dismissal", async () => {
+  const w = world();
+  const [pm, both, other] = [ask(w, "First question?"), ask(w, "Second question?"), ask(w, "Third question?")];
+  mkdirSync(join(w.root, ".braid"), { recursive: true });
+  const lock = join(w.root, ".braid", "outgoing.lock");
+  writeFileSync(lock, "another board");
+  const board = await served(w);
+  try {
+    connect(board);
+    const page = await openPage();
+    local.clear();
+    await page.submit(NOW, pm.handle, "A", "A · Now", () => {});
+    await page.submit(NOW, both.handle, "dismiss", "Dismiss", () => {});
+    await page.submit(NOW, other.handle, "A", "A · Now", () => {});
+    const R: any = await load("../../dist/commands/requests.js");
+    R.answerCommand(w.root, w.root, [pm.handle, "A", "--from", "pm", "--reason", "it is cheap to undo"]);
+    const said = Board.answerAction(() => new Map(), w.root, sender().t3);
+    await said({ handle: both.handle, close: "dismiss" });
+    await said({ handle: other.handle, close: "dismiss" });
+    rmSync(lock);
+    board.src.outgoing.start({ changed: () => {}, refresh: () => {}, good: () => undefined });
+    const left = () => saved(w).map((n) => JSON.parse(readFileSync(join(folder(w), n), "utf8")));
+    await until("the clicks are done with", () => left().length === 2 && left().every((c) => c.state === "refused"));
+    assert.deepEqual(left().map((c) => c.body.handle).sort(), [pm.handle, other.handle].sort());
+  } finally {
+    await board.close();
+  }
 });

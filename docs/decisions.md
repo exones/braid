@@ -406,3 +406,11 @@ The user, 2026-12-25, on wooden-guitar-yncw: "A. Remove the lane (recommended)",
 - **No second nudge on update:** the PM's stored nudge state holds lanes, so it carries a version, and a state of the older shape is taken over as it is.
 
 **Expected red checks are a timed wait** (0221, 2026-12-31, the PM). A coordinator that looked at a failed check and knows it stays red says so with `braid wait <id> "<why>" --until <time>`; no new command or kind of record, and "Leave it" stays the user's alone. Why: after 0205 nothing but the fix ended the alarm, so a red check that waited on other PRs reached the user as "Nobody acted." It counts only for checks already seen failing when it was opened, so it never silences a failure nobody has looked at. Only failed checks change.
+
+## Your own second answer is not a failure (0222)
+
+The user answered one question in an agent's thread and on the board, and the page showed "You answered 6 s after you", "theirs" and "mine", and a red "1 failing"; they called it weird. The PM decided the rest ([the board](board.md#what-comes-back)); it is easy to undo.
+
+- The answer recorded first keeps counting, and nothing is changed without a press.
+- "The same" is decided from the recorded answer, never from an error's words: the same option or text, ignoring case and outer spaces. Then the click ends by itself. "A BUT …" against "A" differs, because the words may matter.
+- A click that came second, after the user's or the PM's answer, is a note and not a failure: an answer is on the record and the agent has it.

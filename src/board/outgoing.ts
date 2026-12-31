@@ -175,6 +175,8 @@ export interface ClickKind {
    * Of a click of several writes: `Made`.
    */
   readonly record: (click: Click, good: Good | undefined) => Promise<string | null | Made>;
+  /** Whether a click the record refused has nothing left to say, so it ends by itself: the user's same answer is on the record (0222). */
+  readonly moot?: (click: Click) => Promise<boolean>;
   /** Why the click that `commit` records doesn't count, when somebody's later one was on origin before it got there; null when it does. */
   readonly beaten?: (click: Click, commit: string) => Promise<string | null>;
   /** Tells the agents that wait for it; why one that can be told still isn't, null when nothing is left to do here. `queued`: it goes in a moment by itself. */
@@ -796,6 +798,13 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       } else {
         steps.set(c.id, { ...(steps.get(c.id) ?? NONE), recorded: on.commit !== null || steps.get(c.id)?.recorded === true, pushed: on.pushed });
       }
+    }
+    if (refused && (await kinds[c.action]?.moot?.(c).catch(() => false))) {
+      remove(mine);
+      lastError.delete(c.id);
+      said("on the record already");
+      hooks?.refresh();
+      return;
     }
     const old = now().getTime() - Date.parse(c.at) >= BACK_AFTER_MS;
     due.set(c.id, Date.now() + (waits[Math.min(mine.tries, waits.length) - 1] ?? 0));
