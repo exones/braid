@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-31T21:05:13.263Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-31T21:07:32.089Z",
+      "by": "user",
+      "text": "A (Draft the review and proof rules now)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T21:07:32.090Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
