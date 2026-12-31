@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-31T16:32:40.623Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-31T16:33:07.467Z",
+      "by": "pm",
+      "text": "Merge it: only a test changes, CI is green and the review has nothing blocking. It unblocks #872 (0222) and #874 (0088/X). Merge PR #875 at e879b17436534e940fa591b627f6b5cfb74e12cb"
     }
   ]
 }
