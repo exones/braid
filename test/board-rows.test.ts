@@ -771,3 +771,109 @@ for (const [name, quiet] of Object.entries(NOTHING_SENT)) {
     assert.equal(merges(b.sent).length, 1, merges(b.sent).join(", "));
   });
 }
+
+// 0205/G: the merge counts as asked for only by a request for that merge. Every kind of request (and none) x open, snoozed and with the
+// PM x story, final PR and strand x with and without a PM. Cells that can't occur: "none" has no state (one cell per item and PM), and a
+// request can't be with the PM where no PM runs the braid.
+const MERGE_REQUESTS: Readonly<Record<string, { readonly asks: boolean; readonly of: object }>> = {
+  none: { asks: false, of: {} },
+  "a review": { asks: true, of: { kind: "review", pr: 7, head: HEAD, doneWhen: "pr:7" } },
+  "an action done when the PR merges": { asks: true, of: { kind: "action", doneWhen: "pr:7" } },
+  "a review of another PR": { asks: false, of: { kind: "review", pr: 8, head: HEAD, doneWhen: "pr:8" } },
+  "an action done when another PR merges": { asks: false, of: { kind: "action", doneWhen: "pr:8" } },
+  "a question": { asks: false, of: { kind: "question" } },
+  "a decision": { asks: false, of: { kind: "decision" } },
+  "a plan": { asks: false, of: { kind: "plan" } },
+  "an action": { asks: false, of: { kind: "action" } },
+  "an FYI": { asks: false, of: { kind: "look" } },
+};
+
+const itemId = (item: Item): string => (item === "a strand" ? "0007/A" : "0007");
+
+/** The item's accepted PR with one request of its own in that state. */
+function asking(item: Item, name: string, state: "open" | "snoozed" | "with the PM"): Scene {
+  const scene = UNDER_PAUSE[item] as Scene;
+  if (name === "none") {
+    return scene;
+  }
+  const r = { id: itemId(item), code: "q-tbl", text: "Which?", at: iso(-1), state: "open", thread: CO, events: [], doneWhen: "answered", ...(MERGE_REQUESTS[name] as { of: object }).of, ...(state === "with the PM" ? { to: "pm", pm: PM } : {}) };
+  return { ...scene, extra: { ...scene.extra, requests: new Map([[r.id, r]]), open: [r], ...(state === "snoozed" ? { snoozes: new Map([["q-tbl", later]]) } : {}) } };
+}
+
+for (const [name, { asks }] of Object.entries(MERGE_REQUESTS)) {
+  for (const state of name === "none" ? ["open"] as const : ["open", "snoozed", "with the PM"] as const) {
+    for (const item of Object.keys(UNDER_PAUSE) as Item[]) {
+      for (const pm of state === "with the PM" ? [true] : [true, false]) {
+        test(`the merge of ${item} beside ${name}, ${state}, ${pm ? "with" : "without"} a PM: ${asks ? "asked for, no row of its own" : "asked by nobody, it reaches the user"}`, async () => {
+          const b = recording(() => asking(item, name, state), pm);
+          const first = await b.look(0);
+          if (name !== "none") {
+            const q = first.questions.find((x: any) => x.code === "q-tbl");
+            const line = first.braids.find((c: any) => c.id === "0007");
+            if (state === "snoozed") {
+              assert.ok(q?.snoozed != null, JSON.stringify(q));
+            } else if (state === "with the PM") {
+              const lines = [line.pm, ...line.strands.map((x: any) => x.pm)].filter((x: any) => x != null);
+              assert.ok(lines.some((x: any) => x.kind === (MERGE_REQUESTS[name] as any).of.kind), JSON.stringify(lines));
+            } else {
+              assert.ok(q !== undefined && q.snoozed === null, JSON.stringify(first.questions));
+            }
+          }
+          let shown = await b.look(1);
+          for (const m of [11, 59]) {
+            shown = await b.look(m);
+            if (pm) {
+              assert.deepEqual(mergeRows(shown), []);
+            }
+          }
+          for (const m of [61, 70]) {
+            shown = await b.look(m);
+          }
+          const rows = mergeRows(shown);
+          assert.equal(rows.length, asks ? 0 : 1, JSON.stringify(shown.rows.map((r: any) => r.text)));
+          assert.deepEqual(merges(b.sent), asks || !pm ? [] : ["11 pm"]);
+          assert.equal(count(shown) - list.shownCount([...shown.questions, ...shown.rows.filter((r: any) => r.kind !== "merge")], list.NO_FILTER), asks ? 0 : 1);
+          const signs = marked(shown) as any;
+          assert.deepEqual(signs.broke.filter((x: any) => x.title === "Merge PR #7"), []);
+          if (asks) {
+            assert.ok(state !== "snoozed" || signs.waits === null, JSON.stringify(signs.waits));
+          } else {
+            assert.ok(signs.waits.codes.includes(rows[0].code), JSON.stringify(signs.waits));
+            assert.match(signs.waits.text, /merge|Merge PR #7|strands/i);
+          }
+        });
+      }
+    }
+  }
+}
+
+for (const [name, quiet] of Object.entries(NOTHING_SENT)) {
+  for (const item of Object.keys(UNDER_PAUSE) as Item[]) {
+    test(`an unasked merge of ${item} with its own question snoozed, under ${name}: the quiet mark, nothing sent`, async () => {
+      const scene = asking(item, "a question", "snoozed");
+      // A snoozed programme's entry goes beside the question's own.
+      const extra = { ...scene.extra, ...quiet, snoozes: new Map([["q-tbl", later], ...((quiet as { snoozes?: Map<string, unknown> }).snoozes ?? [])]) };
+      const b = recording(() => ({ ...scene, extra }), true);
+      let shown = await b.look(0);
+      for (const m of [11, 70]) {
+        shown = await b.look(m);
+      }
+      assert.deepEqual(merges(b.sent), []);
+      assert.deepEqual(mergeRows(shown), []);
+      assert.deepEqual((marked(shown).broke as any[]).filter((x) => x.title === "Merge PR #7").map((x) => x.red), [false], JSON.stringify(marked(shown)));
+    });
+  }
+}
+
+test("failing checks of an accepted PR beside a snoozed question of its item: the merge's row and mark show it", async () => {
+  const scene = asking("a strand", "a question", "snoozed");
+  const b = recording(() => ({ ...scene, gh: pr("failing") }), true);
+  let shown = await b.look(0);
+  for (const m of [11, 61, 70]) {
+    shown = await b.look(m);
+  }
+  const card = shown.braids.find((c: any) => c.id === "0007");
+  assert.equal(mergeRows(shown).length, 1);
+  assert.match((marked(shown).waits as any).text, /Merge PR #7/);
+  assert.ok(!needsOf(card).some((n) => n.kind === "checks failed"), JSON.stringify(needsOf(card)));
+});

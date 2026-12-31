@@ -730,7 +730,16 @@ interface Asking {
   /** Whether the coordinator has any request open (the PM's included), and whether the PM has one of its own. */
   readonly coordinator: boolean;
   readonly own: boolean;
+  /** Every open request of the item, snoozed and with the PM included; and the one the unforwarded PM line is of. */
+  readonly all: readonly Request[];
+  readonly lined: Request | undefined;
 }
+
+/**
+ * Whether the request is for this merge (0205/G): one done when the PR merges, or a review naming no other PR. Every other
+ * request of the item leaves the merge asked by nobody.
+ */
+const forMerge = (r: Request, pr: number): boolean => r.doneWhen === `pr:${pr}` || (r.kind === "review" && (r.pr ?? pr) === pr && !/^pr:/.test(r.doneWhen));
 
 function asksOf(key: string, sig: Signals, t3: T3): Asking {
   const mine = openItemRequests(sig).filter((r) => r.id === key);
@@ -772,7 +781,7 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
   }
   user.sort((a, b) => (b.since ?? "").localeCompare(a.since ?? ""));
   const pm = asked ? null : away !== undefined ? withOthers({ ...forwardedLine(away, sig.now), ...markOf(away, sig) }, withPm) : toPm !== undefined ? withOthers(pmLine(toPm, sig.now), withPm - 1) : fyiLineOf(user);
-  return { user, pm, coordinator: coordinators, own: mine.some((r) => askerOf(r) === "pm" && r.kind !== "look") };
+  return { user, pm, coordinator: coordinators, own: mine.some((r) => askerOf(r) === "pm" && r.kind !== "look"), all: mine, lined: away === undefined ? toPm : undefined };
 }
 
 /** A PM line that says how many requests are with the PM beside the one it shows. */
@@ -1058,7 +1067,8 @@ export function derive(word: Status, labels: readonly string[], key: string, gh:
   const pmAsk = asked.user.find((n) => n.by === "pm") ?? null;
   const question = agents.some((t) => t.pending > 0);
   // To Review is only what waits on the user: not a PR the PM is still checking.
-  const waitsMerge = waitsAccepted && !coordinatorMerges && !(pm?.kind === "review" && pm.forwarded !== true);
+  const pmChecks = pm?.kind === "review" && pm.forwarded !== true && asked.lined !== undefined && pr !== null && forMerge(asked.lined, pr.number);
+  const waitsMerge = waitsAccepted && !coordinatorMerges && !pmChecks;
   const busy = asked.coordinator || asked.own || question || waitsAccepted;
   // The alarms: the condition, only while nothing else already has the user's attention.
   const known = gh.status.state === "ok" && t3.status.state === "ok";
@@ -1074,12 +1084,13 @@ export function derive(word: Status, labels: readonly string[], key: string, gh:
   // An accepted PR of a programme's braid with no open request for its merge: the PM is told, then the user.
   // A programme's braid tells its PM first; without a PM the user has it at once (no agent to tell, so the card says nothing of a climb).
   const programme = runByProgramme(sig.plans, key, sig.closed);
-  const unasked = waitsMerge && !asked.coordinator && !asked.own;
+  const mergeAsked = pr !== null && asked.all.some((r) => forMerge(r, pr.number));
+  const unasked = waitsMerge && !mergeAsked;
   const mergeFault: Fault | undefined = climbers === undefined || !unasked || pr === null ? undefined : {
     name: alarmName(key, "merge"), key: `${key} merge`, who: key, title: `PR #${pr.number} waits for its merge`, merge: true,
     wrong: `has PR #${pr.number} accepted and no request for its merge open`, todo: "Merge it, or ask for the merge.", agents: programme ? climbers.filter((a) => a.role === "pm") : [],
   };
-  raise(key, "merge", known ? waitsMerge : null, mergeFault, undefined, asked.coordinator || asked.own);
+  raise(key, "merge", known ? waitsMerge : null, mergeFault, undefined, mergeAsked);
   // The braid's running coordinator (`working()`, as in the braid-level stall) holds the stall off, a strand's too. It still isn't an agent of the card (D46).
   const coordinating = awake.coordinators?.has(key.slice(0, 4)) === true;
   // A started strand behind a sibling it depends on is parked, not stalled.
