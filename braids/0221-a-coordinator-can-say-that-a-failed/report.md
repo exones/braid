@@ -5,11 +5,11 @@ A coordinator that looked at a red check says so with `braid wait <id> "<why>" -
 ## What changed
 
 - `src/board/model.ts`: an open timed wait (not a queued record) of the item or its braid, its time ahead, opened after the board first saw each red check fail, makes the alarm's condition false. The card carries `expected`: `Checks failed: verify · expected until 14:20: <why>`. The alarm's message names the command.
-- `src/board/signals.ts`: `.braid/broke.json` gets the key `<id> red` (each check's first sighting), kept while the PR is pending, dropped when it is green or closed. A file without it takes the alarm's own first sighting.
+- `src/board/signals.ts`: `.braid/broke.json` gets the key `<id> red` (each check's first sighting), a check is kept while pending and dropped once it passes, the record when the PR is closed. A file without it takes the alarm's own first sighting.
 - `web/src/App.tsx`: the quiet line on the card (also for a strand, closed or open). `Rows.tsx` is not touched.
 - Docs: `docs/board.md` (Broke, Alarms climb), `docs/cli.md` (`wait`), `docs/decisions.md`, the `wait` help line.
 
-A check that fails again after a re-run stays expected; after green it is a new failure.
+A check that fails again after a re-run stays expected; once it has passed, its next failure is new.
 
 For later items: none
 

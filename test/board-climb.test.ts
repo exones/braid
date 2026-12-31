@@ -670,3 +670,28 @@ test("failed checks: the message to the agent names the command that says they a
     assert.match(text, /if it is expected, say so: braid wait 0007\/A "<why>" --until <time>\./);
   }
 });
+
+/** 0007/A with `verify` red and `lint` as given. */
+const lintAt = (lint: "failing" | "passing" | "pending"): any => {
+  const gh = failingOn("verify", ...(lint === "failing" ? ["lint"] : []));
+  return { ...gh, prs: new Map([["0007/A", { ...gh.prs.get("0007/A"), runs: [{ name: "verify", result: "failing" }, { name: "lint", result: lint }] }]]) };
+};
+
+test("failed checks: a check that passed before the wait is a new failure when it fails again; a pending one is not forgotten", async () => {
+  for (const [between, expected] of [["passing", false], ["pending", true]] as const) {
+    const w = world();
+    let gh = lintAt("failing");
+    const b = board(() => ({ braid: stranded, gh }), { pm: true, w });
+    await b.run(0);
+    gh = lintAt(between);
+    await b.run(2);
+    timedWait(w, 3, 500);
+    await b.run(4);
+    gh = lintAt("failing");
+    const card = await through(b, [10, 19]);
+    assert.deepEqual(b.log, []);
+    assert.equal(card.strands[0].expected === undefined, !expected);
+    await through(b, [21]);
+    assert.deepEqual(sends(b), expected ? [] : ["21 coordinator"]);
+  }
+});

@@ -114,7 +114,7 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
     seen[`${thread} turn`] = `${run} ${now.toISOString()}`;
     dirty = true;
   };
-  // `<item> red`: when each check of its PR was first seen failing, as JSON by name; kept until the PR is green or gone (0221).
+  // `<item> red`: when each check of its PR was first seen failing, as JSON by name; kept until that check passes or the PR is gone (0221).
   const redRecord = (key: string): Record<string, string> | null => {
     try {
       return JSON.parse(seen[`${key} red`] ?? "null") as Record<string, string> | null;
@@ -127,22 +127,28 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
     const record = redRecord(key);
     return (record === null ? seen[`${key} checks failed`] : record[name]) ?? now.toISOString();
   };
-  const sawRed = (key: string, holds: boolean | null, names: readonly string[]): void => {
-    if (holds === false && `${key} red` in seen) {
-      delete seen[`${key} red`];
-      dirty = true;
-    }
-    if (holds !== true) {
+  const sawRed = (key: string, holds: boolean | null, names: readonly string[], passed: readonly string[]): void => {
+    if (holds === false) {
+      if (`${key} red` in seen) {
+        delete seen[`${key} red`];
+        dirty = true;
+      }
       return;
     }
-    const value = JSON.stringify({ ...redRecord(key), ...Object.fromEntries((names.length > 0 ? names : [""]).map((name) => [name, redSince(key, name)])) });
+    const was = redRecord(key);
+    if (holds !== true && was === null) {
+      return;
+    }
+    const now = holds === true ? (names.length > 0 ? names : [""]) : [];
+    const kept = Object.entries(was ?? {}).filter(([name]) => !passed.includes(name));
+    const value = JSON.stringify(Object.fromEntries([...kept, ...now.map((name) => [name, redSince(key, name)])]));
     if (seen[`${key} red`] !== value) {
       seen[`${key} red`] = value;
       dirty = true;
     }
   };
   const settle = (alarms: readonly Alarm[]): void => {
-    for (const { id, reason, holds, fault, run, state, quiet, live } of alarms) {
+    for (const { id, reason, holds, fault, run, state, quiet, live, passed } of alarms) {
       if (reason === "turns") {
         const under = new Set(live);
         for (const k of Object.keys(seen)) {
@@ -172,7 +178,7 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
         continue;
       }
       if (reason === "red") {
-        sawRed(id, holds, live ?? []);
+        sawRed(id, holds, live ?? [], passed ?? []);
         continue;
       }
       if (reason === "turn") {

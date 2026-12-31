@@ -556,6 +556,8 @@ export interface Alarm {
   readonly quiet?: boolean;
   /** `turns`: every turn under way (`<thread>@<run>`), so the keys of the ended ones go. `red`: the failing checks. */
   readonly live?: readonly string[];
+  /** `red`: the checks that passed now; the next failure of one counts as new. */
+  readonly passed?: readonly string[];
   /**
    * A stall whose nudge outlives an end of the stall (a programme's): what the programme looks like now. The nudge is re-armed
    * only when this changes; absent, the end of the stall re-arms it.
@@ -1088,8 +1090,10 @@ export function derive(word: Status, labels: readonly string[], key: string, gh:
   const names = pr?.failed ?? [];
   const what = `Checks failed${names.length > 0 ? `: ${names.join(", ")}` : ""}`;
   const red = pr?.state === "open" && pr.checks === "failing";
-  // Before the alarm, which this may drop: its first sighting seeds a record that has none yet. Pending or no checks (a re-run, a push) keeps the record.
-  alarms.push({ id: key, reason: "red", holds: gh.status.state !== "ok" ? null : red ? true : pr === null || pr.state !== "open" || pr.checks === "passing" ? false : null, live: names });
+  // A check passed when every run of its name did; one that is pending or not reported (a re-run, a push) isn't forgotten.
+  const passed = (pr?.runs ?? []).map((r) => r.name).filter((name) => (pr?.runs ?? []).every((r) => r.name !== name || r.result === "passing"));
+  // Before the alarm, which this may drop: its first sighting seeds a record that has none yet.
+  alarms.push({ id: key, reason: "red", holds: gh.status.state !== "ok" ? null : red ? true : pr === null || pr.state !== "open" || pr.checks === "passing" ? false : null, live: names, passed });
   const wait = red ? expectedBy(key, names, sig) : null;
   const expected = wait === null ? null : `${what} · expected until ${clock(wait.doneWhen.slice("time:".length), sig.now)}: ${wait.text}`;
   const checksFault: Fault | undefined = climbers === undefined ? undefined : {
@@ -1449,6 +1453,10 @@ export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Sign
     asks = d.asks;
     long = d.long;
   } else {
+    // Only wrap-up derives the braid's own checks, so a final PR that closed is forgotten here.
+    if (gh.status.state === "ok" && shown?.state !== "open") {
+      alarms.push({ id: braid.number, reason: "red", holds: false });
+    }
     own = braid.unreadable === undefined ? headline(asks) : unreadableOwn(braid, braid.number, sig, t3, raise);
   }
   const pmNeed = asks.find((n) => n.by === "pm") ?? null;
