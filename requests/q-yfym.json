@@ -24,6 +24,25 @@
       "at": "2026-12-31T19:04:29.212Z",
       "by": "pm",
       "text": "Live check passed, also the fixed junction case. Merge it: PR #876 at 89babda95fe2b9356763760d53f9a9e7eb5d1df8. It is yours to decide, as deleted folders can't be got back. After the merge the hourly clean does it by itself where clean-sweep is on"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-31T19:08:10.129Z",
+      "by": "user",
+      "text": "Merge #876 at 89babda95fe2b9356763760d53f9a9e7eb5d1df8, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T19:08:10.129Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T19:08:10.129Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
