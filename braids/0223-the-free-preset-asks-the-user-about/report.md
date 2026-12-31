@@ -20,7 +20,7 @@ Needs the user: none
 
 ## Verified
 
-- On today's preset the two tests fail for `security` only (4 pass, 3 fail): log, Measured, 2026-12-31.
+- On today's preset three tests fail for `security` only (4 pass, 3 fail): log, Measured, 2026-12-31.
 - `free` differs only in the `security` row among its rows, and `braid check` lists `data, outward` for it: `npm run build`, then `node --test test/autonomy.test.ts`: tests 7, pass 7, fail 0.
 - The built CLI prints the new text: `node dist/cli.js autonomy free`; `node dist/cli.js check` warns `preset free lets the agents decide data, outward`.
 - Gate: `braid gate` (`npm run typecheck`) exit 0.
