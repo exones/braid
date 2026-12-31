@@ -64,7 +64,7 @@ All folders, with the sizes known after each run (lower bounds):
 - The folder names `scratchpad` and `tasks` alone cite nothing. `scratchpad/<file>` does, and `scratchpad/*` or `scratchpad/…` keeps every scratchpad of that braid. The artifact prune's rule is unchanged.
 - `braid doctor` shows the removals with the pruned artifacts, instead of a record file of their own.
 
-The change adds about 1,340 lines of code and tests against the expected 500, 580 of them tests; this round's read by id and its cases are about 300.
+The change adds about 1,340 lines of code and tests against the expected 500, 580 of them tests.
 
 For later items:
 

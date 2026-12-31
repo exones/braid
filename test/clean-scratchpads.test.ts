@@ -503,7 +503,20 @@ test("Claude's temporary folder: as Claude Code documents it, and none when that
   assert.equal(S.claudeTemp().dir, join(scratchHome, process.platform === "win32" ? "claude" : `claude-${uid}`));
   assert.equal(S.claudeTemp({ CLAUDE_CODE_TMPDIR: base }, "win32").dir, join(base, "claude"));
   assert.equal(S.claudeTemp({ CLAUDE_CODE_TMPDIR: base }, "linux", 7).dir, join(base, "claude-7"));
-  assert.match(S.claudeTemp({ CLAUDE_CODE_TMPDIR: base }, "linux", undefined).why, /user's id/);
+  // Without an id given it asks the process, which has none to give on Windows: both cases on every system.
+  const real = process.getuid;
+  try {
+    process.getuid = () => 8;
+    assert.equal(S.claudeTemp({ CLAUDE_CODE_TMPDIR: base }, "linux").dir, join(base, "claude-8"));
+    delete process.getuid;
+    assert.match(S.claudeTemp({ CLAUDE_CODE_TMPDIR: base }, "linux").why, /user's id/);
+  } finally {
+    if (real === undefined) {
+      delete process.getuid;
+    } else {
+      process.getuid = real;
+    }
+  }
   assert.match(S.claudeTemp({ CLAUDE_CODE_TMPDIR: "temp" }, "win32").why, /not an absolute path/);
   const config = mkdtempSync(join(scratch, "config-"));
   const env = { CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_TMPDIR: base };
