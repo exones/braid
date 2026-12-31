@@ -1,0 +1,26 @@
+{
+  "code": "q-01m3",
+  "item": "0205/F",
+  "kind": "decision",
+  "text": "May a merge that comes back after a hold push to the phone again?",
+  "context": "**Where:** project braid, programme Autonomous dev machine; braid 0205 (The board has no Needs You lane), its fix strand 0205/F (A merge nobody asked for shows on a snoozed or queued braid too), PR #866.\n\n**What this is about:** an accepted PR with no request for its merge gets a row in the Questions panel and one push. When a hold, a limit pause or a programme's snooze starts, the row goes and its push is cleared from the phone. When that quiet time ends, the row comes back and pushes again. The strand's brief, which the coordinator wrote, says \"one row, one push\" for that moment, so the review calls it blocking.\n\n**What was checked:** the reviewer reproduced it. The PM and the coordinator are not told twice. Every other row of the panel already works this way: 0205/C (What nobody acted on comes to the Questions panel) reported it as \"newly in the panel again pushes again\", and its review passed.\n\n**The choice**\n- Allow the second push: there is never more than one on the phone, and without it a merge that waited through a hold comes back silently.\n- Never push the same merge twice: an exception for merges only, with a little more code.\n\n**What your answer unblocks:** the wording of one Completion box and the merge of PR #866, then the final PR #865 and its live check.",
+  "options": [
+    "Allow the second push (recommended)",
+    "Never push it twice"
+  ],
+  "words": "fresh carrot",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-31T01:21:35.619Z",
+      "by": "coordinator"
+    }
+  ]
+}
