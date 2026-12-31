@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-31T14:12:44.229Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-31T14:13:30.202Z",
+      "by": "pm",
+      "text": "Recommended: merge PR #873 at 42bed83c445f63b347f39a59ef2266b15d6e5fdb. It does what you chose: under free, security comes to you, the rest stays. Review and CI are green. Not checked live."
     }
   ]
 }
