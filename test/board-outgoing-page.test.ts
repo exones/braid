@@ -616,3 +616,57 @@ test("the same answer twice leaves nothing: a click on the board's list, and one
   assert.equal(left({ ...kept, press: "A", label: "A · Now" }, { by: "user", answer: "A. Now, but measure it first", outcome: null }), 1);
   assert.equal(left(kept, { by: "pm", answer: "Later", outcome: null }), 1);
 });
+
+test("a request the coordinator or the board withdrew or met has no answer: its refused click stays red", () => {
+  const line = (rows: any[], sends: any[] = []) => View.lineOf(View.entries(rows, sends, () => false, Date.now(), false));
+  const red = { text: "Outgoing: 1, 1 failing", red: true };
+  const sent = { project: NOW, id: clickId(8), handle: "calm-otter-7k2m", press: "A", label: "A · Now", started: Date.now(), phase: "closed" };
+  for (const how of ["withdrawn by the coordinator at 2026-12-20 10:00Z: replaced by teal-newt-1a2b", "withdrawn by the board at 2026-12-20 10:00Z: PR #5 merged", "met by the board at 2026-12-20 10:00Z"]) {
+    const said = `calm-otter-7k2m (0001) is already ${how}`;
+    assert.deepEqual(line([second({ error: said })]), red, how);
+    assert.deepEqual(line([], [{ ...sent, note: said }]), red, how);
+  }
+  const note = { text: "1 note to read", red: false, notes: true };
+  const dismissed = "calm-otter-7k2m (0001) is already withdrawn by the user at 2026-12-20 10:00Z: dismissed";
+  assert.deepEqual(line([second({ error: dismissed })]), note);
+  assert.deepEqual(line([], [{ ...sent, note: dismissed }]), note);
+});
+
+test("a typed letter the page kept is the same as its recorded option; another answer that starts with it isn't", async () => {
+  const Sends: any = await load("../../dist/board/sends.js");
+  const same = (label: string, answer: string) => Sends.ownAnswer({ project: NOW, handle: "calm-otter-7k2m", press: "text", label }, { by: "user", answer, outcome: null, options: ["Now", "Later"] });
+  for (const typed of ["a", "a.", "A)", " A "]) {
+    assert.equal(same(typed, "A. Now"), true, typed);
+    assert.equal(same(typed, "A BUT can't we measure it"), false, typed);
+    assert.equal(same(typed, "A. but measure it first"), false, typed);
+  }
+});
+
+test("the board keeps a click behind the PM's same answer and behind a dismissal it doesn't say, and drops a second dismissal", async () => {
+  const w = world();
+  const [pm, both, other] = [ask(w, "First question?"), ask(w, "Second question?"), ask(w, "Third question?")];
+  mkdirSync(join(w.root, ".braid"), { recursive: true });
+  const lock = join(w.root, ".braid", "outgoing.lock");
+  writeFileSync(lock, "another board");
+  const board = await served(w);
+  try {
+    connect(board);
+    const page = await openPage();
+    local.clear();
+    await page.submit(NOW, pm.handle, "A", "A · Now", () => {});
+    await page.submit(NOW, both.handle, "dismiss", "Dismiss", () => {});
+    await page.submit(NOW, other.handle, "A", "A · Now", () => {});
+    const R: any = await load("../../dist/commands/requests.js");
+    R.answerCommand(w.root, w.root, [pm.handle, "A", "--from", "pm", "--reason", "it is cheap to undo"]);
+    const said = Board.answerAction(() => new Map(), w.root, sender().t3);
+    await said({ handle: both.handle, close: "dismiss" });
+    await said({ handle: other.handle, close: "dismiss" });
+    rmSync(lock);
+    board.src.outgoing.start({ changed: () => {}, refresh: () => {}, good: () => undefined });
+    const left = () => saved(w).map((n) => JSON.parse(readFileSync(join(folder(w), n), "utf8")));
+    await until("the clicks are done with", () => left().length === 2 && left().every((c) => c.state === "refused"));
+    assert.deepEqual(left().map((c) => c.body.handle).sort(), [pm.handle, other.handle].sort());
+  } finally {
+    await board.close();
+  }
+});

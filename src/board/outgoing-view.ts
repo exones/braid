@@ -136,8 +136,12 @@ function stepsOf(o: TaggedOutgoing, waiting: boolean, behind: boolean, phone: bo
 
 const ALREADY = / (is already|was) (answered|withdrawn|met) by /;
 
-/** An answer the record refused because one was there first: nothing failed, so it is a note to read and not red (0222). */
-const cameSecond = (o: TaggedOutgoing): boolean => o.action === "answer" && o.state === "refused" && ALREADY.test(` ${o.error ?? ""}`);
+/**
+ * A refusal that says the user's or the PM's answer, or the user's dismissal, was there first: nothing failed, so it is a note to read and
+ * not red (0222). A request the coordinator or the board withdrew or met has no answer, and stays red.
+ */
+const SECOND = /^[^:]*\b(already|was) (answered by (the user|the PM)|withdrawn by the user)\b/;
+const cameSecond = (o: TaggedOutgoing): boolean => o.action === "answer" && o.state === "refused" && SECOND.test(o.error ?? "");
 
 const rowFails = (o: TaggedOutgoing): boolean => !cameSecond(o) && o.state !== "noted" && (o.back || o.state !== "waiting" || o.unsure === true);
 
@@ -233,7 +237,7 @@ function keptEntry(s: Send, now: number, alive: boolean, phone: boolean): Entry 
 
 /** A click the board refused as the page sent it: it has no other place on a page whose questions are out of sight. */
 function refusedEntry(s: Send, now: number, phone: boolean): Entry {
-  const second = s.phase === "closed" && s.action === undefined && !isSnooze(s);
+  const second = s.phase === "closed" && s.action === undefined && !isSnooze(s) && SECOND.test(s.note ?? "");
   return {
     key: `kept ${s.id}`,
     project: s.project,

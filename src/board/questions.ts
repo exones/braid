@@ -74,6 +74,8 @@ export interface Decided {
   readonly text: string;
   readonly who: string;
   readonly answer: string;
+  /** The request's options, when it had any: a typed letter stands for one. */
+  readonly options?: readonly string[];
   readonly by: "user" | "pm";
   /** The user closed it without an answer: seen (a look) or dismissed; null for an answer. */
   readonly outcome: "acknowledged" | "dismissed" | null;
@@ -296,6 +298,7 @@ export function decidedOf(cards: readonly BraidCard[], programmes: readonly Prog
         text: questionText(r, slug ?? titleOf(byId, r.id)),
         who: whoOf(r, byId, tags, false),
         answer: outcome === null ? (end.text ?? "") : "",
+      ...(r.options === undefined ? {} : { options: r.options }),
         by: end.by,
         outcome,
         reason: end.reason ?? null,

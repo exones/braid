@@ -117,11 +117,13 @@ export interface Closed {
   readonly by: "user" | "pm";
   readonly answer: string;
   readonly outcome: "acknowledged" | "dismissed" | null;
+  readonly options?: readonly string[];
 }
 
 /**
  * Whether the user's own recorded answer says what this click says: the same option or the same text, ignoring case and outer spaces
- * (0222). `said`: the click's words, an option's letter and also the letter with its option (`A · both`).
+ * (0222). `said`: the click's words, an option's letter and also the letter with its option (`A · both`). A lone letter (`a`, `a.`, `A)`)
+ * stands for the request's option of that letter.
  */
 export function saysSame(closed: Closed | undefined, press: string, said: readonly string[]): boolean {
   if (closed?.by !== "user") {
@@ -131,7 +133,12 @@ export function saysSame(closed: Closed | undefined, press: string, said: readon
     return closed.outcome === (press === "ack" ? "acknowledged" : "dismissed");
   }
   const plain = (text: string): string => onceLettered(text.trim().replace(/^([A-D]) · /, "$1. ")).toLowerCase();
-  return closed.outcome === null && said.some((s) => plain(s) === plain(closed.answer));
+  const full = (text: string): string => {
+    const letter = /^\s*([a-d])\s*[.)]?\s*$/i.exec(text)?.[1]?.toUpperCase();
+    const option = letter === undefined ? undefined : closed.options?.["ABCD".indexOf(letter)];
+    return option === undefined ? text : `${letter}. ${option}`;
+  };
+  return closed.outcome === null && said.some((s) => plain(s) === plain(closed.answer) || plain(full(s)) === plain(closed.answer));
 }
 
 /** Whether the record's closing says what this click does: its own (sent again after it had arrived), or the user's same answer. */
