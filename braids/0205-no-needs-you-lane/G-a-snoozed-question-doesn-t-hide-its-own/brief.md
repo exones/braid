@@ -22,7 +22,7 @@ Expected size: about 150 lines in 5 files, most of them tests.
 
 ## Change
 
-- `src/board/model.ts`: the merge counts as asked for only by a request for that merge: one of kind `review`, or one that is done when that PR merges, of the coordinator or the PM, whether it is open, snoozed or with the PM. A request that names another PR isn't one for this merge. Any other request (a question, decision, plan, action, FYI) no longer hides the merge.
+- `src/board/model.ts`: the merge counts as asked for only by a request for that merge: one of kind `review`, or one that is done when that PR merges, of the coordinator or the PM, whether it is open, snoozed or with the PM. A request that names another PR isn't one for this merge. An FYI (kind `look`) never counts, also one done when the PR merges: "done when that PR merges" is for requests that ask something (the coordinator, fix round 1). Any other request (a question, decision, plan, action, FYI) no longer hides the merge.
 - An open question of the item stays the card's first need, as today; the merge stands beside it by the rules of any other braid (the PM is told, the row after 60 minutes; without a PM at once).
 - A snoozed request for the merge itself brings no row, message or mark: the user asked for quiet on exactly that.
 - `busy` keeps reading every request, so a stall and failed checks are held off as today.

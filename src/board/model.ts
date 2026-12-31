@@ -737,9 +737,9 @@ interface Asking {
 
 /**
  * Whether the request is for this merge (0205/G): one done when the PR merges, or a review naming no other PR. Every other
- * request of the item leaves the merge asked by nobody.
+ * request of the item leaves the merge asked by nobody, and an FYI asks nothing, also one done at the merge.
  */
-const forMerge = (r: Request, pr: number): boolean => r.doneWhen === `pr:${pr}` || (r.kind === "review" && (r.pr ?? pr) === pr && !/^pr:/.test(r.doneWhen));
+const forMerge = (r: Request, pr: number): boolean => r.kind !== "look" && (r.doneWhen === `pr:${pr}` || (r.kind === "review" && (r.pr ?? pr) === pr && !/^pr:/.test(r.doneWhen)));
 
 function asksOf(key: string, sig: Signals, t3: T3): Asking {
   const mine = openItemRequests(sig).filter((r) => r.id === key);

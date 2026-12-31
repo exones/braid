@@ -786,6 +786,7 @@ const MERGE_REQUESTS: Readonly<Record<string, { readonly asks: boolean; readonly
   "a plan": { asks: false, of: { kind: "plan" } },
   "an action": { asks: false, of: { kind: "action" } },
   "an FYI": { asks: false, of: { kind: "look" } },
+  "an FYI done when the PR merges": { asks: false, of: { kind: "look", doneWhen: "pr:7" } },
 };
 
 const itemId = (item: Item): string => (item === "a strand" ? "0007/A" : "0007");

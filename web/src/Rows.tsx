@@ -1,4 +1,4 @@
-// The Questions panel's rows that are no question (0205/C, src/board/rows.ts): a merge with no request, a T3 wait, an alarm
+// The Questions panel's rows that are no question (0205/C, src/board/rows.ts): a merge with no request for it, a T3 wait, an alarm
 // that is the user's, a weekly limit and a silent PM; and the alarms still with an agent.
 import { useState, type ReactNode } from "react";
 import type { TaggedAgentRow, TaggedRow } from "../../src/board/combined.ts";

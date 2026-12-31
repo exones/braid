@@ -17,7 +17,7 @@ export interface Agent {
 /** How long after the coordinator the PM hears, and after the PM the user. */
 export const PM_STEP_MS = 10 * 60_000;
 export const USER_STEP_MS = 20 * 60_000;
-/** A merge with no request reaches the user this long after it began, as a handover does. */
+/** A merge with no request for it reaches the user this long after it began, as a handover does. */
 export const MERGE_USER_MS = 60 * 60_000;
 
 /** The value of an `owed` key when no send is under way: it failed, or there was nobody to send to. */
@@ -43,7 +43,7 @@ export interface Fault {
   readonly stall?: boolean;
   /** A programme's own stall: the PM is the only agent, and the user gets it ten minutes after it was told. */
   readonly selfPm?: boolean;
-  /** An accepted PR with no request. */
+  /** An accepted PR with no request for its merge. */
   readonly merge?: boolean;
   /** When the fault began, when something else than the clock says so (a turn's start, a resume's due time). */
   readonly since?: string;
