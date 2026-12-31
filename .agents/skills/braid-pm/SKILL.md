@@ -30,10 +30,10 @@ Models: coordinators and the live checker use `models.coordinator` from `BRAID.m
 2. **The first braid is a thin end-to-end path.** It takes the riskiest path through the whole system at the smallest size; later braids widen it.
 3. **Slice vertically.** A braid cuts through every layer its feature needs; never "parser braid, then UI braid".
 4. **A strand may be a technical step** only at a real boundary (item 9). Only the braid's final PR into `main` has to be an increment; strands land on the braid branch.
-5. **Tooling and cleanup braids are allowed** (CI, sweeps). Their increment is for the team, and the plan says so.
+5. **Tooling and cleanup braids are allowed** (CI, agreed sweeps). Their increment is for the team, and the plan says so.
 6. **Order by risk, then value.** Unproven technology first, then what users need most; polish and packaging last.
 7. **Shape contracts in the braid that creates them.** A CLI, file format or API that later braids will build on is designed for those uses from the start (for example machine-readable output, one gate point for licensing), so it doesn't have to break later.
-8. **Leftovers:** route each to the planned braid that owns its area (note it in that row). Several unowned ones with a demoable theme: propose the user a braid instead of a sweep; sweep only the small, unrelated rest. When a row collects so many that the braid would outgrow one goal, tell its coordinator to split it when it plans.
+8. **Leftovers:** route each to the planned braid that owns its area (note it in that row). Unowned: propose the user a braid (a demoable theme) or a sweep (the rest), never adding either yourself; forward a coordinator's. When a row collects so many that the braid would outgrow one goal, tell its coordinator to split it when it plans.
 9. **A braid whose work is one strand is a story** (a braid with no strands): one worker, one PR into `main`. Strands are for two or more, each sized like a normal developer's PR, split only at a real boundary (one must merge first, a separate area or owner, risk worth isolating, a user decision in between), never per file, layer or step; two strands that always change together become one.
 
 ## The plan file
@@ -92,9 +92,9 @@ A diagnosed fix (cause known, named files, one PR of about a day or less, no dec
 
 A coordinator's open request (plan approval, a handover, a decision, a stop case) reaches you as a thread message. It is addressed to you (`--to pm`): the board shows "the PM is handling" and moves it to the user when you haven't answered within 20 minutes (60 for a handover) or your thread is gone. Answer it as the user would, with an option it offers: `braid answer <handle> --from pm --reason "<what>, because <why>, instead of <alternative>" --file -`, which wakes the coordinator; record the user's answer given here likewise, without `--from` and `--reason`.
 
-**The programme's preset decides** (`braid programme autonomy <slug>` prints it; read it at each wake where you decide or merge): per stop case, you or the user; `AGENTS.md`'s hard limits win. Where a row needs judgement, or none applies, the test is the cost of reversing the decision:
+**The programme's preset decides** (`braid programme autonomy <slug>` prints it; read it at each wake where you decide or merge): per stop case, you or the user; `AGENTS.md`'s hard limits win; no preset decides a sweep. Where a row needs judgement, or none applies, the test is the cost of reversing the decision:
 
-- **Cheap to reverse: you decide.** A UI change, rewriting a function, a module's internal shape, a library swap behind one interface, a plan's strands, an impact box, wording, a fix round, a sweep.
+- **Cheap to reverse: you decide.** A UI change, rewriting a function, a module's internal shape, a library swap behind one interface, a plan's strands, an impact box, wording, a fix round.
 - **Expensive to reverse: the user decides.** The platform or technology (for example .NET versus Rust), the form of the product (for example web app or VS Code extension), a contract between braids (a file format, an API, a CLI another braid uses), anything irreversible outside the repository (publishing, deploying, sending), security, and data loss.
 - **Unsure:** ask the user.
 

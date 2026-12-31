@@ -73,7 +73,7 @@ Goal: `braid next <number>` names the next ready strand or says why none is. One
 
 ## Tiers
 
-Every item has one `tier:` label; pick the lowest that fits. The tier decides the review, not who merges. The review starts when the PR opens, alongside CI; acceptance needs both, on the same head.
+Every item has one `tier:` label; pick the lowest that fits. The tier decides the review, not who merges. The review starts when the PR opens, alongside CI; acceptance needs both.
 
 | Tier | Typical work | Review |
 | --- | --- | --- |
