@@ -8,6 +8,7 @@ import { usePhone } from "./Autonomy.tsx";
 import { SEARCH_EVENT } from "./QuestionControls.tsx";
 import { QuestionsContext, RowsContext, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
 import { openCard } from "./sends.ts";
+import { scrollSelf } from "./waits.ts";
 
 export function useSigns(braid: TaggedCard): Signs {
   const questions = useContext(QuestionsContext);
@@ -23,6 +24,9 @@ function openInPanel(project: string, code: string, search: string): void {
   }
   dispatchEvent(new Event(SHOW_REQUESTS_EVENT));
   openCard(`${project}/${code}`);
+  // A row that is no question doesn't scroll itself as a question's card does: each click brings it into view (0220). In a task
+  // of its own, so the panel is drawn, and on the phone after the Requests tab has its old scroll place back.
+  setTimeout(() => scrollSelf([...document.querySelectorAll<HTMLElement>("[data-row]")].find((r) => r.dataset["row"] === code && r.dataset["rowProject"] === project) ?? null), 0);
 }
 
 export function WaitsMark({ braid, sign }: { braid: TaggedCard; sign: WaitsSign }) {

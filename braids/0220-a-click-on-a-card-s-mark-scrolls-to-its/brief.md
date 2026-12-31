@@ -33,11 +33,13 @@ Expected size: about 60 lines in 3 files.
 
 A test beside the existing ones of the panel's rows and marks, shown failing on today's code; then `RowCard`, and the caller if it has to say that a click opened the row.
 
+As built: the scroll is in the caller (`openInPanel` in `web/src/Signs.tsx`), once per click, after the panel is drawn; `RowCard` only carries its project in the DOM. No state, so a new read can't repeat it.
+
 ## Completion
 
-- [ ] A click on a card's mark brings the row into view, each time it is clicked, for a folding and a non-folding row.
+- [x] A click on a card's mark brings the row into view, each time it is clicked, for a folding and a non-folding row.
   Proof: tests that fail on today's code; and once in a headless browser on a made-up board with a panel longer than the screen, at 1280 and 375 px: the row's position before and after the click.
-- [ ] The page doesn't move on a new read of the board or when a row comes by itself.
+- [x] The page doesn't move on a new read of the board or when a row comes by itself.
   Proof: a test with a row that comes with a new read, and one with an open row over a new read.
-- [ ] The docs describe the behaviour this braid built.
+- [x] The docs describe the behaviour this braid built.
   Proof: `docs/board.md` searched for the marks; each place that names the click is right, or the report says there is none.
