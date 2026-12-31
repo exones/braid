@@ -4,9 +4,9 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { mock, test } from "node:test";
 import { Worker } from "node:worker_threads";
 import { git, load, scratch, world } from "./support/done-fixtures.ts";
@@ -22,10 +22,21 @@ const Feed: any = await load("../../dist/board/feed.js");
 const Records: any = await load("../../dist/braids/holdrecord.js");
 const Tmp: any = await load("../../dist/braids/tmp.js");
 
-// The action's thread runs the real `gh`, if the machine has one: with no login it reads nothing, as in a project without GitHub.
-process.env.GH_CONFIG_DIR = mkdtempSync(join(scratch, "no-gh-"));
-delete process.env.GH_TOKEN;
-delete process.env.GITHUB_TOKEN;
+// The action's thread runs `gh`: a stand-in of this file's own, never the machine's. It answers at once, as `gh` does in a
+// project without GitHub; with `FAKE_GH_DOWN` set, as GitHub does when it is down, so a Hold ends with a note.
+const bin = mkdtempSync(join(scratch, "gh-"));
+const [NO_GITHUB, DOWN] = ["no git remotes found", "HTTP 502: Bad Gateway"];
+if (process.platform === "win32") {
+  // Only an .exe is found without a shell: `node` under the name `gh`, answering before it looks for its script.
+  copyFileSync(process.execPath, join(bin, "gh.exe"));
+  const fake = join(bin, "gh.cjs");
+  writeFileSync(fake, `if (require("node:path").basename(process.execPath).toLowerCase() === "gh.exe") {\n  require("node:fs").writeSync(2, process.env.FAKE_GH_DOWN ? "${DOWN}" : "${NO_GITHUB}");\n  process.exit(1);\n}\n`);
+  process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ""} --require "${fake.replaceAll("\\", "/")}"`;
+} else {
+  writeFileSync(join(bin, "gh"), `#!/bin/sh\nif [ -n "$FAKE_GH_DOWN" ]; then echo "${DOWN}" >&2; else echo "${NO_GITHUB}" >&2; fi\nexit 1\n`);
+  chmodSync(join(bin, "gh"), 0o755);
+}
+process.env.PATH = `${bin}${delimiter}${process.env.PATH ?? ""}`;
 
 const PM = "9b3a8157-f696-4f45-8e45-f35a4a90cf9b";
 const AT = "2026-12-20T10:00:00.000Z";
@@ -76,15 +87,20 @@ async function demo() {
     clicks += 1;
     const id = `c-${String(clicks).padStart(12, "0")}`;
     const out = await src.action(name)({ ...body, click: id });
+    const until = Date.now() + 60_000;
     for (;;) {
       const row = src.outgoing.rows(good).find((r: any) => r.id === id);
       // A Start or a Merge stays on the list until the board's read shows it happened: asked is as far as it goes here.
-      if (row === undefined || row.ask?.sent === true) {
+      // A `noted` one is out too: it only stays until somebody reads what its action said.
+      if (row === undefined || row.state === "noted" || row.ask?.sent === true) {
         good = await read();
         return out;
       }
       if (row.state === "refused") {
         throw Object.assign(new Error(row.error), { name: "UsageError" });
+      }
+      if (Date.now() > until) {
+        throw new Error(`the ${name} click is still ${row.state} after 60 s: ${row.error}`);
       }
       await new Promise((next) => setTimeout(next, 20));
     }
@@ -142,6 +158,20 @@ for (const c of cases) {
     }
   });
 }
+
+test("a Hold that ends with a note ends the wait for its click", async (t) => {
+  process.env.FAKE_GH_DOWN = "1";
+  t.after(() => delete process.env.FAKE_GH_DOWN);
+  const d = await demo();
+  try {
+    await d.run("hold", { programme: "demo", words: "pause" });
+    const rows = d.src.outgoing.rows(await d.read());
+    assert.deepEqual(rows.map((r: any) => r.state), ["noted"]);
+    assert.match(rows[0].note, /GitHub didn't answer/);
+  } finally {
+    await d.stop();
+  }
+});
 
 test("an action gets through while the board's own writes take the locks again and again", async () => {
   const d = await demo();

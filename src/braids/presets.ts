@@ -46,11 +46,11 @@ name: free
 merge: all
 continue: yes
 ---
-# free: decide everything yourself and log it
+# free: decide everything but security yourself and log it
 
 | Case | Decide yourself when | Ask me when |
 | --- | --- | --- |
-| security | always, and log it | never |
+| security | never | always, before the merge into main |
 | dependency | always, and log it | never |
 | architecture | always, and log it | never |
 | data | always, and log it | never |
@@ -58,6 +58,8 @@ continue: yes
 | outward | always, and log it | never |
 | scope | always, and log it | never |
 | quality | never | always, after two fix rounds |
+
+For me, security includes secrets and tokens, user rights, what a bot may merge, and credentials in logs or on command lines, on top of what the stop case already means.
 `;
 
 /** The shipped presets by name, in the order `braid autonomy --list` shows them. */
