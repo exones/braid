@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "Only finishing: 0225, 0222, 0088's PR into main; P111: result tonight, then speed and process review"
+next: "Only finishing: 0222 and 0088's PR into main (live check runs); P111: result tonight, then speed and process review"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1754,3 +1754,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2026-12-31 16:56: P111: the user asks for a second look after the blind judging: 'another set of guys would look at the threads and how the work actually went from the point of view of the execution, coordination, etc. What was good, what was bad.' Two fresh reviewers, after the blind verdicts are locked, same seven questions for all four runs, about 2% of the week at most; follows tonight's result. The PM's own notes on the runs are held back until both are done.
 - 2026-12-31 17:31: installed cb675fb5 at 17:31: 0220 (a click on a card's mark scrolls to its row), 0221 (a failed check can be expected) and 0223 (security goes to the user in every preset). Main's CI was green on it. The two active PMs of the first other project were told.
 - 2026-12-31 17:50: 0225 (The Hold test ends when GitHub answers slowly), PR #875 at e879b174: forwarded to the user (tidy-muffin-drij). 0088 (braid tidies up after itself in T3), PR #876 at fb2f62d7: live check started with a clean checker, on scratch projects only as this code deletes folders; then the merge goes to the user as a data case (noisy-window-pb1g).
+- 2026-12-31 17:58: 0225 (The Hold test ends when GitHub answers slowly) merged by the user's click on the board (#875, 642f4c7c) and cleaned; only a test, so nothing to install. 0222 goes on with main merged in.
