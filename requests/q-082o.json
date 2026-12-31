@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-31T13:41:05.202Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-31T13:43:12.642Z",
+      "by": "pm",
+      "text": "Recommended: merge PR #871 at 85274a331001519eeac8635dff91f40dbabad85c. Review and CI are green. Not checked live: nobody looked at the new line on a card in a browser. It adds one key to a local state file of the board; older files still load."
     }
   ]
 }
