@@ -52,7 +52,9 @@ import { citations } from "../braids/citations.js";
 import { recordPruned } from "../braids/pruned-record.js";
 import { mainCheckout } from "../braids/state.js";
 import { writeLeftovers, type CleanReport, type Leftover } from "../braids/leftover-record.js";
+import { cleanScratchpads, SCRATCHPAD_PATH, type ClaudeTemp, type ScratchpadOptions, type ScratchpadResult } from "../braids/scratchpads.js";
 import { measure } from "../braids/sizes.js";
+import { helperChats, helperOf, type HelperChat } from "../t3/chats.js";
 
 /** How long one git call of a run may take, as the T3 read and the record push (0097/G). A folder delete has no such limit. */
 const CLEAN_GIT_MS = 60_000;
@@ -1063,6 +1065,8 @@ function wholeT3(w: Awaited<ReturnType<typeof read>>): Awaited<ReturnType<typeof
  */
 export interface CleanExtras {
   readonly home?: string;
+  /** Claude Code's temporary folder (`claudeTemp`), asked by the whole-project run alone; the CLI's only, so no other caller reaches the real one. */
+  readonly claude?: () => ClaudeTemp;
   readonly report?: (r: CleanReport) => void;
 }
 
@@ -1515,13 +1519,18 @@ function finish(root: string, yes: boolean, claim: boolean, out: Out, braids: re
   if (src.home !== undefined) {
     const repo = repoName(root);
     progress("measuring sizes (leftover folders, artifacts, NuGet caches)");
-    const sizes = measure(storageAsks(src.home, repo, folders.filter((f) => f.bytes === undefined).map((f) => f.path)), { home: src.home, budgetMs: yes ? SIZE_BUDGET_MS.yes : SIZE_BUDGET_MS.dry });
+    const began = performance.now();
+    const budget = yes ? SIZE_BUDGET_MS.yes : SIZE_BUDGET_MS.dry;
+    const sizes = measure(storageAsks(src.home, repo, folders.filter((f) => f.bytes === undefined).map((f) => f.path)), { home: src.home, budgetMs: budget });
+    const spent = performance.now() - began;
     folders = folders.map((f) => {
       const s = f.bytes === undefined ? sizes.get(f.path) : undefined;
       return s === undefined ? f : { ...f, bytes: s.bytes };
     });
     const home = src.home;
     const main = mainBranch(root);
+    let offline: string | null | undefined;
+    const fetchOnce = (): string | null => (offline === undefined ? (offline = fetchBranches(root)) : offline);
     progress(`checking old run artifacts in ${join(artifactsDir(home), repo)}`);
     const pruned = pruneArtifacts(root, {
       home, repo, braids, yes,
@@ -1534,7 +1543,7 @@ function finish(root: string, yes: boolean, claim: boolean, out: Out, braids: re
         return o;
       },
       keep: () => artifactsKeep(root, main),
-      fetch: () => fetchBranches(root),
+      fetch: fetchOnce,
       since: finishedSince(main),
       cited: (numbers) => citations(root, repo, numbers),
       record: (p) => recordPruned(root, p),
@@ -1550,6 +1559,12 @@ function finish(root: string, yes: boolean, claim: boolean, out: Out, braids: re
     } else if (pruned.removed + pruned.kept > 0) {
       lines += `artifacts: ${pruned.removed} ${yes ? "removed" : "would be removed"}${pruned.bytes > 0 ? ` (${humanBytes(pruned.bytes)})` : ""}, ${pruned.kept} kept\n`;
     }
+    if (src.claude !== undefined) {
+      progress("looking through Claude's scratchpads");
+      const pads = scratchpads(root, { home, temp: src.claude(), yes, now: at.getTime(), fetch: fetchOnce, budgetMs: { check: budget, sizes: Math.max(0, budget - spent), remove: budget } });
+      out.lines.push(...pads.lines);
+      lines += pads.section;
+    }
   }
   const report: CleanReport = { at: at.toISOString(), folders, homes, ...(storage === undefined ? {} : { storage }), ...(artifacts === undefined ? {} : { artifacts }) };
   src.report?.(report);
@@ -1561,6 +1576,30 @@ function finish(root: string, yes: boolean, claim: boolean, out: Out, braids: re
     }
   }
   return lines;
+}
+
+/** Claude's scratchpads (0088/X) with T3's database, the project's texts and the record of deletions. */
+function scratchpads(root: string, o: Pick<ScratchpadOptions, "home" | "temp" | "yes" | "now" | "fetch" | "budgetMs">): ScratchpadResult {
+  const project = mainCheckout(root);
+  return cleanScratchpads({
+    ...o,
+    helpers: () => {
+      const now = (stored ??= readNow());
+      return "why" in now ? now : helperChats([...now.threads.values()].flatMap((t) => helperOf(t, project, threadFolder) ?? []));
+    },
+    goesOn: (thread) => childGoesOn((stored ??= readNow()), thread),
+    again: (chat, helper) => {
+      const now = (stored = readNow());
+      const goes = childGoesOn(now, helper.thread);
+      const thread = "why" in now ? undefined : now.threads.get(helper.thread);
+      const still = thread === undefined ? null : helperOf(thread, project, threadFolder);
+      const chats = still === null ? new Map<string, HelperChat>() : helperChats([still]);
+      return goes !== null ? { why: goes } : "why" in chats ? chats : (chats.get(chat) ?? { why: "T3's database no longer ties the chat to that helper alone" });
+    },
+    cited: (numbers) => citations(root, "", numbers, SCRATCHPAD_PATH),
+    record: (p) => recordPruned(root, p),
+    progress,
+  });
 }
 
 /**

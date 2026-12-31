@@ -42,14 +42,23 @@ function textFiles(root: string, folder: string): string[] {
   return out;
 }
 
-/** The citations of `~/.braid/artifacts/<repo>/`, with the own words of the braids in `numbers`; or why they can't all be read. */
-export function citations(root: string, repo: string, numbers: ReadonlySet<string>): Citations | { readonly why: string } {
+/** How a text gives the path of a file: `at` captures it from where `isCited` takes it (separators made even, `g`), `may` tells cheaply whether a text may hold one. */
+export interface CitedPath {
+  readonly at: RegExp;
+  readonly may: RegExp;
+}
+
+/**
+ * The citations of `~/.braid/artifacts/<repo>/`, or of the files `where` finds the paths of, with the own words of the braids in `numbers`; or why they
+ * can't all be read.
+ */
+export function citations(root: string, repo: string, numbers: ReadonlySet<string>, where?: CitedPath): Citations | { readonly why: string } {
   const esc = repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // A path cut at a space, a wildcard or an escape (`my%20shot.png`) keeps every file it may mean (`isCited`). One with a pattern or odd text in it
   // (`shots/…`, `shots/(12 files)`, `run/[1-3].log`, `gate-?.log`) is taken cut at its first `…`, `...`, `[`, `(` or `?` too: a shorter form only keeps more.
-  const pattern = new RegExp(`artifacts/${esc}/([^\\s)\\]\`'"<>*|{$%]+)`, process.platform === "win32" ? "gi" : "g");
+  const pattern = where?.at ?? new RegExp(`artifacts/${esc}/([^\\s)\\]\`'"<>*|{$%]+)`, process.platform === "win32" ? "gi" : "g");
   // Most texts cite nothing: only one that may is copied with its separators made even.
-  const may = new RegExp(`artifacts[\\\\/]+${esc}[\\\\/]`, "i");
+  const may = where?.may ?? new RegExp(`artifacts[\\\\/]+${esc}[\\\\/]`, "i");
   const paths = new Set<string>();
   const words = new Map<string, Set<string>>();
   const take = (path: string, text: string): void => {

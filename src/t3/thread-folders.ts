@@ -45,6 +45,8 @@ export interface StoredThread {
   readonly parent: string | null;
   /** The thread that waits for its work: its parent, but for a fork. A relationship braid doesn't know counts here and not as a subagent. */
   readonly worksFor: string | null;
+  /** The folder of its project; null when T3 names none. */
+  readonly project: string | null;
   /** The checkout T3 keeps for it; null when T3 names none. */
   readonly folder: string | null;
   /** Every folder it is or may be in, as `normPath` gives it; null when that can't be told. Worked out when asked: `normPath` asks the file system. */
@@ -185,7 +187,7 @@ export function readStoredThreads(listed: Iterable<string> = [], path: string = 
     const holds = open || working.has(id);
     let known: readonly string[] | null | undefined;
     const places = (): readonly string[] | null => (known === undefined ? (known = holds ? (placesOf(row, new Set())?.map(norm) ?? null) : []) : known);
-    threads.set(id, { id, title: text(row["title"]) ?? "", open, holds, parent: row["rel"] === "subagent" ? text(row["parent"]) : null, worksFor: worksFor(row), folder: text(row["folder"]), places, since: cwds.has(id) ? null : (preparing.get(id) ?? null), busy: busy.get(id) ?? null });
+    threads.set(id, { id, title: text(row["title"]) ?? "", open, holds, parent: row["rel"] === "subagent" ? text(row["parent"]) : null, worksFor: worksFor(row), project: roots.get(String(row["project"])) ?? null, folder: text(row["folder"]), places, since: cwds.has(id) ? null : (preparing.get(id) ?? null), busy: busy.get(id) ?? null });
   }
   for (const id of listed) {
     if (!threads.has(id)) {

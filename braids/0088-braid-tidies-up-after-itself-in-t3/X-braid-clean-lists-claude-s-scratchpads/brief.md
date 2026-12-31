@@ -56,6 +56,13 @@ Expected size: about 500 lines in 6 files, half of them tests.
 
 Each kept case is a test that fails when its rule is loosened: a running or waiting agent; a file younger than 7 days deep in an old folder; a person's chat; another project's; a chat with two threads; a repository inside; a cited file; a junction to a folder outside, whose content must survive; the database missing, locked or changed; a chat that starts again between the check and the removal; a stop in the middle, finished by the next run.
 
+## Plan
+
+1. `src/t3/chats.ts`: which chat is which helper's, from T3's database, one indexed query per thread and per chat. `StoredThread` gains the folder of its project.
+2. `src/braids/scratchpads.ts`: Claude's documented temporary folder, the chats' folders in it, the rule, the removal of listed files only, and the list. It reuses the artifact prune's walk, git check, delete and record (`artifacts.ts`, `pruned-record.ts`), the citation rule with another path pattern (`citations.ts`), and `measure` (`sizes.ts`).
+3. `src/commands/clean.ts`: called at the end of a whole-project run, with the folder handed in by the command line alone, so no test or other caller reaches the real one; `test/support/git-pin.ts` moves the default one for every test too.
+4. `test/clean-scratchpads.test.ts`, the docs, the read-only listing (`run/list-scratchpads.mjs`), report.md.
+
 ## Completion
 
 - [ ] A whole-project `braid clean --yes` removes exactly the scratchpads the rule names, and a dry run lists them first

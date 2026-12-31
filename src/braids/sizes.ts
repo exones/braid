@@ -2,7 +2,7 @@
 // `~/.braid/sizes.json` and measured within a time budget per run, the stalest first. A walk already started finishes; the budget only decides
 // whether the next one starts. An entry is measured again once it is older than the age its caller gives. Nothing here runs on the board's read.
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { renameRetry } from "./state.js";
 import { normPath } from "./worktrees.js";
 
@@ -19,6 +19,9 @@ export const sizesFile = (home: string): string => join(home, "sizes.json");
 export const CHECKOUT_AGE_MS = 6 * 60 * 60_000;
 /** Artifact and NuGet entries mostly grow and go: measured again after a day. */
 export const STORE_AGE_MS = 24 * 60 * 60_000;
+
+/** A Claude chat's scratchpad: there are thousands, nearly all of chats that are over, so measured again after a week. */
+export const SCRATCHPAD_AGE_MS = 7 * 24 * 60 * 60_000;
 
 /** The bytes of the files under `path` (a file: its own size), links not followed; 0 when it can't be read. */
 export function walkSize(path: string): number {
@@ -86,6 +89,8 @@ function writeSizes(home: string, sizes: ReadonlyMap<string, Sized>): void {
 export interface SizeAsk {
   readonly path: string;
   readonly maxAgeMs: number;
+  /** Only the size already known, if any: not measured in this run. */
+  readonly knownOnly?: boolean;
 }
 
 export interface MeasureOptions {
@@ -94,8 +99,13 @@ export interface MeasureOptions {
   /** No new walk starts once this much time has passed. */
   readonly budgetMs: number;
   readonly now?: () => number;
-  /** The walk; `walkSize` unless given (tests). */
-  readonly walk?: (path: string) => number;
+  /** The walk; `walkSize` unless given. Null: it ended before it knew the size, so what was known stays. */
+  readonly walk?: (path: string) => number | null;
+  /**
+   * `asks` are all there is under this folder, just listed, each below it through real folders only (no link): sizes kept of anything else in it are
+   * dropped, and the file system is asked for this folder's real path once instead of about each of thousands.
+   */
+  readonly all?: string;
 }
 
 /**
@@ -109,11 +119,22 @@ export function measure(asks: readonly SizeAsk[], opts: MeasureOptions): Map<str
   const start = now();
   const out = new Map<string, Sized>();
   let changed = false;
-  const due: SizeAsk[] = [];
+  // With its key: `normPath` asks the file system, too slow to ask again for each comparison of thousands.
+  const due: { readonly path: string; readonly k: string; readonly at: number }[] = [];
+  const asked = new Set<string>();
+  const all = opts.all === undefined ? undefined : normPath(opts.all);
+  const keyOf = (path: string): string => {
+    if (opts.all === undefined) {
+      return normPath(path);
+    }
+    const below = relative(opts.all, path).replaceAll("\\", "/");
+    return `${all}/${process.platform === "win32" ? below.toLowerCase() : below}`;
+  };
   for (const a of asks) {
-    const k = normPath(a.path);
+    const k = keyOf(a.path);
+    asked.add(k);
     const had = cache.get(k);
-    if (!existsSync(a.path)) {
+    if (all === undefined && !existsSync(a.path)) {
       if (had !== undefined) {
         cache.delete(k);
         changed = true;
@@ -123,19 +144,32 @@ export function measure(asks: readonly SizeAsk[], opts: MeasureOptions): Map<str
     if (had !== undefined && start - had.at <= a.maxAgeMs) {
       out.set(a.path, had);
     } else {
-      due.push(a);
+      if (a.knownOnly !== true) {
+        due.push({ path: a.path, k, at: had?.at ?? 0 });
+      }
       if (had !== undefined) {
         out.set(a.path, had);
       }
     }
   }
-  due.sort((a, b) => (cache.get(normPath(a.path))?.at ?? 0) - (cache.get(normPath(b.path))?.at ?? 0));
+  if (all !== undefined) {
+    const under = `${all}/`;
+    for (const k of [...cache.keys()].filter((k) => k.startsWith(under) && !asked.has(k))) {
+      cache.delete(k);
+      changed = true;
+    }
+  }
+  due.sort((a, b) => a.at - b.at);
   for (const a of due) {
     if (now() - start >= opts.budgetMs) {
       break;
     }
-    const s = { bytes: walk(a.path), at: now() };
-    cache.set(normPath(a.path), s);
+    const bytes = walk(a.path);
+    if (bytes === null) {
+      continue;
+    }
+    const s = { bytes, at: now() };
+    cache.set(a.k, s);
     out.set(a.path, s);
     changed = true;
   }

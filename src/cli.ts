@@ -790,7 +790,8 @@ async function dispatchMain(given: readonly string[]): Promise<void> {
         : name === "review" ? (await import("./commands/requests.js")).reviewCommand
         : (await import("./commands/clean.js")).cleanCommand;
       const say = (line: string): boolean => process.stderr.write(`${line}\n`);
-      const withProgress = name === "clean" ? (r: string, a: readonly string[]) => (run as typeof import("./commands/clean.js").cleanCommand)(r, a, { progress: say, beatThread: true, home: braidHomeDir() })
+      const { claudeTemp } = name === "clean" ? await import("./braids/scratchpads.js") : {};
+      const withProgress = name === "clean" ? (r: string, a: readonly string[]) => (run as typeof import("./commands/clean.js").cleanCommand)(r, a, { progress: say, beatThread: true, home: braidHomeDir(), ...(claudeTemp === undefined ? {} : { claude: () => claudeTemp() }) })
         : name === "accept" ? (r: string, a: readonly string[]) => (run as typeof import("./commands/done.js").acceptCommand)(r, a, { progress: say })
         : run;
       process.stdout.write(await withProgress(await rootOf(process.cwd()), argv.slice(1)));

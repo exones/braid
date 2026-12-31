@@ -43,6 +43,8 @@ export interface StoredThread {
   /** What T3 keeps of the tasks its parent gave it (0088/V), oldest first: the task's status, its result's delivery state, and when it ended. None when not given. */
   results?: [status: string, state: string | null, ended?: string | null][];
   request?: string;
+  /** The Claude chats T3 ties to it (0088/X). */
+  chats?: string[];
   /** A scheduled task of it: enabled, its next run (null once a one-off ran) and its schedule's type (`once` when not given). */
   scheduled?: [enabled: 0 | 1, nextRun: string | null, type?: string];
 }
@@ -64,7 +66,10 @@ export function addThreads(file: string, threads: readonly StoredThread[]): void
     for (const cwd of t.cwds ?? []) {
       add(`${P}provider_sessions`, `ps-${++n}`, t.id, JSON.stringify({ cwd }));
     }
-    add(`${P}provider_threads`, `pt-${++n}`, t.id, "idle", JSON.stringify({ pendingBackgroundTasks: t.tasks ?? [] }));
+    add(`${P}provider_threads`, `pt-${++n}`, t.id, "idle", JSON.stringify({ pendingBackgroundTasks: t.tasks ?? [] }), "claudeAgent", "Claude_A");
+    for (const chat of t.chats ?? []) {
+      add(`${P}provider_threads`, `pt-${++n}`, t.id, "idle", JSON.stringify({ nativeThreadRef: { driver: "claudeAgent", nativeId: chat, strength: "strong" }, pendingBackgroundTasks: [] }), "claudeAgent", "Claude_A");
+    }
     add(`${P}turn_items`, `i-${++n}`, t.id, t.item?.[0] ?? "command_execution", t.item?.[1] ?? "completed");
     add(`${P}subagents`, `s-${++n}`, t.id, t.owed ?? "delivered", null, "completed", time, time);
     for (const [i, [status, state, ended]] of (t.results ?? []).entries()) {
@@ -87,7 +92,11 @@ export function t3Store(threads: readonly StoredThread[] = [], roots: Record<str
   db.exec(`CREATE TABLE ${P}threads (thread_id TEXT PRIMARY KEY, project_id TEXT, archived_at TEXT, deleted_at TEXT, payload_json TEXT, created_at TEXT);
     CREATE TABLE ${P}runs (run_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT, requested_at TEXT, payload_json TEXT, ordinal INTEGER NOT NULL, completed_at TEXT);
     CREATE TABLE ${P}provider_sessions (provider_session_id TEXT PRIMARY KEY, thread_id TEXT, payload_json TEXT);
-    CREATE TABLE ${P}provider_threads (provider_thread_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT, payload_json TEXT);
+    CREATE TABLE ${P}provider_threads (provider_thread_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT, payload_json TEXT, driver TEXT, provider_instance_id TEXT);
+    CREATE INDEX ${P}provider_threads_native_id_idx ON ${P}provider_threads (driver, provider_instance_id, CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.nativeThreadRef.nativeId') END, thread_id)
+      WHERE (CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.nativeThreadRef.nativeId') END) IS NOT NULL;
+    CREATE INDEX ${P}provider_threads_thread_idx ON ${P}provider_threads (thread_id);
+    CREATE INDEX ${P}runs_thread_ordinal_idx ON ${P}runs (thread_id, ordinal);
     CREATE TABLE ${P}turn_items (turn_item_id TEXT PRIMARY KEY, thread_id TEXT NOT NULL, type TEXT NOT NULL, status TEXT NOT NULL);
     CREATE TABLE ${P}subagents (subagent_id TEXT PRIMARY KEY, thread_id TEXT, completion_delivery_state TEXT, child_thread_id TEXT, status TEXT, started_at TEXT, completed_at TEXT);
     CREATE TABLE ${P}runtime_requests (runtime_request_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT);
