@@ -1,0 +1,23 @@
+{
+  "code": "q-082o",
+  "item": "0221",
+  "kind": "review",
+  "text": "review PR #871 at 85274a3",
+  "context": "**Where:** the braid project, 0221 (A coordinator can say that a failed check is expected), a fast-lane fix.\n\n**What this is about:** merging PR #871 into main. Until now a failed check that a coordinator had already looked at, and knew would stay red for a while, still raised an alarm with the PM and then the user. Now the coordinator runs `braid wait <id> \"<why>\" --until <time>`, and nobody is told until that time. The card keeps a quiet line with what failed, until when and why. The alarm starts again when the time passes, the wait is closed, or another check fails.\n\n**What was checked:**\n- Both required CI checks (Ubuntu and Windows) are green at 85274a3.\n- An independent review found one blocking fault, now fixed; a fresh re-check at 85274a3 found nothing blocking.\n- Not checked live: nobody has looked at the new card line in a browser.\n\n**Good to know:**\n- The change is 292 lines against about 120 expected, about half of it tests.\n- The board's local state file gets one new key; files of today still load.\n- One narrow gap is noted as a leftover for later: a final PR's check that passes while a strand is unfinished isn't forgotten.\n\n**What your answer unblocks:** the merge finishes 0221. Nothing else waits on it.",
+  "words": "muddy violin",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Aa58c443a-ec4c-4240-8251-e5ac819f7d47%3Adelegate-task%3A8a3b55a9-03c0-41c7-8544-0461797ca50f",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:871",
+  "pr": 871,
+  "head": "85274a331001519eeac8635dff91f40dbabad85c",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-31T13:41:05.202Z",
+      "by": "coordinator"
+    }
+  ]
+}
