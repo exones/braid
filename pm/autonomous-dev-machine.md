@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "0226: the user reviews the PR. P111: speed tests, then a fifth run, braid with corrections and without a PM"
+next: "P111: speed tests on a quiet computer, then the fifth run; install 0226 after it. Skill drafts: the user answers"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1765,3 +1765,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2026-12-31 22:35: the user answered fancy-anchor-65e3 with A: draft the new review and proof rules now. 0226 (Reviews and proof go only as far as the harm) runs on the fast lane, an exception to the feature stop on the user's word; the user reviews the texts in the PR and merges. PM decision: strand sizes stay as they are, and the new skills are installed only after P111's last run has ended (2 January at the latest), because that run reads the installed skills.
 - 2026-12-31 23:20: P111: the last of the four runs ended by itself at 22:46, so the new skills may be installed once merged. The process review is done and with the user. The user decided on a fifth run (calm-garden-oatp, A): the same app with today's braid skills, without a PM, with a page of corrections on top. It starts after the speed tests, on the PM's word.
 - 2026-12-31 23:38: 0226 (Reviews and proof go only as far as the harm), PR #878 at a66d4319: reviewed, CI green, checked by the PM; its handover is forwarded to the user (ancient-kitten-zstu). Only skill texts and docs, not checked live. The install waits until P111's fifth run has ended.
+- 2027-01-01 00:50: 0226 (Reviews and proof go only as far as the harm) merged by the user's click on the board (#878, 2ee12c81) and cleaned. Not installed yet: the install and the skill news to the active PMs follow when P111's fifth run has ended.
