@@ -12,6 +12,13 @@
       "at": "2026-12-31T13:17:39.442Z",
       "thread": "thread:delegated-task:command%3Amcp%3A63a56d92-5ac4-4343-bd0e-dca30e06ca4d%3Adelegate-task%3A0432892a-dd82-4e1c-b476-06b9bbd9fd98",
       "branch": "braid/0223-the-free-preset-asks-the-user-about"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-31T14:12:30.559Z",
+      "head": "42bed83c445f63b347f39a59ef2266b15d6e5fdb",
+      "review": "https://github.com/exones/braid/pull/873#issuecomment-8255697212",
+      "thread": "thread:delegated-task:command%3Amcp%3A63a56d92-5ac4-4343-bd0e-dca30e06ca4d%3Adelegate-task%3A0432892a-dd82-4e1c-b476-06b9bbd9fd98"
     }
   ]
 }
