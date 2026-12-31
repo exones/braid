@@ -403,3 +403,5 @@ The user, 2026-12-25, on wooden-guitar-yncw: "A. Remove the lane (recommended)",
 - **One count,** the panel's, in the header, on the phone's Requests tab and on the programmes.
 - **Places don't change:** a PR that waits only for the user still gives its slot and its place back, now read from the need. A Working card that waits for the user counts as waiting.
 - **No second nudge on update:** the PM's stored nudge state holds lanes, so it carries a version, and a state of the older shape is taken over as it is.
+
+**Expected red checks are a timed wait** (0221, 2026-12-31, the PM). A coordinator that looked at a failed check and knows it stays red says so with `braid wait <id> "<why>" --until <time>`; no new command or kind of record, and "Leave it" stays the user's alone. Why: after 0205 nothing but the fix ended the alarm, so a red check that waited on other PRs reached the user as "Nobody acted." It counts only for checks already seen failing when it was opened, so it never silences a failure nobody has looked at. Only failed checks change.
