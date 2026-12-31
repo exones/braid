@@ -1,0 +1,25 @@
+{
+  "code": "q-ap2v",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "A fifth private test repository, and a look at GitHub's Billing & plans?",
+  "context": "**Where:** project braid, programme \"Autonomous dev machine\".\n\n**What this is about:** the fifth build of the test app needs a repository of its own, since braid works through pull requests. Four private ones were allowed so far, one per run.\n\n**What was checked:** GitHub at present refuses test runs in this account's private test repository, naming failed payments or the spending limit. Whether the monthly minutes are used up or a payment failed can only be seen on the account's billing page.\n\n**What your answer unblocks:** the fifth run. It starts after the speed tests.",
+  "options": [
+    "Yes to the repository, billing is fine",
+    "Yes to the repository, but without GitHub's test runs",
+    "No new repository"
+  ],
+  "words": "brown rabbit",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-31T21:55:46.495Z",
+      "by": "pm"
+    }
+  ]
+}
