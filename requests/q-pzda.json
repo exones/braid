@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-31T06:48:26.165Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-31T06:49:12.130Z",
+      "by": "pm",
+      "text": "Recommended: merge PR #868 at 191cf332. It is the fix for the usage curve that vanished from the board: a reading that falls by one percent no longer throws the curve away. Review not blocking (old and new code compared on 11,016 inputs, only the one-point fall differs), CI green on Windows and Linux. Not checked live: the new code shows only after the merge and an install, and then needs four hours of readings."
     }
   ]
 }
