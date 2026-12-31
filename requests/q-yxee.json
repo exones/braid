@@ -24,6 +24,25 @@
       "at": "2026-12-31T12:38:26.147Z",
       "by": "pm",
       "text": "Recommended: merge PR #869 at b4c48915a54aee07f077c661e6bbd624e04e2257. Review and CI are green. Not checked live: tried in a headless browser on a made-up board only."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-31T12:48:20.945Z",
+      "by": "user",
+      "text": "Merge #869 at b4c48915a54aee07f077c661e6bbd624e04e2257, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T12:48:20.946Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T12:48:20.946Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
