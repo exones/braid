@@ -203,6 +203,8 @@ export interface StrandCard {
   readonly pr: PullRequest | null;
   /** As the braid's (`BraidCard.pauseBroken`), of this item. */
   readonly pauseBroken?: true;
+  /** As `BraidCard.heldMerge`, of this item. */
+  readonly heldMerge?: BrokeMark;
   /** Why the item needs the user (null when nothing does, and on a Done item). */
   readonly reason: Reason | null;
   /** The request or alarm text with its age, in whatever lane the item is. */
@@ -274,6 +276,8 @@ export interface BraidCard {
    * sit out. Told from the pause, not from the needs shown, which may put a question on top or leave the alarm out (0205/D).
    */
   readonly pauseBroken?: true;
+  /** The mark of a merge nobody asked for while the braid is held or paused (its story or final PR; a strand has its own). */
+  readonly heldMerge?: BrokeMark;
   /** A braid with strands: what it needs itself, beside the headline in `need`; absent for a story. */
   readonly ownNeed?: Need | null;
   readonly ask: string | null;
@@ -501,7 +505,7 @@ export interface Signals {
   /** When the user left it; null when not left. */
   readonly leftAt?: (fault: Fault) => string | null;
   /** Set while one braid is derived: its alarms send nothing (`hushed`, src/board/alarms.ts). */
-  readonly hush?: "all" | "paused" | undefined;
+  readonly hush?: "all" | "paused" | "soft" | undefined;
   /** The failures of idle threads by thread id (src/board/failure.ts); a stall names its thread's. Absent: none. */
   readonly failures?: ReadonlyMap<string, Failure>;
   /** Whether the stall of this alarm id was nudged (and so is shown as the stall after a nudge). Absent: never. */
@@ -580,6 +584,8 @@ export interface Derived {
   readonly need: Need | null;
   /** As `BraidCard.pauseBroken`. */
   readonly pauseBroken?: true;
+  /** As `BraidCard.heldMerge`. */
+  readonly heldMerge?: BrokeMark;
   readonly ask: string | null;
   /** The agents of the item that run now. */
   readonly agents: readonly T3Thread[];
@@ -873,7 +879,7 @@ function stallsOf(o: { readonly id: string; readonly key: string; readonly holds
   // A braid waiting on its PR's checks or on its own handover isn't idle: no clock, so no nudge and no stall.
   const since = raise(o.id, "stalled", o.holds, stallFault, undefined, o.off || (o.waiting && o.holds === true) || paused !== null);
   /** A held braid's pause record says nothing of its limit pause: what it hides isn't over, so the marks stay. */
-  const holdsOf = (fault: Fault | undefined): boolean | null => (agents === undefined || (fault === undefined && sig.hush === "all") ? null : fault !== undefined);
+  const holdsOf = (fault: Fault | undefined): boolean | null => (agents === undefined || (fault === undefined && (sig.hush === "all" || sig.hush === "soft")) ? null : fault !== undefined);
   const lapsed = paused !== null && phaseOf(paused, sig.now) === "over" ? stalledSince(paused) : null;
   const idle = braid && awake.coordinators?.has(number) !== true && ![...awake.threads].some(([id, running]) => id.slice(0, 4) === number && running.length > 0);
   const lapsedFault: Fault | undefined = agents === undefined || paused === null || lapsed === null || !idle ? undefined : {
@@ -1094,6 +1100,8 @@ export function derive(word: Status, labels: readonly string[], key: string, gh:
           : failed !== null
             ? { reason: "checks failed", need: { ...plain, kind: "checks failed", text: `Checks failed${names.length > 0 ? `: ${names.join(", ")}` : ""}; fix or retry`, verb: "for", age: age(failed, sig.now), since: failed, ...toldLine(sig, checksFault) } }
             : null);
+  // Held or paused, an unasked merge has no alarm to mark the card: the card carries it apart from its needs, so whatever need ends on top, it isn't off the board (0205/F).
+  const heldMerge: BrokeMark | null = mergeFault === undefined || pr === null || !hushed(sig, "merge") ? null : { name: mergeFault.name, title: `Merge PR #${pr.number}`, line: null, left: null, user: false, merge: true };
   const paused = ownPause(key, sig);
   const stalled = withStalls(asks, stalls);
   // `awake` names every thread, the coordinator's in wrap-up too.
@@ -1103,7 +1111,7 @@ export function derive(word: Status, labels: readonly string[], key: string, gh:
   const pause = paused === null ? null : pauseView(paused, sig.now);
   const reason = own?.reason ?? null;
   const need = own?.need ?? null;
-  return { lane, pr, reason, need, ...(lane !== "Done" && pauseBroke(paused, stalled, stalls) ? { pauseBroken: true as const } : {}), ask, agents, activity, pause, pm, pmAsk, asks: asked.user, waitingOn, alarms, long };
+  return { lane, pr, reason, need, ...(lane !== "Done" && pauseBroke(paused, stalled, stalls) ? { pauseBroken: true as const } : {}), ask, agents, activity, pause, pm, pmAsk, asks: asked.user, waitingOn, alarms, long, ...(heldMerge === null ? {} : { heldMerge }) };
 }
 
 /**
@@ -1272,8 +1280,9 @@ function doneAtOf(item: Item, pr: PullRequest | null, sig: Signals, status: Stat
 export type Carded = BraidCard & { readonly alarms: readonly Alarm[] };
 
 /**
- * Whether braid `number`'s alarms send nothing (0205/B): held, snoozed (a question of it or its programme), or not active (queued or
- * not started, with nothing of it running) is `all`; paused for a limit is `paused`, which leaves the pause's own alarms.
+ * Whether braid `number`'s alarms send nothing (0205/B): held or its programme snoozed is `all`; paused for a limit is `paused`, which
+ * leaves the pause's own alarms. A snoozed question of it, or a braid not active (queued or not started, with nothing of it running),
+ * is `soft`, which leaves its merge (0205/F); with a limit pause as well it is `all`.
  */
 function hushOf(braid: Braid, status: Status, gh: Github, t3: T3, sig: Signals): Signals["hush"] {
   const number = braid.number;
@@ -1281,10 +1290,14 @@ function hushOf(braid: Braid, status: Status, gh: Github, t3: T3, sig: Signals):
   const slug = programmeOfRequest({ id: number }, sig.plans);
   const word = statusWord(status) ?? status;
   const asleep = !runsNow(number, gh, t3) && (queueSlotOf(number, sig) !== null || (braid.unreadable === undefined && word !== "Working" && !finished(word)));
-  if ((pause !== undefined && reasonOf(pause) === "hold") || (slug !== null && programmeSnooze(slug, sig) !== null) || snoozedMarks(number, sig).snoozed !== undefined || asleep) {
+  if ((pause !== undefined && reasonOf(pause) === "hold") || (slug !== null && programmeSnooze(slug, sig) !== null)) {
     return "all";
   }
-  return pause === undefined ? undefined : "paused";
+  const soft = asleep || snoozedMarks(number, sig).snoozed !== undefined;
+  if (pause !== undefined) {
+    return soft ? "all" : "paused";
+  }
+  return soft ? "soft" : undefined;
 }
 
 export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Signals = noSignals(), ctx: StartContext = NO_START): Carded {
@@ -1338,6 +1351,7 @@ export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Sign
       reason: d.reason,
       need: d.need,
       ...(d.pauseBroken === true ? { pauseBroken: true as const } : {}),
+      ...(d.heldMerge === undefined ? {} : { heldMerge: d.heldMerge }),
       ask: d.ask,
       running: d.agents.length > 0,
       activity: d.activity,
@@ -1365,7 +1379,7 @@ export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Sign
     const lane = queuedLane(lifted.lane, self.status, slot, runsOrUnknown(braid.number, gh, t3), pausedBraid(braid.number, sig));
     const waitsOn = waitsOnOf(braid.number, lane, gh, t3, sig, slot);
     const own = { ...lifted, lane };
-    return { ...stale, ...switchOf(braid.number, lane, sig, t3), waitsOn, queue: slot, heldFrom: lane === "Held" ? heldFromOf(slot, self.status, own.agents.length > 0 || lift !== null || t3.coordinators?.has(braid.number) === true) : null, heldByLimit: null, section: lane === "To Do" ? sectionOf(self.status) : null, dropped: droppedOf(self.status, sig.lifecycle?.get(braid.number)), id: braid.brief.id, title: braid.brief.title, status: self.status, lane: own.lane, labels: braid.brief.labels, branch: braid.source?.branch ?? null, pr: own.pr, reason: own.reason, need: own.need, ...(own.pauseBroken === true ? { pauseBroken: true as const } : {}), ask: own.ask, running: own.agents.length > 0, activity: own.activity, done: 0, total: 0, strands, thread: openThread(braid.number, own.agents, t3, own.lane), threadRole: openThreadRole(braid.number, own.agents, t3, own.lane), merge: mergeOf(braid.number, gh, sig, t3), start: startOf(braid, own.lane, t3, ctx, self.status, own.need), coordinator: coordinatorOf(braid.number, t3, ctx, own.lane, self.status, sig, raise), ...doneLinkOf(braid.number, t3, own.lane), doneAt: own.lane === "Done" ? doneAtOf(braid, own.pr, sig, self.status) : null, pause: own.lane === "Done" ? null : derived.pause, pm: derived.pm, pmAsk: derived.pmAsk, asks: derived.asks, programme: null, waits: waitsOf(braid.number, sig, t3), long: derived.long, alarms, ...snoozedMarks(braid.number, sig) };
+    return { ...stale, ...(own.heldMerge === undefined || lane === "Done" ? {} : { heldMerge: own.heldMerge }), ...switchOf(braid.number, lane, sig, t3), waitsOn, queue: slot, heldFrom: lane === "Held" ? heldFromOf(slot, self.status, own.agents.length > 0 || lift !== null || t3.coordinators?.has(braid.number) === true) : null, heldByLimit: null, section: lane === "To Do" ? sectionOf(self.status) : null, dropped: droppedOf(self.status, sig.lifecycle?.get(braid.number)), id: braid.brief.id, title: braid.brief.title, status: self.status, lane: own.lane, labels: braid.brief.labels, branch: braid.source?.branch ?? null, pr: own.pr, reason: own.reason, need: own.need, ...(own.pauseBroken === true ? { pauseBroken: true as const } : {}), ask: own.ask, running: own.agents.length > 0, activity: own.activity, done: 0, total: 0, strands, thread: openThread(braid.number, own.agents, t3, own.lane), threadRole: openThreadRole(braid.number, own.agents, t3, own.lane), merge: mergeOf(braid.number, gh, sig, t3), start: startOf(braid, own.lane, t3, ctx, self.status, own.need), coordinator: coordinatorOf(braid.number, t3, ctx, own.lane, self.status, sig, raise), ...doneLinkOf(braid.number, t3, own.lane), doneAt: own.lane === "Done" ? doneAtOf(braid, own.pr, sig, self.status) : null, pause: own.lane === "Done" ? null : derived.pause, pm: derived.pm, pmAsk: derived.pmAsk, asks: derived.asks, programme: null, waits: waitsOf(braid.number, sig, t3), long: derived.long, alarms, ...snoozedMarks(braid.number, sig) };
   }
   // A braid with strands is never worked on by a thread of its own (a thread on its branch is the coordinator),
   // so its own derive sees no agents. It counts when it has a request, or when its final PR is open with every
@@ -1393,6 +1407,7 @@ export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Sign
   // The wrap-up's lane, which is the braid's own work once every strand is merged.
   let ownLane: { readonly lane: Lane } | null = null;
   let long: readonly LongTurn[] = [];
+  let heldMerge: BrokeMark | undefined;
   if (finalPr) {
     // The braid's recorded reviewers (`braid review <n>`) are its agents in wrap-up; the coordinator never counts.
     const reviewers = (t3.threads.get(braid.number) ?? []).filter((t) => t.role !== "worker");
@@ -1400,6 +1415,7 @@ export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Sign
     alarms.push(...d.alarms);
     own = d;
     ownLane = d;
+    heldMerge = d.heldMerge;
     asks = d.asks;
     long = d.long;
   } else {
@@ -1460,6 +1476,7 @@ export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Sign
     pr: shown,
     reason: !done && top !== undefined && top.group < 2 ? top.reason : null,
     need: top === undefined || headed === null ? null : { ...headed, who: top.who, more: candidates.length - 1 - folded.length },
+    ...(heldMerge === undefined || done ? {} : { heldMerge }),
     // The braid's own need too, which a strand's headline would hide from the card's marks.
     ownNeed: own?.need ?? null,
     ask: null,

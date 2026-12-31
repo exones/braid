@@ -34,10 +34,11 @@ export function agentsOf(number: string, sig: Signals, t3: T3): readonly Agent[]
 }
 
 /**
- * Whether the alarm `what` of a braid sends nothing and says nothing of who was told: the braid is held, snoozed or not active
- * (`all`), or paused for a limit (`paused`), where only the pause's own alarms go on.
+ * Whether the alarm `what` of a braid sends nothing and says nothing of who was told: the braid is held or its programme snoozed
+ * (`all`), paused for a limit (`paused`), where only the pause's own alarms go on, or a question of it is snoozed or it isn't
+ * active (`soft`), where only its merge goes on (0205/F).
  */
-export const hushed = (sig: Pick<Signals, "hush">, what: string): boolean => sig.hush !== undefined && !(sig.hush === "paused" && (what === "pause" || what === "resume"));
+export const hushed = (sig: Pick<Signals, "hush">, what: string): boolean => sig.hush !== undefined && !(sig.hush === "paused" && (what === "pause" || what === "resume")) && !(sig.hush === "soft" && what === "merge");
 
 /** The card's line of an alarm and its mark; nothing while the clock can't say how far it has come. */
 export function toldLine(sig: Signals, fault: Fault | undefined): { readonly told?: string; readonly alarm?: BrokeMark } {
