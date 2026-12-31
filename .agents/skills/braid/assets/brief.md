@@ -49,11 +49,13 @@ For a spike, or a story that includes research, add under Change: look at <how w
 
 ## Completion
 
-Each box is done and how it will be proved. A claim about state is measured (the command and its output in the log, or under report.md's `## Verified`) or written as `assumed:`/`inferred:`; a measured claim beats an inferred one. Before a run or experiment that proves, measures or compares, the setup is checked in a readiness table (expected next to live); both sides of a comparison have matching readiness tables, or no verdict. A check can be wrong too: it ran, its counts are plausible, and it fails on a known bad case.
+Each box: what is done and how it is proved ([braid-worker](../../braid-worker/SKILL.md), "Work": evidence).
 
-Every box (a line `- [ ] ` or `- [x] `) is followed directly by a line indented two spaces that starts with `Proof:`, then the proof in plain words. For simple code it is one line ("the gate and the non-regression tests pass; new test X fails before the change and passes after"), with no readiness table. A full proof design, on further lines indented two spaces and never as checkboxes, only for:
-- a comparison or measurement: what is held equal (data and size, starting state, machine and storage, build settings and limits, number of runs with the spread) and what is measured and how;
-- a claim about a setup or environment, or behaviour the gate can't show: which run on which setup shows it, and the known bad case it would catch;
+**Proof follows the harm.** Prove normal use and each risky path once. Try every combination only where money or data can be lost, and there too first group the cases that behave alike and test one of each group. Elsewhere take a sample and say so.
+
+Every box (a line `- [ ] ` or `- [x] `) is followed directly by a line indented two spaces that starts with `Proof:`, then the proof. For simple code it is one line ("the gate and the non-regression tests pass; new test X fails before the change and passes after"), with no readiness table. A full proof design (further indented lines, never checkboxes) only for:
+- a comparison or measurement: what is held equal (data, starting state, machine, build settings, runs and spread), what is measured and how;
+- a setup claim, or behaviour the gate can't show: the run and setup that show it, and the known bad case it catches;
 - a spike: the question, the candidate answers, and the finding that decides between them.
 
 Only what the worker can do and prove; none for the reviewer, coordinator or user. A goal's own brief has no worker: its boxes cover the whole, and the coordinator ticks them at "Finish". The docs box goes where `docs.update` in `BRAID.md` calls for it: every brief with `strand` or `both`, a story and the docs strand with `braid` (the default), none with `on-demand`.
