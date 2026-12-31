@@ -34,7 +34,7 @@ The list:
 - Read around the diff: whole changed functions, their callers, docs and decisions made stale.
 - Blast radius: for each changed piece other code shares (a common library, cache, base class or default), count its users outside the item, compare old and new behaviour on edge cases (zero, infinite, cancelled, finished, failed) against the old code, and say what changes for those users: results, errors, cancellation, timing, threads, memory, speed. A wide change with no measured benefit for the item's goal is scope: ask to split it.
 - The total, on a final PR or a story's PR: every impact named in the reports and the braid's boxes is handled in the braid or listed as a follow-up with an owner (a leftover or a braid).
-- Docs: check the docs from `docs` in `BRAID.md` (without it, `README.md` and `docs/`); with the brief's docs box, a doc the PR leaves untrue or incomplete fails it.
+- Docs: check the docs from `docs` in `BRAID.md` (without it, `README.md` and `docs/`); with the brief's docs box, a doc the PR leaves untrue or incomplete fails it (a small slip is a suggestion).
 - Failure paths: empty or missing input, errors (also swallowed ones), a second or concurrent run, work still running after a cleanup, clear or dispose, Windows against Linux.
 - Test the tests: would each new test fail on the old code? Watch for assertions that can't fail.
 - In skills and agent instructions, wording that could be shorter.
@@ -44,7 +44,9 @@ The list:
 - Command output, waiting, command sequences, gate slots and stopping processes follow [braid-worker](../braid-worker/SKILL.md), "Work".
 - Beyond that re-run of a Verified claim, run code, the gate or targeted tests only to confirm a suspicion or check a specific claim. Don't wait for CI still running at your head. Rely on it for the full suite (`gh pr checks <pr>`), and report its state at your head; with `ci: none` in `BRAID.md`, run the gate once at the head commit.
 
-**Blocking bar:** a Completion box not met, wrong behavior, a security or data-loss risk, personal or private data in the PR's text, commit messages or added lines, missing tests on a risky path, a broken gate, weakened or deleted tests, a reader or writer of a shared piece that `## Impact` misses, an impact neither handled nor owned (the total), a setup or performance claim without a readiness table (expected next to live), or a performance or spike PR whose log lacks the tried paths and numbers. Everything else is a suggestion.
+**Blocking bar:** a Completion box not met, wrong behavior that blocks by its harm (below), a security or data-loss risk, personal or private data in the PR's text, commit messages or added lines, missing tests on a risky path, a broken gate, weakened or deleted tests, a reader or writer of a shared piece that `## Impact` misses, an impact neither handled nor owned (the total), a setup or performance claim without a readiness table (expected next to live), or a performance or spike PR whose log lacks the tried paths and numbers. Everything else is a suggestion.
+
+A finding of wrong behavior says how likely a user meets it, how bad it is, and how easy it is to notice and undo. It blocks when it is likely, or when it is bad and hard to notice or undo: lost work or data, a wrong number, a security hole, private data getting out, a merge, delete or send that shouldn't happen. A rare fault that is easy to notice and repair is a suggestion, and so are wording and a display fault that doesn't stop the user.
 
 For an item labelled `experiment`, judge the comparison by [braid-experimenter](../braid-experimenter/SKILL.md): a verdict that breaks it (no A/A run, a verdict the noise doesn't allow, an equality check not shown to compare anything) is blocking.
 
@@ -54,11 +56,11 @@ For an item labelled `experiment`, judge the comparison by [braid-experimenter](
 
 ## Re-check
 
-A re-check reviews the delta, `git diff <sha> <head commit>`, not the whole PR; the first review judged the rest. Read beyond the delta only where it touches shared code, or code the earlier review relied on beyond the fixed lines, and say which and why in the Depth line. Do these in order:
+A re-check reviews the delta, not the whole PR. Read beyond it only where it touches shared code, or code the earlier review relied on beyond the fixed lines, and say which and why in the Depth line. In order:
 
-1. Blind pass: read the commits since `<sha>` and look for new problems before reading any opinion.
-2. Check each earlier finding against the code, whatever the worker said; only then read its replies and the PR comments.
-3. Mark each earlier blocking finding fixed, not fixed (blocking) or withdrawn (wrong, with one line why), and new findings "(blind pass)". Repeat no earlier non-blocking suggestion.
+1. Blind pass: look for new problems in the commits since `<sha>`.
+2. Check each earlier finding against the code; only then read replies and PR comments.
+3. Mark each earlier blocking finding fixed, not fixed or withdrawn (wrong, one line why), and new findings "(blind pass)". Repeat no earlier non-blocking suggestion.
 
 ## Report
 
@@ -67,7 +69,7 @@ A re-check reviews the delta, `git diff <sha> <head commit>`, not the whole PR; 
    ```markdown
    **Review of <id> at <short sha>** — blocking | not blocking
 
-   **Blocking:** numbered findings, each with file, line and what must change; or "None".
+   **Blocking:** numbered findings, each with file, line, what must change and, for wrong behavior, its harm; or "None".
    **Suggestions:** optional improvements; or "None".
    **Depth:** the depth and why, e.g. `deep, TimeoutAfter has 33 callers outside the item`; in a re-check it names the delta and any widening, e.g. `delta only` or `delta, widened to the callers of X: the fix changes it`.
    **Earlier findings:** re-check only, e.g. `1 fixed, 2 not fixed, 3 withdrawn: <why>`.

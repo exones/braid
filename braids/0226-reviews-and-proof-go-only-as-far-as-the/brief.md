@@ -58,15 +58,19 @@ The meaning of the four rules is settled; the wording may get shorter. Each rule
 
 ## Completion
 
-- [ ] Each rule stands in full in exactly one skill file, and no passage in the skills or the docs contradicts it.
+- [x] Each rule stands in full in exactly one skill file, and no passage in the skills or the docs contradicts it.
   Proof: report.md lists the searches for "blocking", "re-check", "new head", "suggestion" and "leftover", with each hit judged as fits, changed or not about this.
-- [ ] `braid accept`, with and without `--preset`, takes a head that is newer than the reviewed one when only texts changed.
+- [x] `braid accept`, with and without `--preset`, takes a head that is newer than the reviewed one when only texts changed.
   Proof: report.md names the lines of the code that compare heads, and a test that covers it or a run on made-up data.
-- [ ] The skills aren't longer than before in total.
+- [x] The skills aren't longer than before in total.
   Proof: character counts of the changed skill files before and after, in report.md.
-- [ ] Four short examples read the way the rules mean: a wrong sum in a rare case blocks; a cut-off label doesn't; a corrected sentence after the review needs no re-check; a fix of a blocking bug does.
+- [x] Four short examples read the way the rules mean: a wrong sum in a rare case blocks; a cut-off label doesn't; a corrected sentence after the review needs no re-check; a fix of a blocking bug does.
   Proof: report.md quotes for each the sentence that decides it.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, and `docs/decisions.md` records the four rules with their reason.
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, and `docs/decisions.md` records the four rules with their reason.
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes, and report.md is written with its Impact, Verified and Assumed or not checked sections.
+- [x] The worker gate from BRAID.md passes, and report.md is written with its Impact, Verified and Assumed or not checked sections.
   Proof: the gate's output in report.md.
+
+## Plan
+
+Skill wording only, no CLI code. Full text of each rule: 1 in `braid-reviewer` (blocking bar), 2 and 3 in `braid` ("Accept and hand over" step 1), 4 in the brief template (Completion); the other places point to them. Trim the touched passages so the skills don't grow. Update `docs/decisions.md` and any doc made untrue. Show that `braid accept` takes a newer head with a throwaway test on made-up data.

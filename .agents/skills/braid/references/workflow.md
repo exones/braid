@@ -22,7 +22,7 @@ Each branch has one writer, and its copy of a brief is the truth on that branch.
 - The coordinator never commits to a branch a worker holds.
 - A change to a running item's brief goes to the worker as a message; the worker applies it, and merges the braid branch first if the change needs something the coordinator added there.
 - A goal's braid item is the coordinator's from the start: `Planned` after the planning merge, `Working` in the commit that starts its first strand.
-- **Acceptance** is the coordinator's, once, after a non-blocking review and green CI on the same head, fixes included: `braid accept <id>` checks the PR (base, reviewed head, `ci` checks, mergeable, Completion boxes ticked, `report.md`, no running worker; a refusal names the condition and changes nothing) and records head, review link and thread on the record branch, never on the PR's branch. A strand's acceptance, after its merge, also commits the braid's log entry on the braid branch.
+- **Acceptance** is the coordinator's, once, after a non-blocking review and green CI on the head, or on a newer one that needs no re-check ([the skill](../SKILL.md), "Accept and hand over" step 1): `braid accept <id>` checks the PR (base, `--head`, `ci` checks, mergeable, Completion boxes ticked, `report.md`, no running worker; a refusal names the condition and changes nothing) and records head, review link and thread on the record branch, never on the PR's branch. A strand's acceptance, after its merge, also commits the braid's log entry on the braid branch.
 - **Done** is read from the merged PR: a strand's into the braid branch, a story's or the final PR into `main`. So a brief changes on `main` only by merging a PR.
 - The exceptions are `braid-inbox` and the record `braid-records` (requests, `braid start` and `braid accept`): only braid commands write them, each as one commit pushed at once, from any thread or worktree. Nobody commits to them by hand.
 
@@ -33,8 +33,7 @@ A gap found during an item is routed by this table, without asking the user. The
 | Found when | Goes to |
 | --- | --- |
 | Blocking | the same PR |
-| Non-blocking, small, in files the PR already touches, before merge | the same PR, if the coordinator decides so |
-| Anything else: non-blocking findings, unfinished bits, `For later items:` gaps | a leftover |
+| Anything else: non-blocking findings, small errors in docs or reports, unfinished bits, `For later items:` gaps | a leftover ([the skill](../SKILL.md), "Accept and hand over" step 1) |
 | The user's side observation while an item runs | an idea if it is new, a leftover if it is about the work at hand |
 
 A leftover is read later by an agent who never saw the item. Write a title line, then two to five lines: what is wrong or missing, where (files, functions), and why it matters. Always give `--from`, and `--ref` with the review comment or PR link when there is one. Never a bare pointer such as "see the report".
@@ -79,9 +78,9 @@ Every item has one `tier:` label; pick the lowest that fits. The tier decides th
 | Tier | Typical work | Review |
 | --- | --- | --- |
 | S | Small script, doc, config, or contained fix | Independent reviewer, light unless its triage finds more |
-| M | Normal feature | Independent reviewer comments on the PR; a fresh one re-checks after blocking fixes |
+| M | Normal feature | Independent reviewer comments on the PR; a fresh one re-checks when [the skill](../SKILL.md) says ("Accept and hand over" step 1) |
 | S `sprinter` | A diagnosed fix (cause known, named files, one PR, no user decision), run by the PM's [fast lane](fast-lane.md) | A sprinter subagent runs the worker and a reviewer subagent, at most 2 fix rounds, and tells the PM ready to merge |
-| L | Persistent data formats, crash or recovery behavior, release or publishing, security, any change to agent instructions (skills, `AGENTS.md`, `CLAUDE.md`, `BRAID.md`) | Independent reviewer, and a fresh one re-checks after blocking fixes; the brief lists failure modes and required regression tests |
+| L | Persistent data formats, crash or recovery behavior, release or publishing, security, any change to agent instructions (skills, `AGENTS.md`, `CLAUDE.md`, `BRAID.md`) | Independent reviewer, re-checks as for M; the brief lists failure modes and required regression tests |
 
 ## Who merges
 

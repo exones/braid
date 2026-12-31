@@ -16,7 +16,7 @@ A sprinter runs one small, diagnosed fix as a subagent of the PM and hands the P
 
 ## CI
 
-- You can't watch a PR: wait once with `braid pr wait <n> --head <reviewed head>`, shell tool timeout 25 minutes (1500000 ms; the command stops at 20). Exit 0 green; 1 failed: to the worker; 2 no answer: tell the PM; 3 timeout: once more, then tell the PM; 4 head moved: review the new head first. Never a sleep-and-poll loop.
+- You can't watch a PR: wait once with `braid pr wait <n> --head <reviewed head>`, shell tool timeout 25 minutes (1500000 ms; the command stops at 20). Exit 0 green; 1 failed: to the worker; 2 no answer: tell the PM; 3 timeout: once more, then tell the PM; 4 head moved: [re-check](../SKILL.md) if due ("Accept and hand over" step 1), then wait on the new head. Never a sleep-and-poll loop.
 
 ## The message
 
