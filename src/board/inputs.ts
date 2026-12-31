@@ -56,7 +56,7 @@ export async function readInputs(src: InputSources, fetch = false, timed: <T>(na
   t3.catch(() => {});
   try {
     const [gh, threads] = [await github, await t3];
-    // A brief the loader can't read (a malformed brief.md) is no error here: the board's loader keeps it as a Needs You card (0150), and the
+    // A brief the loader can't read (a malformed brief.md) is no error here: the board's loader keeps it as a marked card (0150), and the
     // readiness problems list it. Any other failure of the read still fails it.
     const braids = await timed("braids", () => src.braids());
     const failures = await timed("failures", async () => {

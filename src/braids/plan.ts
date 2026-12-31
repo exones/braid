@@ -477,7 +477,7 @@ export type ShownState = RowState;
 
 /**
  * A row's state as the board reads it (0086/G, 0162/D): a row that names a braid on the board takes its state from the braid's lane
- * (Done: done, or dropped when it was dropped; Held: held; Queued: queued; Needs You or Working: running; Not started: planned or backlog by its
+ * (Done: done, or dropped when it was dropped; Held: held; Queued: queued; Working: running; Not started: planned or backlog by its
  * section), a row with no braid reads as written (backlog or planned, else planned). A hand-kept `dropped` stays dropped. A braid the board
  * doesn't hold (`lane` null) keeps the plan's own state, so an older plan with its braids archived still reads. `section` is the braid card's
  * Not started section and `dropped` whether it was dropped; both are only read for the lanes they belong to.
@@ -496,7 +496,6 @@ export function shownState(row: Pick<PlanRow, "braid" | "state">, lane: string |
       return "held";
     case "Queued":
       return "queued";
-    case "Waiting":
     case "In Progress":
       return "running";
     case "To Do":
@@ -517,7 +516,7 @@ export function planNotes(plan: Plan, done: ReadonlyMap<string, boolean | "dropp
   for (const r of plan.rows) {
     // An older word reads as its new one (0162, "Already decided" 18): said once, whatever else the row says.
     if (r.old !== undefined) {
-      notes.push(`row ${r.row} says ${r.old}, an older state: the board reads it ${r.state}${r.old === "stopped" ? "" : " (Needs You shows in the braid's lane)"}; write ${r.state}`);
+      notes.push(`row ${r.row} says ${r.old}, an older state: the board reads it ${r.state}${r.old === "stopped" ? "" : " (what waits for you shows on the braid's card)"}; write ${r.state}`);
     }
     if (r.state === "dropped") {
       // 0174/A (r2v7): a row the PM drops without braid drop leaves its braid open, and the board reads the braid.

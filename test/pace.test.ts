@@ -94,6 +94,36 @@ test("a new window, a drop with the same reset, an older reading, a reset or a c
   assert.equal(V.forecastOf(m, V.speedOf(m, null, 4), 95, at(110)), null, "a passed reset has no forecast");
 });
 
+/** Like `measured`, but with the event of each reading. */
+const followed = (...readings: [number, number][]) =>
+  readings.reduce(
+    (was: any, [h, used]) => {
+      const added = V.addReading(was.measure, { used, resetsAt: at(109), at: at(h) }, at(h));
+      return { measure: added.measure, events: [...was.events, added.event] };
+    },
+    { measure: undefined, events: [] },
+  );
+
+test("one point down with the same reset is noise: the runs, the hours and the next step stay", () => {
+  const back = followed([0, 88], [4, 87], [5, 88], [6, 89]);
+  assert.deepEqual(back.events, [null, null, null, null]);
+  assert.deepEqual(back.measure.runs, [[88, at(0), at(5)], [89, at(6), at(6)]]);
+  const s = V.speedOf(back.measure, null, 4);
+  assert.equal(s.hours, 6);
+  assert.ok(s.high !== null, "the speed is still known");
+  const stays = followed([0, 88], [1, 87], [2, 87], [3, 87]);
+  assert.deepEqual([stays.events, stays.measure.runs], [[null, null, null, null], [[88, at(0), at(3)]]]);
+});
+
+test("a real fall still starts the measuring anew: two points at once or one after another, and a new reset", () => {
+  const atOnce = followed([0, 88], [1, 86]);
+  assert.deepEqual([atOnce.events, atOnce.measure.runs], [[null, "reading-drop"], [[86, at(1), at(1)]]]);
+  const slow = followed([0, 88], [1, 87], [2, 86]);
+  assert.deepEqual([slow.events, slow.measure.runs], [[null, null, "reading-drop"], [[86, at(2), at(2)]]]);
+  const reset = V.addReading(followed([0, 88]).measure, { used: 87, resetsAt: at(109 + 168), at: at(110) }, at(110));
+  assert.deepEqual([reset.event, reset.measure.runs], ["new-window", [[87, at(110), at(110)]]]);
+});
+
 test("the aim in force stays 3 points under the pause; a short window needs less time", () => {
   assert.deepEqual([V.aimInForce(95, 98), V.aimInForce(95, 90), V.aimInForce(80, 90)], [95, 87, 80]);
   assert.deepEqual([V.neededHours(4, 10_080), V.neededHours(4, 300)], [4, 1]);
@@ -226,4 +256,22 @@ test("the pace's code reads no token table", () => {
   for (const file of ["speed", "places", "taken", "read", "state", "tick", "view", "log", "refresh"]) {
     assert.doesNotMatch(readFileSync(new URL(`../src/pace/${file}.ts`, import.meta.url), "utf8"), /\b(FROM|JOIN) (calls|threads|prices)\b/, file);
   }
+});
+
+test("under a limit a braid that waits for the user counts as it did; so does a broken pause's between two strands (0205/D)", () => {
+  const limited = { lane: "Held", heldFrom: "Queued", heldByLimit: "Claude_Everix", need: { kind: "question", verb: "asked" } };
+  assert.deepEqual(ids(snapshot([card("0001", limited)]), ["0001"]), ["0001"]);
+  assert.deepEqual(ids(snapshot([card("0001", { ...limited, need: null })]), ["0001"]), []);
+  assert.deepEqual(ids(snapshot([card("0001", { ...limited, pr: PR, need: ASKED })]), ["0001"]), [], "a PR that waits only for the user gives its place back");
+  const broken = { lane: "Held", pause: { state: "paused", record: { at: new Date(at(-1)).toISOString() } }, heldFrom: "Queued", pauseBroken: true };
+  assert.deepEqual(ids(snapshot([card("0001", broken)]), ["0001"]), ["0001"]);
+
+  const between = (more: object) => {
+    const strands = [card("0002/A", { lane: "Done", status: "Done", pr: { ...PR, state: "merged", mergedAt: new Date(at(0) - 60_000).toISOString() } }), card("0002/B", { status: "To Do", lane: "Held" })];
+    const good = snapshot([card("0002", { strands, ...more })]);
+    good.braids[0].strands[1].brief.dependencies = [];
+    return Taken.betweenStrands("shop", good, LINES, at(0)).map((x: any) => x.id);
+  };
+  assert.deepEqual(between(broken), ["0002/B"]);
+  assert.deepEqual(between({ lane: "Held", pause: broken.pause }), []);
 });

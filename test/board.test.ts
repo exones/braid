@@ -143,7 +143,7 @@ test("the board API puts each braid in its most urgent strand's lane", async () 
       braids: { id: string; lane: string; done: number; total: number }[];
     };
     assert.match(data.repo, /^repo-\d+$/);
-    assert.deepEqual(data.lanes, ["Waiting", "In Progress", "Queued", "Held", "To Do", "Done"]);
+    assert.deepEqual(data.lanes, ["In Progress", "Queued", "Held", "To Do", "Done"]);
     const lane = Object.fromEntries(data.braids.map((b) => [b.id, b.lane]));
     assert.deepEqual(lane, {
       "0001": "Done",
@@ -180,8 +180,8 @@ test("a broken brief still serves the board, with a note that points at braid ch
     const r = await fetch(`${url}api/board`);
     assert.equal(r.status, 200);
     const board = (await r.json()) as { braids: { id: string; lane: string; reason: string }[]; problems: { key: string; reason: string; todo: string }[] };
-    // 0150: the item it can't read is a Needs You card, not a blank board.
-    assert.deepEqual(board.braids.map((c) => [c.id, c.lane, c.reason]), [["0001", "Waiting", "unreadable"]]);
+    // 0150: the item it can't read is a card with a "broke" mark, not a blank board (0205/D: it keeps its lane).
+    assert.deepEqual(board.braids.map((c) => [c.id, c.lane, c.reason]), [["0001", "To Do", "unreadable"]]);
     const check = board.problems.find((p) => p.key === "check");
     assert.match(check?.reason ?? "", /0001-a\/brief\.md/);
     assert.match(check?.todo ?? "", /braid check/);

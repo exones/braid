@@ -53,7 +53,7 @@ const QUESTIONS = [question(1, "0001/A", "decide"), question(2, "0001/B", "decid
 const need = { kind: "decision", text: "a request on the card", verb: "asked", age: "1h", since: null, key: null, pr: null, who: "0001/A", more: 1, code: "q-1", act: "decide", blocks: [] };
 // The card's own data knows one request only.
 const card = (more: object = {}): any => ({
-  id: "0001", project: "shop", title: "Braid", status: "In Progress", lane: "Waiting", labels: [], branch: null, pr: null, reason: null, need, ask: null, running: false, activity: null, done: 0, total: 0, strands: [],
+  id: "0001", project: "shop", title: "Braid", status: "In Progress", lane: "In Progress", labels: [], branch: null, pr: null, reason: null, need, ask: null, running: false, activity: null, done: 0, total: 0, strands: [],
   thread: null, threadRole: null, merge: null, start: null, coordinator: null, doneAt: null, pause: null, pm: null, pmAsk: null, asks: [need], programme: null, waits: [], long: [], alarms: [], section: null, dropped: null, queue: null, heldFrom: null, heldByLimit: null, waitsOn: null, ...more,
 });
 const render = (c: any, details: boolean) => renderToStaticMarkup(h(Tooltip.Provider, null, h(app.QuestionsContext.Provider, { value: QUESTIONS }, h(app.Card, { braid: c, details }))));
@@ -63,7 +63,7 @@ test("a braid card shows one chip counted as the panel's braid filter selects, a
   assert.deepEqual(selected.map((q: any) => q.handle), ["h-1", "h-2", "h-3"]);
   const text = list.chipText(selected.map((q: any) => q.act));
   assert.equal(text, "❓ 3 · 2 decide · 1 do");
-  for (const lane of ["Waiting", "In Progress", "Held", "To Do", "Queued", "Done"]) {
+  for (const lane of ["In Progress", "Held", "To Do", "Queued", "Done"]) {
     for (const details of [true, false]) {
       const html = render(card({ lane }), details);
       assert.equal(html.split("data-request-chip").length - 1, 1, `${lane} ${details}`);
@@ -75,7 +75,7 @@ test("a braid card shows one chip counted as the panel's braid filter selects, a
   assert.match(decodeURIComponent(filter.ownerChipSearch("", { braid: "shop/0001" })), /qbraid=shop\/0001/);
 });
 
-test("a need that is no request stays a line beside the chip", () => {
+test("a need that is no request is a mark beside the chip (0205/D)", () => {
   const stall = { ...need, kind: "stalled", text: "nothing has moved", code: undefined, act: undefined };
   for (const details of [true, false]) {
     const html = render(card({ need: stall }), details);
@@ -90,7 +90,7 @@ test("a line under a request is shown as what it is, with its strand", () => {
     const html = render(under, details);
     assert.ok(html.includes("npm test, 40m") && !html.includes("a request on the card"), html);
     assert.ok(!html.includes("Question:") && !html.includes("no strand involved"), html);
-    assert.equal(html.includes("strand 0001/A"), details, html);
+    assert.ok(html.includes("data-sign=\"broke\"") && html.includes("0001/A"), "a broke mark names its strand, Details on or off (0205/D)");
   }
 });
 

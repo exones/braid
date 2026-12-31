@@ -19,7 +19,7 @@ import { loadLifecycleAsync } from "../braids/lifecycle.js";
 import type { Braid, Item, Tree, WorkingFiles } from "../braids/store.js";
 import { loadTree } from "../braids/store.js";
 import { readWorkingTree } from "../braids/worktree.js";
-import { apiBraids, apiGithub, apiPanelSignals, apiPanelTree, apiPlans, apiProblems, apiSignals, apiT3, apiTree, DEMO_START, demoBraids, demoGithub, demoInbox, demoLimits, demoPlans, demoProblems, demoShown, demoT3, demoTree, EMPTY_INBOX, notesProblems } from "../board/demo.js";
+import { apiBraids, apiGithub, apiPanelSignals, apiPanelTree, apiPlans, apiProblems, apiSignals, apiT3, apiTree, DEMO_START, demoBraids, demoGithub, demoInbox, demoLimits, demoPlans, demoProblems, demoRows, demoRowsGithub, demoRowsPlans, demoRowsT3, demoRowsTree, demoShown, demoT3, demoTree, EMPTY_INBOX, notesProblems } from "../board/demo.js";
 import { combine, projectInfo, projectsParam, tagProgrammes, type Held } from "../board/combined.js";
 import { feed, READ_TIMEOUT_MS, type Feed, type Good } from "../board/feed.js";
 import { noticeGate, type NoticeGate, type NoticeRunner } from "../board/notices.js";
@@ -66,7 +66,7 @@ import { claudeWaitWarnings } from "../braids/claude-settings.js";
 import { diskWatch } from "../board/disk.js";
 import { problemLine, readinessAsync, type Problem } from "../braids/readiness.js";
 import { ROLES, threadTitle, titleRepoName } from "../braids/title.js";
-import { readSignalsAsync, type ReadSignals } from "../board/signals.js";
+import { readSignalsAsync, writeBroke, type ReadSignals } from "../board/signals.js";
 import { fetchBranchAsync } from "../braids/gitbranch.js";
 import { PublicTextError } from "../braids/private-text.js";
 import { askerOf, closing, handleOf, REQUESTS, retryable } from "../braids/requests.js";
@@ -613,6 +613,24 @@ async function openProgramme(slug: unknown, snapshot: Parameters<Action>[1], ope
   return { ok: true, programme: slug, url };
 }
 
+/**
+ * "Leave it" on an alarm row (0205/C): the row's faults are marked in `.braid/broke.json`, so the row leaves the panel, the count
+ * and the pushes until those faults end. Local, needs no git, and works at once.
+ */
+export function leaveAction(root: string, now: () => Date = () => new Date()): Action {
+  return async (body, board, known) => {
+    const name = typeof body === "object" && body !== null ? (body as { name?: unknown }).name : undefined;
+    const row = (known?.()?.board ?? (await board?.()))?.rows?.find((r) => r.name === name && r.leave.length > 0);
+    if (row === undefined) {
+      throw new UsageError("that row is gone, or has no Leave it: reload the board");
+    }
+    for (const key of row.leave) {
+      writeBroke(root, key, now().toISOString());
+    }
+    return { ok: true };
+  };
+}
+
 export function openAction(src: Sources, open: Opener = openWithOs): Action {
   return async (body, snapshot) => {
     const fields = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
@@ -892,7 +910,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
   }, clicks);
   let steer: (() => void) | null = null;
   const saveAnswer = savedAction(list, "answer");
-  const actions: Readonly<Record<string, Action>> = { "pace-goes-back": goesBackAction(() => sharedPace.clear()), merge: savedAction(list, "merge", "click"), start: savedAction(list, "start", "click"), promote: promoteAction(src, root, t3), open: openAction(src), ...threaded(["resume", "close", "autonomy", "drop"]), ...Object.fromEntries(MOVES.map((name) => [name, savedAction(list, name, "click")])), answer: (body) => ((body as { facts?: unknown } | null)?.facts === true ? answerNow(body) : saveAnswer(body)), snooze: savedAction(list, "snooze"), "outgoing-retry": listAction(list.retry), "outgoing-take-back": listAction(list.takeBack), "outgoing-close": listAction(list.close), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3) };
+  const actions: Readonly<Record<string, Action>> = { "pace-goes-back": goesBackAction(() => sharedPace.clear()), "alarm-leave": leaveAction(root), merge: savedAction(list, "merge", "click"), start: savedAction(list, "start", "click"), promote: promoteAction(src, root, t3), open: openAction(src), ...threaded(["resume", "close", "autonomy", "drop"]), ...Object.fromEntries(MOVES.map((name) => [name, savedAction(list, name, "click")])), answer: (body) => ((body as { facts?: unknown } | null)?.facts === true ? answerNow(body) : saveAnswer(body)), snooze: savedAction(list, "snooze"), "outgoing-retry": listAction(list.retry), "outgoing-take-back": listAction(list.takeBack), "outgoing-close": listAction(list.close), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3) };
   return Object.assign(src, { outgoing: list, steered: (poke: () => void) => void (steer = poke) });
 }
 
@@ -991,6 +1009,19 @@ const demoAction: Action = async () => {
 
 /** What "Change it to mine" shows on the demo board. */
 const demoFacts = () => ({ closed: { at: new Date(Date.now() - 3 * 3600_000).toISOString() }, lines: ["Answered by the PM 3 h ago: Yes, net of refunds.", "The agent was told and has worked since (sample)."] });
+
+/** The demo project as `braid board --demo` serves it: `demoSources` and the samples that show every kind of panel row (0205/C). */
+export function demoRowsSources(t3Down = false, notReady = false, paceMode: PaceMode = "on"): Sources {
+  return {
+    ...demoSources(t3Down, notReady, paceMode),
+    braids: () => loadTree(demoRowsTree()),
+    github: () => demoRowsGithub(),
+    t3: () => Promise.resolve(demoRowsT3(t3Down)),
+    signals: () => demoRows(),
+    plans: () => Promise.resolve(demoRowsPlans()),
+    tree: () => demoRowsTree(),
+  };
+}
 
 export function demoSources(t3Down = false, notReady = false, paceMode: PaceMode = "on"): Sources {
   const list = demoOutgoing();
@@ -1909,7 +1940,7 @@ export function demoMembers(t3Down = false, notReady = false, paceMode: PaceMode
     },
   };
   return [
-    { name: "demo", src: demoSources(t3Down, notReady, paceMode) },
+    { name: "demo", src: demoRowsSources(t3Down, notReady, paceMode) },
     { name: "api", src: small("api", () => loadTree(apiPanelTree(), [], true), apiGithub, () => apiPanelSignals(), apiPanelTree, apiProblems, apiPlans) },
     { name: "mail", src: mail },
     { name: "notes", src: small("notes", () => [], () => ({ status: { state: "ok" }, prs: new Map() }), () => ({ ...apiSignals(), requests: new Map() }), apiTree, notesProblems) },

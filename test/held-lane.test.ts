@@ -62,14 +62,14 @@ test("a pause whose resume never came still needs the user", () => {
   const overdue = limit({ resumeAt: ago(40), resetsAt: ago(45) });
   for (const strands of [[], ["In Progress"]]) {
     const card = model.toCard(braid("In Progress", strands), gh(), t3(), sig([], [overdue]));
-    assert.equal(card.lane, "Waiting", String(strands.length));
+    assert.equal(card.lane, "Held", String(strands.length));
     assert.equal(card.reason, "stalled");
   }
 });
 
 test("the lane counts leave held and paused braids out of Working", () => {
   const board = model.toBoard("shop", [braid()], gh(), t3(), sig([], [hold()]));
-  assert.deepEqual(board.lanes, ["Waiting", "In Progress", "Queued", "Held", "To Do", "Done"]);
+  assert.deepEqual(board.lanes, ["In Progress", "Queued", "Held", "To Do", "Done"]);
   const counts = combined.projectInfo({ name: "shop", repo: "shop", board, readAt: null, failure: null, problems: [] }).counts;
   assert.equal(counts["In Progress"], 0);
   assert.equal(counts.Held, 1);
@@ -105,7 +105,7 @@ test("a forward under a programme, a merge too, stays on the board without a pus
 
 test("To Review leaves out a PR the PM is checking and one the coordinator merges", () => {
   const accepted = (base: string, requests: any[] = []) => model.derive("In Progress", [], "0001/A", gh([["0001/A", pr({ base })]]), t3(), sig(requests, [], {}), "abc");
-  assert.equal(accepted("main").lane, "Waiting");
+  assert.equal(accepted("main").lane, "In Progress");
   assert.equal(accepted("braid/0001-a").lane, "In Progress");
   const checking = accepted("main", [request("0001/A", "review", { to: "pm", pm: "pm", pr: 7, at: ago(1) })]);
   assert.equal(checking.lane, "In Progress");
@@ -114,8 +114,8 @@ test("To Review leaves out a PR the PM is checking and one the coordinator merge
 test("the demo board has braids in Held: held by the user, by a PM and paused for a limit", () => {
   const board = model.toBoard("sample", demo.demoBraids(), demo.demoGithub(), demo.demoT3(), demo.demoShown(NOW), demo.DEMO_START);
   const held = board.braids.filter((b: any) => b.lane === "Held");
-  assert.deepEqual(held.map((b: any) => b.id), ["0001", "0005", "0025", "0026", "0038"]);
-  assert.deepEqual(held.map((b: any) => b.pause.hold?.who ?? "limit"), ["you", "the PM of ios-beta", "limit", "limit", "the PM"]);
+  assert.deepEqual(held.map((b: any) => b.id), ["0001", "0005", "0025", "0026", "0027", "0038"]);
+  assert.deepEqual(held.map((b: any) => b.pause.hold?.who ?? "limit"), ["you", "the PM of ios-beta", "limit", "limit", "limit", "the PM"]);
   // 0038 is held on its own by the PM since 0180/B (its record names no programme), so it stays held when working-product is released.
   assert.ok(board.questions.some((q: any) => q.id === "0001/B" && q.held?.as === "held"));
 });
@@ -129,7 +129,7 @@ const BROKEN = [
 ] as const;
 const needTexts = (need: any): string[] => (need === null || need === undefined ? [] : [need.text, ...needTexts(need.also)]);
 
-test("a broken pause stays in Needs You with its alarm, beside a question and instead of or beside a handover", () => {
+test("a broken pause keeps its alarm, beside a question and instead of or beside a handover", () => {
   for (const [name, pause, alarm] of BROKEN) {
     for (const kind of ["question", "review"]) {
       // A story, a goal's own number and a goal's strand ask.
@@ -138,7 +138,7 @@ test("a broken pause stays in Needs You with its alarm, beside a question and in
         const r = request(id, kind, kind === "review" ? { pr: 7 } : {});
         const card = model.toCard(braid("In Progress", [...strands]), gh([[id, pr()]]), t3(), sig([r], [pause]));
         const where = `${name} ${kind} on ${id} with ${strands.length} strands`;
-        assert.equal(card.lane, "Waiting", where);
+        assert.equal(card.lane, "Held", where);
         const said = [card, ...card.strands].flatMap((c: any) => needTexts(c.need));
         assert.ok(said.some((s) => alarm.test(s)), `${where}: ${said.join(" | ")}`);
         if (kind === "question") {
@@ -166,13 +166,13 @@ test("a Held card shows what it asks and, with a PR to merge, the review mark, b
   }
 });
 
-test("a paused braid in Needs You doesn't count as running in its programme, unless its pause missed a busy agent", () => {
+test("a paused braid with an alarm doesn't count as running in its programme, unless its pause missed a busy agent", () => {
   const plans = [{ slug: "shop", branch: "pm/shop", error: null, plan: { title: "Shop", goal: "g", state: "running", thread: "pm", hold: null, next: null, digest: null, limit: null, rows: [{ braid: "0001", state: "running", title: "A" }] } }];
   const idle = { ...t3(), idleCoordinators: new Map([["0001", { id: "c" }]]) };
   const working = { ...t3(), coordinators: new Map([["0001", { id: "c" }]]) };
   const running = (pause: any, threads: any) => {
     const b = model.toBoard("shop", [braid()], gh(), threads, sig([], [pause], { plans }));
-    assert.equal(b.braids[0].lane, "Waiting");
+    assert.equal(b.braids[0].lane, "Held");
     return b.programmes[0].running;
   };
   assert.equal(running(BROKEN[0][1], idle), 0);
@@ -181,7 +181,7 @@ test("a paused braid in Needs You doesn't count as running in its programme, unl
   assert.equal(running(BROKEN[2][1], working), 1);
 });
 
-test("an overdue resume stays in Needs You with its alarm whatever is open, for a story and a goal", () => {
+test("an overdue resume keeps its alarm whatever is open, for a story and a goal", () => {
   const overdue = limit({ resumeAt: ago(40), resetsAt: ago(45) });
   const withPm = (id: string, kind: string) => request(id, kind, { to: "pm", pm: "pm", ...(kind === "review" ? { pr: 7 } : {}) });
   const wait = (id: string) => ({ ...request(id, "question", { to: "0002" }), kind: "question" });
@@ -196,7 +196,7 @@ test("an overdue resume stays in Needs You with its alarm whatever is open, for 
     for (const [name, requests, prs, extra] of open) {
       const card = model.toCard(braid("In Progress", [...strands]), prs, t3(), sig(requests, [overdue], extra));
       const where = `${name} on ${id} with ${strands.length} strands`;
-      assert.equal(card.lane, "Waiting", where);
+      assert.equal(card.lane, "Held", where);
       assert.ok(needTexts(card.need).some((s) => /resume was due/.test(s)), `${where}: ${needTexts(card.need).join(" | ")}`);
     }
     // While something of the braid works, the pause isn't dead: Held, no alarm.
@@ -205,7 +205,7 @@ test("an overdue resume stays in Needs You with its alarm whatever is open, for 
   }
 });
 
-test("a goal in wrap-up with an overdue resume is Held while its coordinator works, Needs You when nobody does", () => {
+test("a goal in wrap-up with an overdue resume is Held while its coordinator works, marked when nobody does", () => {
   const overdue = limit({ resumeAt: ago(40), resetsAt: ago(45) });
   const busy = { ...t3(), coordinators: new Map([["0001", { id: "c" }]]) };
   const withPm = (kind: string) => request("0001", kind, { to: "pm", pm: "pm", ...(kind === "review" ? { pr: 7 } : {}) });
@@ -213,7 +213,171 @@ test("a goal in wrap-up with an overdue resume is Held while its coordinator wor
   for (const [name, requests, checks] of [["nothing", [], "passing"], ["a question with the PM", [withPm("question")], "passing"], ["a handover with the PM", [withPm("review")], "passing"], ["pending checks", [], "pending"]] as const) {
     const of = (threads: any) => model.toCard(braid("In Progress", ["Done"]), gh([["0001", pr({ checks })]]), threads, sig([...requests], [overdue]));
     assert.equal(of(busy).lane, "Held", `${name}, coordinator working`);
-    assert.equal(of(t3()).lane, "Waiting", `${name}, nobody working`);
+    assert.equal(of(t3()).lane, "Held", `${name}, nobody working`);
     assert.ok(needTexts(of(t3()).need).some((s) => /resume was due/.test(s)), name);
   }
+});
+
+const ONE_ROW = [{ slug: "shop", branch: "pm/shop", error: null, plan: { title: "Shop", goal: "g", state: "running", thread: "pm", hold: null, next: null, digest: null, limit: null, rows: [{ braid: "0001", state: "running", title: "A" }] } }];
+
+test("a failed pause under a question or failed checks keeps its slot and its threads (0205/D)", async () => {
+  const { tidyState } = await load("../dist/board/tidy.js");
+  const busy = { ...t3(), coordinators: new Map([["0001", { id: "c" }]]) };
+  const failed = BROKEN[1][1];
+  for (const [name, requests, prs] of [
+    ["a question", [request("0001", "question")], gh()],
+    ["failed checks", [], gh([["0001", pr({ checks: "failing" })]])],
+  ] as const) {
+    const b = model.toBoard("shop", [braid()], prs, busy, sig([...requests], [failed], { plans: ONE_ROW }));
+    assert.equal(b.braids[0].lane, "Held", name);
+    assert.equal(b.programmes[0].running, 1, name);
+    assert.equal(tidyState(b.braids[0]), null, name);
+  }
+});
+
+test("a braid of the line that waits for you keeps its slot and place under a weekly limit (0205/D)", async () => {
+  const taken: any = await load("../dist/pace/taken.js");
+  const plans = [{ ...ONE_ROW[0], plan: { ...ONE_ROW[0]!.plan, queue: [{ braid: "0001", since: ago(10) }] } }];
+  const limits = { providers: [{ instanceId: "claude", state: "paused", roles: ["coordinator"] }] };
+  const idle = { ...t3(), idleCoordinators: new Map([["0001", { id: "c" }]]), idle: new Map([["0001", [{ id: "w", role: "worker", provider: "claude", pending: 0, link: null }]]]), lastRuns: new Map([["w", ago(5)]].map(([k, v]) => [k, Date.parse(v as string)])) };
+  const of = (requests: any[], view: any) => {
+    const braids = [{ ...braid(), committed: Math.floor(Date.parse(ago(5)) / 1000) }];
+    const signals_ = sig(requests, [], { plans, open: requests });
+    const b = model.toBoard("shop", braids, gh(), idle, signals_, undefined, undefined, [], view);
+    const places = taken.takenIn("shop", { braids, github: gh(), t3: idle, sig: signals_, board: b }, [], [], NOW.getTime(), () => []);
+    return { lane: b.braids[0].lane, running: b.programmes[0].running, queued: b.programmes[0].queued, places: places.map((p: any) => p.id) };
+  };
+  const asked = [request("0001", "question")];
+  assert.deepEqual(of(asked, null), { lane: "Queued", running: 1, queued: 0, places: ["0001"] });
+  assert.deepEqual(of(asked, limits), { lane: "Held", running: 1, queued: 0, places: ["0001"] });
+  assert.deepEqual(of([], limits), { lane: "Held", running: 0, queued: 0, places: [] });
+});
+
+// Every pause state x what stands on top x the braid or a strand, for the four readers of slots, threads and places (0205/D). The
+// expected cells are what a build of main (2057d99d) gave for this same code; the branch differs in none of them.
+const STATES: readonly [string, any][] = [["ordinary", limit()], ...BROKEN.map(([name, pause]) => [name, pause] as [string, any])];
+const TOPS = ["nothing", "nothing, PR open", "question", "question, PR open", "handover", "failed checks"] as const;
+const SUBJECTS = ["story", "goal's own", "goal's strand"] as const;
+
+const cellOf = async (subject: (typeof SUBJECTS)[number], pause: any, top: (typeof TOPS)[number], busy: boolean): Promise<string> => {
+  const { tidyState } = await load("../dist/board/tidy.js");
+  const taken: any = await load("../dist/pace/taken.js");
+  const story = subject === "story";
+  const id = subject === "goal's strand" ? "0001/B" : "0001";
+  const worked = story ? "0001" : "0001/B";
+  const braids = [{ ...braid("In Progress", story ? [] : ["Done", "In Progress", "To Do"]), committed: Math.floor(Date.parse(ago(5)) / 1000) }];
+  const checks = top === "failed checks" ? "failing" : "passing";
+  const open = top === "handover" || top === "failed checks" || top.endsWith("PR open");
+  // The braid's own handover or checks are those of a story's PR and of a goal's final PR.
+  const prs = gh([...(story ? [] : [["0001/A", pr({ number: 6, state: "merged", mergedAt: ago(1) })] as [string, object]]), ...(open ? [[id, pr({ checks })] as [string, object]] : [])]);
+  const requests = top.startsWith("question") ? [request(id, "question")] : top === "handover" ? [request(id, "review", { pr: 7 })] : [];
+  const worker = { id: "w", role: "worker", provider: "claude", pending: 0, link: null };
+  const threads = { ...t3(), ...(busy ? { coordinators: new Map([["0001", { id: "c" }]]) } : { idleCoordinators: new Map([["0001", { id: "c" }]]) }), idle: new Map([[worked, [worker]]]), lastRuns: new Map([["w", Date.parse(ago(5))]]) };
+  const signals_ = sig(requests, [pause], { plans: ONE_ROW, open: requests });
+  const board = model.toBoard("shop", braids, prs, threads, signals_);
+  const good = { braids, github: prs, t3: threads, sig: signals_, board };
+  const places = taken.takenIn("shop", good, [], [], NOW.getTime(), () => []).map((p: any) => p.id);
+  const between = story ? [] : taken.betweenStrands("shop", good, [], NOW.getTime()).map((p: any) => p.id);
+  const short = (x: string): string => x.replace(/0001\//g, "").replace(/0001/g, "own");
+  return short(`${board.programmes[0].running} ${tidyState(board.braids[0]) ?? "-"} ${places.join(" ") || "-"} ${between.join(" ") || "-"}`);
+};
+
+// A row: story, the goal's own number, the goal's strand, each with an idle and with a working coordinator. A cell: the programme's
+// slots, the tidy state, the items with a place, the strand between two.
+const MAIN: Readonly<Record<string, string>> = {
+  "ordinary | nothing": "0 Held own - | 0 Held own - | 0 Held B - | 0 Held B - | 0 Held B - | 0 Held B -",
+  "ordinary | nothing, PR open": "0 Held own - | 0 Held own - | 0 Held B - | 0 Held B - | 0 Held B - | 0 Held B -",
+  "ordinary | question": "0 Held own - | 0 Held own - | 0 Held B - | 0 Held B - | 0 Held B - | 0 Held B -",
+  "ordinary | question, PR open": "0 Held own - | 0 Held own - | 0 Held B - | 0 Held B - | 0 Held B - | 0 Held B -",
+  "ordinary | handover": "0 Held own - | 0 Held own - | 0 Held B - | 0 Held B - | 0 Held B - | 0 Held B -",
+  "ordinary | failed checks": "0 Held own - | 0 Held own - | 0 Held B - | 0 Held B - | 0 Held B - | 0 Held B -",
+  "weekly | nothing": "0 - own - | 0 - own - | 0 - B C | 0 - B C | 0 - B C | 0 - B C",
+  "weekly | nothing, PR open": "0 - own - | 0 - own - | 0 - B C | 0 - B C | 0 - B C | 0 - B C",
+  "weekly | question": "0 - own - | 0 - own - | 0 - B C | 0 - B C | 0 - B C | 0 - B C",
+  "weekly | question, PR open": "0 - - - | 0 - - - | 0 - B C | 0 - B C | 0 - B C | 0 - B C",
+  "weekly | handover": "0 - own - | 0 - own - | 0 - B C | 0 - B C | 0 - B C | 0 - B C",
+  "weekly | failed checks": "0 - own - | 0 - own - | 0 - B C | 0 - B C | 0 - B C | 0 - B C",
+  "failed | nothing": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "failed | nothing, PR open": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "failed | question": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "failed | question, PR open": "0 - - - | 1 - - - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "failed | handover": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "failed | failed checks": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "partial | nothing": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "partial | nothing, PR open": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "partial | question": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "partial | question, PR open": "0 - - - | 1 - - - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "partial | handover": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "partial | failed checks": "0 - own - | 1 - own - | 0 - B C | 1 - B C | 0 - B C | 1 - B C",
+  "overdue | nothing": "0 - own - | 0 Held own - | 0 - B C | 0 Held B - | 0 - B C | 0 Held B -",
+  "overdue | nothing, PR open": "0 - own - | 0 Held own - | 0 - B C | 0 Held B - | 0 - B C | 0 Held B -",
+  "overdue | question": "0 - own - | 0 - own - | 0 - B C | 0 - B C | 0 - B C | 0 - B C",
+  "overdue | question, PR open": "0 - - - | 0 - - - | 0 - B C | 0 - B C | 0 - - C | 0 - - C",
+  "overdue | handover": "0 - own - | 0 - own - | 0 - B C | 0 - B C | 0 - B C | 0 - B C",
+  "overdue | failed checks": "0 - own - | 0 Held own - | 0 - B C | 0 Held B - | 0 - B C | 0 Held B -",
+};
+
+test("each pause state x what stands on top x where: slots, threads and places as on main (0205/D)", async () => {
+  const got: Record<string, string> = {};
+  for (const [state, pause] of STATES) {
+    for (const top of TOPS) {
+      const cells: string[] = [];
+      for (const subject of SUBJECTS) {
+        for (const busy of [false, true]) {
+          cells.push(await cellOf(subject, pause, top, busy));
+        }
+      }
+      got[`${state} | ${top}`] = cells.join(" | ");
+    }
+  }
+  assert.deepEqual(got, MAIN);
+});
+
+// Wrap-up: a goal with every strand Done and its final PR open. Who is there: the coordinator or a reviewer, running or idle.
+const PRESENT = ["coordinator running", "coordinator idle", "reviewer running", "reviewer idle"] as const;
+
+const wrapOf = async (pause: any, present: (typeof PRESENT)[number], asked: boolean): Promise<string> => {
+  const { tidyState } = await load("../dist/board/tidy.js");
+  const taken: any = await load("../dist/pace/taken.js");
+  const braids = [{ ...braid("In Progress", ["Done", "Done"]), committed: Math.floor(Date.parse(ago(5)) / 1000) }];
+  const prs = gh([["0001/A", pr({ number: 5, state: "merged", mergedAt: ago(2) })], ["0001/B", pr({ number: 6, state: "merged", mergedAt: ago(1) })], ["0001", pr()]]);
+  const requests = asked ? [request("0001", "question", { to: "pm", pm: "pm" })] : [];
+  const reviewer = { id: "r", role: "reviewer", provider: "claude", pending: 0, link: null };
+  const there: Record<(typeof PRESENT)[number], object> = {
+    "coordinator running": { coordinators: new Map([["0001", { id: "c" }]]) },
+    "coordinator idle": { idleCoordinators: new Map([["0001", { id: "c" }]]) },
+    "reviewer running": { threads: new Map([["0001", [reviewer]]]) },
+    "reviewer idle": { idle: new Map([["0001", [reviewer]]]), lastRuns: new Map([["r", Date.parse(ago(5))]]) },
+  };
+  const threads = { ...t3(), ...there[present] };
+  const signals_ = sig(requests, [pause], { plans: ONE_ROW, open: requests });
+  const board = model.toBoard("shop", braids, prs, threads, signals_);
+  const good = { braids, github: prs, t3: threads, sig: signals_, board };
+  const places = taken.takenIn("shop", good, [], [], NOW.getTime(), () => []).map((p: any) => p.id);
+  const between = taken.betweenStrands("shop", good, [], NOW.getTime()).map((p: any) => p.id);
+  const short = (x: string): string => x.replace(/0001\//g, "").replace(/0001/g, "own");
+  return short(`${board.programmes[0].running} ${tidyState(board.braids[0]) ?? "-"} ${places.join(" ") || "-"} ${between.join(" ") || "-"}`);
+};
+
+// A row: the four of PRESENT, each with nothing asked and then with a request with the PM. A cell as in MAIN, from the same build of main.
+const WRAP: Readonly<Record<string, string>> = {
+  ordinary: "0 Held - - | 0 Held - - | 0 Held - - | 0 Held - - | 0 Held - - | 0 Held - - | 0 Held - - | 0 Held - -",
+  weekly: "0 - - - | 0 - - - | 0 - - - | 0 - - - | 0 - - - | 0 - - - | 0 - - - | 0 - - -",
+  failed: "1 - - - | 1 - - - | 0 - - - | 0 - - - | 1 - - - | 1 - - - | 0 - - - | 0 - - -",
+  partial: "1 - - - | 1 - - - | 0 - - - | 0 - - - | 1 - - - | 1 - - - | 0 - - - | 0 - - -",
+  overdue: "0 Held - - | 0 Held - - | 0 - - - | 0 - - - | 0 Held - - | 0 Held - - | 0 - - - | 0 - - -",
+};
+
+test("each pause state on a goal in wrap-up: slots, threads and places as on main (0205/D)", async () => {
+  const got: Record<string, string> = {};
+  for (const [state, pause] of STATES) {
+    const cells: string[] = [];
+    for (const present of PRESENT) {
+      for (const asked of [false, true]) {
+        cells.push(await wrapOf(pause, present, asked));
+      }
+    }
+    got[state] = cells.join(" | ");
+  }
+  assert.deepEqual(got, WRAP);
 });

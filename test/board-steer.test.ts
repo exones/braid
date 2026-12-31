@@ -98,6 +98,20 @@ function good(root: string, caches: string, at: Date, t3: ReturnType<typeof thre
   return { braids: braidsOf(), t3, sig: { plans }, board: { braids: [], limits, programmes: pm ? [{ thread: "pm-1", braids: ["0070"], section: "working" }] : [] } };
 }
 
+const clockOf = (root: string): Record<string, string> => JSON.parse(readFileSync(join(root, ".braid", "broke.json"), "utf8"));
+
+test("a failed pause with no PM and no coordinator to send to is owed, not read as told", async () => {
+  const { root, caches } = project();
+  cache(caches, "claude", 98, NOW);
+  cache(caches, "codex", 20, NOW);
+  const t3 = fakeT3({ failSend: new Set([WORK]) });
+  const alone = () => ({ ...threads(), coordinators: new Map() });
+  const b = board(root, caches, t3, { now: NOW }, alone, false);
+  await b.tick();
+  assert.equal(records(root)[0].replies.outcome, "failed");
+  assert.equal(clockOf(root)["0070 pause owed"], new Date(0).toISOString());
+});
+
 /** What `t3 thread show --messages 10 --json` gives for a thread: still working, stopped with its `Paused:` line after the board's text, or stopped without it. */
 const WORKING = { thread: { status: "running" }, messages: [{ role: "user", text: "Pause for claude Session until 12:55." }] };
 const ANSWERED = (line = "Paused: 0070 at 1a2b3c4") => ({ thread: { status: "completed", pendingBackgroundTasks: [] }, messages: [{ role: "assistant", text: "Paused: 0070 at 0000000 (an older pause)" }, { role: "user", text: "Pause for claude Session until 12:55." }, { role: "assistant", text: `Committed.\n\n${line}` }] });
@@ -279,7 +293,7 @@ test("replies are counted from the threads: a Paused line after the board's text
   assert.equal(b.pushes.length, 1);
 });
 
-test("a silent target at 10 minutes makes the card Needs You, sends one failed push and one message to the PM", async () => {
+test("a silent target at 10 minutes marks the card and sends one message to the PM; the push is the panel row's", async () => {
   const { root, caches } = project();
   cache(caches, "claude", 98, NOW);
   cache(caches, "codex", 20, NOW);
@@ -301,18 +315,17 @@ test("a silent target at 10 minutes makes the card Needs You, sends one failed p
   assert.equal(need?.text, `Pause for claude: paused 1/2; no answer: 0070 (${LINK(WORK)}). Those may still be running: open their threads, or pause by hand`);
   assert.equal(need?.since, NOW.toISOString());
   assert.equal(pause.pauseView(r, clock.now).state, "due");
-  assert.equal(b.pushes.length, 1);
-  assert.deepEqual([b.pushes[0]?.title, b.pushes[0]?.priority], ["claude: pause reached 1/2", "high"]);
-  assert.match(b.pushes[0]?.key ?? "", /^pause:claude:five_hour:.*:failed$/);
-  assert.match(b.pushes[0]?.body ?? "", new RegExp(`1 of 2 agents paused; no answer: 0070 \\(${LINK(WORK).replace(/[.]/g, "\\.")}\\)\\. 0070 may still be running on claude\\.`));
+  assert.equal(b.pushes.length, 0, "a failed pause goes to an agent first (test/board-rows.test.ts)");
   const pm = t3.texts().filter((c) => c.args[2] === "pm-1");
   assert.equal(pm.length, 2, "the summary at the pause, then one escalation");
   assert.equal(pm[1]?.input, `The board's pause of 0070 for claude: paused 1/2; no answer: 0070 (${LINK(WORK)}). The agents listed may still be running on claude: check their threads and pause them by hand if needed. No reply is needed.`);
   assert.match(repliesLine({ replies: r.replies }, clock.now) ?? "", /^Pause sent .+ by the board: 1 of 2 agents answered Paused:; no answer: 0070 \(http:\/\/127\.0\.0\.1:3773\/env\/mcp:Work-70\)\.$/);
-  // Later refreshes add nothing: one push, one message.
+  // The alarm reads the escalation as its first message.
+  assert.equal(clockOf(root)["0070 pause told pm"], clock.now.toISOString());
+  // Later refreshes add nothing.
   clock.now = later(12);
   await b.tick();
-  assert.equal(b.pushes.length, 1);
+  assert.equal(b.pushes.length, 0);
   assert.equal(t3.texts().filter((c) => c.args[2] === "pm-1").length, 2);
   // A target that stopped without its line reads so.
   const other = project();
@@ -341,11 +354,11 @@ test("a send that fails twice is tried once more, counts as no answer, and a pau
   assert.deepEqual(t3.texts().map((c) => c.args[2]), [COORD, COORD, WORK, WORK, "pm-1", "pm-1", "pm-1", "pm-1"], "two tries each; the escalation to the PM too");
   const r = records(root)[0];
   assert.deepEqual([r.replies.outcome, r.replies.reason, r.replies.failed], ["failed", "every send failed", [COORD, WORK]]);
+  assert.deepEqual([clockOf(root)["0070 pause owed"], clockOf(root)["0070 pause told pm"]], [new Date(0).toISOString(), undefined], "an escalation that didn't go out is owed");
   assert.deepEqual(r.replies.noAnswer.map((n: { why: string }) => n.why), ["send failed", "send failed"]);
   assert.match(pause.limitNeed(r, NOW)?.text ?? "", /^Pause failed for claude: every send failed; paused 0\/2; no answer: 0070 .*: send failed, 0070 .*: send failed\. Its agents may still be running/);
   assert.equal(pause.pauseView(r, NOW).text, "Pause failed: every send failed");
-  assert.deepEqual(b.pushes.map((p) => p.title), ["claude: pause failed"]);
-  assert.match(b.pushes[0]?.body ?? "", /^The pause failed: every send failed\. 0070 may still be running on claude\.$/);
+  assert.deepEqual(b.pushes, []);
 
   // One send fails; the other target answers: the pause settles early as partial, the failed send named.
   const other = project();
@@ -360,7 +373,7 @@ test("a send that fails twice is tried once more, counts as no answer, and a pau
   const o = records(other.root)[0];
   assert.deepEqual([o.replies.outcome, o.replies.answered, o.replies.total], ["partial", 1, 2]);
   assert.deepEqual(o.replies.noAnswer, [{ item: "0070", thread: WORK, link: LINK(WORK), why: "send failed" }]);
-  assert.equal(ob.pushes.at(-1)?.title, "claude: pause reached 1/2");
+  assert.deepEqual(ob.pushes, []);
 });
 
 test("BRAID.md with or without models.steering pauses the same; braid limits says the role is unused; the start line names no steering thread", async () => {
@@ -472,7 +485,7 @@ test("a resume missed while no board ran happens at the first refresh after a st
   assert.equal(b.pushes.at(-1)?.title, `claude resumed (was due ${pause.clock(iso(55), later)})`);
 });
 
-test("a weekly window is pushed once at high priority and reads Needs You until the reset", async () => {
+test("a weekly window marks the card until the reset; its push is the panel row's", async () => {
   const { root, caches } = project();
   cache(caches, "claude", 40, NOW, 96);
   cache(caches, "codex", 20, NOW);
@@ -480,9 +493,7 @@ test("a weekly window is pushed once at high priority and reads Needs You until 
   await b.tick();
   const r = records(root)[0];
   assert.equal(r.window, "seven_day");
-  const weekly = b.pushes.find((p) => p.key.endsWith(":weekly"));
-  assert.deepEqual([weekly?.title, weekly?.priority], ["claude weekly limit: needs you", "high"]);
-  assert.match(weekly?.body ?? "", /move coordinator to another provider in BRAID\.md models/);
+  assert.equal(b.pushes.filter((p) => p.key.endsWith(":weekly")).length, 0);
   const need = pause.limitNeed(r, NOW);
   assert.match(need?.text ?? "", /^Weekly limit: claude Weekly 4% left until .*Wait for the reset, or move its roles/);
   assert.equal(pause.limitNeed(r, new Date(Date.parse(r.resumeAt) + MIN)), null, "not after the reset");
@@ -963,9 +974,9 @@ test("every percent shown is a whole number, also for cursor's unrounded values"
   assert.match(steer.limitPush("extended", [record], NOW)?.body ?? "", /Session 27% left at the resume time/);
 });
 
-// ---- 0074/H: a failed pause's Needs You card has Resume now; a Done braid's board record goes with no send.
+// ---- 0074/H: a failed pause's marked card has Resume now; a Done braid's board record goes with no send.
 
-test("a failed pause puts the card in Needs You, and it still has Resume now", async () => {
+test("a failed pause marks the card, and it still has Resume now", async () => {
   const { root, caches } = project();
   cache(caches, "claude", 98, NOW);
   cache(caches, "codex", 20, NOW);
@@ -974,10 +985,10 @@ test("a failed pause puts the card in Needs You, and it still has Resume now", a
   const [r] = records(root);
   assert.equal(r.replies.outcome, "failed");
   const card = toCard(braidsOf()[0], { status: { state: "ok" }, prs: new Map() }, undefined, { now: NOW, requests: new Map(), alarm: () => null, pauses: new Map([["0070", r]]) });
-  assert.equal(card.lane, "Waiting");
+  assert.equal(card.lane, "Held");
   assert.equal(pause.resumeOnCard(card.pause, card.lane), true);
   assert.equal(pause.resumeOnCard(card.pause, "Done"), false);
-  assert.equal(pause.resumeOnCard(null, "Waiting"), false);
+  assert.equal(pause.resumeOnCard(null, "In Progress"), false);
 });
 
 test("a braid that turns Done during a pause loses its board record with no send and is left out of the PM's resume ask", async () => {

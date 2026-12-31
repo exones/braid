@@ -194,11 +194,11 @@ export function resumeMode(p: Pause): "direct" | "pm" | "pauser" | null {
   return (p.targets ?? []).some((t) => t.kind === "pm") ? "pm" : "direct";
 }
 
-/** Whether a braid's card carries ▶ Resume now: a paused braid in Held, or in Needs You (a failed or partial pause keeps its record there). */
-export const resumeOnCard = (pause: PauseView | null, lane: Lane): pause is PauseView => pause !== null && (lane === "Held" || lane === "Waiting");
+/** Whether a braid's card carries ▶ Resume now: a paused braid, which is in Held. */
+export const resumeOnCard = (pause: PauseView | null, lane: Lane): pause is PauseView => pause !== null && lane === "Held";
 
 /**
- * Whether a braid's card carries ⏸ Hold (0086/E, frame 4a): a braid with a thread (`threaded`) in Needs You, To Review or Working
+ * Whether a braid's card carries ⏸ Hold (0086/E, frame 4a): a braid with a thread (`threaded`) in Working
  * with no hold, a Queued braid (threaded or not), or one paused for a limit (the hold keeps that pause under it). A held card carries Go instead; Not started and Done none.
  */
 export function holdOnCard(pause: PauseView | null, lane: Lane, threaded: boolean): boolean {
@@ -212,7 +212,7 @@ export function holdOnCard(pause: PauseView | null, lane: Lane, threaded: boolea
   if (!threaded) {
     return false;
   }
-  return lane === "Waiting" || lane === "In Progress" || (lane === "Held" && pause !== null);
+  return lane === "In Progress" || (lane === "Held" && pause !== null);
 }
 
 /** Who a resume asks: `the PM` or `the coordinator`. */

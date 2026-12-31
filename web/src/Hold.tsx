@@ -1,3 +1,4 @@
+import { needsSomeone } from "../../src/board/question-list.ts";
 // Hold and Go on a braid's card and a programme's card (0086/E, frames 4 and 5 of 0086/A's mockups): an icon-only Hold (⏸) with a
 // small form (a reason is required, what it waits for is optional), the Holding box while the threads answer, and Go (▶) with one
 // confirmation. The server records and sends (src/board/holding.ts); the page reads the board again after each.
@@ -247,16 +248,17 @@ const BOX = "mt-1.5 rounded-md border-l-[3px] px-1.5 py-1 text-[12.5px] leading-
 
 /**
  * The marks of a card under a switch (0180, design point 3): Working "stopping for the hold" (it finishes its step, then waits first
- * in its programme's line), Needs You "you can answer now, the work goes on after the release", and "running despite the hold" on a
+ * in its programme's line), a card that waits for the user "you can answer now, the work goes on after the release", and "running despite the hold" on a
  * braid let run alone.
  */
 export function SwitchMarks({ braid }: { braid: TaggedCard }) {
   const w = braid.heldWith;
   const d = braid.despite;
+  const asked = needsSomeone(braid) && braid.need?.verb === "asked";
   // Recorded, and its agents not all told yet: nothing here reads as if it stood still (0204/C).
   const going = useMark(braid.project, w?.by === "programme" ? `pm/${w.programme ?? ""}` : "all");
   if (w !== undefined && going?.kind === "holding") {
-    return braid.lane !== "In Progress" && braid.lane !== "Waiting" ? null : (
+    return braid.lane !== "In Progress" && !asked ? null : (
       <div role="note" className={`${BOX} border-sky-600 bg-sky-50 text-sky-900`}>
         <b className="inline-flex items-center gap-1"><PauseIcon /> Holding for {w.by === "all" ? "Hold all" : w.programme}: </b>{going.text}
       </div>
@@ -264,14 +266,14 @@ export function SwitchMarks({ braid }: { braid: TaggedCard }) {
   }
   return (
     <>
-      {w !== undefined && braid.lane === "In Progress" && (
+      {w !== undefined && braid.lane === "In Progress" && !asked && (
         <div role="note" className={`${BOX} border-sky-600 bg-sky-50 text-sky-900`}>
           <b className="inline-flex items-center gap-1"><PauseIcon /> Stopping for {w.by === "all" ? "Hold all" : "the hold"}</b>
           <small className="block text-[11.5px]">finishes its current step, then waits {w.programme === null ? "in Queued" : `first in the line of ${w.programme}`}</small>
           {w.holding !== undefined && w.holding.total > 0 && <small className="block text-[11.5px]">{w.holding.answered} of {w.holding.total} thread{w.holding.total === 1 ? "" : "s"} answered</small>}
         </div>
       )}
-      {w !== undefined && braid.lane === "Waiting" && (
+      {w !== undefined && asked && (
         <div role="note" className={`${BOX} border-sky-600 bg-sky-50 text-sky-900`}>
           <span className="inline-flex items-center gap-1"><PauseIcon /> {w.programme === null ? "Hold all is on" : w.all ? `Hold all is on and ${w.programme} is held` : `${w.programme} is held`}: you can answer now, the work goes on after {w.programme === null ? "Go all" : "the release"}</span>
         </div>

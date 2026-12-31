@@ -5,6 +5,7 @@ import type { ReviewRecord } from "../braids/reviews.js";
 import type { Braid } from "../braids/store.js";
 import { rankOf } from "../pace/taken.js";
 import type { Github } from "./github.js";
+import { needsSomeone } from "./question-list.js";
 import { pmChecked, type BoardData, type BraidCard } from "./model.js";
 import type { T3 } from "./t3.js";
 
@@ -19,8 +20,10 @@ export function withRanks(board: BoardData, braids: readonly Braid[], records: r
         return c;
       }
       const { startedAt, left } = rankOf("", withStatuses(braid, life, gh.prs), c.programme, records, life);
-      const own = atWork(c);
-      const work = own ? { atWork: true } : pmChecked(c.id, t3) ? { atWork: true, pmCheck: true as const } : { atWork: false };
+      // A card that waits for the user counts as waiting, whoever still runs beside the question (0205/D).
+      const forUser = needsSomeone(c) && c.need?.verb === "asked";
+      const own = !forUser && atWork(c);
+      const work = own ? { atWork: true } : !forUser && pmChecked(c.id, t3) ? { atWork: true, pmCheck: true as const } : { atWork: false };
       return { ...c, rank: { left, ...(startedAt === undefined ? {} : { startedAt }) }, ...(t3.status.state === "ok" ? work : {}) };
     }),
   };

@@ -68,7 +68,7 @@ test("queue: a Planned braid in its programme's line is Queued, numbered from th
   assert.deepEqual(questionList.laneCards([{ lane: "Queued", queue: { place: 3 } }, { lane: "Queued", queue: { place: 1 } }, { lane: "Queued", queue: null }], "Queued").map((c: any) => c.queue?.place ?? null), [1, 3, null], "the lane lists the line in order");
 });
 
-test("start: a started braid is Working; a started braid still in the line is Queued while nothing of it runs (0171), and a question or a handover is Needs You, the card saying which", () => {
+test("start: a started braid is Working; a started braid still in the line is Queued while nothing of it runs (0171), and a question or a handover marks it, the card saying which", () => {
   const started = sig({ lifecycle: new Map([life("0001", { kind: "started", at: ago(20), thread: null, branch: "braid/0001-x" })]), plans: [plan(["0001"])] });
   const listed = card(braid("0001", "Planned"), gh(), t3(), started);
   assert.deepEqual([listed.lane, listed.status, listed.queue.place], ["Queued", "Working", 1], "started and still listed, nothing of it runs: it waits in the line (0171, decision 2)");
@@ -76,10 +76,10 @@ test("start: a started braid is Working; a started braid still in the line is Qu
   assert.equal(working.lane, "In Progress", "started and out of the line: Working");
   assert.equal(working.status, "Working");
   const asking = card(braid("0001", "Working"), gh(), t3(), sig({ requests: new Map([["0001", request("0001", "question")]]), open: [request("0001", "question")] }));
-  assert.deepEqual([asking.lane, asking.need.kind, asking.reason], ["Waiting", "question", "question"]);
+  assert.deepEqual([asking.lane, asking.need.kind, asking.reason], ["In Progress", "question", "question"]);
   const handover = request("0001", "review", { pr: 7, head: "abc" });
   const merging = card(braid("0001", "Working"), gh([["0001", pr()]]), t3(), sig({ requests: new Map([["0001", handover]]), open: [handover] }));
-  assert.deepEqual([merging.lane, merging.need.kind, merging.need.text], ["Waiting", "review", "Merge PR #7"], "a PR to merge is Needs You, not a lane of its own");
+  assert.deepEqual([merging.lane, merging.need.kind, merging.need.text], ["In Progress", "review", "Merge PR #7"], "a PR to merge waits for you, not a lane of its own");
   assert.equal(model.LANES.includes("In Review"), false);
   assert.equal(marks.cardMarks(merging).review, "PR #7 to review", "the card's eye still says which");
   // answer: the request closes, the braid is Working again.
@@ -142,7 +142,7 @@ test("an open record of today's `braid wait --for pm` (the 0145 queued record) r
   assert.deepEqual([none.waitsOn, none.reason], [null, "stalled"]);
 });
 
-test("every reader follows a held Queued braid: braid status, the programme's counts, the pushes and the Needs You count", () => {
+test("every reader follows a held Queued braid: braid status, the programme's counts, the pushes and the marked cards", () => {
   const line = sig({ plans: [plan(["0001", "0002"])] });
   const withHold = { ...line, pauses: new Map([["0001", hold("0001")]]) };
   const board = model.toBoard("r", [braid("0001", "Planned"), braid("0002", "Planned"), braid("0003", "Working")], gh(), t3(), { ...withHold, plans: [plan(["0001", "0002"], ["0001", "0002", "0003"])] }, model.NO_START);
@@ -154,9 +154,9 @@ test("every reader follows a held Queued braid: braid status, the programme's co
   const p = board.programmes[0];
   assert.deepEqual([p.queued, p.onHold, p.waiting, p.rows.map((r: any) => r.state)], [1, 1, 0, ["held", "queued", "running"]]);
   assert.deepEqual(message.pushesOf(board), [], "a held or queued braid pushes nothing");
-  assert.equal(questionList.needsYouCount(board.braids), 0, "neither is Needs You");
+  assert.equal(board.braids.filter(questionList.needsSomeone).length, 0, "neither needs anyone");
   const merging = request("0003", "review", { pr: 9, head: "abc" });
   const askBoard = model.toBoard("r", [braid("0003", "Working")], gh([["0003", pr({ number: 9 })]]), t3(), sig({ requests: new Map([["0003", merging]]), open: [merging] }), model.NO_START);
-  assert.equal(questionList.needsYouCount(askBoard.braids), 1, "a PR to merge counts in Needs You now");
-  assert.deepEqual(message.pushesOf(askBoard).map((x: any) => x.title), ["r 0003: Needs You"]);
+  assert.equal(askBoard.braids.filter(questionList.needsSomeone).length, 1, "a PR to merge marks its card");
+  assert.deepEqual(message.pushesOf(askBoard).map((x: any) => x.title), ["r 0003: Merge PR #9"]);
 });

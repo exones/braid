@@ -1,6 +1,6 @@
 import { FormatError, parseFrontMatter, type FrontValue } from "./frontmatter.js";
 
-/** The stored statuses, in the board's words (0162/A). Queued, Held and Needs You are not stored. */
+/** The stored statuses, in the board's words (0162/A). Queued and Held are not stored. */
 export const STATUSES = ["Backlog", "Planned", "Working", "Done", "Dropped"] as const;
 export type Status = (typeof STATUSES)[number];
 

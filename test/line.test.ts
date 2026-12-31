@@ -123,7 +123,7 @@ test("a braid in the line, started or not, is never stalled or nudged however lo
   assert.ok(alarms.every((a: any) => a.reason !== "stalled" || a.holds !== true), "no stall clock holds, so no nudge starts");
   assert.equal(board.programmes[0].running, 0, "and it takes no slot");
   const out = model.toBoard("r", braids, gh(), t3(), clocked([planOf(["0401", "0402"], [])]));
-  assert.deepEqual([cardOf(out, "0402").lane, cardOf(out, "0402").reason], ["Waiting", "stalled"], "out of the line the stall rules decide, as before");
+  assert.deepEqual([cardOf(out, "0402").lane, cardOf(out, "0402").reason], ["In Progress", "stalled"], "out of the line the stall rules decide, as before");
 });
 
 test("Start is not offered on a started braid in the line (the PM's continue resumes it); a Planned one in the line keeps Start", () => {

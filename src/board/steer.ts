@@ -3,7 +3,7 @@
 import { leftOf, percent } from "../braids/percent.js";
 import type { ProviderReading } from "../braids/limits.js";
 import type { Pause, PauseTarget, Replies } from "../braids/pauses.js";
-import { clock, noAnswerItem, repliesText } from "./pause.js";
+import { clock, repliesText } from "./pause.js";
 import type { T3 } from "./t3.js";
 
 /** What the board knows of a PM: its thread and the braids its plan lists. */
@@ -268,10 +268,11 @@ export const pauseKey = (p: Pick<Pause, "provider" | "window" | "resetsAt" | "re
 
 const braidsOf = (records: readonly Pause[]): string => [...new Set(records.map((r) => r.braid))].sort().join(", ");
 
-export type LimitEvent = "paused" | "failed" | "resumed" | "extended" | "weekly";
+/** A weekly limit and a failed pause push from their panel rows (src/board/rows.ts), under `<pause key>:weekly` and `:failed`. */
+export type LimitEvent = "paused" | "resumed" | "extended";
 
 /** The push of an event over the board's records of one pause (one provider), per mockup 6 of 0064/A. */
-export function limitPush(event: LimitEvent, records: readonly Pause[], now: Date, extra: { readonly thread?: string | null; readonly roles?: readonly string[]; readonly due?: string | null; readonly usage?: string | null } = {}): LimitPush | null {
+export function limitPush(event: LimitEvent, records: readonly Pause[], now: Date, extra: { readonly due?: string | null; readonly usage?: string | null } = {}): LimitPush | null {
   const first = records[0];
   if (first === undefined) {
     return null;
@@ -281,19 +282,11 @@ export function limitPush(event: LimitEvent, records: readonly Pause[], now: Dat
   const braids = braidsOf(records);
   const resume = first.resumeAt === null ? "?" : clock(first.resumeAt, now);
   const window = `${first.label ?? first.window ?? ""}${first.usedPercent === null ? "" : ` ${percent(leftOf(first.usedPercent))}% left`}`;
-  const thread = extra.thread ?? null;
   const answered = records.reduce((n, r) => n + (r.replies?.answered ?? 0), 0);
   const total = records.reduce((n, r) => n + (r.replies?.total ?? 0), 0);
   switch (event) {
     case "paused":
       return { key: `${key}:paused`, title: `${provider} paused until ${resume}`, body: `${braids}: ${answered} of ${total} agents paused.\nResumes at ${resume} after a re-check.`, tags: ["double_vertical_bar"], priority: "low", thread: null };
-    case "failed": {
-      // A partial pause pushes as failed too (0074/C): an agent without an answer may still be using the provider.
-      const missing = records.flatMap((r) => r.replies?.noAnswer ?? []);
-      const reason = records.find((r) => r.replies?.reason != null)?.replies?.reason ?? null;
-      const what = answered === 0 && reason !== null ? `The pause failed: ${reason}.` : `${answered} of ${total} agents paused; no answer: ${missing.map(noAnswerItem).join(", ")}.`;
-      return { key: `${key}:failed`, title: `${provider}: pause ${answered === 0 ? "failed" : `reached ${answered}/${total}`}`, body: `${what} ${braids} may still be running on ${provider}.`, tags: ["x"], priority: "high", thread };
-    }
     case "resumed": {
       const usage = extra.usage === null || extra.usage === undefined ? "" : `${extra.usage} after the reset. `;
       return extra.due === null || extra.due === undefined
@@ -302,15 +295,6 @@ export function limitPush(event: LimitEvent, records: readonly Pause[], now: Dat
     }
     case "extended":
       return { key: `${key}:extended:${first.resetsAt ?? first.resumeAt ?? ""}`, title: `${provider} still over: resumes ${resume}`, body: `${window} at the resume time. ${braids} stay${records.length === 1 ? "s" : ""} paused.`, tags: ["double_vertical_bar"], priority: "default", thread: null };
-    case "weekly":
-      return {
-        key: `${key}:weekly`,
-        title: `${provider} weekly limit: needs you`,
-        body: `${window} until ${first.resetsAt === null ? resume : clock(first.resetsAt, now)}. ${braids} paused.\nWait for the reset, or move ${(extra.roles ?? []).length === 0 ? "its roles" : (extra.roles ?? []).join(", ")} to another provider in BRAID.md models.`,
-        tags: ["scales"],
-        priority: "high",
-        thread,
-      };
   }
 }
 

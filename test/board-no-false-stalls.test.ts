@@ -37,8 +37,8 @@ const BG = [{ taskId: "turn-item:command:1", kind: "command", description: "npm 
 
 function sender() {
   const sent: { thread: string; text: string }[] = [];
-  const t3 = (_root: string, args: readonly string[]) => {
-    sent.push({ thread: args[2] as string, text: args[3] as string });
+  const t3 = (_root: string, args: readonly string[], input?: string) => {
+    sent.push({ thread: args[2] as string, text: args[3] === "-" ? (input as string) : (args[3] as string) });
     return Promise.resolve({ status: 0, stdout: "", stderr: "" });
   };
   return { t3, sent };
@@ -207,7 +207,7 @@ test("0012/B: a timed wait shows quietly as waiting until its time, is never pus
   assert.equal(s.sent.length, 2, "the nudge");
   assert.equal(s.sent[1]?.thread, CO7);
   const late = await run(35);
-  assert.deepEqual([late.card.lane, late.card.reason], ["Waiting", "stalled"]);
+  assert.deepEqual([late.card.lane, late.card.reason], ["In Progress", "stalled"]);
 });
 
 test("a timed wait whose time passed holds nothing off, even before the board's wake closes it", () => {

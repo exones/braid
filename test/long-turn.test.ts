@@ -82,33 +82,33 @@ const finalPr = () => gh([["0001", pr()], ["0001/A", pr({ number: 5, state: "mer
 // The table of the brief's plan.
 const TABLE: readonly Row[] = [
   { n: 1, card: story(t3({ worker: "0001", turns: [turn("worker", 59)] })), lane: "In Progress", need: null, marks: 0 },
-  { n: 2, card: story(longWorker()), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 3, card: story(longCoordinator()), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 4, card: story(longWorker(), sig([question()])), lane: "Waiting", need: "question", marks: 1 },
-  { n: 5, card: story(longWorker(), sig([review()]), gh([["0001", pr()]])), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 6, card: story(longWorker(), sig([review(), question()]), gh([["0001", pr()]])), lane: "Waiting", need: "question", marks: 1 },
-  { n: 7, card: story(longWorker(), sig([request("0001", "decision", { to: "pm", pm: "pm" })])), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 8, card: story(longWorker({ pending: 1, turns: [turn("worker", 72, { pending: 1 })] })), lane: "Waiting", need: "question", marks: 0 },
+  { n: 2, card: story(longWorker()), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 3, card: story(longCoordinator()), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 4, card: story(longWorker(), sig([question()])), lane: "In Progress", need: "question", marks: 1 },
+  { n: 5, card: story(longWorker(), sig([review()]), gh([["0001", pr()]])), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 6, card: story(longWorker(), sig([review(), question()]), gh([["0001", pr()]])), lane: "In Progress", need: "question", marks: 1 },
+  { n: 7, card: story(longWorker(), sig([request("0001", "decision", { to: "pm", pm: "pm" })])), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 8, card: story(longWorker({ pending: 1, turns: [turn("worker", 72, { pending: 1 })] })), lane: "In Progress", need: "question", marks: 0 },
   { n: 9, card: story(longWorker(), sig([], [hold])), lane: "Held", need: null, marks: 0 },
   { n: 10, card: story(longWorker(), sig([review()], [hold]), gh([["0001", pr()]])), lane: "Held", need: "review", marks: 0 },
-  { n: 11, card: story(longWorker(), sig([], [broken])), lane: "Waiting", need: "limit", marks: 0 },
+  { n: 11, card: story(longWorker(), sig([], [broken])), lane: "Held", need: "limit", marks: 0 },
   { n: 12, card: story(longCoordinator(), sig(), gh(), "Done"), lane: "Done", need: null, marks: 0 },
-  { n: 13, card: goal(["In Progress"], t3({ worker: "0001/A", turns: [turn("worker", 72)] })), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 14, card: goal(["In Progress"], longCoordinator()), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 15, card: goal(["In Progress"], longCoordinator(), sig([review("0001/A")]), gh([["0001/A", pr()]])), lane: "Waiting", need: "long turn", marks: 1 },
+  { n: 13, card: goal(["In Progress"], t3({ worker: "0001/A", turns: [turn("worker", 72)] })), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 14, card: goal(["In Progress"], longCoordinator()), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 15, card: goal(["In Progress"], longCoordinator(), sig([review("0001/A")]), gh([["0001/A", pr()]])), lane: "In Progress", need: "long turn", marks: 1 },
   { n: 16, card: goal(["In Progress"], longCoordinator(), sig([], [hold])), lane: "Held", need: null, marks: 0 },
-  { n: 17, card: goal(["Done"], longCoordinator(), sig(), finalPr()), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 18, card: goal(["Done"], longCoordinator(), sig([review()]), finalPr()), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 19, card: goal(["Done"], t3({ reviewer: "0001", turns: [turn("reviewer", 72)] }), sig([review(), question()]), finalPr()), lane: "Waiting", need: "question", marks: 1 },
+  { n: 17, card: goal(["Done"], longCoordinator(), sig(), finalPr()), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 18, card: goal(["Done"], longCoordinator(), sig([review()]), finalPr()), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 19, card: goal(["Done"], t3({ reviewer: "0001", turns: [turn("reviewer", 72)] }), sig([review(), question()]), finalPr()), lane: "In Progress", need: "question", marks: 1 },
   { n: 20, card: story(longWorker(), sig([], [], { longRuns: declared(ago(-30)) })), lane: "In Progress", need: null, marks: 0 },
-  { n: 21, card: story(longWorker(), sig([], [], { longRuns: declared(ago(2)) })), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 22, card: story(longWorker(), sig([], [], { longRuns: declared(ago(-30), "an-earlier-run") })), lane: "Waiting", need: "long turn", marks: 1 },
-  { n: 23, card: goal(["In Progress"], longCoordinator(), sig([question("0001/A")])), lane: "Waiting", need: "question", marks: 1, more: 0 },
-  { n: 24, card: goal(two, t3({ worker: "0001/A", turns: [turn("worker", 72)] }), sig([question("0001/B")])), lane: "Waiting", need: "question", marks: 1, more: 0 },
-  { n: 25, card: goal(["In Progress"], strandsT3([["0001/A", "asks", 1]], { coordinator: true, turns: [turn("coordinator", 72)] })), lane: "Waiting", need: "question", marks: 1, more: 0 },
-  { n: 26, card: goal(two, strandsT3([["0001/A", "worker", 0], ["0001/B", "asks", 1]], { turns: [turn("worker", 72)] })), lane: "Waiting", need: "question", marks: 1, more: 0 },
+  { n: 21, card: story(longWorker(), sig([], [], { longRuns: declared(ago(2)) })), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 22, card: story(longWorker(), sig([], [], { longRuns: declared(ago(-30), "an-earlier-run") })), lane: "In Progress", need: "long turn", marks: 1 },
+  { n: 23, card: goal(["In Progress"], longCoordinator(), sig([question("0001/A")])), lane: "In Progress", need: "question", marks: 1, more: 0 },
+  { n: 24, card: goal(two, t3({ worker: "0001/A", turns: [turn("worker", 72)] }), sig([question("0001/B")])), lane: "In Progress", need: "question", marks: 1, more: 0 },
+  { n: 25, card: goal(["In Progress"], strandsT3([["0001/A", "asks", 1]], { coordinator: true, turns: [turn("coordinator", 72)] })), lane: "In Progress", need: "question", marks: 1, more: 0 },
+  { n: 26, card: goal(two, strandsT3([["0001/A", "worker", 0], ["0001/B", "asks", 1]], { turns: [turn("worker", 72)] })), lane: "In Progress", need: "question", marks: 1, more: 0 },
   { n: 27, card: () => model.toCard(braid("Done", ["In Progress"]), gh(), t3({ worker: "0001/A", turns: [turn("worker", 72)] }), sig()), lane: "Done", need: null, marks: 0 },
-  { n: 28, card: goal(["Done", "In Progress"], longCoordinator(), sig([question("0001/A")])), lane: "Waiting", need: "question", marks: 1, more: 0 },
+  { n: 28, card: goal(["Done", "In Progress"], longCoordinator(), sig([question("0001/A")])), lane: "In Progress", need: "question", marks: 1, more: 0 },
 ];
 
 /** Every need of a card or strand, the ones under it too. */
@@ -152,7 +152,7 @@ test("the mark names the thread, how long and its link; it goes when the turn en
   assert.equal(card.need.text, "Long turn: the 0001 worker, 1 h 12 min on one turn");
   assert.equal(card.need.link, link("worker"));
   assert.equal(card.reason, "long turn");
-  assert.equal(story(t3({ worker: "0001", turns: [turn("worker", 60)] }))().lane, "Waiting", "at 60 minutes");
+  assert.equal(story(t3({ worker: "0001", turns: [turn("worker", 60)] }))().lane, "In Progress", "at 60 minutes");
   assert.equal(story(t3({ worker: "0001" }))().lane, "In Progress", "no turn under way");
   assert.match(story(longWorker(), sig([], [], { longRuns: declared(ago(2)) }))().need.text, /\(past its declared run until \d\d:\d\d: the gate\)$/);
 });
@@ -164,7 +164,7 @@ test("without T3's start time the turn counts from the first refresh that saw it
   assert.equal(first.lane, "In Progress");
   clock.settle(first.alarms);
   const later = signals.brokeClock(clock.seen(), NOW);
-  assert.equal(model.toCard(braid(), gh(), read, sig([], [], { turnSeen: later.turnSeen })).lane, "Waiting");
+  assert.equal(model.toCard(braid(), gh(), read, sig([], [], { turnSeen: later.turnSeen })).lane, "In Progress");
   const next = t3({ worker: "0001", turns: [["worker", { run: "run-2", startedAt: null, pending: 0, link: null }]] });
   assert.equal(model.toCard(braid(), gh(), next, sig([], [], { turnSeen: later.turnSeen })).lane, "In Progress", "a new turn starts again");
 });
@@ -177,33 +177,39 @@ test("a T3 read gives a running thread's turn only while T3 names an active run"
   assert.equal((await read(null)).turns.size, 0);
 });
 
+/** The alarms' climb as it reads once an alarm is the user's: a long turn pushes then, from the panel's row. */
+const usersTurn = { climb: () => ({ since: ago(12), told: {}, next: null, userAt: ago(1), user: true, past: true }) };
+
 test("a PM's long turn shows on its programme and pushes; a held programme's doesn't", () => {
   const plan = (state: string) => [{ slug: "shop", branch: "pm/shop", error: null, plan: { title: "Shop", goal: "g", state, thread: "pm", hold: null, next: null, digest: null, limit: null, rows: [{ braid: "0001", state: "running", title: "A" }] } }];
   const read = t3({ turns: [turn("pm", 90)] });
-  const of = (state: string) => model.toBoard("shop", [braid()], gh(), read, sig([], [], { plans: plan(state) }));
+  const of = (state: string) => model.toBoard("shop", [braid()], gh(), read, sig([], [], { plans: plan(state), ...usersTurn }));
   const board = of("running");
   assert.equal(board.programmes[0].need.kind, "long turn");
   assert.equal(board.programmes[0].section, "needs");
   assert.equal(board.programmes[0].long.text, "Long turn: the PM of shop, 1 h 30 min on one turn");
-  assert.deepEqual(message.pushesOf(board).map((p: any) => [p.kind, p.thread]), [["long", "t3code://threads/env/pm"]]);
+  assert.deepEqual(message.pushesOf(board).filter((p: any) => p.item === "pm/shop").map((p: any) => [p.title, p.thread]), [["shop shop: The PM is on a long turn", "t3code://threads/env/pm"]]);
   assert.equal(of("held").programmes[0].long, null);
 });
 
-test("a long turn pushes once, even when its mark goes and returns, and a later turn pushes again", async (t) => {
+test("a long turn pushes once while it is the user's, its push goes with the turn, and a later turn pushes again", async (t) => {
   const home = mkdtempSync(join(tmpdir(), "braid-long-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const sent: any[] = [];
-  const notify = notifier.notifier({ file: join(home, "notified.json"), config: () => ({ server: "https://ntfy.sh", topic: "t", enabled: true }), send: async (_c: unknown, p: unknown) => void sent.push(p), clear: async () => assert.fail("nothing to clear"), token: () => null });
+  const cleared: number[] = [];
+  const notify = notifier.notifier({ file: join(home, "notified.json"), config: () => ({ server: "https://ntfy.sh", topic: "t", enabled: true }), send: async (_c: unknown, p: unknown) => void sent.push(p), clear: async () => void cleared.push(1), token: () => null });
   const refresh = async (read: any) => {
-    notify(model.toBoard("shop", [braid()], gh(), read, sig()));
+    notify(model.toBoard("shop", [braid()], gh(), read, sig([], [], usersTurn)));
     await notify.idle();
   };
   await refresh(longWorker());
   await refresh(longWorker());
-  assert.deepEqual(sent.map((p) => [p.title, p.body, p.priority, p.thread]), [["shop 0001: Needs You", "A\nLong turn: the 0001 worker, 1 h 12 min on one turn", "high", "t3code://threads/env/worker"]]);
+  assert.deepEqual(sent.map((p) => [p.title, p.body, p.priority, p.thread]), [["shop 0001: Long turn", "A\nLong turn: the 0001 worker, 1 h 12 min on one turn", "high", "t3code://threads/env/worker"]]);
   await refresh(t3({ worker: "0001" }));
+  assert.equal(cleared.length, 1, "its push goes with the turn");
   await refresh(longWorker());
-  assert.equal(sent.length, 1, "the same turn");
+  await refresh(t3({ worker: "0001" }));
+  assert.deepEqual([sent.length, cleared.length], [1, 1], "the same turn");
   await refresh(longWorker({ turns: [turn("worker", 65, { run: "run-2" })] }));
   assert.equal(sent.length, 2, "a later turn");
 });
@@ -211,7 +217,7 @@ test("a long turn pushes once, even when its mark goes and returns, and a later 
 test("a braid waiting on its PR's checks or its handover isn't stalled or nudged; once nothing is open it is", () => {
   const idle = { ...t3(), idleCoordinators: new Map([["0001", { id: "c", link: null, provider: null, model: null }]]) };
   const stalls = (strands: string[], g: any, requests: any[] = []) =>
-    model.toCard(braid("In Progress", strands), g, idle, sig(requests)).alarms.filter((a: any) => a.reason === "stalled" && a.holds === true && a.nudge !== undefined);
+    model.toCard(braid("In Progress", strands), g, idle, sig(requests)).alarms.filter((a: any) => a.reason === "stalled" && a.holds === true && a.fault !== undefined);
   // Strand B has nobody; strand A's PR or handover is what the coordinator waits on.
   const strands = ["In Progress", "In Progress"];
   assert.equal(stalls(strands, gh([["0001/A", pr({ checks: "pending" })]])).length, 0, "an item PR's checks run");
@@ -246,8 +252,8 @@ test("reminders of one request come after 1 h, 3 h more, then every 6 h; a new e
 
 test("a push has a Thread action where it has a thread, else none; no click link, no token and no board address", async () => {
   const config = { server: "https://ntfy.sh", topic: "t", enabled: true };
-  const pushes = message.pushesOf(model.toBoard("shop", [braid()], gh(), longWorker(), sig([question()])));
-  assert.deepEqual(pushes.map((p: any) => p.kind), ["long", "need"]);
+  const pushes = message.pushesOf(model.toBoard("shop", [braid()], gh(), longWorker(), sig([question()], [], usersTurn)));
+  assert.equal(pushes.length, 2);
   const bodies: any[] = [];
   const send = sender.ntfySender(async (_url: string, init: any) => (bodies.push(JSON.parse(init.body)), new Response("")), 1000);
   for (const p of [...pushes, { ...pushes[0], thread: null }]) {

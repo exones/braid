@@ -26,7 +26,7 @@ With `braid pace on` the board works out how many stories and strands (places) f
 - **Resume** (`Resume: …`): check the state first (your checkpoint and log; a coordinator its branches, worktrees, threads and `braid next`), then go on. Run no `braid resume`.
 - **The PM's resume ask** (`… Paused braids: …`): resume each braid in your order with `braid resume <number> --limit`; it clears the board's record and sends each agent its resume text by code. `braid resume --limit --all` does every board pause of the repository.
 - **A pause that didn't reach everyone** (the board's message lists the silent agents): read their threads and pause them by hand if they still run.
-- **A weekly window** pauses the same way and shows the braid in Needs You until the reset. Never switch providers yourself: the user edits the role in `BRAID.md` `models` and says go, then `braid resume <number> --limit`.
+- **A weekly window** pauses the same way, and the user sees it in the Questions panel until the reset. Never switch providers yourself: the user edits the role in `BRAID.md` `models` and says go, then `braid resume <number> --limit`.
 
 ## Without a running board
 
