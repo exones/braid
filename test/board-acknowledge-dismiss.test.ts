@@ -105,7 +105,7 @@ test("three open questions: the card holds all three, shows the newest, counts t
   const three = [open("q-one1", "0001", 30), open("q-two2", "0001", 20), open("q-thr3", "0001", 10, { by: "pm", thread: PM })];
   const board = model.toBoard("shop", [braid("0001")], gh, t3, sigOf(three));
   const card = board.braids[0];
-  assert.deepEqual([card.need.code, card.asks.map((n: any) => n.code), card.lane], ["q-thr3", ["q-thr3", "q-two2", "q-one1"], "Waiting"]);
+  assert.deepEqual([card.need.code, card.asks.map((n: any) => n.code), card.lane], ["q-thr3", ["q-thr3", "q-two2", "q-one1"], "In Progress"]);
   assert.equal(board.questions.length, 3);
   const [icon] = marks.cardMarks(card, false).reasons;
   assert.equal(icon.count, 3);

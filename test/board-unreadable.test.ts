@@ -1,5 +1,5 @@
 // 0150: one brief the board can't read doesn't blank the project: every other braid and strand keeps its lane, and each unreadable one is a
-// Needs You card with its reason. The "not ready" banner still lists the errors. Fixture repositories only.
+// marked card with its reason. The "not ready" banner still lists the errors. Fixture repositories only.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -36,7 +36,7 @@ async function read(root: string, w: ReturnType<typeof world>) {
   return snap.board;
 }
 
-test("unreadable items are Needs You cards; the rest keeps its lane and the banner lists the errors", async () => {
+test("unreadable items are marked cards; the rest keeps its lane and the banner lists the errors", async () => {
   const w = world();
   const before = await read(w.root, w);
   broken(w.root);
@@ -48,19 +48,19 @@ test("unreadable items are Needs You cards; the rest keeps its lane and the bann
   assert.ok(mixed, "the braid with an unreadable strand is read");
   assert.equal(mixed.strands.find((s: any) => s.id === "0003/A").lane, "To Do");
   const bad = mixed.strands.find((s: any) => s.id === "0003/B");
-  assert.equal(bad.lane, "Waiting");
+  assert.equal(bad.lane, "To Do");
   assert.equal(bad.reason, "unreadable");
   assert.equal(bad.title, "Bad strand", "the title from the front matter");
   assert.match(bad.need.text, /^Brief can't be read: braids\/0003-mixed\/B-bad\/brief\.md: .*status must be one of.*\. Run braid check and fix it$/);
   const bare = mixed.strands.find((s: any) => s.id === "0003/D");
   assert.equal(bare.title, "D-bare", "the folder name when no front matter gives a title");
   assert.match(bare.need.text, /brief\.md: file is missing/);
-  assert.equal(mixed.lane, "Waiting", "the braid card sits in Needs You for its strands");
+  assert.equal(mixed.lane, "To Do", "the braid card keeps its own lane; the mark says its strands broke");
   const nofront = after.braids.find((b: any) => b.id === "0004");
-  assert.equal(nofront.lane, "Waiting");
+  assert.equal(nofront.lane, "To Do");
   assert.equal(nofront.title, "0004-nofront");
   assert.equal(after.braids.find((b: any) => b.id === "0005").title, "Named braid");
-  assert.equal(after.braids.filter((b: any) => b.lane === "Waiting").length, before.braids.filter((b: any) => b.lane === "Waiting").length + 3, "three more cards in Needs You");
+  assert.equal(after.braids.filter((b: any) => b.need !== null).length, before.braids.filter((b: any) => b.need !== null).length + 3, "three more marked cards");
   assert.ok(after.problems.some((p: any) => p.key === "check"), "the banner still lists the errors");
 });
 

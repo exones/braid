@@ -1,13 +1,14 @@
-// What a board snapshot calls for: one push per open request that asks the user, the programme stall, one per long turn
-// and one per Done braid no programme runs. `forUser` is the one place that says whether a need pushes and which thread
-// its Thread button opens.
-// A push carries only the repo, item id, lane, title, need line, what it blocks, tag, priority and thread link (a forwarded
+// What a board snapshot calls for: one push per open request that asks the user, one per row of the Questions panel that is no
+// question (src/board/rows.ts: what nobody acted on, a merge without a request, a T3 wait, a weekly limit, a silent PM) and one
+// per Done braid no programme runs. `forUser` is the one place that says whether a request pushes and which thread its Thread
+// button opens.
+// A push carries only the repo, item id, what it is, title, need line, what it blocks, tag, priority and thread link (a forwarded
 // merge also its short head and the PM's note):
 // a topic on ntfy.sh is readable by anyone who knows its name, so nothing else from the repository goes out.
 import { compareIds } from "../braids/letters.js";
 import { withoutAskWords, type BoardData, type Need } from "../board/model.js";
 import { LANE_LABEL, t3codeUrl } from "../board/marks.js";
-import type { LongTurn } from "../board/long.js";
+import type { PanelRow } from "../board/rows.js";
 import { ESCALATED_WORDS, FORWARDED_WORDS } from "../board/pm.js";
 import { livePm, type Forward } from "../board/programme.js";
 
@@ -16,8 +17,12 @@ export interface Push {
   readonly key: string;
   /** The item it is about (`0044` or `0044/A`); a key whose item is no longer current is dropped. */
   readonly item: string;
-  /** `need` for Needs You and To Review, `done` for a braid becoming Done, `long` for a long turn (an event: sent once, never cleared). */
-  readonly kind: "need" | "done" | "long";
+  /** `need` for what waits for the user, `done` for a braid becoming Done. */
+  readonly kind: "need" | "done";
+  /** Other keys of the same push: stored with it, and any of them stored means it was sent. */
+  readonly also?: readonly string[];
+  /** Sent only once two reads in a row had it. */
+  readonly settle?: true;
   readonly title: string;
   readonly body: string;
   readonly tags: readonly string[];
@@ -56,14 +61,14 @@ export const pushItem = (id: string, need: Pick<Need, "code">): string => (need.
 export const sequenceOf = (repo: string, id: string): string => `braid-${repo}-${id}`.replace(/[^A-Za-z0-9_-]/g, "-");
 
 
-/** What a push is: a request to the user (or its escalation), the PM asking (its own request, or one it forwarded), or a programme's stall. */
-export type PushKind = "request" | "forward" | "pm-ask" | "stall";
+/** What a push is: a request to the user (or its escalation), or the PM asking (its own request, or one it forwarded). */
+export type PushKind = "request" | "forward" | "pm-ask";
 
 /**
  * The one rule: whether a need pushes the user, and which thread its Thread button opens ("opens" below). A request addressed to the user (no `to`, or
  * `to: user`, any kind) or escalated opens its asking thread (the braid's coordinator when it names none); a request the PM
  * forwarded opens the PM's thread; the PM's own request and a programme's stall open the PM's thread. Nothing else pushes:
- * a request the PM handles (it is no need), a broke alarm, an agent's pending question, a Done waiting for its merge with no request.
+ * a request the PM handles (it is no need). A need without a request (an alarm, a merge, a T3 wait) pushes as its panel row (`rowPush`).
  * `fallback` is the T3 link of the braid's coordinator; the link returned is T3's (null: no Thread action, and the push says "Open the board").
  */
 export function forUser(need: Need | null | undefined, fallback: string | null): { readonly kind: PushKind; readonly link: string | null } | null {
@@ -72,7 +77,8 @@ export function forUser(need: Need | null | undefined, fallback: string | null):
     return null;
   }
   if (need.by === "pm") {
-    return { kind: need.kind === "stalled" ? "stall" : "pm-ask", link: need.link ?? fallback };
+    // A silent PM and its long turn are no request: they push as their rows.
+    return need.verb === "asked" ? { kind: "pm-ask", link: need.link ?? fallback } : null;
   }
   // A request has a time it was asked; an alarm ("for 14 min"), an agent's question and a Done handover without a request have none.
   if (need.verb !== "asked" || need.since === null) {
@@ -118,23 +124,34 @@ function pmAskPush(repo: string, id: string, title: string, need: Need, link: st
   };
 }
 
-/** A programme's stall: `<repo> <slug>: Needs You`, high, ⏳, its Thread button the PM thread. */
-function stallPush(repo: string, id: string, slug: string, need: Need, link: string | null): Push {
-  const thread = clickOf(link);
-  return {
-    key: needKey(id, "Waiting", need),
-    item: id,
-    kind: "need",
-    title: `${repo} ${slug}: ${LANE_LABEL.Waiting}`,
-    body: withBoard(need.text, thread),
-    tags: [TAGS.stalled],
-    priority: "high",
-    thread,
-    sequence: sequenceOf(repo, id),
-  };
+export const doneKey = (id: string): string => `${id}|done`;
+
+/** What a request is, for its title: `Merge PR #45`, `Decision`. */
+function wordOf(need: Need): string {
+  if (need.kind === "review") {
+    return need.pr === null ? "Merge" : `Merge PR #${need.pr}`;
+  }
+  return need.t3 === true ? "Waits in T3" : need.kind === "decision" ? "Decision" : need.kind === "plan" ? "Plan to approve" : need.kind === "action" ? "Action for you" : "Question";
 }
 
-export const doneKey = (id: string): string => `${id}|done`;
+/** The push of a panel row that is no question. Its key has the form of the ones sent before it for the same thing. */
+function rowPush(repo: string, row: PanelRow): Push {
+  const thread = clickOf(row.link);
+  const { push } = row;
+  return {
+    key: push.key,
+    ...(push.also === undefined ? {} : { also: push.also }),
+    item: push.item,
+    kind: "need",
+    title: `${repo} ${push.subject}: ${push.title}`,
+    body: withBoard(lines(push.head, row.text), thread),
+    tags: [push.tag],
+    priority: push.priority,
+    thread,
+    sequence: sequenceOf(repo, push.item),
+    ...(push.settle === true ? { settle: true } : {}),
+  };
+}
 
 /** A request to the user, or one the PM forwarded (the PM asking: 🧭, high, the PM's thread). Each request has its own key and sequence ID, so clearing one leaves the others'. */
 function needPush(repo: string, id: string, title: string, lane: PushLane, need: Need, kind: PushKind, link: string | null): Push {
@@ -149,7 +166,7 @@ function needPush(repo: string, id: string, title: string, lane: PushLane, need:
     key: needKey(item, lane, need),
     item,
     kind: "need",
-    title: fyi ? `${repo} ${id}: FYI` : forward ? `${repo} ${id}: the PM asks` : `${repo} ${id}: ${escalated ? "Escalated to you" : LANE_LABEL.Waiting}`,
+    title: fyi ? `${repo} ${id}: FYI` : forward ? `${repo} ${id}: the PM asks` : `${repo} ${id}: ${escalated ? "Escalated to you" : wordOf(need)}`,
     body: withBoard(lines(coded(need, title), askLine(need), text), thread),
     tags: [forward ? "compass" : TAGS[need.kind]],
     // An escalation or a forward is high even for a review: the PM was meant to deal with it, and didn't or couldn't.
@@ -204,27 +221,11 @@ export function shrankFrom(newer: string, older: string): boolean {
   return now.length < was.size && now.every((m) => was.has(m));
 }
 
-/** Every long turn's key starts with this; the notifier keeps them a week, so one turn pushes once. */
+/** Every long turn's key starts with this (a turn pushes once: the notifier keeps a sent one a week). */
 export const LONG_KEY = "long:";
 
-/** The push of a long turn: once per thread and run, its Thread button that thread. A later turn of the thread pushes again. */
-function longPush(repo: string, id: string, title: string, t: LongTurn): Push {
-  const thread = clickOf(t.link);
-  return {
-    key: `${LONG_KEY}${t.thread}|${t.run}`,
-    item: `${id}#long`,
-    kind: "long",
-    title: `${repo} ${id.replace(/^pm\//, "")}: ${LANE_LABEL.Waiting}`,
-    body: withBoard(lines(title, t.text), thread),
-    tags: [TAGS["long turn"]],
-    priority: "high",
-    thread,
-    sequence: null,
-  };
-}
-
 /**
- * What a request's push is keyed and ranked by: every request puts its item in Needs You (0162 folds To Review into it), but a review keeps the key and
+ * What a request's push is keyed and ranked by: every request is the user's to see (the stored key words are older than the lanes: `Waiting` is no lane), and a review keeps the key and
  * the default priority it had as To Review, so a push already sent for a PR to merge isn't sent again after the upgrade.
  */
 export type PushLane = "Waiting" | "In Review";
@@ -239,12 +240,13 @@ function pushOf(repo: string, id: string, title: string, lane: PushLane, need: N
   if (rule.kind === "pm-ask") {
     return [pmAskPush(repo, id, title, need, rule.link)];
   }
-  return [rule.kind === "stall" ? stallPush(repo, id, id.replace(/^pm\//, ""), need, rule.link) : needPush(repo, id, title, lane, need, rule.kind, rule.link)];
+  return [needPush(repo, id, title, lane, need, rule.kind, rule.link)];
 }
 
 /**
- * The pushes a board calls for, each from `forUser`: a programme's requests, forwards and stall; one per open request of an item
- * and of each strand. A Done braid card (a story or a goal; strands never) pushes one Done, unless a programme runs it.
+ * The pushes a board calls for: a programme's requests and forwards and one per open request of an item and of each strand
+ * (each from `forUser`), and one per panel row (`rowPush`). A Done braid card (a story or a goal; strands never) pushes one Done,
+ * unless a programme runs it. A Done item pushes only what came to the user from the PM.
  */
 export function pushesOf(board: BoardData): Push[] {
   const out: Push[] = [];
@@ -258,11 +260,8 @@ export function pushesOf(board: BoardData): Push[] {
     if (!livePm(p)) {
       continue;
     }
-    for (const need of [...p.asks, ...(p.need?.kind === "stalled" ? [p.need] : [])]) {
+    for (const need of p.asks) {
       out.push(...pushOf(board.repo, `pm/${p.slug}`, p.title, "Waiting", need, p.link, quiet));
-    }
-    if (p.long != null) {
-      out.push(longPush(board.repo, `pm/${p.slug}`, p.title, p.long));
     }
     for (const f of p.forwards) {
       if (f.need.held?.quiet === true) {
@@ -277,12 +276,19 @@ export function pushesOf(board: BoardData): Push[] {
       }
     }
   }
+  out.push(...(board.rows ?? []).map((row) => rowPush(board.repo, row)));
   for (const [thread, group] of merges) {
     out.push(mergesPush(board.repo, thread, group.items, group.link));
   }
   for (const card of board.braids) {
     const coordinator = card.coordinator?.link ?? null;
     if (card.lane === "Done") {
+      // A question the PM brought to the user (its own, or one it didn't answer) asks on a Done item too.
+      for (const item of [card, ...card.strands]) {
+        for (const need of item.asks.filter((n) => n.by === "pm" || n.via !== undefined)) {
+          out.push(...pushOf(board.repo, item.id, item.title, laneOf(need), need, coordinator, quiet));
+        }
+      }
       if (card.programme != null && running.has(card.programme)) {
         continue;
       }
@@ -300,19 +306,12 @@ export function pushesOf(board: BoardData): Push[] {
       });
       continue;
     }
-    for (const item of [card, ...card.strands]) {
-      out.push(...(item.long ?? []).map((t) => longPush(board.repo, item.id, item.title, t)));
-    }
-    // Of the needs only requests push: a stall or a limit is no request, and a limit is pushed by the board's limit pushes.
     for (const need of card.asks) {
       out.push(...pushOf(board.repo, card.id, card.title, laneOf(need), need, coordinator, quiet));
     }
     for (const s of card.strands) {
-      // A Done strand's open request stays on the board only: it pushes no more than it did.
-      if (s.lane === "Done") {
-        continue;
-      }
-      for (const need of s.asks) {
+      // A Done strand's open request stays on the board only, unless the PM brought it to the user.
+      for (const need of s.asks.filter((n) => s.lane !== "Done" || n.by === "pm" || n.via !== undefined)) {
         out.push(...pushOf(board.repo, s.id, s.title, laneOf(need), need, coordinator, quiet));
       }
     }

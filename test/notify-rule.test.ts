@@ -46,11 +46,11 @@ test("a request to the user pushes and opens its asking thread, any kind", () =>
   for (const kind of ["question", "decision", "plan", "action"]) {
     const [p, ...rest] = pushes(boardOf([request(kind, 3)]));
     assert.equal(rest.length, 0);
-    assert.equal(p.title, "agento 0001: Needs You");
+    assert.equal(p.title, `agento 0001: ${{ question: "Question", decision: "Decision", plan: "Plan to approve", action: "Action for you" }[kind as "question"]}`);
     assert.equal(p.thread, url(ASKER), kind);
   }
   const [r] = pushes(boardOf([request("review", 3, { pr: 7 })], { github: gh(PR) }));
-  assert.deepEqual([r.title, r.thread], ["agento 0001: Needs You", url(ASKER)]);
+  assert.deepEqual([r.title, r.thread], ["agento 0001: Merge PR #7", url(ASKER)]);
   const [u] = pushes(boardOf([request("question", 3, { to: "user" })]));
   assert.equal(u.thread, url(ASKER), "to: user is the same");
 });
@@ -88,10 +88,10 @@ test("a request the PM forwarded is the PM asking: 🧭, high, the PM's thread (
 
 test("the PM's own request and a programme's stall push, opening the PM's thread", () => {
   const clock = signals.brokeClock({ "agento/working-product pm stalled": ago(30), "agento/working-product pm stalled nudged": ago(15) }, NOW);
-  const sig = { now: NOW, requests: new Map(), alarm: clock.alarm, plans: [plan()] };
+  const sig = { now: NOW, requests: new Map(), alarm: clock.alarm, climb: clock.climb, plans: [plan()] };
   const board = model.toBoard("agento", [braid()], gh(), t3(), sig);
   const [stall] = pushes(board);
-  assert.deepEqual([stall.title, stall.tags, stall.thread], ["agento working-product: Needs You", ["hourglass"], url(PM)]);
+  assert.deepEqual([stall.title, stall.tags, stall.thread], ["agento working-product: The PM is silent", ["hourglass"], url(PM)]);
   const asked = { ...sig, programmes: [{ id: "pm/working-product", kind: "action", by: "pm", text: "protect main", at: ago(1), thread: PM }], asks: new Map([["0001", { id: "0001", kind: "question", by: "pm", text: "which?", at: ago(1), thread: PM }]]) };
   const out = pushes(model.toBoard("agento", [braid()], gh(), t3(), asked));
   assert.deepEqual(out.map((p) => [p.item, p.title, p.thread]), [
@@ -127,7 +127,7 @@ test("0069/F: a Done push opens the idle coordinator's thread too, the card stil
   assert.equal(board.braids[0].coordinator, null);
 });
 
-test("nothing else pushes: an alarm, a pending question, a Done waiting for its merge, a strand PR with no request, a Done braid a programme runs", () => {
+test("nothing else pushes: an alarm with an agent, a pending question more than its row, a Done waiting for its merge, a strand PR with no request, a Done braid a programme runs", () => {
   // A broke alarm: checks failing on an open PR (held 20 min), and a stalled braid.
   const clock = signals.brokeClock({ "0001 checks failed": ago(20), "0001 stalled": ago(30) }, NOW);
   const failing = model.toBoard("agento", [braid()], gh({ ...PR, checks: "failing", failed: ["verify"] }), t3(), { now: NOW, requests: new Map(), alarm: clock.alarm });
@@ -140,15 +140,16 @@ test("nothing else pushes: an alarm, a pending question, a Done waiting for its 
   const asking = t3({ threads: new Map([["0001", [{ role: "worker", pending: 1, link: base + "w" }]]]) });
   const q = model.toBoard("agento", [braid()], gh(), asking, { now: NOW, requests: new Map(), alarm: () => null });
   assert.equal(q.braids[0].need.kind, "question");
-  assert.deepEqual(pushes(q), []);
+  // With no request yet it is the panel's T3 row, pushed once a second read has it.
+  assert.deepEqual(pushes(q).map((p) => [p.title, p.settle]), [["agento 0001: Waits in T3", true]]);
   // A story stamped Done, its PR open, no request: waiting for the handover.
   const waiting = model.toBoard("agento", [braid("Done")], gh(PR), t3(), { now: NOW, requests: new Map(), alarm: () => null });
-  assert.equal(waiting.braids[0].lane, "Waiting");
+  assert.equal(waiting.braids[0].lane, "In Progress");
   assert.deepEqual(pushes(waiting), []);
-  // A strand PR to merge (Needs You) with no request.
+  // A strand PR to merge (it waits for you) with no request.
   const strand = { ...braid(), strands: [{ letter: "A", folder: "braids/0001-a/A-s", brief: { id: "0001/A", title: "S", status: "Done", labels: [], dependencies: [] } }] };
   const strandBoard = model.toBoard("agento", [strand], { status: { state: "ok" }, prs: new Map([["0001/A", PR]]) }, t3(), { now: NOW, requests: new Map(), alarm: () => null });
-  assert.equal(strandBoard.braids[0].strands[0].lane, "Waiting");
+  assert.equal(strandBoard.braids[0].strands[0].lane, "In Progress");
   assert.deepEqual(pushes(strandBoard), []);
   // A braid Done: pushes unless a programme runs it.
   assert.equal(pushes(boardOf([], { braids: [braid("Done")] })).length, 1);
@@ -172,21 +173,21 @@ test("under a PM a forwarded request is the PM asking: the panel says so, the ca
   const out = pushes(b);
   assert.equal(out.length, 1);
   assert.deepEqual([out[0].title, out[0].tags, out[0].priority, out[0].thread, out[0].item], ["agento 0001: the PM asks", ["compass"], "high", url(PM), "0001"]);
-  // The same request without a programme keeps the braid's card in Needs You, as before.
+  // The same request without a programme marks the braid's card, as before.
   const alone = boardOf([forwarded]);
-  assert.equal(alone.braids[0].lane, "Waiting");
+  assert.equal(alone.braids[0].lane, "In Progress");
   assert.equal(alone.braids[0].need.via, "forwarded");
   assert.equal(pushes(alone).length, 1);
 });
 
-test("under a PM an escalation by timeout or a gone PM thread still puts the card in Needs You", () => {
+test("under a PM an escalation by timeout or a gone PM thread still marks the card", () => {
   const timeout = boardOf([request("question", 30, { to: "pm", pm: PM })], { plans: [plan()] });
-  assert.equal(timeout.braids[0].lane, "Waiting");
+  assert.equal(timeout.braids[0].lane, "In Progress");
   assert.equal(timeout.braids[0].need.via, "timeout");
   assert.equal(timeout.programmes[0].forwards.length, 0);
   assert.deepEqual(pushes(timeout).map((p) => [p.title, p.thread]), [["agento 0001: Escalated to you", url(ASKER)]]);
   const gone = boardOf([request("question", 3, { to: "pm", pm: PM })], { plans: [plan()], t3: t3({ states: new Map([[PM, "failed"]]) }) });
-  assert.equal(gone.braids[0].lane, "Waiting");
+  assert.equal(gone.braids[0].lane, "In Progress");
   assert.equal(gone.braids[0].need.via, "gone");
   assert.equal(pushes(gone).length, 1);
 });
@@ -197,7 +198,7 @@ test("under a PM merges forwarded to the user are one push opening the PM's thre
   const forwarded = (id: string, pr: number) => ({ ...request("review", 5, { to: "user", pm: PM, forwarded: ago(1), pr, head }), id });
   const github: any = { status: { state: "ok" }, prs: new Map([["0001", { ...PR, number: 7, head }], ["0002", { ...PR, number: 8, head, branch: "braid/0002-b" }]]) };
   const b = boardOf([forwarded("0001", 7), forwarded("0002", 8)], { plans: [two], github, braids: [braid("Done", "0001"), braid("Done", "0002")] });
-  assert.deepEqual(b.braids.map((c: any) => [c.lane, c.need?.since ?? null]), [["Waiting", null], ["Waiting", null]], "the cards keep the lane the open PM-less PR gives them");
+  assert.deepEqual(b.braids.map((c: any) => [c.lane, c.need?.since ?? null]), [["In Progress", null], ["In Progress", null]], "the cards keep the lane the open PM-less PR gives them");
   assert.ok(b.braids.every((c: any) => c.pm?.forwarded === true && c.pm.text.startsWith("Waiting on the user, through the PM:")));
   const [prog] = b.programmes;
   assert.deepEqual(prog.forwards.map((f: any) => [f.id, f.title, f.need.text, f.head]), [["0001", "B0001", "The PM asks you: merge PR #7", head], ["0002", "B0002", "The PM asks you: merge PR #8", head]]);

@@ -71,7 +71,7 @@ test("the Requests tab marks a request the PM escalated as its card does, and a 
   assert.equal(rowOf({ to: "pm", pm: "t" }, { pauses: new Map([["0072", {}]]) }).mark, null);
 });
 
-test("an open request stays on a Done braid: the need of the card, the PM's too; it pushes nothing new", () => {
+test("an open request stays on a Done braid: the need of the card, the PM's too; only the PM's question pushes anew (0205/C)", () => {
   const story = board(braid("Done"), sigOf([open("0072", "question", "Keep the old API?")], { asks: new Map([["0072", open("0072", "action", "rotate the key", { by: "pm" })]]) }));
   const card = story.braids[0];
   assert.equal(card.lane, "Done");
@@ -79,7 +79,7 @@ test("an open request stays on a Done braid: the need of the card, the PM's too;
   assert.equal(card.need.handle, "yellow-bear-0072q");
   assert.match(card.pmAsk.text, /rotate the key/);
   assert.equal(card.reason, null);
-  assert.deepEqual(pushesOf(story).map((p: any) => p.kind), ["done"]);
+  assert.deepEqual(pushesOf(story).map((p: any) => [p.kind, p.title]), [["need", "agento 0072: the PM asks"], ["done", "agento 0072: Done"]]);
 });
 
 test("an open request stays on a Done braid with strands, from the braid and from a strand", () => {

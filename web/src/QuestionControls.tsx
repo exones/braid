@@ -1,9 +1,8 @@
 // The Questions panel's controls (0166/A): the Group by switch, the filter chips and the search box. The view is kept in the
 // address (`?qgroup=`, `?qprogramme=` …, src/board/filter.ts); the grouping is also remembered in this browser, the address winning.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { TaggedQuestion } from "../../src/board/combined.ts";
 import { parseQuestionView, questionViewSearch, type QuestionView } from "../../src/board/filter.ts";
-import { ASKERS, DEFAULT_GROUP, GROUP_BYS, KIND_ORDER, NO_FILTER, braidKey, isFiltered, programmeKey, askerOf, idleBraids, type GroupBy, type QuestionFilter } from "../../src/board/question-list.ts";
+import { ASKERS, DEFAULT_GROUP, GROUP_BYS, KIND_ORDER, NO_FILTER, braidKey, isFiltered, programmeKey, askerOf, idleBraids, type GroupBy, type Groupable, type QuestionFilter } from "../../src/board/question-list.ts";
 import { useRemembered } from "./App.tsx";
 
 /** Fired after the panel writes the address, so the page's other readers of `location.search` read it again. */
@@ -21,7 +20,7 @@ export interface QuestionControl {
 }
 
 /** The panel's view: read from the address (values the board doesn't know are dropped, a braid of a project the board doesn't show too), written back without a history entry. */
-export function useQuestionView(questions: readonly TaggedQuestion[], shown: readonly string[]): QuestionControl {
+export function useQuestionView(questions: readonly Pick<Groupable, "project" | "owner">[], shown: readonly string[]): QuestionControl {
   const [search, setSearch] = useState(location.search);
   const [remembered, remember] = useRemembered(GROUP_KEY, DEFAULT_GROUP);
   useEffect(() => {
@@ -125,7 +124,7 @@ const count = (values: readonly (string | null)[]): Map<string, number> => {
  * The Group by switch, the five filter chips, the search box, and a line saying how many of the requests show. `questions` are the
  * counted ones (Not active left out, 0183/B); `all` has Not active too, so a braid with only those isn't "without open requests".
  */
-export function Controls({ control, questions, all, shown }: { control: QuestionControl; questions: readonly TaggedQuestion[]; all: readonly TaggedQuestion[]; shown: number }): ReactNode {
+export function Controls({ control, questions, all, shown }: { control: QuestionControl; questions: readonly Groupable[]; all: readonly Groupable[]; shown: number }): ReactNode {
   const f = control.view.filter;
   const several = new Set(all.map((q) => q.project)).size > 1;
   const options = (counts: Map<string, number>, text: (v: string) => string) => [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([value, n]) => ({ value, text: text(value), count: n }));

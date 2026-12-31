@@ -1,13 +1,15 @@
 // The Questions panel (docs/board.md, "The Questions panel"), between the programmes and the lanes (0183/B), its width dragged
 // at its right edge: every active open question of the shown projects, each answered in place; then the folded Not active
 // group, the folded Snoozed group (0183/C), and Decided. Below `md` it is the Requests tab, full screen, and the board is the other tab (0084/C).
+// Beside the questions it has the rows that are none (0205/C, ./Rows.tsx): merges among them, what broke below, and the alarms still with an agent.
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { Tooltip } from "radix-ui";
 import { FYI, OUTCOME_LABEL, filterQuestions, groupQuestions, isFiltered, kindWord, nextAfter, onceLettered, outcomeText, idleBraids, ownerCode, shownCount, splitActive, splitQuestions, visibleOrder, withoutOwnLetter, type QuestionGroup } from "../../src/board/question-list.ts";
 import { KEY_STEP, QUESTIONS_FIRST, QUESTIONS_MIN, SHIFT_STEP, TWO_LINES_BELOW, keyWidth } from "../../src/board/widths.ts";
 import { Controls, useQuestionView } from "./QuestionControls.tsx";
 import { CLOSED_PAGE } from "../../src/board/record.ts";
-import type { TaggedDecided, TaggedOutgoing, TaggedQuestion } from "../../src/board/combined.ts";
+import type { TaggedAgentRow, TaggedDecided, TaggedOutgoing, TaggedQuestion, TaggedRow } from "../../src/board/combined.ts";
+import { AgentLine, RowCard } from "./Rows.tsx";
 import { afterClicks, cameBack, type CameBack } from "../../src/board/outgoing-view.ts";
 import { AlreadyCard, BackNote, CameMark } from "./CameBack.tsx";
 import { ANSWER_MAX, type From } from "./api.ts";
@@ -130,8 +132,8 @@ function MergeLine({ q }: { q: TaggedQuestion }) {
   return (
     <div onClick={(e) => e.stopPropagation()}>
       <div className="mt-1.5 flex items-center gap-2">
-        {q.pr.url === null ? <span className="text-xs">PR #{q.pr.number}</span> : <a href={q.pr.url} target="_blank" rel="noreferrer" className="text-xs text-blue-700 hover:underline">PR #{q.pr.number} ↗</a>}
         <MergeButton id={q.id} merge={q.merge} />
+        {q.pr.url === null ? <span className="text-xs">PR #{q.pr.number}</span> : <a href={q.pr.url} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-700 no-underline hover:border-blue-600 max-md:min-h-11">Open PR #{q.pr.number} ↗</a>}
       </div>
       {mark?.of === "merge" && <MarkLine mark={mark} />}
     </div>
@@ -457,7 +459,11 @@ function useAnswering(order: readonly string[], came: ReadonlyMap<string, CameBa
 
 type Answering = ReturnType<typeof useAnswering>;
 
-function GroupHeader({ g, level, open, onToggle }: { g: QuestionGroup<TaggedQuestion>; level: 1 | 2; open: boolean; onToggle: () => void }) {
+/** What the list holds: a question, or a row that is none. */
+type Item = TaggedQuestion | TaggedRow;
+const isRow = (q: Item): q is TaggedRow => "row" in q;
+
+function GroupHeader({ g, level, open, onToggle }: { g: QuestionGroup<Item>; level: 1 | 2; open: boolean; onToggle: () => void }) {
   const kind = g.of === "kind";
   return (
     <button
@@ -502,10 +508,15 @@ function NotActive({ list, open, onToggle, item }: { list: readonly TaggedQuesti
   );
 }
 
-function List({ a, came, grouped, notActive, notActiveOpen, toggleNotActive, snoozed, snoozedOpen, toggleSnoozed, refresh, shut, toggle, twoLines, decided, filtered, idle, clear, present }: { present: ReadonlySet<string>; a: Answering; came: ReadonlyMap<string, CameBack>; grouped: ReturnType<typeof groupQuestions<TaggedQuestion>>; notActive: readonly TaggedQuestion[]; notActiveOpen: boolean; toggleNotActive: () => void; snoozed: readonly TaggedQuestion[]; snoozedOpen: boolean; toggleSnoozed: () => void; refresh: () => void; shut: ReadonlySet<string>; toggle: (key: string) => void; twoLines: boolean; decided: readonly TaggedDecided[]; filtered: boolean; idle: boolean; clear: () => void }) {
+function List({ a, came, grouped, broke, withAgents, tagged, notActive, notActiveOpen, toggleNotActive, snoozed, snoozedOpen, toggleSnoozed, refresh, shut, toggle, twoLines, decided, filtered, idle, clear, present }: { broke: readonly TaggedRow[]; withAgents: readonly TaggedAgentRow[]; tagged: boolean; present: ReadonlySet<string>; a: Answering; came: ReadonlyMap<string, CameBack>; grouped: ReturnType<typeof groupQuestions<Item>>; notActive: readonly TaggedQuestion[]; notActiveOpen: boolean; toggleNotActive: () => void; snoozed: readonly TaggedQuestion[]; snoozedOpen: boolean; toggleSnoozed: () => void; refresh: () => void; shut: ReadonlySet<string>; toggle: (key: string) => void; twoLines: boolean; decided: readonly TaggedDecided[]; filtered: boolean; idle: boolean; clear: () => void }) {
   const [decidedOpen, setDecidedOpen] = useKept("decided-open", false);
   const [shown, setShown] = useKept("decided-shown", CLOSED_PAGE);
   const taps = useWaits();
+  const [agentsOpen, setAgentsOpen] = useKept("with-agents-open", false);
+  const stale = useContext(StaleReadsContext);
+  const rowCard = (r: TaggedRow) => (
+    <RowCard key={keyOf(r)} row={r} open={a.opened === keyOf(r)} onToggle={() => a.open(a.opened === keyOf(r) ? null : keyOf(r))} refresh={refresh} tagged={tagged} stale={stale.get(r.project)} />
+  );
   // Each question acts in its own project (Merge reads it from the context).
   const item = (q: TaggedQuestion, pinned: boolean) => (
     <ProjectContext key={keyOf(q)} value={q.project}>
@@ -524,15 +535,16 @@ function List({ a, came, grouped, notActive, notActiveOpen, toggleNotActive, sno
     </ProjectContext>
   );
   // What came back stands at the top of its group.
-  const first = (list: readonly TaggedQuestion[]): TaggedQuestion[] => [...list].sort((x, y) => Number(came.has(clickKey(y))) - Number(came.has(clickKey(x))));
-  const section = (g: QuestionGroup<TaggedQuestion>, level: 1 | 2) => (
+  const first = (list: readonly Item[]): Item[] => [...list].sort((x, y) => Number(!isRow(y) && came.has(clickKey(y))) - Number(!isRow(x) && came.has(clickKey(x))));
+  const either = (q: Item, pinned: boolean) => (isRow(q) ? rowCard(q) : item(q, pinned));
+  const section = (g: QuestionGroup<Item>, level: 1 | 2) => (
     <div key={g.key} className={level === 2 ? "ml-2.5" : ""}>
       <GroupHeader g={g} level={level} open={!shut.has(g.key)} onToggle={() => toggle(g.key)} />
-      {!shut.has(g.key) && (g.children.length > 0 ? g.children.map((c) => section(c, 2)) : <div className={level === 2 ? "ml-2.5" : ""}>{first(g.items).map((q) => item(q, false))}</div>)}
+      {!shut.has(g.key) && (g.children.length > 0 ? g.children.map((c) => section(c, 2)) : <div className={level === 2 ? "ml-2.5" : ""}>{first(g.items).map((q) => either(q, false))}</div>)}
     </div>
   );
   // A filter naming a braid with no open request already has its own line (Controls): no second "nothing matches".
-  const empty = grouped.pinned.length === 0 && grouped.groups.length === 0 && !(filtered && idle);
+  const empty = grouped.pinned.length === 0 && grouped.groups.length === 0 && broke.length === 0 && !(filtered && idle);
   return (
     <>
       {[...came.values()].filter((c) => !present.has(c.key)).map((c) => (
@@ -540,7 +552,7 @@ function List({ a, came, grouped, notActive, notActiveOpen, toggleNotActive, sno
       ))}
       {empty && (
         <p className="mx-0.5 mt-3 text-xs text-slate-500">
-          {filtered ? "No open request matches." : "No open questions."}
+          {filtered ? (notActive.length > 0 ? "Nothing here, but Not active below has what matches." : "No open request matches.") : "Nothing waits for you."}
           {filtered && <button type="button" onClick={clear} className="ml-2 cursor-pointer border-0 bg-transparent p-0 text-blue-700 hover:underline">Clear all</button>}
         </p>
       )}
@@ -550,10 +562,25 @@ function List({ a, came, grouped, notActive, notActiveOpen, toggleNotActive, sno
             <span aria-hidden>📌</span> Pinned: escalated and T3
             <span className="ml-auto text-[11.5px] font-normal text-slate-500"><b className="mr-1 rounded-full bg-white px-1.5 text-slate-800">{grouped.pinned.length}</b></span>
           </div>
-          {first(grouped.pinned).map((q) => item(q, true))}
+          {first(grouped.pinned).map((q) => either(q, true))}
         </div>
       )}
       {grouped.groups.map((g) => section(g, 1))}
+      {broke.length > 0 && (
+        <div data-broke className="mt-3 border-t border-slate-200 pt-1.5">
+          <div className="flex items-center gap-1.5 px-0.5 pb-1 text-[13px] font-bold text-red-700">
+            <span aria-hidden>⚠</span> Something broke
+            <span className="ml-auto text-[11.5px] font-normal text-slate-500">{broke.length} · nobody acted</span>
+          </div>
+          {broke.map(rowCard)}
+        </div>
+      )}
+      {withAgents.length > 0 && (
+        <div data-with-agents>
+          <Fold open={agentsOpen} onClick={() => setAgentsOpen(!agentsOpen)}>With agents: {withAgents.length}</Fold>
+          {agentsOpen && withAgents.map((r) => <AgentLine key={keyOf({ project: r.project, code: r.name })} row={r} tagged={tagged} />)}
+        </div>
+      )}
       <NotActive list={notActive} open={notActiveOpen} onToggle={toggleNotActive} item={item} />
       <SnoozedGroup list={snoozed} open={snoozedOpen} onToggle={toggleSnoozed} item={(q) => item(q, false)} refresh={refresh} fold={(open, onClick, children) => <Fold open={open} onClick={onClick}>{children}</Fold>} />
       {decided.length > 0 && (
@@ -650,12 +677,12 @@ const SNOOZED_KEY = "braid-questions-snoozed";
  * collapsed to a rail with the open count (Not active left out) and an escalation mark. On a phone it is the Requests tab
  * (`phone`), with no rail, no edge and no collapsing. `projects`: the projects the board shows, for the filters.
  */
-export function QuestionsPanel({ questions: read, outgoing = [], decided, open, setOpen, refresh, phone, width, projects }: { outgoing?: readonly TaggedOutgoing[]; questions: readonly TaggedQuestion[]; decided: readonly TaggedDecided[]; open: boolean; setOpen: (open: boolean) => void; refresh: () => void; phone: boolean; width: PanelWidth; projects: readonly string[] }) {
+export function QuestionsPanel({ questions: read, rows = [], withAgents = [], outgoing = [], decided, open, setOpen, refresh, phone, width, projects }: { rows?: readonly TaggedRow[]; withAgents?: readonly TaggedAgentRow[]; outgoing?: readonly TaggedOutgoing[]; questions: readonly TaggedQuestion[]; decided: readonly TaggedDecided[]; open: boolean; setOpen: (open: boolean) => void; refresh: () => void; phone: boolean; width: PanelWidth; projects: readonly string[] }) {
   const sends = useSendList();
   const cameList = cameBack(outgoing, sends);
   const came = new Map(cameList.map((c) => [c.key, c]));
   const questions = afterClicks(read, sends, cameList);
-  const control = useQuestionView(questions, projects);
+  const control = useQuestionView([...questions, ...rows, ...withAgents], projects);
   const f = control.view.filter;
   const { active, notActive, snoozed } = splitActive(questions);
   // A request that left the list while its tap waited keeps its place until the user has seen why nothing was sent.
@@ -664,9 +691,13 @@ export function QuestionsPanel({ questions: read, outgoing = [], decided, open, 
   const shown = filterQuestions(lists.active, f);
   const shownNotActive = filterQuestions(lists.notActive, f);
   const shownSnoozed = filterQuestions(lists.snoozed, f);
+  // Merges and T3 waits stand among the questions; what broke in its own group below them.
+  const shownRows = filterQuestions(rows, f);
+  const amongRows = shownRows.filter((r) => r.kind === "merge" || r.kind === "t3");
+  const broke = shownRows.filter((r) => r.kind !== "merge" && r.kind !== "t3");
   const [snoozedKept, keepSnoozed] = useRemembered(SNOOZED_KEY, "0");
   const snoozedOpen = snoozedKept === "1";
-  const grouped = groupQuestions(shown, control.by);
+  const grouped = groupQuestions<Item>([...shown, ...amongRows], control.by);
   // The folded groups (0183/B, leftover d1u8): kept here, so the next question after an answer is taken only from what shows.
   const [shut, setShut] = useKept<ReadonlySet<string>>("shut", new Set());
   const toggle = (key: string) => setShut(shut.has(key) ? new Set([...shut].filter((k) => k !== key)) : new Set([...shut, key]));
@@ -686,10 +717,10 @@ export function QuestionsPanel({ questions: read, outgoing = [], decided, open, 
       keep("1");
     }
   };
-  const a = useAnswering(visibleOrder(grouped, shut, shownNotActive, notActiveOpen, shownSnoozed, snoozedOpen).map(keyOf), came, refresh);
+  const a = useAnswering(visibleOrder<Item>(grouped, shut, shownNotActive, notActiveOpen, shownSnoozed, snoozedOpen).filter((q) => !isRow(q)).map(keyOf), came, refresh);
   const present = new Set(questions.map(clickKey));
   const open_ = splitQuestions(active).ranked;
-  const count = shownCount(questions, f);
+  const count = shownCount<Item>([...questions, ...rows], f);
   const escalated = open_.filter((q) => q.rank === "escalated").length;
   const tip = `${count} request${count === 1 ? "" : "s"}${escalated > 0 ? ` · ${escalated} escalated to you` : ""}${notActive.length > 0 ? ` · ${notActive.length} not active` : ""}${snoozed.length > 0 ? ` · ${snoozed.length} snoozed` : ""}`;
   const [drag, setDrag] = useState<number | null>(null);
@@ -725,8 +756,8 @@ export function QuestionsPanel({ questions: read, outgoing = [], decided, open, 
             <span className="flex-1" />
             <span className="max-md:hidden"><IconButton tip="Collapse the Questions panel" onClick={() => setOpen(false)}>«</IconButton></span>
           </div>
-          <Controls control={control} questions={active} all={questions} shown={count} />
-          <List a={a} came={came} present={present} grouped={grouped} notActive={shownNotActive} notActiveOpen={notActiveOpen} toggleNotActive={toggleNotActive} snoozed={shownSnoozed} snoozedOpen={snoozedOpen} toggleSnoozed={() => keepSnoozed(snoozedOpen ? "0" : "1")} refresh={refresh} shut={shut} toggle={toggle} twoLines={panelWidth < TWO_LINES_BELOW} decided={decided} filtered={isFiltered(f)} idle={idleBraids(questions, f).length > 0} clear={control.clear} />
+          <Controls control={control} questions={[...active, ...rows]} all={[...questions, ...rows]} shown={count} />
+          <List broke={broke} withAgents={filterQuestions(withAgents as readonly TaggedAgentRow[], f)} tagged={projects.length > 1} a={a} came={came} present={present} grouped={grouped} notActive={shownNotActive} notActiveOpen={notActiveOpen} toggleNotActive={toggleNotActive} snoozed={shownSnoozed} snoozedOpen={snoozedOpen} toggleSnoozed={() => keepSnoozed(snoozedOpen ? "0" : "1")} refresh={refresh} shut={shut} toggle={toggle} twoLines={panelWidth < TWO_LINES_BELOW} decided={decided} filtered={isFiltered(f)} idle={idleBraids(questions, f).length > 0} clear={control.clear} />
         </aside>
         {open && <Edge width={width} drag={drag} setDrag={setDrag} />}
       </div>

@@ -65,27 +65,27 @@ test("a request to the PM keeps the lane the other state gives, with the PM line
 test("a request without `to` reads as the user's, as before", () => {
   const old = { id: KEY, kind: "question", text: "old one", at: ago(300), thread: null };
   const d = derive("In Progress", gh(), t3(null), sig([old]));
-  assert.equal(d.lane, "Waiting");
+  assert.equal(d.lane, "In Progress");
   assert.equal(d.need.text, "old one");
   assert.equal(d.need.via, undefined);
   assert.equal(d.pm, null);
-  assert.equal(derive("In Progress", gh(), t3(null), sig([{ ...old, to: "user" }])).lane, "Waiting");
+  assert.equal(derive("In Progress", gh(), t3(null), sig([{ ...old, to: "user" }])).lane, "In Progress");
 });
 
-test("a question escalates after 20 min and a handover after 60, to Needs You and To Review", () => {
+test("a question escalates after 20 min and a handover after 60, to you", () => {
   assert.equal(derive("In Progress", gh(), t3(), sig([request("question", 19)])).lane, "In Progress");
   const q = derive("In Progress", gh(), t3(), sig([request("question", 21)]));
-  assert.equal(q.lane, "Waiting");
+  assert.equal(q.lane, "In Progress");
   assert.equal(q.reason, "question");
   assert.equal(q.need.via, "timeout");
   assert.equal(q.need.text, "Escalated to you: a question text (the PM hasn't answered for 21 min)");
   assert.equal(q.pm, null);
   for (const kind of ["decision", "plan"]) {
-    assert.equal(derive("In Progress", gh(), t3(), sig([request(kind, 20)])).lane, "Waiting", kind);
+    assert.equal(derive("In Progress", gh(), t3(), sig([request(kind, 20)])).lane, "In Progress", kind);
   }
   assert.equal(derive("In Progress", gh(PR), t3(), sig([request("review", 59, { pr: 7 })])).lane, "In Progress");
   const h = derive("In Progress", gh(PR), t3(), sig([request("review", 61, { pr: 7 })]));
-  assert.equal(h.lane, "Waiting");
+  assert.equal(h.lane, "In Progress");
   assert.equal(h.need.via, "timeout");
   assert.equal(h.need.text, "Escalated to you: Merge PR #7 (the PM hasn't answered for 1 h)");
 });
@@ -93,7 +93,7 @@ test("a question escalates after 20 min and a handover after 60, to Needs You an
 test("a PM thread that is archived, failed or unknown escalates at once; a running or idle one doesn't; unreadable T3 can't tell", () => {
   for (const state of ["archived", "failed", null]) {
     const d = derive("In Progress", gh(), t3(state), sig([request("question", 1)]));
-    assert.equal(d.lane, "Waiting", String(state));
+    assert.equal(d.lane, "In Progress", String(state));
     assert.equal(d.need.via, "gone");
     assert.equal(d.need.text, "Escalated to you: a question text (the PM thread is gone)");
   }
@@ -102,18 +102,18 @@ test("a PM thread that is archived, failed or unknown escalates at once; a runni
   }
   assert.equal(derive("In Progress", gh(), t3(null, false), sig([request("question", 1)])).lane, "In Progress");
   // Without a recorded PM thread there is no one to ask: it counts as gone.
-  assert.equal(derive("In Progress", gh(), t3("running"), sig([request("question", 1, { pm: undefined })])).lane, "Waiting");
+  assert.equal(derive("In Progress", gh(), t3("running"), sig([request("question", 1, { pm: undefined })])).lane, "In Progress");
 });
 
 test("the PM's forward reads as the user's with 'Forwarded by the PM:' and the note", () => {
   const forwarded = request("question", 2, { to: "user", forwarded: ago(1), note: "needs your call" });
   const d = derive("In Progress", gh(), t3("running"), sig([forwarded]));
-  assert.equal(d.lane, "Waiting");
+  assert.equal(d.lane, "In Progress");
   assert.equal(d.need.via, "forwarded");
   assert.equal(d.need.since, ago(1));
   assert.equal(d.need.text, "Forwarded by the PM: a question text — needs your call");
   const h = derive("In Progress", gh(PR), t3("running"), sig([{ ...forwarded, kind: "review", pr: 7 }]));
-  assert.equal(h.lane, "Waiting");
+  assert.equal(h.lane, "In Progress");
   assert.equal(h.need.text, "Forwarded by the PM: Merge PR #7 — needs your call");
 });
 
@@ -125,7 +125,7 @@ test("a paused or held braid never escalates a request to the PM", () => {
     assert.equal(d.pm.text, "The PM is handling: a question text");
   }
   // Without the pause the same request escalates.
-  assert.equal(derive("In Progress", gh(), t3("archived"), sig([request("question", 120)])).lane, "Waiting");
+  assert.equal(derive("In Progress", gh(), t3("archived"), sig([request("question", 120)])).lane, "In Progress");
 });
 
 const braidOf = (strands: boolean): any => ({
@@ -145,7 +145,7 @@ test("a braid card shows its strand's PM line; the braid's own request to the PM
   assert.equal(own.lane, "In Progress");
   assert.equal(own.pm.text, "The PM is handling: a plan text");
   const late = model.toCard(braidOf(true), gh(PR), t3(), sig([{ ...request("plan", 30), id: "0001" }]));
-  assert.equal(late.lane, "Waiting");
+  assert.equal(late.lane, "In Progress");
   assert.equal(late.need.via, "timeout");
 });
 
@@ -155,7 +155,7 @@ test("the compass mark and the Merge button: a request the PM handles shows 🧭
   assert.equal(card.merge, null);
   assert.match(marks.cardMarks(card).pm, /^The PM is checking: PR #7/);
   const need = { kind: "question", text: "x", verb: "asked", age: "1m", since: null, key: null, pr: null, who: null, more: 0 };
-  assert.equal(marks.cardMarks({ ...card, lane: "Waiting", need }).pm, null);
+  assert.equal(marks.cardMarks({ ...card, lane: "In Progress", need }).pm, null);
 });
 
 const board = (card: object): any => ({ repo: "agento", github: { state: "ok" }, t3: { state: "ok" }, braids: [card] });
@@ -253,7 +253,7 @@ test("a forward on a held or paused braid is the user's, marked held, and pushes
   }
   // After `braid resume` the pause record is gone and the forward's push goes out.
   const after = derive("In Progress", gh(), t3("running"), sig([forwarded]));
-  assert.equal(after.lane, "Waiting");
+  assert.equal(after.lane, "In Progress");
   assert.equal(after.need.held, undefined);
   assert.equal(message.pushesOf(board(cardOf(after))).length, 1);
   // A request still with the PM stays there during a hold; one to the user pushes as ever.
@@ -443,7 +443,7 @@ test("0069/A: a story accepted with its PR open and a review forwarded by the PM
   const forwarded = request("review", 5, { pr: 7, to: "user", forwarded: ago(1), note: "live check passed · merge PR #7" });
   // `braid accept` records the acceptance on the record branch; the brief keeps In Progress (statusOf gives `accepted`).
   const d = derive("In Progress", gh(PR), t3(), sig([forwarded]), "abc1234");
-  assert.equal(d.lane, "Waiting");
+  assert.equal(d.lane, "In Progress");
   assert.equal(d.need.via, "forwarded");
   assert.match(d.need.text, /live check passed/);
   const pushes = message.pushesOf(board({ ...cardOf(d), pr: { number: 7 } }));
@@ -455,7 +455,7 @@ test("0069/A: a story accepted with its PR open and a review forwarded by the PM
   assert.equal(handled.lane, "In Progress");
   // When the PR lookup misses the story's PR, the item isn't Done (no merge seen), so the open request still decides.
   const missed = derive("In Progress", gh(), t3(), sig([forwarded]));
-  assert.equal(missed.lane, "Waiting");
+  assert.equal(missed.lane, "In Progress");
   assert.equal(missed.need.via, "forwarded");
   assert.equal(message.pushesOf(board({ ...cardOf(missed), pr: null })).length, 1, "the missed PR is pushed once too");
   // Still with the PM: a missed PR and a review read Working with the PM line, never Done or To Review.
@@ -473,7 +473,7 @@ test("0075/B fix round: a strand stamped Done by an older CLI whose PR the looku
   const forwarded = request("review", 5, { pr: 7, to: "user", forwarded: ago(1), note: "live check passed · merge PR #7" });
   const braid = { number: "0001", folder: "braids/0001-x", source: null, brief: { id: "0001", title: "T", status: "In Progress", labels: [], dependencies: [], related: [], order: null, delivery: "epic", autonomy: null, sections: [] }, strands: [{ letter: "A", folder: "braids/0001-x/A-a", source: null, brief: { id: "0001/A", title: "A", status: "Done", labels: [], dependencies: [], related: [], order: 1, delivery: "epic", autonomy: null, sections: [] } }] };
   const card = model.toCard(braid, gh(), t3(), sig([forwarded]));
-  assert.deepEqual([card.strands[0].status, card.strands[0].lane], ["Planned", "Waiting"]);
+  assert.deepEqual([card.strands[0].status, card.strands[0].lane], ["Planned", "To Do"]);
   // Without the request, the stored Done reads Done, as before.
   assert.equal(model.toCard(braid, gh(), t3(), sig([])).strands[0].lane, "Done");
 });
@@ -505,17 +505,17 @@ test("0185: an estimate keeps a request to the PM with the PM until it passes; n
   assert.deepEqual(message.pushesOf(board(cardOf(h))), []);
   // A passed estimate: the usual rule, at once for a request already past its limit, with its own words.
   const p = derive("In Progress", gh(), t3(), sig([request("question", 300, { eta: eta(-30) })]));
-  assert.equal(p.lane, "Waiting");
+  assert.equal(p.lane, "In Progress");
   assert.equal(p.need.via, "timeout");
   assert.equal(p.need.text, "Escalated to you: a question text (the PM's estimate passed 30 min ago)");
   assert.equal(message.pushesOf(board(cardOf(p))).length, 1);
   // A passed estimate on a young request waits out its 20 minutes.
   assert.equal(derive("In Progress", gh(), t3(), sig([request("question", 5, { eta: eta(-1) })])).lane, "In Progress");
   // No estimate, or an invalid one: unchanged.
-  assert.equal(derive("In Progress", gh(), t3(), sig([request("question", 21, { eta: null })])).lane, "Waiting");
-  assert.equal(derive("In Progress", gh(), t3(), sig([request("question", 21, { eta: "soon" })])).lane, "Waiting");
+  assert.equal(derive("In Progress", gh(), t3(), sig([request("question", 21, { eta: null })])).lane, "In Progress");
+  assert.equal(derive("In Progress", gh(), t3(), sig([request("question", 21, { eta: "soon" })])).lane, "In Progress");
   // A gone PM thread escalates with a future estimate too.
   const g = derive("In Progress", gh(), t3("archived"), sig([request("question", 1, { eta: eta(600) })]));
-  assert.equal(g.lane, "Waiting");
+  assert.equal(g.lane, "In Progress");
   assert.equal(g.need.via, "gone");
 });

@@ -189,7 +189,7 @@ test("a paused braid isn't stalled: it is Held with its pause until 25 min past 
   const p = record({ braid: "0026" });
   const at = (min: number) => new Date(Date.parse(p.resumeAt) + min * 60_000);
   const none = model.toBoard("t", braids, gh, t3, signals(at(0), undefined)).braids[0];
-  assert.equal(none.lane, "Waiting", "without a pause the same braid is stalled");
+  assert.deepEqual([none.lane, none.reason], ["In Progress", "stalled"], "without a pause the same braid is stalled");
   assert.equal(none.pause, null);
   const paused = card(at(-30));
   assert.equal(paused.lane, "Held");
@@ -200,14 +200,14 @@ test("a paused braid isn't stalled: it is Held with its pause until 25 min past 
   assert.equal(due.lane, "Held", "still not stalled while the resume is only overdue");
   assert.equal(due.pause.state, "due");
   const over = card(at(30));
-  assert.equal(over.lane, "Waiting");
+  assert.equal(over.lane, "Held");
   assert.equal(over.reason, "stalled");
   assert.match(over.need.text, /^Stalled: paused for claude_session_over; resume was due at .* and nobody resumed it$/);
   assert.equal(over.need.since, pause.stalledSince(p), "stalled from 25 min past the resume, not from the broke clock");
   assert.equal(over.need.age, "5m");
 });
 
-test("a board pause that didn't reach everyone makes the braid's card Needs You (limit), naming each silent agent with its thread link", () => {
+test("a board pause that didn't reach everyone marks the braid's card (limit), naming each silent agent with its thread link", () => {
   const replies = { sent: NOW.toISOString(), outcome: "partial", answered: 1, total: 2, got: ["c-1"], failed: [], noAnswer: [{ item: "0026/A", thread: "w-1", link: "http://t3/w-1", why: "working" }], reason: null };
   const board = (r: typeof replies | Record<string, unknown>) => record({ braid: "0026", by: "board", thread: "", task: null, targets: [{ thread: "w-1", kind: "worker", item: "0026/A", link: "http://t3/w-1" }], replies: r });
   const p = board(replies);
@@ -219,7 +219,7 @@ test("a board pause that didn't reach everyone makes the braid's card Needs You 
   assert.notEqual(full.reason, "limit", "a full pause needs nothing");
 });
 
-test("marks: the pause icon on a Working card and its strands, never on a card on the user's side", () => {
+test("marks: the pause icon on a Working card and its strands, also on a Held card whose resume is overdue", () => {
   const p = record({ braid: "0026" });
   const at = (min: number) => new Date(Date.parse(p.resumeAt) + min * 60_000);
   const paused = card(at(-30));
@@ -229,7 +229,7 @@ test("marks: the pause icon on a Working card and its strands, never on a card o
   assert.equal(marks.cardMarks(paused, false).paused.tooltip, `${paused.pause.text} — ${paused.pause.note}`, "Details off moves the small line into the tooltip");
   assert.equal(marks.strandMarks(paused.strands[0]).paused.tooltip, paused.pause.text);
   assert.equal(marks.cardMarks(card(at(20))).paused.state, "due");
-  assert.equal(marks.cardMarks(card(at(30))).paused, null, "a stalled card in Needs You shows only its need");
+  assert.equal(marks.cardMarks(card(at(30))).paused.state, "due", "a Held card keeps its pause icon beside its stall");
   assert.deepEqual(marks.cardMarks(card(at(30))).reasons.map((r: { kind: string }) => r.kind), ["stalled"]);
 });
 
@@ -240,7 +240,7 @@ test("the demo shows a paused, an overdue and a stalled-after-pause braid", () =
   assert.equal(of("0025").strands.find((s: { id: string }) => s.id === "0025/A").pause, null, "a Done strand carries no pause");
   assert.equal(of("0025").strands.find((s: { id: string }) => s.id === "0025/C").pause.state, "paused");
   assert.equal(of("0026").pause.state, "due");
-  assert.equal(of("0027").lane, "Waiting");
+  assert.equal(of("0027").lane, "Held");
   assert.match(of("0027").need.text, /nobody resumed it/);
   assert.equal(of("0027").need.age, "17m");
 });

@@ -73,12 +73,12 @@ test("Done, as statusOf reads it (a merged PR, or a stored Done with no open PR)
   assert.deepEqual([merged.lane, merged.status], ["Done", "Done"]);
 });
 
-test("an open review request is To Review; another open request is Needs You with its text", () => {
+test("an open review request is To Review; another open request waits for you, with its text", () => {
   const review = lane("In Progress", gh(pr("open")), t3([thread()]), sig([request("review", { pr: 7 })]));
-  assert.deepEqual([review.lane, review.reason, review.need?.text, review.need?.age], ["Waiting", null, "Merge PR #7", "35m"]);
+  assert.deepEqual([review.lane, review.reason, review.need?.text, review.need?.age], ["In Progress", null, "Merge PR #7", "35m"]);
   for (const kind of ["question", "decision", "plan"]) {
     const d = lane("To Do", gh(null), t3(), sig([request(kind)]));
-    assert.deepEqual([d.lane, d.reason, d.need?.text, d.need?.verb], ["Waiting", kind, `a ${kind} text`, "asked"], kind);
+    assert.deepEqual([d.lane, d.reason, d.need?.text, d.need?.verb], ["To Do", kind, `a ${kind} text`, "asked"], kind);
   }
 });
 
@@ -90,9 +90,9 @@ test("an open PR without a review request is Working: the agents still have it",
   assert.equal(lane("In Progress", gh(pr("open", "passing")), t3(), sig()).lane, "In Progress");
 });
 
-test("an agent's pending question is Needs You", () => {
+test("an agent's pending question marks the card", () => {
   const d = lane("In Progress", gh(null), t3([thread("worker", 1)]), sig());
-  assert.deepEqual([d.lane, d.reason, d.need?.kind], ["Waiting", "question", "question"]);
+  assert.deepEqual([d.lane, d.reason, d.need?.kind], ["In Progress", "question", "question"]);
 });
 
 test("a running reviewer (a recorded subagent) is Working, with a review mark", () => {
@@ -109,7 +109,7 @@ test("checks failed: red checks, no agent, held for ten minutes", () => {
   assert.equal(at(null).lane, "In Progress", "first seen now");
   assert.equal(at(9).lane, "In Progress", "a condition shorter than ten minutes shows no alarm");
   const d = at(14);
-  assert.deepEqual([d.lane, d.reason, d.need?.verb, d.need?.age], ["Waiting", "checks failed", "for", "14m"]);
+  assert.deepEqual([d.lane, d.reason, d.need?.verb, d.need?.age], ["In Progress", "checks failed", "for", "14m"]);
   assert.equal(d.need?.text, "Checks failed: verify (windows-latest); fix or retry");
   // An agent that runs, or a request that is open, cancels it.
   assert.equal(lane("In Progress", failing, t3([thread()]), sig([], { [`${KEY} checks failed`]: 14 })).lane, "In Progress");
@@ -121,7 +121,7 @@ test("stalled: In Progress, no request, no agent, no checks pending, held for te
   assert.equal(at(gh(null), null).lane, "In Progress", "first seen now");
   assert.equal(at(gh(null), 9).lane, "In Progress", "nine minutes");
   const d = at(gh(null), 25);
-  assert.deepEqual([d.lane, d.reason, d.need?.text, d.need?.age], ["Waiting", "stalled", "Stalled: nobody is working and nothing was asked", "25m"]);
+  assert.deepEqual([d.lane, d.reason, d.need?.text, d.need?.age], ["In Progress", "stalled", "Stalled: nobody is working and nothing was asked", "25m"]);
   assert.equal(at(gh(pr("open", "passing")), 25).reason, "stalled", "a green PR nobody handed over");
   assert.equal(at(gh(pr("open", "pending")), 25).lane, "In Progress", "checks are still pending");
   assert.equal(at(gh(null), 25, "To Do").lane, "To Do", "not started");
@@ -129,7 +129,7 @@ test("stalled: In Progress, no request, no agent, no checks pending, held for te
 
 test("an FYI alone doesn't hold the stall: a coordinator that sent one and stopped still reads stalled; a question does hold it (0149)", () => {
   const at = (kind: string) => lane("In Progress", gh(null), t3(), sig([request(kind)], { [`${KEY} stalled`]: 25 }));
-  assert.deepEqual([at("look").lane, at("look").reason], ["Waiting", "stalled"]);
+  assert.deepEqual([at("look").lane, at("look").reason], ["In Progress", "stalled"]);
   assert.equal(at("question").reason, "question");
 });
 
@@ -182,9 +182,9 @@ test("a coordinator on a braid branch with strands is no agent, and a braid show
   const card = model.toCard(braid, gh(null), coordinator, sig());
   assert.deepEqual([card.running, card.lane, card.need], [false, "In Progress", null], "its pending question counts for nothing");
   const own = model.toCard(braid, gh(null), coordinator, sig([{ ...request("plan"), id: "0001" }]));
-  assert.deepEqual([own.lane, own.need?.who, own.need?.more], ["Waiting", null, 0]);
+  assert.deepEqual([own.lane, own.need?.who, own.need?.more], ["In Progress", null, 0]);
   const mixed = model.toCard(braid, gh(null), t3(), sig([{ ...request("question"), id: "0001/B" }, { ...request("review", { pr: 7 }), id: "0001/C" }, { ...request("plan"), id: "0001" }]));
-  assert.deepEqual([mixed.lane, mixed.need?.who, mixed.need?.more], ["Waiting", null, 2], "the braid's own request first on a tie, the strands counted");
+  assert.deepEqual([mixed.lane, mixed.need?.who, mixed.need?.more], ["In Progress", null, 2], "the braid's own request first on a tie, the strands counted");
 });
 
 test("a braid's final PR: every strand Done, the braid's own PR open", () => {
@@ -193,11 +193,11 @@ test("a braid's final PR: every strand Done, the braid's own PR open", () => {
   const gh2 = { status: { state: "ok" }, prs: new Map([["0008/A", { number: 15, url: "u", state: "merged", checks: "passing" }], ["0008", { number: 16, url: "u", state: "open", checks: "passing" }]]) };
   const coordinator = { status: { state: "ok" }, threads: new Map([["0008", [thread("worker", 1)]]]) };
   const done = model.toCard(braidKey("Done"), gh2, coordinator, sig());
-  assert.deepEqual([done.lane, done.need?.text, done.need?.who, done.reason], ["Waiting", "Merge PR #16", null, null], "stored Done, open PR, no request: To Review");
+  assert.deepEqual([done.lane, done.need?.text, done.need?.who, done.reason], ["In Progress", "Merge PR #16", null, null], "stored Done, open PR, no request: To Review");
   const working = model.toCard(braidKey("In Progress"), gh2, coordinator, sig());
   assert.deepEqual([working.lane, working.need, working.running], ["In Progress", null, false], "the coordinator on the braid branch is no agent");
   const reviewed = model.toCard(braidKey("In Progress"), gh2, coordinator, sig([{ ...request("review", { pr: 16 }), id: "0008" }]));
-  assert.deepEqual([reviewed.lane, reviewed.need?.text], ["Waiting", "Merge PR #16"]);
+  assert.deepEqual([reviewed.lane, reviewed.need?.text], ["In Progress", "Merge PR #16"]);
   // Merged: Done again.
   const merged = { ...gh2, prs: new Map([...gh2.prs, ["0008", { number: 16, url: "u", state: "merged", checks: "passing" }]]) };
   assert.equal(model.toCard(braidKey("Done"), merged, coordinator, sig()).lane, "Done");
@@ -217,7 +217,7 @@ test("wrap-up: the braid's card shows its final PR's checks and counts its revie
   const heldBack = model.toCard(inProgress, prs("failing"), reviewer, sig([], { "0008 checks failed": 30 }));
   assert.equal(heldBack.lane, "In Progress", "a reviewer running holds back checks failed");
   const failed = model.toCard(inProgress, prs("failing"), coordinator, sig([], { "0008 checks failed": 30 }));
-  assert.equal(failed.lane, "Waiting");
+  assert.equal(failed.lane, "In Progress");
 });
 
 test("a started braid whose strands are all To Do shows Working: its own status is In Progress, or a strand is Done", () => {
@@ -247,15 +247,15 @@ test("a braid being planned is Working: a running coordinator or an open plannin
     assert.equal(card(b, planning("passing"), coordinator(false)).lane, "In Progress", "an open planning PR");
     assert.equal(card(b, planning("pending"), coordinator(false)).activity, "checks", "its checks run");
     assert.equal(card(b, planning("passing", "merged"), coordinator(false)).lane, "To Do", "a merged or closed one lifts nothing and never makes Done");
-    assert.equal(card(b, planning("passing"), coordinator(false), sig([{ ...request("plan"), id: "0007" }])).lane, "Waiting", "an open request wins");
-    assert.equal(card(b, planning("passing"), coordinator(), sig([{ ...request("review", { pr: 7 }), id: "0007" }])).lane, "Waiting", "so does a review request");
+    assert.equal(card(b, planning("passing"), coordinator(false), sig([{ ...request("plan"), id: "0007" }])).lane, "In Progress", "an open request wins");
+    assert.equal(card(b, planning("passing"), coordinator(), sig([{ ...request("review", { pr: 7 }), id: "0007" }])).lane, "In Progress", "so does a review request");
   }
   const c = card(todo, gh(null), coordinator());
   assert.deepEqual([c.running, c.need, c.strands.map((s) => s.lane)], [false, null, ["To Do", "To Do", "To Do", "To Do"]], "the coordinator is no agent and changes no strand");
 });
 
 // A braid with strands whose coordinator stopped: its own braid-level `stalled` alarm.
-test("a braid whose coordinator stopped is Needs You stalled after ten minutes, and in no other case", () => {
+test("a braid whose coordinator stopped is marked stalled after ten minutes, and in no other case", () => {
   const base = demo.demoBraids().find((b) => b.number === "0007") as unknown as { brief: { status: string }; strands: { brief: { status: string } }[] };
   const braid = (status = "In Progress", strands: string[] = ["Done", "To Do", "To Do"]) => ({ ...base, brief: { ...base.brief, status }, strands: base.strands.map((s, i) => ({ ...s, brief: { ...s.brief, status: strands[i] ?? "To Do" } })) });
   const T3 = (running = false, ok = true, threads: [string, Thread[]][] = []) => ({ status: { state: ok ? "ok" : "unavailable", reason: "x" }, threads: new Map(threads), coordinators: new Map(running ? [["0007", { id: "c", link: null, provider: null, model: null }]] : []) });
@@ -264,7 +264,7 @@ test("a braid whose coordinator stopped is Needs You stalled after ten minutes, 
   const card = (b: unknown, g: unknown, t: unknown, s: Signals) => settled(model.toCard(b, g, t, s), s);
 
   const stalled = card(braid(), GH(), T3(), held(14));
-  assert.deepEqual([stalled.lane, stalled.reason, stalled.need?.text, stalled.need?.who, stalled.need?.age], ["Waiting", "stalled", "Stalled: the coordinator stopped and nothing was asked", null, "14m"]);
+  assert.deepEqual([stalled.lane, stalled.reason, stalled.need?.text, stalled.need?.who, stalled.need?.age], ["In Progress", "stalled", "Stalled: the coordinator stopped and nothing was asked", null, "14m"]);
   assert.equal(stalled.need?.since, ago(14), "since is the clock's start");
   assert.equal(card(braid(), GH(), T3(), held(9)).lane, "In Progress", "not before ten minutes");
   const first = sig();
@@ -279,8 +279,8 @@ test("a braid whose coordinator stopped is Needs You stalled after ten minutes, 
   cleared("a running coordinator", braid(), GH(), T3(true));
   cleared("a running strand", braid("In Progress", ["Done", "To Do"]), GH(), T3(false, true, [["0007/B", [thread()]]]));
   cleared("a strand with pending checks", braid("In Progress", ["Done", "In Progress"]), GH([["0007/B", pr("open", "pending")]]), T3());
-  cleared("a request on a strand", braid(), GH(), T3(), [{ ...request("question"), id: "0007/B" }], "Waiting");
-  cleared("a request on the braid", braid(), GH(), T3(), [{ ...request("plan"), id: "0007" }], "Waiting");
+  cleared("a request on a strand", braid(), GH(), T3(), [{ ...request("question"), id: "0007/B" }], "In Progress");
+  cleared("a request on the braid", braid(), GH(), T3(), [{ ...request("plan"), id: "0007" }], "In Progress");
   // No clock start when T3 or GitHub cannot be read: the earlier time is kept, nothing shows.
   for (const [g, t] of [[GH([], false), T3()], [GH(), T3(false, false)]]) {
     const s = held(14);
@@ -325,7 +325,7 @@ test("every strand Done is no Done braid: without its final PR merged it reads a
     assert.deepEqual([working.lane, working.need, working.done, working.total], ["In Progress", null, 1, 1], `${status}: live coordinator, no final PR`);
   }
   const stopped = model.toCard(braid("In Progress"), G(), gone, sig([], { "0008 coordinator stalled": 14 }));
-  assert.deepEqual([stopped.lane, stopped.reason], ["Waiting", "stalled"], "no coordinator: as the stall rules say");
+  assert.deepEqual([stopped.lane, stopped.reason], ["In Progress", "stalled"], "no coordinator: as the stall rules say");
   const open = model.toCard(braid("In Progress"), G(["0008", { number: 16, url: "u", state: "open", checks: "passing" }]), live, sig());
   assert.equal(open.lane, "In Progress", "the final PR open is no Done either");
   const merged = model.toCard(braid("In Progress"), G(["0008", { number: 16, url: "u", state: "merged", checks: "passing", mergedAt: "2026-11-20T11:00:00Z" }]), live, sig());

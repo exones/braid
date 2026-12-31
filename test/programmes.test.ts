@@ -195,7 +195,7 @@ test("N running counts every live braid: a coordinator working or waiting, or th
   const handling = { pm: { text: "The PM is checking: PR #1", age: "1m", since: ago(1), kind: "review" } };
 
   assert.equal(count(t3("idle", { coordinators: new Map([["0001", coordinator]]) })), 1, "a running coordinator");
-  assert.equal(count(idle("completed"), { lane: "Waiting" }), 1, "an idle coordinator waiting on a PR");
+  assert.equal(count(idle("completed"), { lane: "In Progress" }), 1, "an idle coordinator waiting on a PR");
   assert.equal(count(idle("idle")), 1, "an idle coordinator");
   assert.equal(count(idle("failed")), 0, "a failed coordinator");
   assert.equal(count(idle("error")), 0, "a coordinator in error");
@@ -220,7 +220,7 @@ test("an FYI the PM is handling reads FYI in the programme's list and status lin
 test("the stall says none of its braids is working now (n6ai), and doesn't fire beside a braid's question to the user (kmi7)", () => {
   assert.equal(one({ t3: t3(null), seen: long }).p.need.text, "Stalled: the PM stopped and none of its braids is working now");
   const question = { kind: "question", text: "Two tabs or three?", verb: "asked", age: "5m", since: ago(5), key: null, pr: null, who: null, more: 0 };
-  const asking = [card("0001", { lane: "Waiting", need: question, asks: [question] }), card("0002")];
+  const asking = [card("0001", { lane: "In Progress", need: question, asks: [question] }), card("0002")];
   const beside = one({ cards: asking, t3: t3("idle"), seen: afterNudge() });
   assert.deepEqual([beside.p.section, beside.p.need, beside.p.seen, beside.p.requests.length], ["needs", null, null, 1], "the question is the user's to answer: no stall, no nudge for the PM");
   assert.equal(beside.seen[KEY], undefined, "the clock clears while the question is open");
@@ -341,7 +341,10 @@ test("a held plan holds its braids: they wait in Queued, held with their program
 });
 
 test("two projects with one slug stay apart: keys, the filter and the pushes", () => {
-  const board = (repo: string): any => model.toBoard(repo, [], gh(), t3("idle"), { now: NOW, requests: new Map(), alarm: signals.brokeClock(afterNudge(`${repo}/working-product pm stalled`), NOW).alarm, plans: [read()] });
+  const board = (repo: string): any => {
+    const clock = signals.brokeClock(afterNudge(`${repo}/working-product pm stalled`), NOW);
+    return model.toBoard(repo, [], gh(), t3("idle"), { now: NOW, requests: new Map(), alarm: clock.alarm, climb: clock.climb, plans: [read()] });
+  };
   const held = (name: string) => ({ name, repo: name, board: board(name), readAt: NOW.getTime(), failure: null, problems: [] });
   const all = combine([held("app"), held("api")], false, [], NOW.getTime());
   assert.deepEqual(all.programmes.map((p: any) => p.key), ["app/working-product", "api/working-product"]);
@@ -351,7 +354,7 @@ test("two projects with one slug stay apart: keys, the filter and the pushes", (
   assert.equal(filter.parseProgramme("?programme=nothing/x", ["app/working-product"], ["app"]), null);
   const [a] = message.pushesOf(board("app"));
   const [b] = message.pushesOf(board("api"));
-  assert.deepEqual([a.title, a.priority, a.tags, a.thread], ["app working-product: Needs You", "high", ["hourglass"], "t3code://threads/env1/" + PM]);
+  assert.deepEqual([a.title, a.priority, a.tags, a.thread], ["app working-product: The PM is silent", "high", ["hourglass"], "t3code://threads/env1/" + PM]);
   assert.notEqual(a.sequence, b.sequence);
 });
 
@@ -376,7 +379,7 @@ test("a programme's request is pushed from the panel; a braid it runs sends no D
   assert.equal(pushes.find((p: any) => p.item === "0009").priority, "default");
 });
 
-test("a PM ask next to a coordinator's handover: Needs You, with the review and Merge still there", () => {
+test("a PM ask next to a coordinator's handover: the card waits for you, with the review and Merge still there", () => {
   const braid = { number: "0001", folder: "braids/0001-a", brief: { id: "0001", title: "A", status: "In Progress", labels: [], dependencies: [] }, strands: [] };
   const head = "a".repeat(40);
   const github = { status: { state: "ok" }, prs: new Map([["0001", { number: 7, url: "u", state: "open", checks: "passing", base: "main", branch: "braid/0001-a", head }]]) };
@@ -384,7 +387,8 @@ test("a PM ask next to a coordinator's handover: Needs You, with the review and 
   const pmAsk = { id: "0001", kind: "action", by: "pm", text: "sign in to the test account", at: ago(5), thread: PM };
   const sig = { now: NOW, requests: new Map([["0001", review]]), asks: new Map([["0001", pmAsk]]), alarm: () => null };
   const c = model.toBoard("agento", [braid], github, t3("idle"), sig).braids[0];
-  assert.equal(c.lane, "Waiting", "the PM's ask is the more urgent");
+  assert.equal(c.lane, "In Progress");
+  assert.equal(c.need?.verb, "asked", "the PM's ask is the more urgent");
   assert.equal(c.need.text, "The PM asks you to: sign in to the test account", "the question is the card's line (D124)");
   assert.deepEqual(c.asks.map((n: any) => n.kind), ["action", "review"], "the review stays beside it, the newer PM ask first");
   assert.equal(c.pmAsk.text, "The PM asks you to: sign in to the test account");

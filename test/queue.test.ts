@@ -121,13 +121,13 @@ test("the PM's eight cases: Working holds only what runs; the braids waiting for
   assert.deepEqual(board.braids.find((b: any) => b.id === "0304").waits, [], "the queued record is the card's place, not a wait line");
   assert.deepEqual(["0301", "0304"].map((id) => model.progressOf(board.braids.find((b: any) => b.id === id))), ["started 1/2", "started 1/3"]);
   assert.equal(cmd.laneWords(board.braids.find((b: any) => b.id === "0304")), "Queued (not in the line · started 1/3)");
-  assert.deepEqual(board.lanes, ["Waiting", "In Progress", "Queued", "Held", "To Do", "Done"]);
+  assert.deepEqual(board.lanes, ["In Progress", "Queued", "Held", "To Do", "Done"]);
 });
 
-test("a queued braid keeps its other state: a question to the user is Needs You with the queued line; a hold wins; something running is Working", () => {
+test("a queued braid keeps its other state: a question to the user marks it and it keeps its place in Queued; a hold wins; something running is Working", () => {
   const question = Rec.newRecord({ id: "0305", kind: "question", text: "Two tabs or three?", at: ago(5), thread: "co-0305", code: "q-u305" });
   const asking = model.toBoard("atlas", BRAIDS, GH, T3(), sig({ open: [HANDOVER, question] })).braids.find((b: any) => b.id === "0305");
-  assert.deepEqual([asking.lane, asking.waitsOn?.reason], ["Waiting", "pm-go"]);
+  assert.deepEqual([asking.lane, asking.queue?.place, asking.need?.verb], ["Queued", 1, "asked"]);
   const heldToo = model.toBoard("atlas", BRAIDS, GH, T3(), sig({ pauses: new Map([["0304", { ...hold, braid: "0304" }]]) })).braids.find((b: any) => b.id === "0304");
   assert.deepEqual([heldToo.lane, heldToo.waitsOn], ["Held", null]);
   const running = model.toBoard("atlas", BRAIDS, GH, T3({ coordinators: new Map([["0304", { id: "co-0304", link: null }]]) }), sig()).braids.find((b: any) => b.id === "0304");

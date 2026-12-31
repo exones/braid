@@ -17,7 +17,7 @@ import { prChecksOf, readInputs, readStartContext } from "../board/inputs.js";
 import { readPlans } from "../board/plans.js";
 import { kindWord } from "../board/question-list.js";
 import { age, askerOf, handleOf, isQueued, isTimedWait, isWait, loadRequests, type Request } from "../braids/requests.js";
-import { askWords, progressOf, toCard, type Alarm, type BraidCard, type Lane, type StrandCard } from "../board/model.js";
+import { askWords, progressOf, toCard, withUnblocks, type Alarm, type BraidCard, type Lane, type StrandCard } from "../board/model.js";
 import { problemLine, readiness } from "../braids/readiness.js";
 import { readSignals } from "../board/signals.js";
 import { clock, laneNote, statusLine } from "../board/pause.js";
@@ -378,8 +378,9 @@ export async function read(root: string, number: string, command: string, src: S
   const cardsByNumber = new Map<string, BraidCard>();
   let card: BraidCard | undefined;
   const alarms: Alarm[] = [];
+  const full = withUnblocks(braids, github, sig);
   for (const b of braids) {
-    const c = toCard(b, github, t3, sig, start);
+    const c = toCard(b, github, t3, full, start);
     alarms.push(...c.alarms);
     cards.set(c.id, { lane: c.lane, status: c.status, strand: null });
     cardsByNumber.set(b.number, c);
@@ -478,15 +479,15 @@ function checksText(names: readonly string[], card: StrandCard | BraidCard): str
   return names.map((n) => `${n}: ${runs.find((r) => r.name === n)?.result ?? "pending"}`).join(", ");
 }
 
-/** A card's lane in words, with what the lane alone doesn't say: its reason, the line it is in, where a hold gives it back, its section, that it was dropped. */
+/**
+ * A card's lane in words, with what the lane alone doesn't say: the line it is in, where a hold gives it back, its section, that it was
+ * dropped; and after it what the card needs, `waits for you: …` or `broke: …` (0205/D). An FYI asks nothing.
+ */
 export function laneWords(card: StrandCard | BraidCard): string {
   const label = LANE_LABEL[card.lane];
+  const need = card.need === null || card.need.kind === "look" ? null : `${card.need.verb === "asked" ? "waits for you" : "broke"}: ${kindWord(card.need.kind)}`;
   const note =
-    card.reason !== null
-      ? kindWord(card.reason)
-      : card.lane === "Waiting" && card.need?.kind === "review"
-        ? "review"
-        : card.pause !== null && laneNote(card.pause) !== "held"
+    card.pause !== null && laneNote(card.pause) !== "held"
           ? laneNote(card.pause)
           : "queue" in card && card.lane === "Queued" && card.queue !== null
             ? `${card.queue.outside === true ? "not in the line" : `#${card.queue.place} of ${card.queue.of}`}${progressOf(card) === null ? "" : ` · ${progressOf(card) ?? ""}`}`
@@ -495,7 +496,7 @@ export function laneWords(card: StrandCard | BraidCard): string {
               : card.lane === "Done" && card.dropped !== null
                 ? "dropped"
                 : null;
-  return note === null ? label : `${label} (${note})`;
+  return `${note === null ? label : `${label} (${note})`}${need === null ? "" : ` · ${need}`}`;
 }
 
 function line(names: readonly string[], w: World, card: StrandCard | BraidCard, letter: string | null): string[] {
