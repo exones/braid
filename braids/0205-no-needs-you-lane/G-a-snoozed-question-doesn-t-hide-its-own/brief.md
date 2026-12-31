@@ -39,19 +39,25 @@ Expected size: about 150 lines in 5 files, most of them tests.
 
 - What counts as snoozed, held or not active; the other alarms; the skills; the braid's own `brief.md` and `report.md` (the coordinator's).
 
+## Plan
+
+1. In `asksOf`, hand back the item's open requests; in `derive`, count the merge as asked only by a request for that merge (done at that PR's merge, or a review naming no other PR), for the alarm, the quiet mark and a review with the PM; `busy` and `off` unchanged.
+2. A table test in `test/board-rows.test.ts`, the quiet causes and failing checks: fail before, pass after.
+3. `docs/board.md` and the report.
+
 ## Completion
 
-- [ ] A merge with no request for it reaches the user whatever else is asked on its item
+- [x] A merge with no request for it reaches the user whatever else is asked on its item
   Proof: one table test: every kind of request (and none) x open / snoozed / with the PM x story / final PR / strand x with / without a PM. Each cell states the row, the message to the PM, the count and the card's mark, and proves its scene is on the card (the request is there in that state). The cells of a snoozed question fail before the change. Cells that can't occur are named with why.
-- [ ] A request for the merge itself, also snoozed, brings no second row, message or mark
+- [x] A request for the merge itself, also snoozed, brings no second row, message or mark
   Proof: the `review` cells of that table, one with a request that is done when the PR merges, and one with a request for another PR, which doesn't count.
-- [ ] Under a hold, a limit pause and a snoozed programme the merge keeps its quiet mark with the item's own question snoozed, and nothing is sent
+- [x] Under a hold, a limit pause and a snoozed programme the merge keeps its quiet mark with the item's own question snoozed, and nothing is sent
   Proof: a test per quiet cause for a story, a final PR and a strand; it fails before the change.
-- [ ] Nothing else changes
+- [x] Nothing else changes
   Proof: the existing expectations in `test/board-rows.test.ts`, `test/board-climb.test.ts` and `test/held-lane.test.ts` stay, but for merge rows this rule changes, each named in report.md; CI's full suite on the PR's final head.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
