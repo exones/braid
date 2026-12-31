@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "0088/I and X, then its PR into main; 0220 (waits for the user's merge), 0221 and 0222 (small fixes); P111: judging when the braid run is done"
+next: "0088/I and X, then its PR into main; 0221, 0222 (small fixes); P111: judging when the braid run is done"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1729,3 +1729,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2026-12-31 12:28: the first real alarm of 0205's board reached the PM in time: 0060 (Workers as T3 subagents) idle. It was finished and merged on 2026-11-26 (#324), only its status can't be set to Done: a fault of braid, noted as a leftover; 0060 waits until 2027-01-08 so nobody is told again.
 - 2026-12-31 13:05: fast lane 0221 (A coordinator can say that a failed check is expected): a coordinator of the first other project had checked a red check and told its PM, and the user still got the row 'Nobody acted'. PM decision: a timed wait opened after the failure holds that alarm off until its time, instead of a new command. A fault, so the feature stop doesn't hold it. Also noted as a leftover: braid review can't record a checker on a second computer (2026-12-31-swjt).
 - 2026-12-31 13:45: 0220 (A click on a card's mark scrolls to its row in the panel) is ready: PR #869 at b4c48915, review and CI green, not checked live; forwarded to the user (hungry-monkey-yxee). Fast lane 0222 (Your own second answer reads calmly, not as a failure): the user answered one question in a thread and on the board, and the board said 'You answered 6 s after you' with a red 'failing' bar. PM decision: the same answer twice ends silently, a different one gets plain words, and coming second isn't a failure. A fault, so the feature stop doesn't hold it.
+- 2026-12-31 14:05: the user merged #869 (0220, A click on a card's mark scrolls to its row in the panel; d9af0b42), cleaned. The first install was refused because other braid commands ran; it runs again in the background once they end. News from the first other project's PM: the user decided there that every security change goes to them before its merge into main, in every programme and preset. Here that holds already (steady). Whether the shipped preset free should say so too is a question for the user.
