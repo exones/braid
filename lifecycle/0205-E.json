@@ -6,6 +6,20 @@
       "at": "2026-12-30T23:45:13.037Z",
       "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b",
       "branch": "braid/0205/E-docs-the-board-has-no-needs-you-lane"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-31T00:34:27.428Z",
+      "head": "95d40801614d8351c4eab58fa0f9ace35fbaa78e",
+      "review": "https://github.com/exones/braid/pull/864#issuecomment-8238760312",
+      "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-31T00:34:28.177Z",
+      "pr": 864,
+      "merge": "6ac5d14c847c0e871daf22d39f70cb518a05e76f",
+      "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b"
     }
   ]
 }
