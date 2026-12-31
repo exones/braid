@@ -5,7 +5,8 @@
 //  2. a temp folder made under the OS temp dir by `mkdtempSync` is removed when the process ends,
 //     also when its test failed or never cleaned up (the leak check in Test-Node.ps1 relies on it);
 //  3. HOME and USERPROFILE point at an empty scratch folder for this process and everything it spawns, so no
-//     test reaches the user's real ~/.braid (limits.json, pace.json, projects.json) through a default path (0135).
+//     test reaches the user's real ~/.braid (limits.json, pace.json, projects.json) through a default path (0135);
+//  4. Claude Code's temporary folder is in that scratch folder too, whatever the user's settings say: `braid clean` deletes in it (0088/X).
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
@@ -51,6 +52,8 @@ const base = resolve(tmpdir());
 export const scratchHome = realMkdtempSync(join(tmpdir(), "braid-home-"));
 process.env["HOME"] = scratchHome;
 process.env["USERPROFILE"] = scratchHome;
+process.env["CLAUDE_CODE_TMPDIR"] = scratchHome;
+delete process.env["CLAUDE_CONFIG_DIR"];
 fs.mkdtempSync = ((prefix: string, options?: never) => {
   const path = realMkdtempSync(prefix, options) as string;
   if (typeof path === "string" && dirname(resolve(path)) === base) {

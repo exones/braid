@@ -1,9 +1,9 @@
 // Removing one worktree of this repository without losing work, also when it has checked-out submodules
 // (`git worktree remove` refuses those without `--force`). The checks come first; nothing is deleted before they passed. braid deletes the folder
-// itself (`delete-folder.ts`, 0097/G); one with submodules or a lock is left to `git worktree remove --force`.
+// itself (`delete-folder.ts`, 0097/G), with its submodules (0088/I); one with a lock is left to `git worktree remove --force`.
 import { copyFileSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { GIT_MAX_BUFFER, gitLateMark, gitSync, type GitSyncOptions } from "./gitio.js";
@@ -313,12 +313,11 @@ function unfinished(gitDir: string | null): string | null {
 }
 
 /**
- * Whether the files of the submodule at `dir` show it has no stash, so no `git` process needs to be asked (0159/H): a plain git dir with refs in
+ * Whether the files of a submodule's git dir show it has no stash, so no `git` process needs to be asked (0159/H): a plain git dir with refs in
  * files, no `refs/stash` in it or in `packed-refs`. Anything else (a reftable, a linked git dir, an unreadable file) is false: ask git.
  */
-function stashAbsent(dir: string): boolean {
+function stashAbsent(gitDir: string | null): boolean {
   try {
-    const gitDir = gitDirOf(dir);
     if (gitDir === null || !existsSync(join(gitDir, "HEAD")) || existsSync(join(gitDir, "commondir")) || existsSync(join(gitDir, "reftable")) || existsSync(join(gitDir, "refs", "stash"))) {
       return false;
     }
@@ -338,13 +337,18 @@ function usedOutside(dir: string, outer: string, kind: Kind): string | null {
   if (gitDir !== null && !existsSync(join(gitDir, "commondir")) && !existsSync(join(gitDir, "worktrees"))) {
     return null;
   }
-  const within = (p: string): boolean => norm(p).startsWith(`${norm(outer)}/`);
   const common = commonDirOf(dir);
   if (common === "") {
     return "or git can't say so";
   }
-  return kind === SUBMODULE || within(common) ? (worktreeRecords(common).find((r) => (existsSync(r.folder) || existsSync(join(r.record, "locked"))) && !within(r.folder))?.folder ?? null) : null;
+  return kind === SUBMODULE || inside(common, outer) ? worktreeOutside(common, outer) : null;
 }
+
+const inside = (p: string, outer: string): boolean => norm(p).startsWith(`${norm(outer)}/`);
+
+/** The first worktree of the repository with this common git dir that is there or locked, and not in `outer`. */
+const worktreeOutside = (common: string, outer: string): string | null =>
+  worktreeRecords(common).find((r) => (existsSync(r.folder) || existsSync(join(r.record, "locked"))) && !inside(r.folder, outer))?.folder ?? null;
 
 /**
  * The reason to keep the submodule at `dir` (shown as `name`) and those inside it, or null when nothing in them would be lost, but for what git ignores in them,
@@ -381,37 +385,42 @@ function submoduleUnsafe(dir: string, name: string, within: Within, kind: Kind =
   if (outside !== null) {
     return kept(`has a worktree of its own outside the folder (${outside})`, "has a worktree of its own outside the folder");
   }
+  return onlyThere(gitDirOf(dir), (args) => git(dir, args), kept, kind);
+}
+
+/** Why the refs of a repository keep it: a stash, or a commit or tag that is on none of its remotes; null when there is none. `ask` runs git on it. */
+function onlyThere(gitDir: string | null, ask: (args: readonly string[]) => Out, kept: (rest: string, published?: string) => string, kind: Kind = SUBMODULE): string | null {
   // Its stash and branches live in its git dir under the worktree's: they go with the worktree.
-  if (!stashAbsent(dir) && git(dir, ["rev-parse", "--verify", "--quiet", "refs/stash"]).status === 0) {
+  if (!stashAbsent(gitDir) && ask(["rev-parse", "--verify", "--quiet", "refs/stash"]).status === 0) {
     return kept("has a stash");
   }
   // One walk answers for HEAD, the branches and the tags together (0159/H): the two below run only when it finds something, to say which, or fails.
-  const lost = git(dir, ["rev-list", "-n", "1", "HEAD", "--branches", "--tags", "--not", "--remotes"]);
+  const lost = ask(["rev-list", "-n", "1", "HEAD", "--branches", "--tags", "--not", "--remotes"]);
   if (lost.status === 0 && lost.stdout.trim() === "") {
     return null;
   }
-  const ahead = git(dir, ["rev-list", "HEAD", "--branches", "--not", "--remotes"]);
+  const ahead = ask(["rev-list", "HEAD", "--branches", "--not", "--remotes"]);
   if (ahead.status !== 0) {
     // A fresh `git init`: HEAD names no commit and no ref does, and the status above shows no file. A broken ref is only a warning, so git must say nothing.
-    const any = kind === IGNORED ? git(dir, ["rev-list", "-n", "1", "--all"]) : null;
+    const any = kind === IGNORED ? ask(["rev-list", "-n", "1", "--all"]) : null;
     if (any?.status === 0 && `${any.stdout}${any.stderr}`.trim() === "") {
       return null;
     }
     return kept(`can't be read (${first(ahead)})`, "can't be read");
   }
   if (ahead.stdout.trim() !== "") {
-    const heads = git(dir, ["for-each-ref", "--format=%(refname:short)", "refs/heads"]).stdout.split(/\r?\n/).filter((b) => b !== "");
-    const branch = heads.find((b) => git(dir, ["rev-list", "-n", "1", b, "--not", "--remotes"]).stdout.trim() !== "");
+    const heads = ask(["for-each-ref", "--format=%(refname:short)", "refs/heads"]).stdout.split(/\r?\n/).filter((b) => b !== "");
+    const branch = heads.find((b) => ask(["rev-list", "-n", "1", b, "--not", "--remotes"]).stdout.trim() !== "");
     return kept(`has commits that are on no remote${branch === undefined ? "" : ` (branch ${branch})`}`, "has commits that are on no remote");
   }
   // Tags live in the submodule's git dir too and go with the worktree; `--branches` above doesn't see them (0159/B, qaam).
-  const tagged = git(dir, ["rev-list", "--tags", "--not", "--remotes"]);
+  const tagged = ask(["rev-list", "--tags", "--not", "--remotes"]);
   if (tagged.status !== 0) {
     return kept(`can't be read (${first(tagged)})`, "can't be read");
   }
   if (tagged.stdout.trim() !== "") {
-    const tags = git(dir, ["for-each-ref", "--format=%(refname:short)", "refs/tags"]).stdout.split(/\r?\n/).filter((t) => t !== "");
-    const tag = tags.find((t) => git(dir, ["rev-list", "-n", "1", t, "--not", "--remotes"]).stdout.trim() !== "");
+    const tags = ask(["for-each-ref", "--format=%(refname:short)", "refs/tags"]).stdout.split(/\r?\n/).filter((t) => t !== "");
+    const tag = tags.find((t) => ask(["rev-list", "-n", "1", t, "--not", "--remotes"]).stdout.trim() !== "");
     return kept(`has a tag on a commit that is on no remote${tag === undefined ? "" : ` (tag ${tag})`}`, "has a tag on a commit that is on no remote");
   }
   return null;
@@ -462,8 +471,13 @@ function realChanges(dir: string, porcelainZ: string): string[] {
   return out;
 }
 
-/** The one reason that `safe` (heads that are safe) can lift: every other reason of `worktreeUnsafe` is the same whatever `safe` holds. */
-export const NO_BRANCH_NO_REMOTE = nameless("its worktree has commits on no branch and no remote");
+const NO_BRANCH_NO_REMOTE = nameless("its worktree has commits on no branch and no remote");
+const HALF = "its folder is half deleted";
+/** A reason to keep a half-deleted folder, saying that it is one. */
+const halfWhy = (why: string): string => (why.startsWith(HALF) ? why : notePublic(`${HALF}: ${why}`, `${HALF}: ${publicWhy(why)}`));
+const HALF_NO_BRANCH = halfWhy(NO_BRANCH_NO_REMOTE);
+/** The one reason that `safe` (heads that are safe) can lift: every other reason of `worktreeKept` is the same whatever `safe` holds. */
+export const safeLifts = (why: string | null): boolean => why === NO_BRANCH_NO_REMOTE || why === HALF_NO_BRANCH;
 
 /**
  * Why the worktree at `path` of the repository at `root` must stay, or null when removing it loses nothing: no uncommitted change or
@@ -530,7 +544,7 @@ const lostDotGit = (folder: string): boolean => existsSync(folder) && !existsSyn
  * The git dir of the worktree record of `path` when a removal of it stopped part-way (0097/B): the folder is there without its `.git`, and one of
  * this repository's records still names it. Null otherwise; only such a folder is one this code may finish.
  */
-function halfDeleted(root: string, path: string): string | null {
+export function halfDeleted(root: string, path: string): string | null {
   return lostDotGit(path) ? (worktreeRecords(commonDirOf(root)).find((r) => norm(r.folder) === norm(path))?.record ?? null) : null;
 }
 
@@ -702,6 +716,10 @@ function recordNeeded(root: string, records: readonly string[], safe: readonly s
     if (existsSync(locked) && !/^t3-create-/.test(readFileSync(locked, "utf8"))) {
       return { rest: "is locked", locked: true };
     }
+    // braid emptied the folder itself, after its checks (0088/I): it wasn't moved, and nothing of the record is needed.
+    if (present(join(record, ASIDE))) {
+      continue;
+    }
     const run = (args: readonly string[]): Out => git(root, [`--git-dir=${record}`, ...args]);
     const head = run(["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim();
     if (head === "") {
@@ -753,13 +771,12 @@ function dropGoneRecord(root: string, path: string): Removal {
   if (there !== null) {
     return { removed: false, why: there };
   }
-  try {
-    recordsOf(root, path).forEach((r) => rmSync(r, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }));
-  } catch (error) {
-    return { removed: false, why: `${BUSY} (git's record of it: ${error instanceof Error ? error.message.split(/\r?\n/)[0] : String(error)})` };
-  }
-  return { removed: true, gone: true };
+  const failed = recordsOf(root, path).map(dropRecord).find((r) => r.status !== 0);
+  return failed === undefined ? { removed: true, gone: true } : { removed: false, why: `${BUSY} (git's record of it: ${first(failed)})` };
 }
+
+/** Whether a removal braid stopped left only git's record of the worktree at `path`, with its submodules' git folders: the next run finishes it first (0088/I). */
+export const recordLeft = (root: string, path: string): boolean => !present(path) && recordsOf(root, path).some((r) => present(join(r, ASIDE)));
 
 /** How many file names a refusal of a half-deleted folder lists. */
 const NAMED = 5;
@@ -769,10 +786,16 @@ const NAMED = 5;
  * that are gone are no loss (they are in the commit), and everything still there must be as committed or ignored (by the committed root
  * `.gitignore`, which may be gone from disk, by the folder's own and the repository's `info/exclude`). Nothing else is disposable here, not
  * the `temp/` folder or an empty file, and no config or index flag may hide a change: the user's `core.excludesFile` is replaced, the settings
- * that skip the file system are off, and `assume-unchanged` and `skip-worktree` are cleared in a copy of the index. Submodules keep their own
- * commits in the record, and a lock other than T3's creation lock says the folder is wanted: such a folder stays.
+ * that skip the file system are off, and `assume-unchanged` and `skip-worktree` are cleared in a copy of the index. Each submodule is read the same
+ * way through its git dir in the record, whose commits, tags and stash must be on its remotes (0088/I). A lock other than T3's creation lock says the
+ * folder is wanted: such a folder stays. Every reason says that the folder is half deleted.
  */
 function halfDeletedUnsafe(root: string, path: string, gitDir: string, safe: readonly string[]): string | null {
+  const why = halfUnsafe(root, path, gitDir, safe);
+  return why === null ? null : halfWhy(why);
+}
+
+function halfUnsafe(root: string, path: string, gitDir: string, safe: readonly string[]): string | null {
   // Only T3's creation lock is one the removal may lift (`removeWorktree`); git itself keeps any other locked worktree. Read from the record, as git's list may name the folder otherwise.
   const locked = join(gitDir, "locked");
   const lock = existsSync(locked) ? readFileSync(locked, "utf8").trim() : null;
@@ -781,8 +804,143 @@ function halfDeletedUnsafe(root: string, path: string, gitDir: string, safe: rea
   }
   const open = unfinished(gitDir);
   if (open !== null) {
-    return nameless(`its folder is half deleted and it has ${open}`);
+    return nameless(`${HALF} and it has ${open}`);
   }
+  const all = moduleDirs(root, gitDir);
+  const later: Unread[] = [];
+  // Inner submodules first, as in a whole worktree.
+  for (const m of [...all].reverse()) {
+    const why = halfSubmoduleUnsafe(root, path, m, all, later);
+    if (why !== null) {
+      return why;
+    }
+  }
+  const kept = (rest: string, published = rest): string => notePublic(`${HALF} and ${rest}`, `${HALF} and ${published}`);
+  const files = halfFiles(root, path, gitDir, "", all, later, kept);
+  if (files !== null) {
+    return files;
+  }
+  const head = git(root, [`--git-dir=${gitDir}`, "rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim();
+  return headUnsafe(root, head, safe) ?? ignoredRepository(path, later);
+}
+
+/** The git dir of a submodule in a worktree's record, and the folder it says its files are in (null: none, such as after a `deinit`). */
+interface ModuleDir {
+  readonly gitDir: string;
+  /** Its path in the worktree, else its place in the record: for the reasons. */
+  readonly name: string;
+  readonly folder: string | null;
+  /** Something is there that is no git dir braid can read. */
+  readonly broken: boolean;
+}
+
+/** Every submodule git dir in the worktree record `record` (`modules/<name>`, a nested one's in its parent's), outer ones before those in them. */
+function moduleDirs(root: string, record: string): ModuleDir[] {
+  const out: ModuleDir[] = [];
+  const top = join(record, "modules");
+  const look = [top];
+  for (const dir of look) {
+    const shown = relative(top, dir).replaceAll("\\", "/").replaceAll("/modules/", "/");
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        out.push({ gitDir: dir, name: shown, folder: null, broken: true });
+      }
+      continue;
+    }
+    if (entries.some((e) => e.name === "HEAD")) {
+      const folder = workTreeOf(root, dir);
+      out.push({ gitDir: dir, name: shown, folder, broken: false });
+      look.push(join(dir, "modules"));
+    } else if (entries.some((e) => !e.isDirectory())) {
+      out.push({ gitDir: dir, name: shown, folder: null, broken: true });
+    } else {
+      // A submodule's name may have a slash.
+      look.push(...entries.map((e) => join(dir, e.name)));
+    }
+  }
+  return out;
+}
+
+/** `core.worktree` of a submodule's git dir, absolute; a sparse one keeps it in `config.worktree`. */
+function workTreeOf(root: string, gitDir: string): string | null {
+  for (const file of ["config.worktree", "config"].map((f) => join(gitDir, f)).filter((f) => existsSync(f))) {
+    const at = git(root, ["config", "--file", file, "core.worktree"]).stdout.trim();
+    if (at !== "") {
+      return resolve(gitDir, at);
+    }
+  }
+  return null;
+}
+
+/** `submoduleUnsafe` for a submodule of the half-deleted worktree at `path`, read through its git dir `m`: its own `.git` or folder may be gone. */
+function halfSubmoduleUnsafe(root: string, path: string, m: ModuleDir, all: readonly ModuleDir[], later: Unread[]): string | null {
+  // By its last parts: the two paths may be spelled differently.
+  const name = m.folder !== null && inside(m.folder, path) ? m.folder.split(/[\\/]/).slice(-norm(m.folder).slice(norm(path).length + 1).split("/").length).join("/") : m.name;
+  const kept = (rest: string, published = rest): string => notePublic(`${HALF} and ${SUBMODULE.named(name)} ${rest}`, `${HALF} and ${SUBMODULE.published} ${published}`);
+  if (m.broken) {
+    return kept("has a git folder that can't be read");
+  }
+  if (m.folder !== null && !inside(m.folder, path)) {
+    return kept(`has its files outside the folder (${m.folder})`, "has its files outside the folder");
+  }
+  const open = unfinished(m.gitDir);
+  if (open !== null) {
+    return kept(`has ${open}`);
+  }
+  // With a work tree that is there: git stops at a `core.worktree` that is gone.
+  const ask = (args: readonly string[]): Out => git(root, [`--git-dir=${m.gitDir}`, `--work-tree=${path}`, ...args]);
+  if (m.folder !== null && present(m.folder)) {
+    const files = halfFiles(root, m.folder, m.gitDir, name, all, later, kept);
+    if (files !== null) {
+      return files;
+    }
+  } else if (existsSync(join(m.gitDir, "index")) && ask(["diff-index", "--cached", "--quiet", "--ignore-submodules=dirty", "HEAD", "--"]).status !== 0) {
+    return kept("has staged changes that are not committed, or an index that can't be read");
+  }
+  const outside = worktreeOutside(m.gitDir, path);
+  if (outside !== null) {
+    return kept(`has a worktree of its own outside the folder (${outside})`, "has a worktree of its own outside the folder");
+  }
+  return onlyThere(m.gitDir, ask, kept);
+}
+
+/**
+ * Why what is still in the checkout at `dir` keeps a half-deleted folder, or null: a changed or new file, or files in the folder of a submodule whose git dir
+ * isn't among `all`. The checkout is the worktree (`name` empty) or a submodule of it. What git ignores in it is added to `later`.
+ */
+function halfFiles(root: string, dir: string, gitDir: string, name: string, all: readonly ModuleDir[], later: Unread[], kept: (rest: string, published?: string) => string): string | null {
+  const read = halfRead(root, dir, gitDir);
+  if ("unread" in read) {
+    return kept(`can't be read (${read.unread})`, "can't be read");
+  }
+  for (const p of read.links) {
+    const at = join(dir, p);
+    // A file or link in its place shows as work below.
+    if (!present(at) || isFile(at)) {
+      continue;
+    }
+    const m = all.find((x) => x.folder !== null && norm(x.folder) === norm(at));
+    const link = present(join(at, ".git")) ? gitDirOf(at) : undefined;
+    if ((m === undefined || (link !== undefined && (link === null || norm(link) !== norm(m.gitDir)))) && filesIn(at).size > 0) {
+      const shown = name === "" ? p : `${name}/${p}`;
+      return notePublic(`${HALF} and ${SUBMODULE.named(shown)} holds files, but git's record of the worktree has no git folder for them, so they can't be checked`, `${HALF} and ${SUBMODULE.published} holds files that can't be checked`);
+    }
+  }
+  // The worktree's own submodule pointer that moved is no work, as in a whole one: the commit it is on must be on a remote.
+  const work = read.changed.filter((e) => !(name === "" && plainChange(e) && read.links.includes(e.slice(3)))).map((e) => e.slice(3));
+  if (work.length > 0) {
+    const names = work.slice(0, NAMED).join(", ");
+    return kept(`holds uncommitted or untracked files: ${names}${work.length > NAMED ? `, … (${work.length} in all)` : ""}`, `holds ${work.length} uncommitted or untracked file${work.length === 1 ? "" : "s"}`);
+  }
+  later.push({ dir, name, folders: read.ignored, tracked: read.tracked, scratch: false });
+  return null;
+}
+
+/** What is still in a checkout, read through its git dir alone, as `halfDeletedUnsafe` says: `changed` as `git status` lists it, `links` its submodules' paths. Or why it can't be read. */
+function halfRead(root: string, path: string, gitDir: string): { readonly unread: string } | { readonly changed: readonly string[]; readonly links: readonly string[]; readonly ignored: readonly string[]; readonly tracked: readonly string[] } {
   const scratch = mkdtempSync(join(tmpdir(), "braid-half-"));
   try {
     const excludes = join(scratch, "exclude");
@@ -797,11 +955,9 @@ function halfDeletedUnsafe(root: string, path: string, gitDir: string, safe: rea
     const staged = run(["ls-files", "-z", "--stage"]);
     const flagged = run(["ls-files", "-z", "-v"]);
     if (staged.status !== 0 || flagged.status !== 0) {
-      return notePublic(`its worktree can't be read (${first(staged.status !== 0 ? staged : flagged)})`, "its worktree can't be read");
+      return { unread: first(staged.status !== 0 ? staged : flagged) };
     }
-    if (staged.stdout.split("\0").some((e) => e.startsWith("160000 "))) {
-      return nameless("its folder is half deleted and it has submodules, whose commits can't be checked");
-    }
+    const links = linksIn(staged.stdout);
     // `-v` writes a lower-case tag for assume-unchanged and `S` for skip-worktree.
     const hidden = flagged.stdout.split("\0").filter((e) => /^([a-z]|S) /.test(e)).map((e) => e.slice(2));
     if (hidden.length > 0) {
@@ -809,39 +965,34 @@ function halfDeletedUnsafe(root: string, path: string, gitDir: string, safe: rea
       for (const flag of ["--no-assume-unchanged", "--no-skip-worktree"]) {
         const cleared = run(["update-index", flag, "-z", "--stdin"], `${hidden.join("\0")}\0`);
         if (cleared.status !== 0) {
-          return notePublic(`its worktree can't be read (${first(cleared)})`, "its worktree can't be read");
+          return { unread: first(cleared) };
         }
       }
     }
-    // In git's own words, whatever its language, as the warning below is matched by them.
-    const status = git(root, [...at, "status", "--porcelain", "-z", "--untracked-files=all", "--ignored=matching", "--no-renames"], { env: { ...options.env, LC_ALL: "C" } });
+    // In git's own words, whatever its language, as the warning below is matched by them. The submodules' own files are read through their git dirs.
+    const status = git(root, [...at, "status", "--porcelain", "-z", "--untracked-files=all", "--ignored=matching", "--no-renames", "--ignore-submodules=dirty"], { env: { ...options.env, LC_ALL: "C" } });
     // git exits 0 when it can't open a folder, and leaves that folder's new files out: no answer (0097/B).
     const unopened = `${status.stderr}${statusWarning}`.split(/\r?\n/).find((l) => l.includes("could not open directory"));
     if (status.status !== 0 || unopened !== undefined) {
-      return notePublic(`its worktree can't be read (${unopened ?? first(status)})`, "its worktree can't be read");
+      return { unread: unopened ?? first(status) };
     }
-    const work = status.stdout.split("\0").filter((e) => e !== "" && notIgnored(e) && !e.startsWith(" D ")).map((e) => e.slice(3));
-    if (work.length === 0) {
+    const changed = status.stdout.split("\0").filter((e) => e !== "" && notIgnored(e) && !e.startsWith(" D "));
+    if (changed.length === 0) {
       const fresh = run(["ls-files", "-z", "--others", "--directory", "--exclude-standard"]);
       if (fresh.status !== 0) {
-        return notePublic(`its worktree can't be read (${first(fresh)})`, "its worktree can't be read");
+        return { unread: first(fresh) };
       }
       const link = newLink(path, fresh.stdout.split("\0"), run, false);
-      work.push(...(link === null ? [] : [link]));
+      changed.push(...(link === null ? [] : [`?? ${link}`]));
     }
-    if (work.length > 0) {
-      const names = work.slice(0, NAMED).join(", ");
-      return notePublic(
-        `its folder is half deleted and holds uncommitted or untracked files: ${names}${work.length > NAMED ? `, … (${work.length} in all)` : ""}`,
-        `its folder is half deleted and holds ${work.length} uncommitted or untracked file${work.length === 1 ? "" : "s"}`,
-      );
-    }
-    const head = run(["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim();
-    return headUnsafe(root, head, safe) ?? ignoredRepository(path, [{ dir: path, name: "", folders: ignoredIn(status.stdout), tracked: staged.stdout.split("\0").map((e) => e.slice(e.indexOf("\t") + 1)), scratch: false }]);
+    return { changed, links, ignored: ignoredIn(status.stdout), tracked: staged.stdout.split("\0").map((e) => e.slice(e.indexOf("\t") + 1)) };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
 }
+
+/** The submodule paths in what `git ls-files -z --stage` gave. */
+const linksIn = (stagedZ: string): string[] => stagedZ.split("\0").filter((e) => e.startsWith("160000 ")).map((e) => e.slice(e.indexOf("\t") + 1));
 
 /** How a half-deleted folder is read: through its record, with the committed root `.gitignore` (in `excludes`) for the user's global one. */
 const halfView = (path: string, gitDir: string, excludes: string): string[] => [
@@ -869,20 +1020,30 @@ function disposable(root: string, path: string, gitDir: string): string[] | null
 
 /** A folder delete that deleted nothing more for this long is given up; a test changes it, and slows or sticks the delete. */
 export const DELETE_STALL_MS = 120_000;
-let deleteTest: Partial<Pick<DeleteJob, "stallMs" | "pauseMs" | "stuckAfter" | "stuckAt">> = {};
+let deleteTest: Partial<Pick<DeleteJob, "stallMs" | "pauseMs" | "stuckAfter" | "stuckAt" | "stuckBefore">> = {};
 export function setDeleteForTest(set: typeof deleteTest = {}): void {
   deleteTest = set;
 }
 
-/** Deletes the folder in a process of braid's own (`delete-folder.ts`), then, when it went, git's record of it. */
+/**
+ * What `modules` in git's record of a worktree is called once braid's removal emptied the worktree's folder (0088/I). Until then the submodules' git
+ * dirs are whole and judge what is left; from then on nothing depends on them, and a git dir deleted halfway is read by nobody.
+ */
+const ASIDE = "modules.braid-deleting";
+
+/** Deletes the folder, then, when it went, its submodules' git dirs and git's record of it. */
 function deleteFolder(path: string, record: string, first: readonly string[]): Out {
-  const job: DeleteJob = { path: resolve(path), first, stallMs: DELETE_STALL_MS, ...deleteTest };
-  const r = spawnSync(process.execPath, [fileURLToPath(new URL("./delete-folder.js", import.meta.url)), JSON.stringify(job)], { cwd: tmpdir(), encoding: "utf8", windowsHide: true });
-  if (r.stdout?.includes("stalled") === true) {
-    return { status: 1, stdout: "", stderr: `${STALLED} for ${job.stallMs / 1000} s` };
-  }
-  if (r.status !== 0) {
-    return { status: 1, stdout: "", stderr: r.stderr ?? "", ...(r.error === undefined ? {} : { error: r.error.message }) };
+  const modules = join(record, "modules");
+  const r = runDelete({ path: resolve(path), first, ...(present(modules) ? { modules: { from: modules, to: join(record, ASIDE) } } : {}) });
+  return r.status === 0 ? dropRecord(record) : r;
+}
+
+/** Deletes git's record of a worktree whose folder is gone; the git dirs of its submodules first, which can be large. */
+function dropRecord(record: string): Out {
+  const aside = join(record, ASIDE);
+  const r = present(aside) ? runDelete({ path: aside, first: [] }) : null;
+  if (r !== null && r.status !== 0) {
+    return r;
   }
   try {
     rmSync(record, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
@@ -892,18 +1053,68 @@ function deleteFolder(path: string, record: string, first: readonly string[]): O
   return { status: 0, stdout: "", stderr: "" };
 }
 
+/** Deletes a folder in a process of braid's own (`delete-folder.ts`). */
+function runDelete(what: Pick<DeleteJob, "path" | "first" | "modules">): Out {
+  const job: DeleteJob = { ...what, stallMs: DELETE_STALL_MS, ...deleteTest };
+  const r = spawnSync(process.execPath, [fileURLToPath(new URL("./delete-folder.js", import.meta.url)), JSON.stringify(job)], { cwd: tmpdir(), encoding: "utf8", windowsHide: true });
+  if (r.stdout?.includes("stalled") === true) {
+    return { status: 1, stdout: "", stderr: `${STALLED} for ${job.stallMs / 1000} s` };
+  }
+  if (r.status !== 0) {
+    return { status: 1, stdout: "", stderr: r.stderr ?? "", ...(r.error === undefined ? {} : { error: r.error.message }) };
+  }
+  return { status: 0, stdout: "", stderr: "" };
+}
+
 const STALLED = "nothing more of its folder was deleted";
+/** Whether a removal stopped because its delete made no progress. */
+export const stalled = (why: string): boolean => why.startsWith(`${BUSY}: ${STALLED}`);
+
+/** A checkout in a worktree to be deleted: the worktree (`name` empty) or a submodule at `name` in it. */
+interface Checkout {
+  readonly dir: string;
+  readonly name: string;
+  readonly gitDir: string;
+}
 
 /**
- * Deletes the checked folder itself, so that a stop leaves a folder the next run finishes (0097/G). Left to `git worktree remove`: a folder with
- * submodules (a half-deleted one with them isn't finished), one under a lock, and one reached through a link or not named by its own record.
+ * The worktree at `path` and every submodule checked out in it, or null when a stop would leave a submodule the half-deleted check can't read: its git dir
+ * isn't in the worktree's record, or doesn't name its folder.
+ */
+function checkoutsIn(root: string, path: string, gitDir: string): Checkout[] | null {
+  const all = moduleDirs(root, gitDir);
+  const out: Checkout[] = [{ dir: path, name: "", gitDir }];
+  for (const c of out) {
+    const staged = git(c.dir, ["ls-files", "-z", "--stage"]);
+    if (staged.status !== 0) {
+      return null;
+    }
+    for (const p of linksIn(staged.stdout)) {
+      const dir = join(c.dir, p);
+      if (!present(join(dir, ".git"))) {
+        continue;
+      }
+      const link = gitDirOf(dir);
+      const m = link === null ? undefined : all.find((x) => norm(x.gitDir) === norm(link));
+      if (m?.folder == null || norm(m.folder) !== norm(dir)) {
+        return null;
+      }
+      out.push({ dir, name: c.name === "" ? p : `${c.name}/${p}`, gitDir: m.gitDir });
+    }
+  }
+  return out;
+}
+
+/**
+ * Deletes the checked folder itself, so that a stop leaves a folder the next run finishes (0097/G). Left to `git worktree remove`: a folder with a
+ * submodule `checkoutsIn` can't tell, one under a lock, and one reached through a link or not named by its own record.
  */
 function removeChecked(root: string, path: string): Out {
   const late = gitLateMark();
   const gitDir = gitDirOf(path);
-  const own = gitDir !== null && !lstatSync(path).isSymbolicLink() && recordsOf(root, path).some((r) => norm(r) === norm(gitDir)) && !existsSync(join(gitDir, "locked")) && !existsSync(join(gitDir, "modules"));
-  const staged = own ? git(path, ["ls-files", "-z", "--stage"]) : null;
-  const first = staged?.status === 0 && !staged.stdout.split("\0").some((e) => e.startsWith("160000 ")) ? disposable(root, path, gitDir as string) : null;
+  const own = gitDir !== null && !lstatSync(path).isSymbolicLink() && recordsOf(root, path).some((r) => norm(r) === norm(gitDir)) && !existsSync(join(gitDir, "locked"));
+  const lists = (own ? checkoutsIn(root, path, gitDir) : null)?.map((c) => disposable(root, c.dir, c.gitDir)?.map((p) => (c.name === "" ? p : `${c.name}/${p}`)) ?? null);
+  const first = lists === undefined || lists.includes(null) ? null : lists.flatMap((l) => l ?? []);
   const slow = late();
   if (slow !== null) {
     return { status: 1, stdout: "", stderr: slow };
@@ -1095,8 +1306,8 @@ export function setRetryPauseForTest(ms: number): void {
 }
 
 /**
- * Removes the linked worktree at `path` once `notLinkedWorktree` and `worktreeUnsafe` find nothing against it: `git worktree remove --force`
- * (which takes the worktree's submodules and their git dirs under `.git/worktrees/<name>/modules` with it), or, for a folder left half deleted, its folder and record.
+ * Removes the linked worktree at `path` once `notLinkedWorktree` and `worktreeUnsafe` find nothing against it, with its submodules and their git dirs under
+ * `.git/worktrees/<name>/modules` (`removeChecked`), or, for a folder left half deleted, what is left of it and its record.
  * No `git submodule deinit`: it edits `submodule.<name>.*` in the repository's shared config, which de-registers the submodule in the main
  * checkout and every other worktree too. A `t3-create-` lock is lifted first (the caller has checked that no live thread uses the folder);
  * any other lock stays and is the reason. A folder that is still held (Windows' "Directory not empty") is retried once after a pause, unless a
@@ -1146,6 +1357,10 @@ export function removeWorktree(root: string, path: string, safe: readonly string
     }
     // The folder first: a delete stopped again leaves the record, so the next run still knows whose the folder is.
     const record = halfDeleted(root, path);
+    if (record === null && recordLeft(root, path)) {
+      // The folder went at the first try, and something held a file of its record.
+      return recordsOf(root, path).map(dropRecord).find((r) => r.status !== 0) ?? { status: 0, stdout: "", stderr: "" };
+    }
     return record === null ? removeChecked(root, path) : deleteFolder(path, record, []);
   };
   const half = halfDeleted(root, path) !== null;

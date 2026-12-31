@@ -1,7 +1,7 @@
 ---
 id: '0088/L'
 title: "clean lets go of a folder only finished records hold"
-status: Backlog
+status: Dropped
 labels: ["kind:story", "tier:L", "ask:data"]
 dependencies: ['0088/K']
 order: 35

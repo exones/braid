@@ -32,7 +32,14 @@ What a user can try at the end: `braid t3 prune-refs` in dry run lists only safe
 | 0088/N | clean sees new files whatever git is set to (the review of the early PR) | S | M |
 | 0088/O | clean keeps what it can't be sure about: the live check's findings (the early PR) | L | N |
 | 0088/P | clean checks every folder's other users: the second live check's findings (the early PR) | L | O |
-| 0088/F | Docs: braid tidies up after itself in T3 | S | A, D, E, G, H |
+| 0088/V | A reviewer's or checker's folder goes once it has reported, also while its item runs | L | U |
+| 0088/I | A stopped removal of a checkout with submodules is finished by the next clean (what is left of the old 0088/I) | L | V |
+| 0088/W | `braid clean` ends with a table of what is left; the small texts of the last live check | M | I |
+| 0088/X | `braid clean` lists Claude's scratchpads and removes old ones of finished helpers | L | W |
+| 0088/Y | clean never deletes through a junction that names a volume (the live check of the second early PR) | S | |
+| 0088/F | Docs: braid tidies up after itself in T3 | S | all |
+
+Approved by the PM on 2026-12-29 (proud-anchor-sojl): V, I, W, X, then an early PR into `main`; then D, F and the final PR. 0088/L is dropped: finished checkers' folders move to 0088/V, the wrong reason text to 0088/W.
 
 Run order: A, G, H, D, E, F (G and H first, as the disk is full); one worker at a time. 0097 (The board never waits on git or t3) works in the board's process-spawning code at the same time: merge `main` into this braid branch before each strand starts, and tell the PM when a strand touches the same files.
 
@@ -71,9 +78,28 @@ Run order: A, G, H, D, E, F (G and H first, as the disk is full); one worker at 
   Proof: 0088/G's tests and its read-only dry run on agento and everix4, in its report.
 - [ ] `braid doctor` and the board show leftover checkouts, artifact and NuGet totals with sizes and warn on low disk, and `braid clean` prunes Done braids' old artifacts, keeping cited files (0088/H)
   Proof: 0088/H's tests and a real `braid doctor` run, in its report.
+- [ ] A reviewer's or checker's folder goes once it has reported, also while its item runs, and a worker's stays until its item is finished (0088/V); a stopped removal is finished or named (0088/I)
+  Proof: 0088/V's and 0088/I's tests, and the PM's live check on scratch projects.
+- [ ] `braid clean` ends with a table of what is left: agent, item, since when, size, why it stays (0088/W)
+  Proof: 0088/W's tests and the PM's live check.
+- [ ] `braid clean` lists Claude's scratchpads and removes only those of finished helpers untouched for 7 days (0088/X)
+  Proof: 0088/X's tests, its read-only listing, and the PM's live check on a scratch folder.
 - [ ] Docs are true as a whole (0088/F)
   Proof: 0088/F's report lists every doc checked.
 
 ## Autonomy
 
 PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward: always ask. architecture, dependency and scope: ask when expensive to reverse (the platform or technology, the form of the product, a contract with another braid); scope: also ask for any change to the goal or the Completion boxes; otherwise decide and log it. Before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
+
+**Trial until 2027-01-01, from the PM (2026-12-30): decide inside the braid.** Decide, log it (`Decided:`) and go on. Ask the PM only when it:
+- touches another braid, a shared file or a shared machine;
+- changes a format or command others use, or goes against a recorded decision;
+- loosens the goal or a Completion box;
+- can't be undone, or concerns security, lost data or anything sent outside;
+- needs something missing (data, a machine, access, an environment);
+- would mean going around a check that refuses;
+- still fails after three fix rounds.
+
+What only the user can answer goes straight to the user, not through the PM.
+
+**Trial until 2027-01-01, from the PM (2026-12-30): fewer messages.** Message the PM only for: a request; a finding, risk or change that touches another braid, a shared file or a shared machine; a changed plan or next step; the braid done, dropped, stopped or ready for `main`. A merged strand needs none; other news goes into the log. At a strand's start, the log names the files other braids may change too. Don't answer what asks nothing.
