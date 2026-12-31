@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "Only finishing: 0222 and 0088's PR into main (live check runs); P111: result tonight, then speed and process review"
+next: "Only finishing: 0088's one fix, then its PR into main; P111: result tonight, then speed and process review"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1756,3 +1756,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2026-12-31 17:50: 0225 (The Hold test ends when GitHub answers slowly), PR #875 at e879b174: forwarded to the user (tidy-muffin-drij). 0088 (braid tidies up after itself in T3), PR #876 at fb2f62d7: live check started with a clean checker, on scratch projects only as this code deletes folders; then the merge goes to the user as a data case (noisy-window-pb1g).
 - 2026-12-31 17:58: 0225 (The Hold test ends when GitHub answers slowly) merged by the user's click on the board (#875, 642f4c7c) and cleaned; only a test, so nothing to install. 0222 goes on with main merged in.
 - 2026-12-31 18:24: live check of 0088 (braid tidies up after itself in T3, #876 at fb2f62d7): passed with remarks. One finding is fixed before the merge: a junction that names its target by volume is followed and files outside the checkout are deleted unseen. Rare, but it can't be undone and nobody notices, so fixed now by the rule agreed on 31 December, instead of a leftover. One small strand, one re-check of the delta, then the user's merge.
+- 2026-12-31 19:02: 0222 (Your own second answer reads calmly, not as a failure) merged by the user's click on the board (#872, 0499b470) and cleaned; not checked live, told to the user; the install waits for a quiet moment. 0224 (A pressed Merge leaves the questions for the Outgoing line) isn't launched: the week's usage goes to the biggest programme.
