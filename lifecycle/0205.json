@@ -21,6 +21,13 @@
       "kind": "planned",
       "at": "2026-12-26T13:26:42.783Z",
       "thread": null
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-31T08:36:51.461Z",
+      "head": "62b81d16f8ac92d8c914536f61f344d73906e004",
+      "review": "https://github.com/exones/braid/pull/865#issuecomment-8248998318",
+      "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b"
     }
   ]
 }
