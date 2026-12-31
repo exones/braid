@@ -6,6 +6,12 @@
       "at": "2026-12-31T11:21:35.425Z",
       "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
       "folder": "0220-a-click-on-a-card-s-mark-scrolls-to-its"
+    },
+    {
+      "kind": "started",
+      "at": "2026-12-31T11:25:33.110Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A7bc40806-4a6c-434a-9bdd-a019f17e65de%3Adelegate-task%3A7745771c-0165-4cc1-ad3b-187224932fcf",
+      "branch": "braid/0220-a-click-on-a-card-s-mark-scrolls-to-its"
     }
   ]
 }
