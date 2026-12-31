@@ -10,6 +10,7 @@ The Questions panel is the one place for what waits for the user. A card stays i
 | 0205/D | The lane is gone; the two marks; one count in the header, the phone's tab, the programmes and the panel | #862 |
 | 0205/E | The docs as a whole, 17 new pictures, and what the skills say about an alarm's message | #864 |
 | 0205/F | A merge nobody asked for reaches the user on a snoozed or queued braid too; added after the final PR's first review | #866 |
+| 0205/G | A question of the same item, snoozed or open, no longer hides its merge; added after the final PR's second review | #867 |
 
 **What still has to be tried**, because the strands used the demo board and made-up data. The boxes are ticked on the tests, the reviews and CI; these are the parts of their proofs that need a running board:
 
@@ -21,6 +22,7 @@ The Questions panel is the one place for what waits for the user. A card stays i
 **Left as it is, on purpose**
 
 - While a braid is held, paused or snoozed, or waits in the line with nothing running, its failed checks, stalls and unreadable brief reach no agent and no row; the card keeps "Something broke". Snoozing one question makes its whole braid quiet in this way. Only a merge nobody asked for still goes on when a question is snoozed or the braid isn't active.
+- Only a request for that merge counts as asking for it: a merge request, or one that is done when the PR merges, open, snoozed or with the PM. Beside any other question the merge has its own row, and a merge asked for as a plain decision shows twice (leftover 2026-12-31-gtlm).
 - A row that went with a hold, a limit pause or a snooze and comes back pushes again (the user, 2026-12-31, fresh-carrot-01m3).
 - An FYI beside a question shows no mark on the card; the panel shows and counts it.
 - A strand whose brief can't be read, under a pause, no longer keeps its braid out of Held, so its threads may be tidied. On `main` they were kept.
@@ -28,7 +30,7 @@ The Questions panel is the one place for what waits for the user. A card stays i
 
 **Size:** 0205/B, C, D and F were each about twice their expected size or more, most of it tests. The goal, the times and the boxes didn't change.
 
-For later items: leftovers 2026-12-30-z1a3 (three narrow cases where a limit push can come twice or stay on the phone), 2026-12-30-ysqf (tests missing around the panel's rows), 2026-12-31-to4b (a long turn's age on a snoozed braid), 2026-12-31-zq93 (a test table's names say more than its cases check), and 2026-12-25-lwd1, open again (a started braid taken out of the line gets the idle nudge: the board can't tell it from one let go on by a plain message).
+For later items: leftovers 2026-12-30-z1a3 (three narrow cases where a limit push can come twice or stay on the phone), 2026-12-30-ysqf (tests missing around the panel's rows), 2026-12-31-to4b (a long turn's age on a snoozed braid), 2026-12-31-zq93 (a test table's names say more than its cases check), 2026-12-31-gtlm (a merge asked for as a plain decision shows twice), and 2026-12-25-lwd1, open again (a started braid taken out of the line gets the idle nudge: the board can't tell it from one let go on by a plain message).
 
 Needs the user:
 - process: the skills `braid` and `braid-pm` change. The lanes' table loses its row, and both say what to do with an alarm's message: do what it says, or say in the turn's last message why it is fine, with no reply to the board; a PM merges only as its merge rules allow (0205/E).
@@ -48,7 +50,7 @@ Needs the user:
 ## Verified
 
 - Every card is in its real lane: `test/lane-table.test.ts` (each stored status, in the line or not, held or not, each kind of need); all its cases failed on the old code. The pictures beside the approved mockups are in 0205/D's `screens/`.
-- No case of the table is lost: `test/board-rows.test.ts` checks each kind for its row, its mark and that an agent had it first. A merge nobody asked for: the same file, with each need that can stand on top, under a hold, each limit pause and a snoozed programme, on a story, a final PR and a strand; and its row with a question snoozed or the braid in the line.
+- No case of the table is lost: `test/board-rows.test.ts` checks each kind for its row, its mark and that an agent had it first. A merge nobody asked for: the same file, with each need that can stand on top, under a hold, each limit pause and a snoozed programme, on a story, a final PR and a strand; and its row with a question snoozed or the braid in the line; and every kind of request on the item itself, open, snoozed or with the PM, with and without a PM (0205/G).
 - An alarm climbs in time, and reaches the user at once when there is nobody to tell: `test/board-climb.test.ts`, with each alarm against held, limit pause, snoozed, queued and not started.
 - One count: `test/board-t3-requests.test.ts`, "one count: …".
 - Nothing is sent or pushed again after the update: tests in `board-climb`, `board-rows` and `board-nudge` that start from the files' old forms.
