@@ -134,7 +134,7 @@ export function storageOf(home: string, repo: string, sizes: ReadonlyMap<string,
 /** The braid number an entry's name starts with (`0083`, `0083-notes.txt`, `0010-A`); null for any other name. */
 export const numberOf = (name: string): string | null => /^(\d{4})(?!\d)/.exec(name)?.[1] ?? null;
 
-interface Found {
+export interface Found {
   /** Relative to the project's artifacts folder, forward slashes. */
   readonly rel: string;
   readonly bytes: number;
@@ -144,12 +144,18 @@ interface Found {
 
 const stamp = (st: Stats): number => Math.max(st.mtimeMs, st.birthtimeMs);
 
-/** The files under `path` (itself, for a file; a link counts as one, what it points at is not this entry's). Throws when one can't be read. */
-function filesUnder(base: string, path: string): Found[] {
+/**
+ * The files under `path` (itself, for a file; a link counts as one, what it points at is not this entry's). Throws when one can't be read. `stop`, asked
+ * of each file and of each folder (whose time is null), ends the walk when it says so: the list is then cut short.
+ */
+export function filesUnder(base: string, path: string, stop: (rel: string, at: number | null) => boolean = () => false): Found[] {
   const out: Found[] = [];
-  const add = (p: string): void => {
+  const relOf = (p: string): string => relative(base, p).split(sep).join("/");
+  const add = (p: string): Found => {
     const st = lstatSync(p);
-    out.push({ rel: relative(base, p).split(sep).join("/"), bytes: st.isSymbolicLink() ? 0 : st.size, at: stamp(st) });
+    const f = { rel: relOf(p), bytes: st.isSymbolicLink() ? 0 : st.size, at: stamp(st) };
+    out.push(f);
+    return f;
   };
   if (!lstatSync(path).isDirectory()) {
     add(path);
@@ -159,10 +165,16 @@ function filesUnder(base: string, path: string): Found[] {
   while (stack.length > 0) {
     for (const e of readdirSync(stack.pop() as string, { withFileTypes: true })) {
       const p = join(e.parentPath, e.name);
+      let ends: boolean;
       if (e.isDirectory()) {
         stack.push(p);
+        ends = stop(relOf(p), null);
       } else {
-        add(p);
+        const f = add(p);
+        ends = stop(f.rel, f.at);
+      }
+      if (ends) {
+        return out;
       }
     }
   }
@@ -170,7 +182,7 @@ function filesUnder(base: string, path: string): Found[] {
 }
 
 /** Whether the files hold a Git repository: a `.git` file (a worktree, a submodule) or folder (a clone), or a bare one. */
-function holdsGit(files: readonly Found[]): boolean {
+export function holdsGit(files: readonly Found[]): boolean {
   const heads = files.flatMap((f) => (/(^|\/)HEAD$/.test(f.rel) ? [f.rel.slice(0, -4)] : []));
   return files.some((f) => /(^|\/)\.git(\/|$)/.test(f.rel) || heads.some((h) => f.rel.startsWith(`${h}objects/`)));
 }
@@ -413,14 +425,14 @@ function prune(root: string, o: PruneOptions, late: () => string | null): PruneR
   return { lines, removed, kept, bytes };
 }
 
-const message = (error: unknown): string => (error instanceof Error ? (error.message.split(/\r?\n/)[0] ?? "") : String(error));
+export const message = (error: unknown): string => (error instanceof Error ? (error.message.split(/\r?\n/)[0] ?? "") : String(error));
 
 /**
  * Removes the listed files of `unit` that aren't kept, then its folders left empty; `why` is null when that went, else why not, and `left` the bytes
  * of the listed files still there. Only what was listed and judged: a file written or changed since the listing (the texts take a while to read)
  * stays. One already gone (another run, or by hand) counts as removed.
  */
-function removeListed(base: string, unit: string, files: readonly Found[], keep: ReadonlySet<string>): { readonly why: string | null; readonly left: number } {
+export function removeListed(base: string, unit: string, files: readonly Found[], keep: ReadonlySet<string>): { readonly why: string | null; readonly left: number } {
   let failed = 0;
   let changed = 0;
   let left = 0;

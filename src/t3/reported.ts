@@ -15,7 +15,8 @@ const TABLES = {
 /** The titles braid gives a reviewer (`threadTitle`) and braid-pm a live checker, by their start: T3 cuts a long title off. The repository may have had another name. */
 const TITLES = [/^👀 \S+ \d{4}(?:\/[A-Z]{1,2})? review: /u, /^🧭 \S+ pm check: \d{4}(?:\/[A-Z]{1,2})? /u];
 
-const CHECKER = /^🧭 \S+ pm check: (\d{4}(?:\/[A-Z]{1,2})?) (.*)$/su;
+/** A PM's live checker's title: the item it checks, and the rest. */
+export const CHECKER = /^🧭 \S+ pm check: (\d{4}(?:\/[A-Z]{1,2})?) (.*)$/su;
 
 /**
  * The braid or strand a PM's checker checks, when its title names exactly one (0088/I), and it has no record or only programmes' ones; else null. Any other number that

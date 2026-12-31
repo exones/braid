@@ -224,7 +224,7 @@ function text(machine: readonly SetupCheck[] | undefined, projects: readonly Pro
     out.push(`  artifacts: this project ${partialText(s.project)}${largest}; all of ~/.braid/artifacts ${partialText(s.machine)}`);
     out.push(`  NuGet caches (~/.braid/nuget): ${partialText(s.nuget)}, shown only, never pruned`);
     if (p.pruned.length > 0) {
-      out.push(`  pruned artifacts: ${p.pruned.length} deleted in the last ${PRUNED_KEEP_DAYS} days, ${humanBytes(p.pruned.reduce((n, q) => n + q.bytes, 0))}${p.pruned.length > PRUNED_SHOWN ? `; the last ${PRUNED_SHOWN}` : ""}`);
+      out.push(`  pruned artifacts${p.pruned.some((q) => q.name.startsWith("scratchpad ")) ? " and scratchpads" : ""}: ${p.pruned.length} deleted in the last ${PRUNED_KEEP_DAYS} days, ${humanBytes(p.pruned.reduce((n, q) => n + q.bytes, 0))}${p.pruned.length > PRUNED_SHOWN ? `; the last ${PRUNED_SHOWN}` : ""}`);
       for (const q of p.pruned.slice(0, PRUNED_SHOWN)) {
         out.push(`    ${q.name}  ${q.item}  ${humanBytes(q.bytes)}  ${q.at.slice(0, 10)}${q.kept === 0 ? "" : `  kept ${q.kept} cited file${q.kept === 1 ? "" : "s"}`}${q.failed !== undefined ? `  not all of it: ${q.failed}` : q.going === true ? "  maybe not all of it: the run didn't end" : ""}`);
       }
