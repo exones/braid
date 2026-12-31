@@ -30,11 +30,15 @@ The pause at the threshold reads the value itself and isn't touched.
 - One point, by the PM (2026-12-30): every drop seen was exactly 1. No smoothing, no new setting, no change of the stored format of `pace.json`.
 - `test/pace.test.ts` is also changed by 0205 (The board has no Needs You lane), at its end. Put the new tests beside the existing test about a drop with the same reset, so the two don't conflict.
 
+## Plan
+
+Tests beside the existing drop test, shown failing on the old code; then the rule in `addReading`, `docs/cli.md` and `docs/decisions.md`.
+
 ## Completion
 
-- [ ] A one-point fall with the same reset keeps the curve and the measured hours.
+- [x] A one-point fall with the same reset keeps the curve and the measured hours.
   Proof: unit tests in `test/pace.test.ts`: 88, 87, 88, 89 keeps the runs, the hours and one step to 89, with no event; 88, 87, 87, 87 (the lower value stays) keeps the runs and extends the last one. They fail on today's code.
-- [ ] A real drop still starts the measuring anew.
+- [x] A real drop still starts the measuring anew.
   Proof: unit tests: a fall of 2 at once, a fall of 1 and then 1 more, and a new reset each start anew with today's events.
-- [ ] The docs describe the behaviour this braid built.
+- [x] The docs describe the behaviour this braid built.
   Proof: `docs/board.md`, `docs/cli.md` and `docs/decisions.md` searched for the drop rule; each place that names it is right, or the report says there is none.
