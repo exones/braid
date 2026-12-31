@@ -6,6 +6,12 @@
       "at": "2026-12-31T21:08:48.666Z",
       "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
       "folder": "0226-reviews-and-proof-go-only-as-far-as-the"
+    },
+    {
+      "kind": "started",
+      "at": "2026-12-31T21:09:56.684Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A23ad038b-81cd-448f-a12d-9c06524d942b%3Adelegate-task%3A5db2e4b6-92eb-4e78-bef7-9a6c57bc42d1",
+      "branch": "braid/0226-reviews-and-proof-go-only-as-far-as-the"
     }
   ]
 }
