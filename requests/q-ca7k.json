@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-31T17:33:43.351Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-31T17:34:21.585Z",
+      "by": "pm",
+      "text": "Merge it: CI is green and the review has nothing blocking. Not checked live: nobody pressed the new buttons in a browser. Merge PR #872 at 57bc0065a23c924b53398ed3f10f9cb159453169"
     }
   ]
 }
