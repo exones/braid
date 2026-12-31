@@ -3,8 +3,8 @@ id: '0088/W'
 title: "braid clean ends with a table of what is left"
 status: Planned
 labels: ["kind:story", "tier:M"]
-dependencies: ['0088/I']
-order: 38
+dependencies: ['0088/X']
+order: 39
 ---
 
 ## Goal

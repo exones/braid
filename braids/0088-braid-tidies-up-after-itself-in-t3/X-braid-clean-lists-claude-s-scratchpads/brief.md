@@ -3,8 +3,8 @@ id: '0088/X'
 title: "braid clean lists Claude's scratchpads and removes old ones of finished helpers"
 status: Planned
 labels: ["kind:story", "tier:L", "ask:data"]
-dependencies: ['0088/W']
-order: 39
+dependencies: ['0088/I']
+order: 38
 ---
 
 ## Goal
@@ -39,7 +39,7 @@ Expected size: about 500 lines in 6 files, half of them tests.
 - **When a scratchpad goes** (whole-project run, `--yes`): the thread has stopped (`childGoesOn`), its last run ended at least 7 days ago, and no file in the folder is younger than 7 days. Ask the database first, so only candidates are walked.
 - **Always kept and named:** one that holds a git repository or worktree, one with a file named in a braid's texts (the artifact prune's citation rule), one that can't be read whole, and everything when the database can't be read.
 - Links and Windows junctions go as links; what they point to is never opened, measured or deleted. Only files listed before the deletion go. Each removal is asked for again right before it starts, and is recorded with name, item, size and date, as the artifact prune does.
-- **The list:** in the table of 0088/W, one row per scratchpad of 100 MB or more, and one line for the rest (how many, how big, how many empty). Sizes come from `~/.braid/sizes.json` within today's time limits, `?` when not measured yet.
+- **The list:** its own short section of the output, one line per scratchpad of 100 MB or more, and one line for the rest (how many, how big, how many empty). 0088/W later folds it into its table. Sizes come from `~/.braid/sizes.json` within today's time limits, `?` when not measured yet.
 
 ## Already decided
 
