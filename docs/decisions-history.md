@@ -104,6 +104,7 @@ Decisions that still hold in part, as their rows read before the current text re
 
 ## Decision log
 
+- 2026-12-31, user: adopted D0223.1, the shipped `free` preset asks about security (built in 0223). Documented in [autonomy presets](autonomy.md#free).
 - 2026-12-28, user (0214, A review can be launched for a braid's extra pull request; bumpy-lemon-dc9f): adopted D0214.1: a full URL of this repository takes an extra PR for the item. Reason: such a review was refused and started by hand, off the record.
 - 2026-12-24, the braid's plan (0193, An accepted change stays accepted; built in 0193/A): adopted D0193.1: hand-offs, and checkpoints of an item whose PR waits for its merge, go to the record branch. D0106.1 and D0120.1 changed; their former rows are under former wording.
 - 2026-12-23, user (0192/C, Local test runs give way to other work): adopted D0192.3: outside CI a test run here has a low priority, runs at most 6 files at once and stops on a file name that doesn't exist. D-gate-slots' half-the-cores sentence changed; its former row is under former wording. Reason: agents share the computer.
