@@ -1,0 +1,19 @@
+{
+  "code": "q-fob8",
+  "item": "0060",
+  "kind": "question",
+  "text": "finished and merged on 2026-11-26 (PR #324); only its status can't be set to Done, a fault in braid noted as a leftover",
+  "words": "bright penguin",
+  "by": "coordinator",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "self",
+  "doneWhen": "time:2027-01-08T09:00:00.000Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-31T11:27:54.611Z",
+      "by": "coordinator"
+    }
+  ]
+}
