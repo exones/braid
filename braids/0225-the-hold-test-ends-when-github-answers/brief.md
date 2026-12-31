@@ -35,11 +35,19 @@ Found by 0222's worker and read again by its sprinter:
 
 ## Completion
 
-- [ ] A Hold that ends with a note ends the test's wait.
+- [x] A Hold that ends with a note ends the test's wait.
   Proof: a case with a `gh` that fails or is slow, which hangs on today's code and passes now.
-- [ ] The wait can't run into the runner's limit.
+- [x] The wait can't run into the runner's limit.
   Proof: the loop's own limit, with a message that names the state.
 - [ ] Both `verify` checks are green on the PR's head.
   Proof: CI; the report names how long this test took on Windows.
-- [ ] No docs change: only a test changes.
+- [x] No docs change: only a test changes.
   Proof: the PR's file list.
+
+## Plan
+
+Only `test/board-action-threads.test.ts` changes.
+
+1. A stand-in `gh` on this file's `PATH` (`gh.exe` as a copy of node with a preload on Windows, as `test/beside-reads.test.ts` does; a shell script elsewhere): it answers "no GitHub" at once, or HTTP 502 when a case sets `FAKE_GH_DOWN`.
+2. The click loop gets a 60 s limit that names the click's state, and a new case: a Hold of a programme while GitHub is down. Run it first without the `noted` condition: it must fail at the limit.
+3. The loop counts `noted` as finished.
