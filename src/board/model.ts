@@ -501,7 +501,7 @@ export interface Signals {
   /** When the user left it; null when not left. */
   readonly leftAt?: (fault: Fault) => string | null;
   /** Set while one braid is derived: its alarms send nothing (`hushed`, src/board/alarms.ts). */
-  readonly hush?: "all" | "paused" | undefined;
+  readonly hush?: "all" | "paused" | "soft" | undefined;
   /** The failures of idle threads by thread id (src/board/failure.ts); a stall names its thread's. Absent: none. */
   readonly failures?: ReadonlyMap<string, Failure>;
   /** Whether the stall of this alarm id was nudged (and so is shown as the stall after a nudge). Absent: never. */
@@ -873,7 +873,7 @@ function stallsOf(o: { readonly id: string; readonly key: string; readonly holds
   // A braid waiting on its PR's checks or on its own handover isn't idle: no clock, so no nudge and no stall.
   const since = raise(o.id, "stalled", o.holds, stallFault, undefined, o.off || (o.waiting && o.holds === true) || paused !== null);
   /** A held braid's pause record says nothing of its limit pause: what it hides isn't over, so the marks stay. */
-  const holdsOf = (fault: Fault | undefined): boolean | null => (agents === undefined || (fault === undefined && sig.hush === "all") ? null : fault !== undefined);
+  const holdsOf = (fault: Fault | undefined): boolean | null => (agents === undefined || (fault === undefined && (sig.hush === "all" || sig.hush === "soft")) ? null : fault !== undefined);
   const lapsed = paused !== null && phaseOf(paused, sig.now) === "over" ? stalledSince(paused) : null;
   const idle = braid && awake.coordinators?.has(number) !== true && ![...awake.threads].some(([id, running]) => id.slice(0, 4) === number && running.length > 0);
   const lapsedFault: Fault | undefined = agents === undefined || paused === null || lapsed === null || !idle ? undefined : {
@@ -1090,7 +1090,7 @@ export function derive(word: Status, labels: readonly string[], key: string, gh:
     (question
         ? { reason: "question", need: { ...plain, kind: "question", text: "An agent asked a question: answer it in its thread", verb: "asked", age: null, since: null } }
         : waitsMerge && pr !== null
-          ? { reason: null, need: { ...plain, kind: "review", text: `Merge PR #${pr.number}`, verb: "asked", age: null, since: null, pr: pr.number, ...toldLine(sig, mergeFault) } }
+          ? { reason: null, need: { ...plain, kind: "review", text: `Merge PR #${pr.number}`, verb: "asked", age: null, since: null, pr: pr.number, ...mergeSign(sig, mergeFault, pr.number) } }
           : failed !== null
             ? { reason: "checks failed", need: { ...plain, kind: "checks failed", text: `Checks failed${names.length > 0 ? `: ${names.join(", ")}` : ""}; fix or retry`, verb: "for", age: age(failed, sig.now), since: failed, ...toldLine(sig, checksFault) } }
             : null);
@@ -1272,8 +1272,9 @@ function doneAtOf(item: Item, pr: PullRequest | null, sig: Signals, status: Stat
 export type Carded = BraidCard & { readonly alarms: readonly Alarm[] };
 
 /**
- * Whether braid `number`'s alarms send nothing (0205/B): held, snoozed (a question of it or its programme), or not active (queued or
- * not started, with nothing of it running) is `all`; paused for a limit is `paused`, which leaves the pause's own alarms.
+ * Whether braid `number`'s alarms send nothing (0205/B): held or its programme snoozed is `all`; paused for a limit is `paused`, which
+ * leaves the pause's own alarms. A snoozed question of it, or a braid not active (queued or not started, with nothing of it running),
+ * is `soft`, which leaves its merge (0205/F); with a limit pause as well it is `all`.
  */
 function hushOf(braid: Braid, status: Status, gh: Github, t3: T3, sig: Signals): Signals["hush"] {
   const number = braid.number;
@@ -1281,10 +1282,22 @@ function hushOf(braid: Braid, status: Status, gh: Github, t3: T3, sig: Signals):
   const slug = programmeOfRequest({ id: number }, sig.plans);
   const word = statusWord(status) ?? status;
   const asleep = !runsNow(number, gh, t3) && (queueSlotOf(number, sig) !== null || (braid.unreadable === undefined && word !== "Working" && !finished(word)));
-  if ((pause !== undefined && reasonOf(pause) === "hold") || (slug !== null && programmeSnooze(slug, sig) !== null) || snoozedMarks(number, sig).snoozed !== undefined || asleep) {
+  if ((pause !== undefined && reasonOf(pause) === "hold") || (slug !== null && programmeSnooze(slug, sig) !== null)) {
     return "all";
   }
-  return pause === undefined ? undefined : "paused";
+  const soft = asleep || snoozedMarks(number, sig).snoozed !== undefined;
+  if (pause !== undefined) {
+    return soft ? "all" : "paused";
+  }
+  return soft ? "soft" : undefined;
+}
+
+/** A merge's mark on its card: as any alarm's, or while the braid is quiet (held, a limit pause) a quiet one, so it isn't gone (0205/F). */
+function mergeSign(sig: Signals, fault: Fault | undefined, pr: number): { readonly told?: string; readonly alarm?: BrokeMark } {
+  if (fault === undefined || !hushed(sig, "merge")) {
+    return toldLine(sig, fault);
+  }
+  return { alarm: { name: fault.name, title: `Merge PR #${pr}`, line: null, left: null, user: false, merge: true } };
 }
 
 export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Signals = noSignals(), ctx: StartContext = NO_START): Carded {

@@ -79,8 +79,8 @@ interface Scene {
 const messages = () => Promise.resolve({ status: 0, stdout: "", stderr: "" });
 
 /** One board of a project: each look derives the board at a minute, keeps its clocks and sends the agents' messages. */
-function live(scene: () => Scene, pm: boolean, w: { root: string } = world()) {
-  const step = nudger(messages);
+function live(scene: () => Scene, pm: boolean, w: { root: string } = world(), send: (root: string, args: readonly string[], input?: string) => ReturnType<typeof messages> = messages) {
+  const step = nudger(send);
   const look = async (m: number): Promise<any> => {
     const { braid, others = [], who, gh = GH, extra = {} } = scene();
     const sig = { ...signals.readSignals(w.root, gh, at(m)), ...(pm ? { plans: plans() } : {}), ...extra };
@@ -559,3 +559,88 @@ test("braid board --demo shows every kind of row, and alarms with agents", async
   assert.deepEqual([...new Set(b.rows.map((r: any) => r.kind))].sort(), ["alarm", "limit", "merge", "pm", "t3"]);
   assert.ok(b.withAgents.length > 0);
 });
+
+// 0205/F: a merge nobody asked for reaches the user whatever keeps the braid's other alarms quiet.
+const accepted = { braid: stranded, gh: pr("passing"), extra: { lifecycle: acceptedLife } };
+const snoozedQuestion = { id: "0007/B", code: "q-hush", kind: "question", text: "Which?", at: iso(-1), state: "open", thread: CO, events: [] };
+const planWith = (pm: boolean, extra: readonly string[]): any[] => [planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", ...(pm ? [`thread: ${PM}`] : []), "state: running", "rows:", "  - P1 | 0007 | Seven | running", ...extra, "---", ""].join("\n"))];
+const withExtra = (extra: object): Scene => ({ ...accepted, extra: { ...accepted.extra, ...extra } });
+const later = { at: iso(-1), until: iso(5000), by: "user", note: null };
+const QUIET_MERGE_GOES_ON: Readonly<Record<string, (pm: boolean) => Scene>> = {
+  "a snoozed question of another strand": () => withExtra({ requests: new Map([["0007/B", snoozedQuestion]]), open: [snoozedQuestion], snoozes: new Map([["q-hush", later]]) }),
+  "a braid in the line with nothing running": (pm) => withExtra({ plans: planWith(pm, ["queue:", `  - 0007 ${iso(-60)}`]) }),
+};
+
+/** What was sent about the merge, as "minute who". */
+const merges = (sent: readonly [number, string, string][]): string[] => sent.filter(([, , text]) => /PR #7 accepted/.test(text)).map(([m, thread]) => `${m} ${thread === PM ? "pm" : thread}`);
+
+function recording(scene: () => Scene, pm: boolean) {
+  const sent: [number, string, string][] = [];
+  let now = 0;
+  const b = live(scene, pm, world(), (_root, args, input) => {
+    sent.push([now, args[2] as string, input as string]);
+    return messages();
+  });
+  const look = (m: number): Promise<any> => {
+    now = m;
+    return b.look(m);
+  };
+  return { look, sent };
+}
+
+const mergeRows = (b: any): any[] => b.rows.filter((r: any) => r.kind === "merge");
+
+for (const [name, sceneOf] of Object.entries(QUIET_MERGE_GOES_ON)) {
+  for (const pm of [true, false]) {
+    test(`an unasked merge with ${name}, ${pm ? "with" : "without"} a PM: told, a row at its time, counted and pushed once`, async () => {
+      const b = recording(() => sceneOf(pm), pm);
+      await b.look(0);
+      let shown = await b.look(1);
+      if (pm) {
+        shown = await b.look(11);
+        assert.deepEqual(mergeRows(shown), []);
+        shown = await b.look(59);
+        assert.deepEqual(mergeRows(shown), []);
+        shown = await b.look(61);
+      }
+      await b.look(70);
+      assert.deepEqual(merges(b.sent), pm ? ["11 pm"] : []);
+      assert.equal(mergeRows(shown).length, 1);
+      assert.equal(count(shown) - list.shownCount([...shown.questions, ...shown.rows.filter((r: any) => r.kind !== "merge")], list.NO_FILTER), 1, `counted: ${JSON.stringify(shown.rows.map((r: any) => r.text))}`);
+      assert.equal(rowPushes(shown, mergeRows(shown)).length, 1);
+      assert.match(JSON.stringify(marked(shown).waits), /Merge PR #7/);
+    });
+  }
+}
+
+const NOTHING_SENT: Readonly<Record<string, object>> = {
+  "a snoozed programme": { snoozes: new Map([["pm/p", later]]) },
+  "a hold": { pauses: paused({ reason: "hold", by: "user", thread: null, hold: { words: "wait", waitsFor: null } }) },
+  "a limit pause": { pauses: paused({ by: "coordinator", resumeAt: iso(5000) }) },
+};
+
+for (const [name, quiet] of Object.entries(NOTHING_SENT)) {
+  test(`an unasked merge under ${name}: nothing sent, the card keeps a quiet mark; at its end one row, one push, told once`, async () => {
+    let on = true;
+    const b = recording(() => (on ? withExtra(quiet) : accepted), true);
+    let shown = await b.look(0);
+    for (const m of [11, 70]) {
+      shown = await b.look(m);
+    }
+    assert.deepEqual(merges(b.sent), []);
+    assert.deepEqual(mergeRows(shown), []);
+    const mark = (marked(shown).broke as any[]).find((x) => x.title === "Merge PR #7");
+    assert.deepEqual(mark === undefined ? null : [mark.red, mark.line, mark.row], [false, null, null], JSON.stringify(marked(shown)));
+    on = false;
+    const keys = new Set<string>();
+    for (const m of [71, 82, 95, 140]) {
+      shown = await b.look(m);
+      for (const push of rowPushes(shown, mergeRows(shown))) {
+        keys.add(push.key);
+      }
+    }
+    assert.equal(mergeRows(shown).length, 1);
+    assert.equal(keys.size, 1);
+    assert.equal(merges(b.sent).length, 1, merges(b.sent).join(", "));
+  });
+}
