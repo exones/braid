@@ -293,22 +293,38 @@ test("a junction that names its target by volume goes as a link and the files be
   assert.equal(readFileSync(kept, "utf8"), "keep");
 });
 
-test("what can't be told to be a folder or a link is not gone into and keeps the folder, with the reason (0088/Y)", () => {
+/** Deletes a scratch folder whose folder `sealed` answers `readlink` with `code`, by a module loaded before the delete. */
+function unreadable(code: string) {
   const dir = join(dirname(repo().root), "unsure");
   const inside = join(dir, "sealed", "inside.txt");
   mkdirSync(dirname(inside), { recursive: true });
   writeFileSync(inside, "x");
-  // `readlink` fails for the folder `sealed`, by a module loaded before the delete.
   const preload = `import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 const real = fs.promises.readlink;
 fs.promises.readlink = async (p, ...rest) => {
-  if (String(p).endsWith("sealed")) throw Object.assign(new Error("EIO: injected"), { code: "EIO" });
+  if (String(p).endsWith("sealed")) throw Object.assign(new Error("${code}: injected"), { code: "${code}" });
   return real(p, ...rest);
 };
 syncBuiltinESMExports();`;
-  const r = runScript({ path: dir }, "--import", `data:text/javascript,${encodeURIComponent(preload)}`);
+  return { dir, inside, r: runScript({ path: dir }, "--import", `data:text/javascript,${encodeURIComponent(preload)}`) };
+}
+const keptUnsure = ({ inside, r }: ReturnType<typeof unreadable>, code: string): void => {
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /can't tell whether .*sealed is a folder or a link, so it stays \(EIO: injected\)/);
+  assert.match(r.stderr, new RegExp(`can't tell whether .*sealed is a folder or a link, so it stays \\(${code}: injected\\)`));
   assert.ok(existsSync(inside));
+};
+
+test("what can't be told to be a folder or a link is not gone into and keeps the folder, with the reason (0088/Y)", () => {
+  keptUnsure(unreadable("EIO"), "EIO");
+});
+
+test("EISDIR from `readlink`, as on a Windows volume without reparse points, is no link there; elsewhere it keeps the folder (0088/Y)", () => {
+  const got = unreadable("EISDIR");
+  if (process.platform !== "win32") {
+    keptUnsure(got, "EISDIR");
+    return;
+  }
+  assert.equal(got.r.status, 0, got.r.stderr);
+  assert.ok(!existsSync(got.dir));
 });

@@ -4,11 +4,11 @@
 
 `braid clean` emptied the folder behind a Windows junction that names its target by volume (`\\?\Volume{…}\`): Node's `lstat` calls such a junction a folder, so the delete walked into it.
 
-`src/braids/delete-folder.ts` now goes into a folder only when `lstat`, the entry of the parent's `readdir` and `readlink` all call it no link (`kind`). This holds for every folder of the walk, for every step to one of `first`, and for the folder itself. Such a junction is removed with `rmdir` (`unlink` fails on it with `EPERM`); its target is never opened. When the kind can't be told, the delete stops there, the folder stays, and the run says `braid can't tell whether <path> is a folder or a link, so it stays (<why>)`.
+`src/braids/delete-folder.ts` now goes into a folder only when `lstat`, the entry of the parent's `readdir` and `readlink` all call it no link (`kind`). This holds for every folder of the walk, for every step to one of `first`, and for the folder itself. Such a junction is removed with `rmdir` (`unlink` fails on it with `EPERM`); its target is never opened. On a Windows volume without reparse points (exFAT, FAT32) `readlink` fails with `EISDIR` for a folder, which counts as no link there (the review's finding). When the kind can't be told, the delete stops there, the folder stays, and the run says `braid can't tell whether <path> is a folder or a link, so it stays (<why>)`.
 
 ## Validation
 
-Two tests in `test/clean-stopped-submodules.test.ts`: a volume junction in an ignored folder of a checkout with and without submodules, on the way to one of `first`, and in the folder's own place; and a folder whose `readlink` fails. Both fail on the old code and pass now.
+Two tests in `test/clean-stopped-submodules.test.ts`: a volume junction in an ignored folder of a checkout with and without submodules, on the way to one of `first`, and in the folder's own place; a folder whose `readlink` fails, and one whose `readlink` fails with `EISDIR`. The first two fail on the old code; all pass now.
 
 ## The other deletes (read, not changed: neither uses this function)
 
@@ -31,14 +31,15 @@ Needs the user: none
 
 ## Verified
 
-- A volume junction goes as a link and the files behind it stay, with and without submodules; an unreadable kind keeps the folder: `braid gate -- npm run test -- test/clean-stopped-submodules.test.ts`, tests 30, pass 30, fail 0, skipped 0 (Windows, Node 26.13).
+- A volume junction goes as a link and the files behind it stay, with and without submodules; an unreadable kind keeps the folder: `braid gate -- npm run test -- test/clean-stopped-submodules.test.ts`, tests 31, pass 31, fail 0, skipped 0 (Windows, Node 26.13).
 - Both new tests fail on the old `delete-folder.ts`: `node --test --test-name-pattern 0088/Y …`, tests 2, fail 2; the first with `ENOENT` for the file behind the junction.
 - What Node says of such a junction: log, the `Found:` entry.
 - Worker gate: `braid gate` (`npm run typecheck`, both `tsc` runs) exit 0.
 
 ## Assumed or not checked
 
-- assumed: a folder that is another kind of reparse point (such as a cloud placeholder), which `readdir` also calls a link, now stays when it holds files (`rmdir` refuses it) where it was walked before; not tried.
+- not covered, assumed: a folder that is another kind of reparse point (such as a cloud placeholder), which `readdir` also calls a link, now stays when it holds files (`rmdir` refuses it) where it was walked before; not tried.
+- assumed: that a volume without reparse points answers `EISDIR` (from the review and libuv's mapping); tested with an injected error, on no such volume.
 - not checked: what `git worktree remove --force`, used for a locked folder or submodules braid can't read, does with such a junction.
 - not checked: the orphan folders' `rmSync` on Node 24.
 - not checked here: the other tests of the delete (`test/clean-steps.test.ts` among them) and Linux; CI runs them.

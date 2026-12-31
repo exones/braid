@@ -1,6 +1,6 @@
 // Deletes one checked folder, as its own process (0097/G, `removeWorktree`): a delete that stops making progress can hang in the system, and only a
 // process can be given up for certain. It has no total limit. After `stallMs` in which nothing more was deleted it says `stalled` and ends itself.
-// A link is deleted, never followed: a folder is gone into only when it is certainly one (`kind`, 0088/Y). The order leaves a folder the next run finishes wherever it stops: the files the half-deleted check would keep
+// A link is deleted, never followed (`kind`, 0088/Y). The order leaves a folder the next run finishes wherever it stops: the files the half-deleted check would keep
 // (`first`: the root `temp/`, empty and globally ignored files), then `.git`, then the rest, the ignore rules last. The git folders of its submodules
 // (`modules`, in git's record of the worktree) are needed to judge what is left, so one rename sets them aside, only when no file is left (0088/I).
 import { writeSync, type Dirent } from "node:fs";
@@ -100,11 +100,12 @@ async function kind(path: Name, listed?: Entry): Promise<"gone" | "leaf" | "junc
     if (entry?.isDirectory() !== true) {
       throw unsure("its folder's listing doesn't say");
     }
-    // It fails with EINVAL for what is no link.
+    // It fails with EINVAL for what is no link; on a Windows volume without reparse points (exFAT, FAT32) with EISDIR, "invalid function".
     return await readlink(path).then(
       () => "junction" as const,
       (error: unknown) => {
-        if ((error as NodeJS.ErrnoException).code === "EINVAL") {
+        const { code } = error as NodeJS.ErrnoException;
+        if (code === "EINVAL" || (code === "EISDIR" && process.platform === "win32")) {
           return "folder" as const;
         }
         throw error;
