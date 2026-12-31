@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "0088/I and X, then its PR into main; 0222, then 0224 (small fixes); P111: judging when the braid run is done"
+next: "0225 (the hanging Hold test), then 0222 and 0088/X go on; 0088's PR into main; then 0224; P111: the judging runs"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1748,3 +1748,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2026-12-31 16:31: P111: the user's blind look is finished, before any verdict: 'I wouldn't know to give preference to any of the options... Icons R. but otherwise I don't would know to choose'. Sent word for word to the experimenter; no order and no scores. The copies stay up until the result.
 - 2026-12-31 16:31: pacing: the biggest programme lost nothing in the T3 crash and goes down to 2 at work until 3 January, no deadline at risk. From 4 to 8 January it needs up to 4 for its release candidate on 7 January. By the evening of 3 January the PM tells it whether 4 fits the week's usage; if not, the user decides what may move.
 - 2026-12-31 16:34: P111: user: 'I think we have sufficient info, I guess if anything, we will just wait more and gain nothing with braid nitpicking and obsessing about milliseconds. what do you think?' The PM agrees: the judging starts now, with the head of braid's open final PR, recorded as not finished by itself. Stopping braid's run is asked separately.
+- 2026-12-31 16:36: the hanging test is a fault in the test, not in Hold: its waiting loop never expects a click that ended with a note. PM decision: its own small fix into main, 0225 (The Hold test ends when GitHub answers slowly), sprinter launched; #872 (0222) and #874 (0088/X) wait for it. Instead of putting it into #872, because it blocks both.
