@@ -1,0 +1,23 @@
+{
+  "code": "q-ca7k",
+  "item": "0222",
+  "kind": "review",
+  "text": "review PR #872 at 57bc006",
+  "context": "**Where:** the braid project, the board's page; a fast-lane fix.\n\n**What this is about:** when you answered one question twice, once in an agent's thread and once on the board, the board showed a red failure and \"You answered 6 s after you\". PR #872 changes that:\n- The same answer twice: the second press ends by itself, with no card, line or note.\n- A different answer: the card says \"You answered this twice\", with the buttons \"Keep the recorded one\" and \"Use “A” instead\".\n- A press that came second, after your answer or the PM's, is a note to read, not a failure. Every other refusal stays red.\n\n**What was checked:**\n- An independent review found two faults in the first version. Both are fixed, and the last review, at 87a53f7, has nothing blocking.\n- After that review only main came in, without a conflict: this PR's own changes are identical at 57bc006, so there was no new review.\n- CI is green at 57bc006 on Windows and Ubuntu. The Windows check was red before because of a hanging test, which 0225 (The Hold test ends when GitHub answers slowly) fixed in main.\n- Not checked live: the card's picture was rendered from the page's components on made-up data, and its buttons weren't pressed in a browser.\n\n**Size:** 254 changed lines against about 100 expected, tests and docs included. The goal didn't change.\n\n**What your answer unblocks:** the merge into main, which finishes 0222.",
+  "words": "lucky cactus",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Ac94a7696-d67f-4f52-ae02-1737b8169a17%3Adelegate-task%3Ac40472a1-c015-4611-9738-38cff8bf8378",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:872",
+  "pr": 872,
+  "head": "57bc0065a23c924b53398ed3f10f9cb159453169",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-31T17:33:43.351Z",
+      "by": "coordinator"
+    }
+  ]
+}
