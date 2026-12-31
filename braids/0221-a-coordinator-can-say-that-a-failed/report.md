@@ -18,7 +18,7 @@ Needs the user: none
 ## Verified
 
 - Gate (`npm run typecheck` through `braid gate`): exit 0.
-- New tests, `test/board-climb.test.ts` (name pattern `timed wait|^failed checks:`): 9 of 9 pass. With `src` and `web` of the base commit, 8 fail; the one that passes pins today's behaviour (a wait opened before the failure changes nothing).
+- New tests, `test/board-climb.test.ts` (name pattern `timed wait|^failed checks:`): 10 of 10 pass. With `src` and `web` of the base commit, 8 of the first 9 fail; the one that passes pins today's behaviour (a wait opened before the failure changes nothing). The tenth, for a check that passed and failed again, fails with `src` of 11c9f690.
 - New test in `test/board-rows.test.ts` passes (with the two existing failed-checks cases, 3 of 3) and fails with the base code.
 - `test/cli.test.ts` 7 of 7, `test/cli-wording.test.ts` 3 of 3, `npm run build`: exit 0.
 
