@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "Only finishing: 0225, then 0222 and 0088's PR into main; P111: the result tonight, speed later. Then nothing new: the week's usage goes to the biggest programme; 0224 waits"
+next: "Only finishing: 0225, 0222, 0088's PR into main; P111: result tonight, then speed and process review"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1751,3 +1751,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2026-12-31 16:36: the hanging test is a fault in the test, not in Hold: its waiting loop never expects a click that ended with a note. PM decision: its own small fix into main, 0225 (The Hold test ends when GitHub answers slowly), sprinter launched; #872 (0222) and #874 (0088/X) wait for it. Instead of putting it into #872, because it blocks both.
 - 2026-12-31 16:38: P111: user: 'I think you can run the judge on the current version and see if it ever finishes on the side.' All four are judged now, braid's at the head of its open final PR; braid's run goes on untouched until it finishes or until Saturday 2 January 18:00.
 - 2026-12-31 16:50: pacing, the user: 'survey pacing and try to keep the work on pace … for you there is nothing left to do and we give everything to' the biggest programme (the last word was garbled; understood so). Here only half-done work ends (0225, 0222, 0088, the judging of P111); 0224 and everything else waits until the usage allows it. 12% used at 16:48, about 0.52% an hour left for all until Thursday 7 January 07:00.
+- 2026-12-31 16:56: P111: the user asks for a second look after the blind judging: 'another set of guys would look at the threads and how the work actually went from the point of view of the execution, coordination, etc. What was good, what was bad.' Two fresh reviewers, after the blind verdicts are locked, same seven questions for all four runs, about 2% of the week at most; follows tonight's result. The PM's own notes on the runs are held back until both are done.
