@@ -2,6 +2,7 @@
 // the press until the board says it has it. A click the board doesn't confirm stays in the browser under its id and is sent again when
 // the board answers; what the board has, its outgoing list says (src/board/outgoing-view.ts). Pure, so tests can check it;
 // web/src/sends.ts keeps the list in the browser's local storage and sends.
+import { onceLettered } from "./question-list.js";
 
 /** How long a click the board didn't confirm is sent again by itself; after that the page asks. */
 export const KEEP_MS = 10 * 60_000;
@@ -118,17 +119,23 @@ export interface Closed {
   readonly outcome: "acknowledged" | "dismissed" | null;
 }
 
-/** Whether the record's closing is this click's own (sent again after it had arrived). */
-export function ownAnswer(s: Send, closed: Closed | undefined): boolean {
-  if (closed === undefined || closed.by !== "user" || isSnooze(s)) {
+/**
+ * Whether the user's own recorded answer says what this click says: the same option or the same text, ignoring case and outer spaces
+ * (0222). `said`: the click's words, an option's letter and also the letter with its option (`A · both`).
+ */
+export function saysSame(closed: Closed | undefined, press: string, said: readonly string[]): boolean {
+  if (closed?.by !== "user") {
     return false;
   }
-  if (s.press === "ack" || s.press === "dismiss") {
-    return closed.outcome === (s.press === "ack" ? "acknowledged" : "dismissed");
+  if (press === "ack" || press === "dismiss") {
+    return closed.outcome === (press === "ack" ? "acknowledged" : "dismissed");
   }
-  const text = s.press === "text" ? s.label.trim() : s.press;
-  return closed.outcome === null && (closed.answer === text || closed.answer.startsWith(`${text.toUpperCase()}. `));
+  const plain = (text: string): string => onceLettered(text.trim().replace(/^([A-D]) · /, "$1. ")).toLowerCase();
+  return closed.outcome === null && said.some((s) => plain(s) === plain(closed.answer));
 }
+
+/** Whether the record's closing says what this click does: its own (sent again after it had arrived), or the user's same answer. */
+export const ownAnswer = (s: Send, closed: Closed | undefined): boolean => !isSnooze(s) && saysSame(closed, s.press, s.press === "text" ? [s.label] : [s.press, s.label]);
 
 /** The next card to open after `key` was answered; what the user has open meanwhile stays, and none opens by itself while a tap waits. */
 export const openedAfter = (opened: string | null, key: string, next: string | null, waiting: boolean): string | null => (opened !== key ? opened : waiting ? null : next);

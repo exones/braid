@@ -100,6 +100,9 @@ function stepsOf(o: TaggedOutgoing, waiting: boolean, behind: boolean, phone: bo
     return [{ text: "✓ done", state: "done" }];
   }
   const out: Step[] = [{ text: phone ? "✓ saved" : "✓ saved here", state: "done" }];
+  if (cameSecond(o)) {
+    return [...out, { text: "already answered", state: "later" }];
+  }
   if (o.state === "refused") {
     return [...out, { text: "✕ refused", state: "failed" }];
   }
@@ -131,7 +134,12 @@ function stepsOf(o: TaggedOutgoing, waiting: boolean, behind: boolean, phone: bo
   return out;
 }
 
-const rowFails = (o: TaggedOutgoing): boolean => o.state !== "noted" && (o.back || o.state !== "waiting" || o.unsure === true);
+const ALREADY = / (is already|was) (answered|withdrawn|met) by /;
+
+/** An answer the record refused because one was there first: nothing failed, so it is a note to read and not red (0222). */
+const cameSecond = (o: TaggedOutgoing): boolean => o.action === "answer" && o.state === "refused" && ALREADY.test(` ${o.error ?? ""}`);
+
+const rowFails = (o: TaggedOutgoing): boolean => !cameSecond(o) && o.state !== "noted" && (o.back || o.state !== "waiting" || o.unsure === true);
 
 function rowEntry(o: TaggedOutgoing, before: readonly TaggedOutgoing[], now: number, phone: boolean): Entry {
   const active = before.filter((x) => x.project === o.project && x.state !== "refused" && x.state !== "noted" && x.unread !== true && !isOnce(x));
@@ -169,7 +177,7 @@ function rowEntry(o: TaggedOutgoing, before: readonly TaggedOutgoing[], now: num
     acts,
     failing: rowFails(o),
     unsaved: false,
-    ...(noted ? { noted } : {}),
+    ...(noted || cameSecond(o) ? { noted: true as const } : {}),
   };
 }
 
@@ -225,17 +233,19 @@ function keptEntry(s: Send, now: number, alive: boolean, phone: boolean): Entry 
 
 /** A click the board refused as the page sent it: it has no other place on a page whose questions are out of sight. */
 function refusedEntry(s: Send, now: number, phone: boolean): Entry {
+  const second = s.phase === "closed" && s.action === undefined && !isSnooze(s);
   return {
     key: `kept ${s.id}`,
     project: s.project,
     id: s.id,
     label: sendLabel(s),
     age: `${span(now - s.started)}${phone ? "" : " ago"}`,
-    steps: [{ text: "✕ refused", state: "failed" }],
+    steps: [second ? { text: "already answered", state: "later" } : { text: "✕ refused", state: "failed" }],
     error: ago(s.note ?? "The board refused it.", now),
     acts: ["ok"],
-    failing: true,
+    failing: !second,
     unsaved: false,
+    ...(second ? { noted: true as const } : {}),
   };
 }
 
@@ -291,8 +301,6 @@ export interface CameBack {
   /** Only the page has it: the board refused it as it was sent. */
   readonly own: boolean;
 }
-
-const ALREADY = / (is already|was) (answered|withdrawn|met) by /;
 
 export function cameBack(rows: readonly TaggedOutgoing[], sends: readonly Send[]): CameBack[] {
   const fromRows = rows.flatMap((o): CameBack[] => {

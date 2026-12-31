@@ -5,6 +5,7 @@ import { useKept } from "./kept.ts";
 import { useGuard } from "./waits.ts";
 import type { TaggedDecided, TaggedQuestion } from "../../src/board/combined.ts";
 import { span, type CameBack } from "../../src/board/outgoing-view.ts";
+import { onceLettered } from "../../src/board/question-list.ts";
 import { answerFactsOf, closeOutgoing, reload, retryOutgoing, type Facts } from "./api.ts";
 import { dropSend, sendAgain, submit, useSends } from "./sends.ts";
 import { CodeChip } from "./App.tsx";
@@ -84,7 +85,7 @@ export function BackNote({ came, refresh, onElse }: { came: CameBack; refresh: (
   );
 }
 
-/** "The PM answered 20 s before you: “B, without tax”." with what was yours, and what to do about it. */
+/** "The PM answered 20 s before you: “B, without tax”." with what was yours, or that the user answered twice, and what to do about it. */
 function Already({ came, decided, refresh, of }: { came: CameBack; decided: TaggedDecided | undefined; refresh: () => void; of: string | undefined }) {
   const { busy, said, run } = useRun();
   // Kept across a view switch (0218): the facts the user is reading before "Yes, change it".
@@ -92,22 +93,29 @@ function Already({ came, decided, refresh, of }: { came: CameBack; decided: Tagg
   const guard = useGuard();
   const pm = decided?.by === "pm";
   const gap = decided === undefined ? 0 : came.at - Date.parse(decided.at);
-  const theirs = decided === undefined ? null : (decided.outcome ?? decided.answer);
+  const theirs = decided === undefined ? null : (decided.outcome ?? onceLettered(decided.answer));
+  // The first one was the user's too (0222): the same person twice, so no "yours" and "theirs".
+  const twice = decided?.by === "user";
+  const letter = /^[a-d]$/i.test(came.text) ? came.text.toUpperCase() : null;
+  const short = letter ?? (came.text.length > 30 ? `${came.text.slice(0, 30).trimEnd()}…` : came.text);
   const change = async () => setFacts((await answerFactsOf(came.project, came.handle)).facts);
   const confirm = (at: string) => {
-    const letter = /^[a-d]$/i.test(came.text) ? came.text.toUpperCase() : null;
     return submit(came.project, came.handle, letter ?? "text", letter === null ? came.text : came.words, refresh, came.text, undefined, { change: at, ...(of === undefined ? {} : { of }) });
   };
   return (
     <div data-came-back role="alert" className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-[13px] text-amber-950">
       {theirs === null ? (
         <b>{came.why}</b>
+      ) : twice ? (
+        <>
+          <b>You answered this twice.</b> On the record: “{theirs}”; the agent works with it. Your press here was <Words words={came.words} />.
+        </>
       ) : (
         <>
           <b>
-            {pm ? "The PM" : "You"} {decided?.outcome != null ? "closed it" : "answered"} {span(Math.abs(gap))} {gap >= 0 ? (pm ? "before you" : "before this") : "after you"}: “{theirs}”{ends(theirs) ? "" : "."}
+            The PM answered {span(Math.abs(gap))} {gap >= 0 ? "before you" : "after you"}: “{theirs}”{ends(theirs) ? "" : "."}
           </b>{" "}
-          {!came.close && <>Yours was <Words words={came.words} />{ends(came.words) ? "" : "."} </>}The agent works with {pm ? "the PM's" : "that one"}.
+          {!came.close && <>Yours was <Words words={came.words} />{ends(came.words) ? "" : "."} </>}The agent works with the PM's.
         </>
       )}
       {facts !== null && (
@@ -119,11 +127,11 @@ function Already({ came, decided, refresh, of }: { came: CameBack; decided: Tagg
       )}
       <div ref={guard.ref} onPointerDown={guard.onPointerDown} className="mt-2 flex flex-wrap gap-1.5">
         <button type="button" disabled={busy} className={facts === null ? primary : plain} onClick={() => void run(() => drop(came))}>
-          {pm ? "Keep the PM's" : came.close ? "OK" : "Keep theirs"}
+          {pm ? "Keep the PM's" : twice ? "Keep the recorded one" : came.close ? "OK" : "Keep theirs"}
         </button>
         {!came.close && !came.snooze && (
           <button type="button" disabled={busy} className={facts === null ? plain : primary} onClick={() => void ((facts === null || guard.allows()) && run(() => (facts === null ? change() : confirm(facts.closed.at))))}>
-            {facts === null ? "Change it to mine" : "Yes, change it"}
+            {facts !== null ? "Yes, change it" : twice ? `Use “${short}” instead` : "Change it to mine"}
           </button>
         )}
       </div>

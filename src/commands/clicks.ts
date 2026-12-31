@@ -3,10 +3,11 @@
 // the page shows until the record has it.
 import type { Click, ClickKind, Outgoing } from "../board/outgoing.js";
 import { withClosed, type ReadSignals } from "../board/signals.js";
+import { saysSame } from "../board/sends.js";
 import { tellSnoozes } from "../board/snoozetell.js";
 import type { T3Runner } from "../board/t3.js";
 import { checkPublicText } from "../braids/private-text.js";
-import { cause, closedAs, closing, endings, handleOf, heard, loadRecordAsync, owed, READERS, REASONS, requestAt, REQUESTS_BRANCH, type Request } from "../braids/requests.js";
+import { cause, closedAs, closing, endings, handleOf, heard, loadRecordAsync, outcomeOf, owed, READERS, REASONS, requestAt, REQUESTS_BRANCH, type Request } from "../braids/requests.js";
 import { untilWords } from "../braids/snooze.js";
 import { UsageError } from "./usage-error.js";
 import { boardEnding, refuseReply, telling, type BoardReply, type ClickRef } from "./requests.js";
@@ -95,6 +96,17 @@ export function answerKind(root: string, now: (body: unknown, click: ClickRef) =
     after: (body) => (typeof body["change"] === "string" ? body["change"] : null),
     again: (first) => `Answer: your answer of ${minute(first.at)} is still going out; change that one instead of answering again; nothing changed`,
     record: async (c) => (await now(c.body, c)).warning ?? null,
+    moot: async (c) => {
+      const a = ask(c.body);
+      const r = await onRecord(root, a.handle);
+      const last = r === undefined ? null : closing(r);
+      if (r === undefined || last === null) {
+        return false;
+      }
+      const closed = { by: last.by === "user" ? ("user" as const) : ("pm" as const), answer: last.text ?? "", outcome: outcomeOf(r) };
+      // `said` has a letter's option with it, as the record would.
+      return "close" in a.reply ? saysSame(closed, a.reply.close, []) : saysSame(closed, "text", [a.reply.text, said(a, r)]);
+    },
     beaten: async (c, commit) => {
       const r = await onRecord(root, String(c.body["handle"]));
       const then = r === undefined ? null : await requestAt(root, commit, r.code);

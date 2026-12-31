@@ -41,11 +41,11 @@ Tests first, beside the existing ones of the Outgoing page, shown failing on tod
 
 ## Completion
 
-- [ ] The user's own differing answer reads as above, with those two buttons; the PM's case is unchanged.
+- [x] The user's own differing answer reads as above, with those two buttons; the PM's case is unchanged.
   Proof: page tests in `test/board-outgoing-page.test.ts` that fail on today's code, for the user first, the PM first, and a press before and after the recorded answer; a phone screenshot in the PR on made-up data.
-- [ ] The same answer twice leaves no card, line or note, for a click on the board's list and for one the page kept.
+- [x] The same answer twice leaves no card, line or note, for a click on the board's list and for one the page kept.
   Proof: one test each; a counter-test that "A BUT …" against "A" still shows the card.
-- [ ] A click that came second isn't red or counted as failing; every other refusal still is.
+- [x] A click that came second isn't red or counted as failing; every other refusal still is.
   Proof: tests of `lineOf` for both, that fail on today's code for the first.
-- [ ] The docs describe the behaviour this braid built.
+- [x] The docs describe the behaviour this braid built.
   Proof: `docs/board.md` ("What comes back", "The Outgoing line") says it.

@@ -403,3 +403,11 @@ The user, 2026-12-25, on wooden-guitar-yncw: "A. Remove the lane (recommended)",
 - **One count,** the panel's, in the header, on the phone's Requests tab and on the programmes.
 - **Places don't change:** a PR that waits only for the user still gives its slot and its place back, now read from the need. A Working card that waits for the user counts as waiting.
 - **No second nudge on update:** the PM's stored nudge state holds lanes, so it carries a version, and a state of the older shape is taken over as it is.
+
+## Your own second answer is not a failure (0222)
+
+The user answered one question in an agent's thread and on the board, and the page showed "You answered 6 s after you", "theirs" and "mine", and a red "1 failing"; they called it weird. The PM decided the rest ([the board](board.md#what-comes-back)); it is easy to undo.
+
+- The answer recorded first keeps counting, and nothing is changed without a press.
+- "The same" is decided from the recorded answer, never from an error's words: the same option or text, ignoring case and outer spaces. Then the click ends by itself. "A BUT …" against "A" differs, because the words may matter.
+- A click that came second, after the user's or the PM's answer, is a note and not a failure: an answer is on the record and the agent has it.
