@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-31T01:21:35.619Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-31T01:22:19.132Z",
+      "by": "pm",
+      "text": "Recommended: A. The first push was cleared from the phone when the hold began, so without a second one the merge comes back silently. The user decides because it loosens a Completion box."
     }
   ]
 }
