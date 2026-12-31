@@ -7,7 +7,7 @@ The test file `test/board-action-threads.test.ts` no longer waits for 900 s when
 
 Docs: none affected.
 
-Open: how long the test takes on GitHub's Windows machine is in this PR's `verify (windows-latest)` log, which had not finished when this was written; that box of the brief stays unticked, with the one for green checks.
+Open: nothing. CI measured the test on both systems (below).
 
 Decisions: the stand-in is in (about 15 lines), since it was a small change. The file grew by about 35 lines, not the 20 expected.
 For later items: none
@@ -22,11 +22,13 @@ no impact outside its own code
 - Without the `noted` condition, the new case hangs and the loop's limit ends it: `braid gate -- npm run test -- test/board-action-threads.test.ts` (Windows, Node 26.13.0): 19 tests, 18 passed, 1 failed, "the hold click is still noted after 60 s: null".
 - With it, the case passes, and so do the three Hold cases: the same command with `--test-name-pattern=Hold`: 4 tests, 4 passed; "Hold of a programme" 7.4 s, the new case 8.4 s.
 - The other 15 cases passed with the stand-in and the limit: the first run above (they don't reach the `noted` condition).
-- The stand-in is the `gh` the action's thread runs, on Windows: the new case's note "GitHub didn't answer" comes only from its HTTP 502 answer.
+- The new case passes with the stand-in answering HTTP 502: its click is `noted` with "GitHub didn't answer". The note alone doesn't show which `gh` ran, since one slower than 5 s gives the same note.
+- CI at 355e7b10 (run 52994751636): `verify (windows-latest)` and `verify (ubuntu-latest)` both green.
+- Windows (job 164085954164): "Hold of a programme finishes while …" 4.3 s, "a Hold that ends with a note …" 3.4 s.
+- Ubuntu (job 164085954607): the same two cases 2.2 s and 0.7 s.
 - Type check: `braid gate` (`npm run typecheck`) exit 0.
 - No docs change: the PR holds only this test file and `braids/0225-…`.
 
 ## Assumed or not checked
 
-- assumed: the stand-in works on Ubuntu; only Windows ran here, CI shows it.
 - inferred: the hang in CI came from a first `gh` call over 5 s on GitHub's Windows machine; not measured there.

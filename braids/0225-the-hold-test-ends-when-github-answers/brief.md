@@ -39,7 +39,7 @@ Found by 0222's worker and read again by its sprinter:
   Proof: a case with a `gh` that fails or is slow, which hangs on today's code and passes now.
 - [x] The wait can't run into the runner's limit.
   Proof: the loop's own limit, with a message that names the state.
-- [ ] Both `verify` checks are green on the PR's head.
+- [x] Both `verify` checks are green on the PR's head.
   Proof: CI; the report names how long this test took on Windows.
 - [x] No docs change: only a test changes.
   Proof: the PR's file list.
