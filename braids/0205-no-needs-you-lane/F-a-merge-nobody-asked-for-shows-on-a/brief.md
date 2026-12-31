@@ -20,6 +20,10 @@ Expected size: about 150 lines in 6 files, most of them tests.
 - `src/board/rows.ts`: `rowsOf` skips a quiet alarm. `src/board/signs.ts`: `brokeOf` drops a `review` need that has no alarm.
 - `docs/board.md`: "Held, paused, snoozed, not active" and the sentence that starts "Alarm and merge rows of a braid whose alarms tell nobody".
 
+## Plan
+
+`hushOf` gets a third value `soft` (a snoozed question, or not active) that `hushed` lets the merge through; under `all` and `paused` the merge's need gets a quiet mark. Tests in `test/board-rows.test.ts`, the merge's rows of the table in `test/board-climb.test.ts`, `docs/board.md`.
+
 ## Change
 
 - **A snoozed question of the braid, or a braid that isn't active** (in the line or not started, nothing of it running): its merge goes on as on any other braid. The PM is told and the row comes after 60 minutes; without a PM the row comes at once. It is counted and pushed once.
@@ -39,15 +43,15 @@ Expected size: about 150 lines in 6 files, most of them tests.
 
 ## Completion
 
-- [ ] A merge with no request reaches the user with a question of another strand snoozed, and on a braid in the line with nothing running
+- [x] A merge with no request reaches the user with a question of another strand snoozed, and on a braid in the line with nothing running
   Proof: tests for both, with and without a PM: the message to the PM, the row at its time, the count, one push, and the mark "Merge PR #N"; they fail before the change.
-- [ ] Under a snoozed programme, a hold and a limit pause nothing is sent, and the card keeps the merge's mark
+- [x] Under a snoozed programme, a hold and a limit pause nothing is sent, and the card keeps the merge's mark
   Proof: a test per case, also for the moment it ends: one row, one push, nothing told twice.
-- [ ] Nothing else changes
+- [x] Nothing else changes
   Proof: the tables of every alarm in `test/board-climb.test.ts` and of slots and places in `test/held-lane.test.ts` pass with their expectations unchanged, but for the merge's own rows, each named in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

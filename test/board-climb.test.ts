@@ -361,6 +361,8 @@ const TABLE: readonly { name: string; sc: Scenario; first?: number; owed?: boole
     ...(a.name === "an overdue resume" ? { sent: { "a limit pause": "it is the pause's own" } } : {}),
     ...(a.name === "a coordinator on another model" ? { sent: { queued: "its coordinator runs: the braid is active" } } : {}),
     ...(a.name === "an unreadable brief" ? { sent: { "not started": "a brief that can't be read says no status" } } : {}),
+    // 0205/F: only the merge goes on while a question is snoozed or the braid isn't active.
+    ...(a.name === "an accepted PR with no request" ? { sent: { "a snoozed question": "a merge goes on", queued: "a merge goes on", "not started": "a merge goes on" } } : {}),
   })),
   { name: "the braid's own stall", sc: { braid: between } },
   // A PM alive would be reminded instead, so the wait is broken only with its thread gone; the programme stays, to be snoozed.
