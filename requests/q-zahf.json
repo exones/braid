@@ -1,0 +1,19 @@
+{
+  "code": "q-zahf",
+  "item": "0222",
+  "kind": "question",
+  "text": "verify (windows-latest) stays red until 0225 (The Hold test ends when GitHub answers slowly) is merged; then main goes into PR #872 and CI runs again",
+  "words": "little table",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Ac94a7696-d67f-4f52-ae02-1737b8169a17%3Adelegate-task%3Ac40472a1-c015-4611-9738-38cff8bf8378",
+  "to": "self",
+  "doneWhen": "time:2026-12-31T18:45:18.821Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-31T15:45:20.266Z",
+      "by": "coordinator"
+    }
+  ]
+}
