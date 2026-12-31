@@ -1,0 +1,23 @@
+{
+  "code": "q-32ud",
+  "item": "0223",
+  "kind": "review",
+  "text": "review PR #873 at 42bed83",
+  "context": "**Where:** the braid project (the CLI and its shipped autonomy presets), fast-lane fix 0223 (The free preset asks the user about security), PR #873 into `main`.\n\n**What this is about:** a preset says what agents decide alone. The shipped preset `free` let them decide security changes too. On 2026-12-31 the user chose option A: security always comes to them before the merge into `main`, the rest of `free` stays.\n\n**What changes:**\n- The `security` row of `free` asks the user, and a line under the table says what security covers.\n- `braid check` warns only about `data` and `outward` for `free`.\n- The docs and the board's one-line summary of `free` say the same.\n\n**What was checked:**\n- Independent review and a re-check of the last commit: nothing blocking.\n- CI is green. The last commit changes only the report, so Ubuntu on Node 26 ran just the docs check there; its full suite passed on the commit before, with the same code.\n- Three tests fail on the old preset, for security only, and pass now.\n- Not checked live: the board was not started to see the new summary.\n\n**Stop cases:** `security` (what agents may decide alone gets narrower) and `process` (a shipped preset's text changes). Both are the option the user chose.\n\n**What your answer unblocks:** the merge finishes 0223. Projects on the shipped `free` get the new rule with their next install.",
+  "words": "noisy banana",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A63a56d92-5ac4-4343-bd0e-dca30e06ca4d%3Adelegate-task%3A0432892a-dd82-4e1c-b476-06b9bbd9fd98",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:873",
+  "pr": 873,
+  "head": "42bed83c445f63b347f39a59ef2266b15d6e5fdb",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-31T14:12:44.229Z",
+      "by": "coordinator"
+    }
+  ]
+}
