@@ -24,6 +24,25 @@
       "at": "2026-12-31T13:43:12.642Z",
       "by": "pm",
       "text": "Recommended: merge PR #871 at 85274a331001519eeac8635dff91f40dbabad85c. Review and CI are green. Not checked live: nobody looked at the new line on a card in a browser. It adds one key to a local state file of the board; older files still load."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-31T13:44:28.609Z",
+      "by": "user",
+      "text": "The user asks: merge #871 at 85274a331001519eeac8635dff91f40dbabad85c. Their words in the PM's chat: \"A\" (A. Merge it)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T13:44:28.609Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T13:44:28.609Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
