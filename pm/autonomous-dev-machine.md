@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "0088/I and X, then its PR into main; 0222, 0223 (small fixes); P111: judging when the braid run is done"
+next: "0088/I and X, then its PR into main; 0222, then 0224 (small fixes); P111: judging when the braid run is done"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1734,3 +1734,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2026-12-31 14:43: 0221 (A coordinator can say that a failed check is expected) is ready: PR #871 at 85274a33, review and CI green, not checked live; forwarded to the user (muddy-violin-082o). The user's idea 2026-12-31-porb (Keep the ledger in its own private repository) is noted, nothing planned.
 - 2026-12-31 14:53: 0221 (A coordinator can say that a failed check is expected) merged on the user's word (#871, d1ae4858) and cleaned; it is installed together with 0220 once no other braid command runs. The test's braid run (P111): final PR open since 14:31; its final review led to an eleventh strand (ids in the README, tap colour).
 - 2026-12-31 15:13: 0223 (The free preset asks the user about security) is ready: PR #873 at 42bed83c, review and CI green, not checked live; forwarded to the user (noisy-banana-32ud).
+- 2026-12-31 15:21: 0223 (The free preset asks the user about security) merged by the user (#873). 0224 (A pressed Merge leaves the questions for the Outgoing line): the user's wish from the phone, 'merge request doesn't go now to this new outgoing bar'; brief written, its sprinter starts once 0222 is merged, as both change the same file.
