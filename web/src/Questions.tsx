@@ -3,6 +3,7 @@
 // group, the folded Snoozed group (0183/C), and Decided. Below `md` it is the Requests tab, full screen, and the board is the other tab (0084/C).
 // Beside the questions it has the rows that are none (0205/C, ./Rows.tsx): merges among them, what broke below, and the alarms still with an agent.
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Tooltip } from "radix-ui";
 import { FYI, OUTCOME_LABEL, filterQuestions, groupQuestions, isFiltered, kindWord, nextAfter, onceLettered, outcomeText, idleBraids, ownerCode, shownCount, splitActive, splitQuestions, visibleOrder, withoutOwnLetter, type QuestionGroup } from "../../src/board/question-list.ts";
 import { KEY_STEP, QUESTIONS_FIRST, QUESTIONS_MIN, SHIFT_STEP, TWO_LINES_BELOW, keyWidth } from "../../src/board/widths.ts";
@@ -10,6 +11,7 @@ import { Controls, useQuestionView } from "./QuestionControls.tsx";
 import { CLOSED_PAGE } from "../../src/board/record.ts";
 import type { TaggedAgentRow, TaggedDecided, TaggedOutgoing, TaggedQuestion, TaggedRow } from "../../src/board/combined.ts";
 import { AgentLine, RowCard } from "./Rows.tsx";
+import { SHOW_CARD_EVENT } from "./RequestChip.tsx";
 import { afterClicks, cameBack, type CameBack } from "../../src/board/outgoing-view.ts";
 import { AlreadyCard, BackNote, CameMark } from "./CameBack.tsx";
 import { ANSWER_MAX, type From } from "./api.ts";
@@ -701,6 +703,25 @@ export function QuestionsPanel({ questions: read, rows = [], withAgents = [], ou
   // The folded groups (0183/B, leftover d1u8): kept here, so the next question after an answer is taken only from what shows.
   const [shut, setShut] = useKept<ReadonlySet<string>>("shut", new Set());
   const toggle = (key: string) => setShut(shut.has(key) ? new Set([...shut].filter((k) => k !== key)) : new Set([...shut, key]));
+  // A click on a card (0220), never a new read: the groups that hold what it opened unfold, and the page scrolls to it.
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const show = (event: Event) => {
+      const item = [...shown, ...shownRows].find((q) => keyOf(q) === (event as CustomEvent<string>).detail);
+      if (item === undefined) {
+        return;
+      }
+      const holding = (g: QuestionGroup<Item>): string[] => (g.items.includes(item) ? [g.key, ...g.children.flatMap(holding)] : []);
+      const open = new Set(grouped.groups.flatMap(holding));
+      if ([...open].some((k) => shut.has(k))) {
+        flushSync(() => setShut(new Set([...shut].filter((k) => !open.has(k)))));
+      }
+      const drawn = [...(panel.current?.querySelectorAll<HTMLElement>(isRow(item) ? "[data-row]" : "[data-question]") ?? [])];
+      scrollSelf(drawn.find((e) => (isRow(item) ? e.dataset["row"] === item.name && e.dataset["rowProject"] === item.project : e.dataset["question"] === item.handle)) ?? null);
+    };
+    addEventListener(SHOW_CARD_EVENT, show);
+    return () => removeEventListener(SHOW_CARD_EVENT, show);
+  });
   // Not active unfolds by itself when a braid's chip filters the panel to braids with such questions (decision 9), or a programme's
   // chip to one that has nothing else, until folded again.
   const [kept, keep] = useRemembered(NOT_ACTIVE_KEY, "0");
@@ -747,7 +768,7 @@ export function QuestionsPanel({ questions: read, rows = [], withAgents = [], ou
         </aside>
       )}
       <div className={`relative flex-none self-stretch border-r border-slate-200 bg-white max-md:border-r-0 max-md:bg-transparent ${open ? "" : "md:hidden"} ${phone ? "" : "max-md:hidden"}`}>
-        <aside aria-label="Questions" style={{ "--qw": `${panelWidth}px` } as CSSProperties} className="w-[var(--qw)] p-3 text-[13px] md:sticky md:top-0 md:max-h-screen md:overflow-y-auto max-md:w-full">
+        <aside ref={panel} aria-label="Questions" style={{ "--qw": `${panelWidth}px` } as CSSProperties} className="w-[var(--qw)] p-3 text-[13px] md:sticky md:top-0 md:max-h-screen md:overflow-y-auto max-md:w-full">
           {/* On a phone the Requests tab names it. */}
           <div className="flex items-center gap-2 max-md:hidden">
             <span aria-hidden>❓</span>

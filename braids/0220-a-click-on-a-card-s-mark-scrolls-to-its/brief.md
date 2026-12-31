@@ -33,7 +33,7 @@ Expected size: about 60 lines in 3 files.
 
 A test beside the existing ones of the panel's rows and marks, shown failing on today's code; then `RowCard`, and the caller if it has to say that a click opened the row.
 
-As built: the scroll is in the caller (`openInPanel` in `web/src/Signs.tsx`), once per click, after the panel is drawn; `RowCard` only carries its project in the DOM. No state, so a new read can't repeat it.
+As built: the click (`openInPanel` in `web/src/Signs.tsx`) sends `SHOW_CARD_EVENT` once, after the panel is drawn; the panel (`web/src/Questions.tsx`) unfolds the groups that hold the row or question card and scrolls to it. No state, so a new read can't repeat it.
 
 ## Completion
 
