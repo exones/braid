@@ -12,6 +12,13 @@
       "at": "2026-12-31T21:09:56.684Z",
       "thread": "thread:delegated-task:command%3Amcp%3A23ad038b-81cd-448f-a12d-9c06524d942b%3Adelegate-task%3A5db2e4b6-92eb-4e78-bef7-9a6c57bc42d1",
       "branch": "braid/0226-reviews-and-proof-go-only-as-far-as-the"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-31T21:58:27.783Z",
+      "head": "8d35180c568c1bee3b545ea9bf44c80fa180c720",
+      "review": "https://github.com/exones/braid/pull/878#issuecomment-8265782128",
+      "thread": "thread:delegated-task:command%3Amcp%3A23ad038b-81cd-448f-a12d-9c06524d942b%3Adelegate-task%3A5db2e4b6-92eb-4e78-bef7-9a6c57bc42d1"
     }
   ]
 }
