@@ -12,6 +12,13 @@
       "at": "2026-12-31T06:12:20.420Z",
       "thread": "thread:delegated-task:command%3Amcp%3A721dbb9e-1889-43d5-b010-6c03cced54be%3Adelegate-task%3A9a339f62-4710-49bb-a497-819e2aabbc9e",
       "branch": "braid/0219-the-usage-curve-survives-a-reading-one"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-31T06:48:13.357Z",
+      "head": "191cf332a22f605cf59fa6007378b4d89862e15c",
+      "review": "https://github.com/exones/braid/pull/868#issuecomment-8246268820",
+      "thread": "thread:delegated-task:command%3Amcp%3A721dbb9e-1889-43d5-b010-6c03cced54be%3Adelegate-task%3A9a339f62-4710-49bb-a497-819e2aabbc9e"
     }
   ]
 }
