@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-31T12:36:29.619Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-31T12:38:26.147Z",
+      "by": "pm",
+      "text": "Recommended: merge PR #869 at b4c48915a54aee07f077c661e6bbd624e04e2257. Review and CI are green. Not checked live: tried in a headless browser on a made-up board only."
     }
   ]
 }
