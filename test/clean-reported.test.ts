@@ -184,6 +184,65 @@ test("the whole-project clean: reviewers and checkers without a record go by the
   assert.equal(existsSync(w.root), true);
 });
 
+test("braid clean <number> and <id> take the reported checkers whose title names exactly that item, recorded for a programme or not, and no other checker (0088/I)", async () => {
+  const title = (rest: string) => `🧭 proj pm check: ${rest}`;
+  const all: Record<string, { title: string; over?: Partial<StoredThread>; record?: [role: string, id: string] }> = {
+    // Of the braid.
+    plain: { title: title("0001 The first") },
+    programme: { title: title("0001 The first"), record: ["review", "pm/plan"] },
+    // Of its strand B, so of the braid's run too.
+    strand: { title: title("0001/B Its second") },
+    // None of them is the item's alone.
+    other: { title: title("0002 Another") },
+    otherprog: { title: title("0002 Another"), record: ["review", "pm/plan"] },
+    several: { title: title("0001 and 0002 together") },
+    severalprog: { title: title("0001 and 0002 together"), record: ["review", "pm/plan"] },
+    withstrand: { title: title("0001 after 0001/B") },
+    cut: { title: title("0001 and 00...") },
+    none: { title: title("PR 335, a fix") },
+    longer: { title: title("00012 T") },
+    reviewer: { title: REVIEWER },
+    // Reported is asked as of a reviewer.
+    running: { title: title("0001 The first"), over: { run: "running" } },
+    unheard: { title: title("0001 The first"), over: { results: [["completed", "pending"]] } },
+    // A record of an item wins over the title.
+    ofother: { title: title("0001 The first"), record: ["review", "0002"] },
+    asworker: { title: title("0001 The first"), record: ["worker", "pm/plan"] },
+  };
+  const stays = Object.keys(all).filter((id) => !["plain", "programme", "strand"].includes(id));
+  for (const [args, state, goes] of [
+    [["0001", "--yes"], "OPEN", ["plain", "programme", "strand"]],
+    [["0001/B", "--yes"], "OPEN", ["strand"]],
+    // A merged item's recorded children go by their own rule; its checkers by this one.
+    [["0001/B", "--yes"], "MERGED", ["strand"]],
+  ] as const) {
+    const w = world();
+    const at = Object.fromEntries(Object.keys(all).map((id) => [id, w.add(id)])) as Record<string, string>;
+    for (const [id, { record: r }] of Object.entries(all)) {
+      if (r !== undefined) {
+        record(w.root, id, at[id] as string, ...r);
+      }
+    }
+    w.store(...Object.entries(all).map(([id, c]) => ({ id, folder: at[id] as string, title: c.title, ...DONE, ...c.over })));
+    const prs = src([pr(6, "braid/0001/B-second-one", state)]);
+    const dry = await cleanCommand(w.root, args.slice(0, 1), prs, w.env);
+    const out = await cleanCommand(w.root, [...args], prs, w.env);
+    assert.deepEqual(Object.keys(all).filter((id) => !existsSync(at[id] as string)), goes, out);
+    for (const id of goes) {
+      const item = id === "strand" ? "0001/B" : "0001";
+      assert.ok(lineOf(dry, at[id] as string).startsWith(`would remove ${item}: checker thread ${id}: checkout `), dry);
+      assert.ok(lineOf(out, at[id] as string).startsWith(`removed ${item}: checker thread ${id}: checkout `), out);
+    }
+    if (args[0] === "0001") {
+      assert.match(lineOf(out, at["running"] as string), /^keep 0001: checker thread running: .*its run is running/);
+      assert.match(lineOf(out, at["unheard"] as string), /^keep 0001: checker thread unheard: .*its result is not known to have reached/);
+    }
+    for (const id of stays.filter((s) => !["running", "unheard"].includes(s))) {
+      assert.equal(lineOf(out, at[id] as string), "", `${id} isn't the item's\n${out}`);
+    }
+  }
+});
+
 test("a commit no branch of origin holds counts when it is at or behind a pull request's head; beside one, or when that can't be told, the folder stays (0088/V)", async () => {
   const w = world();
   const behind = w.commit("origin/main", "first of the PR");

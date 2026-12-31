@@ -15,6 +15,21 @@ const TABLES = {
 /** The titles braid gives a reviewer (`threadTitle`) and braid-pm a live checker, by their start: T3 cuts a long title off. The repository may have had another name. */
 const TITLES = [/^👀 \S+ \d{4}(?:\/[A-Z]{1,2})? review: /u, /^🧭 \S+ pm check: \d{4}(?:\/[A-Z]{1,2})? /u];
 
+const CHECKER = /^🧭 \S+ pm check: (\d{4}(?:\/[A-Z]{1,2})?) (.*)$/su;
+
+/**
+ * The braid or strand a PM's checker checks, when its title names exactly one (0088/I), and it has no record or only programmes' ones; else null. Any other number that
+ * may be a braid's makes it several, and so does one T3 cut off with the title's end.
+ */
+export function checkedItem(thread: StoredThread, records: readonly ReviewRecord[]): string | null {
+  const [, id, rest] = CHECKER.exec(thread.title) ?? [];
+  if (id === undefined || rest === undefined || !reviews(thread, records) || records.some((r) => r.thread === thread.id && !r.id.startsWith("pm/"))) {
+    return null;
+  }
+  const others = [...rest.matchAll(/(?<![0-9A-Za-z])\d{4}(?![0-9A-Za-z])(?:\/[A-Z]{1,2})?/g)].filter((m) => m[0] !== id);
+  return others.length > 0 || /(?<!\d)\d{1,3}(?:\.\.\.|…)$/.test(rest) ? null : id;
+}
+
 /** Whether the thread is a subagent that reviews or checks: by its records, all of them a reviewer's, or by its title when it has none. */
 export function reviews(thread: StoredThread, records: readonly ReviewRecord[]): boolean {
   const its = records.filter((r) => r.thread === thread.id);

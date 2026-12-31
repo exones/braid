@@ -32,14 +32,14 @@ import { childRole, dropReviews, loadReviews, reviewsReadable, type ReviewRecord
 import { budgetedT3, CANCELLED, NOT_ASKED, notAskedWords, parentsCheckout, pool as inPool, runT3, showAnswered, showThread, type T3, type T3Budget, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
-import { BUSY, NO_BRANCH_NO_REMOTE, STORE_DECIDED, STORE_SAYS, branchesAside, failureReason, folderAway, headOf, inUse, lockedWhy, nameless, notePublic, probedWhy, publicWhy, restoreProbed, slowGit, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
+import { BUSY, STORE_DECIDED, STORE_SAYS, branchesAside, failureReason, folderAway, headOf, inUse, lockedWhy, nameless, notePublic, probedWhy, publicWhy, recordLeft, restoreProbed, safeLifts, slowGit, stalled, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
 import { CheckPool, ITEM_POOL_SIZE, POOL_SIZE } from "../braids/worktree-checks.js";
 import { startThreadBeat, type Beat } from "../braids/heartbeat.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
 import { parsePlan, planPath } from "../braids/plan.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
 import { childGoesOn, folderHeld, readStoredThreads, type OwnChildren, type StoredThread, type StoredThreads } from "../t3/thread-folders.js";
-import { notReported, reviewerIn, reviews } from "../t3/reported.js";
+import { checkedItem, notReported, reviewerIn, reviews } from "../t3/reported.js";
 import { mayHaveStashed, notOnRemote, remoteTips, type RemoteTips } from "../braids/on-remote.js";
 import { LIVE_STATUSES } from "../board/t3-mcp.js";
 import { defaultSignIn, signedShowRunner } from "../t3/read.js";
@@ -187,14 +187,21 @@ const worktreeKept: typeof keptChecked = (root, path, safe) => {
   progress(`checking ${path}`);
   const known = answers?.get(path);
   // `safe` lifts one reason only (a commit on no branch and no remote); every other answer is the same whatever `safe` holds.
-  const kept = known !== undefined && !(known === NO_BRANCH_NO_REMOTE && safe !== undefined && safe.length > 0) ? known : keptChecked(root, path, safe);
+  const kept = known !== undefined && !(safeLifts(known) && safe !== undefined && safe.length > 0) ? known : keptChecked(root, path, safe);
   return kept ?? lockKept(path);
 };
 
 const removeWorktree = (root: string, path: string, safe: readonly string[], unlock: boolean, own: Own = NOBODY, also: () => string | null = () => null): ReturnType<typeof removeChecked> => {
   progress(`checking ${path}`);
-  return removeChecked(root, path, safe, unlock, () => heldNow(path, own) ?? also(), () => progress(`removing ${path}`));
+  const r = removeChecked(root, path, safe, unlock, () => heldNow(path, own) ?? also(), () => progress(`removing ${path}`));
+  if (!r.removed && stalled(r.why)) {
+    stopped.add(path);
+  }
+  return r;
 };
+
+/** The folders whose delete made no progress and was stopped in this run: named together at its end (0088/I). */
+let stopped = new Set<string>();
 
 /** `inUse`, named: the check before the other checks of a removal. */
 const busy = (root: string, path: string): string | null => {
@@ -918,15 +925,26 @@ async function reportedGoes(root: string, yes: boolean, t: Worktree, id: string,
 
 const REPORTED = "it has reported, its commit is on origin, nothing in it is unsaved";
 
-/** `braid clean <id>` for an item that isn't finished (0088/V): the checkouts of its recorded reviewers that have reported go, everything else of it stays. The records stay until it is finished. */
-async function reviewersOf(root: string, yes: boolean, id: string, listed: readonly Worktree[], homes: ReadonlySet<string>, c: ReportedContext, out: Out): Promise<void> {
-  const its = new Set(loadReviews(root).filter((r) => r.id === id && childRole(r) === "review").map((r) => r.thread));
+/** The PM's checkers whose title names exactly item `id` (0088/I), recorded for a programme or not at all: their folders go with `braid clean <id>`, whatever the item's state. */
+function checkersOf(root: string, id: string): Set<string> {
+  const read = (stored ??= readNow());
+  const records = loadReviews(root);
+  return new Set("why" in read ? [] : [...read.threads.values()].filter((t) => checkedItem(t, records) === id).map((t) => t.id));
+}
+
+/**
+ * `braid clean <id>` (0088/V): the checkouts of the item's checkers and, while it isn't finished (`reviewers`), of its recorded reviewers go once they have
+ * reported, everything else of it stays. The records stay until it is finished.
+ */
+async function reviewersOf(root: string, yes: boolean, id: string, reviewers: boolean, listed: readonly Worktree[], homes: ReadonlySet<string>, c: ReportedContext, out: Out): Promise<void> {
+  const checkers = checkersOf(root, id);
+  const its = new Set([...checkers, ...(reviewers ? loadReviews(root).filter((r) => r.id === id && childRole(r) === "review").map((r) => r.thread) : [])]);
   for (const t of its.size === 0 ? [] : listed.slice(1)) {
     const thread = out.said.has(norm(t.path)) ? null : reviewerOf(root, t, homes);
     if (thread === null || !its.has(thread.id)) {
       continue;
     }
-    const what = `${id}: review thread ${thread.id}: checkout ${t.path}`;
+    const what = `${id}: ${checkers.has(thread.id) ? "checker" : "review"} thread ${thread.id}: checkout ${t.path}`;
     const why = await reportedGoes(root, yes, t, thread.id, c, out);
     out.lines.push(why === null ? `${yes ? "removed" : "would remove"} ${what} (${REPORTED})` : `keep ${what}: ${why}`);
     mark(out, t.path, why === null ? "removed" : "kept", why ?? undefined, id, true);
@@ -1080,6 +1098,7 @@ async function cleanPasses(root: string, args: readonly string[], src: CleanSour
   disputed = new Set();
   tips = null;
   threadFolders = new Map();
+  stopped = new Set();
   stored = null;
   storeSaid = { answered: false, why: null };
   // A dry run reads and judges everything twice (0159/E): the first pass only learns which worktrees the checks are asked about (the checks are
@@ -1204,6 +1223,20 @@ async function cleanRun(root: string, args: readonly string[], src: CleanSources
   }
   // A folder an earlier run's in-use check couldn't rename back isn't gone: back to its place before anything is judged (0088/S).
   lines.push(...listed.slice(1).flatMap((t) => restoreProbed(root, t.path, yes) ?? []));
+  // braid had emptied the folder when an earlier run was stopped: only git's record and the submodules' git folders are left, and nobody can need them (0088/I).
+  for (const t of listed.slice(1).filter((t) => recordLeft(root, t.path))) {
+    const what = `what a stopped removal of ${t.path} left (git's record of it and its submodules' git folders)`;
+    progress(yes ? `removing ${what}` : `checking ${t.path}`);
+    // Not asked who has the folder, as before other removals: it is gone, and the thread that had it needs nothing of the record.
+    const r = yes ? removeChecked(root, t.path) : null;
+    if (r?.removed === false && stalled(r.why)) {
+      stopped.add(t.path);
+    }
+    lines.push(r === null ? `would remove ${what}` : r.removed ? `removed ${what}` : `keep ${what}: ${r.why}`);
+    if (r?.removed === true) {
+      listed.splice(listed.indexOf(t), 1);
+    }
+  }
   /** Why T3 could not be read, for the note at the end. */
   let t3Down: string | null = null;
   // The second pass of a dry run goes on with the read the first pass made (seconds old), not a new one.
@@ -1238,6 +1271,8 @@ async function cleanRun(root: string, args: readonly string[], src: CleanSources
   const again: T3Runner = noting(budgetedT3(callerT3 ?? runT3, src.t3Budget as T3Budget));
   /** T3's live threads: a dry run may use a list up to 30 s old (the same short cache as T3's thread list); `--yes` asks T3 now. */
   const liveNow: LiveCheckouts = src.live ?? (age === undefined ? signedInLive() : cachedLive(root, signedInLive(), age));
+  let liveAsked: Promise<Live> | undefined;
+  const liveOnce: LiveCheckouts = () => (liveAsked ??= liveNow());
   for (const number of numbers) {
     // One read of the whole project serves every braid (it holds every braid's card); a read per braid took minutes on a project of hundreds (0152/F).
     // `braid clean <number>` reads only that braid (0159/F): its card, its PR states and its own recorded threads; the whole-project run keeps the one read of everything.
@@ -1284,8 +1319,9 @@ async function cleanRun(root: string, args: readonly string[], src: CleanSources
     for (const item of items) {
       const end = endingOf(item.card, braidDropped);
       // The whole-project run judges every reviewer's checkout once, in `rest`.
-      if (only !== null && (end === null || (end.kind === "closed" && !finished(item.card.status)))) {
-        await reviewersOf(root, yes, item.id, listed, homes, { held, t3: w.t3, live: liveNow, run: t3Run }, out);
+      if (only !== null) {
+        const goesOn = end === null || (end.kind === "closed" && !finished(item.card.status));
+        await reviewersOf(root, yes, item.id, goesOn, listed, homes, { held, t3: w.t3, live: liveOnce, run: t3Run }, out);
       }
       if (end === null) {
         continue;
@@ -1462,7 +1498,8 @@ async function cleanRun(root: string, args: readonly string[], src: CleanSources
   const nor = storeWhy === null ? "" : byStore ? `; at one point the database couldn't be read either (${storeWhy})` : `, and its database neither (${storeWhy})`;
   const notes = t3Down === null ? "" : `note: T3 could not be read (${t3Down})${byStore ? `; ${STORE_DECIDED} whether a thread has a merged item's or planning branch's worktree` : ""}${nor}\n`;
   const head = lines.length === 0 ? "nothing to clean\n" : `${lines.join("\n")}\n`;
-  return `${head}${count}${orphanCount}${ignored}${extra}${asked}${yes || lines.length === 0 ? "" : "dry run: run again with --yes to do it\n"}${notes}`;
+  const half = stopped.size === 0 ? "" : `${stopped.size} folder${stopped.size === 1 ? "" : "s"} not fully deleted: the delete made no progress and was stopped; run the same command again to finish\n`;
+  return `${head}${count}${half}${orphanCount}${ignored}${extra}${asked}${yes || lines.length === 0 ? "" : "dry run: run again with --yes to do it\n"}${notes}`;
 }
 
 /**

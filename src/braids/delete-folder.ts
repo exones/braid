@@ -1,7 +1,8 @@
 // Deletes one checked folder, as its own process (0097/G, `removeWorktree`): a delete that stops making progress can hang in the system, and only a
 // process can be given up for certain. It has no total limit. After `stallMs` in which nothing more was deleted it says `stalled` and ends itself.
 // A link is deleted, never followed. The order leaves a folder the next run finishes wherever it stops: the files the half-deleted check would keep
-// (`first`: the root `temp/`, empty and globally ignored files), then `.git`, then the rest, the ignore rules last.
+// (`first`: the root `temp/`, empty and globally ignored files), then `.git`, then the rest, the ignore rules last. The git folders of its submodules
+// (`modules`, in git's record of the worktree) are needed to judge what is left, so one rename sets them aside, only when no file is left (0088/I).
 import { writeSync } from "node:fs";
 import { chmod, lstat, readdir, rename, rmdir, unlink } from "node:fs/promises";
 import { join, sep } from "node:path";
@@ -11,11 +12,15 @@ export interface DeleteJob {
   /** Paths in the folder, with `/`, deleted before its `.git`. */
   readonly first: readonly string[];
   readonly stallMs: number;
+  /** The folder with its submodules' git folders, and the name it gets once the deleted folder holds no file. */
+  readonly modules?: { readonly from: string; readonly to: string };
   /** For tests: a wait before each deletion, and the number of deletions after which the next one never ends. */
   readonly pauseMs?: number;
   readonly stuckAfter?: number;
-  /** For tests: the delete never goes on from just before, or just after, the `.git` file. */
-  readonly stuckAt?: "before-git" | "after-git";
+  /** For tests: the delete never goes on from just before, or just after, the `.git` file or the rename of `modules`. */
+  readonly stuckAt?: "before-git" | "after-git" | "before-modules" | "after-modules";
+  /** For tests: the delete never goes on before this file of the folder. */
+  readonly stuckBefore?: string;
 }
 
 const job = JSON.parse(process.argv[2] ?? "") as DeleteJob;
@@ -69,7 +74,7 @@ const entries = async (dir: Name): Promise<Name[]> => {
 
 const RULES = new Set([".gitignore", ".gitattributes"]);
 
-/** Removes what is at `path`. With `rules`, ignore and attribute files are collected there and stay, with the folders that hold them. */
+/** Removes what is at `path`. With `rules`, ignore and attribute files are collected there and stay, with the folders that hold them and the outermost one. */
 async function remove(path: Name, inner: boolean, rules?: { readonly file: Name; readonly depth: number }[], depth = 0): Promise<boolean> {
   let folder: boolean;
   try {
@@ -82,16 +87,23 @@ async function remove(path: Name, inner: boolean, rules?: { readonly file: Name;
     throw error;
   }
   if (!folder) {
+    await stick(job.stuckBefore !== undefined && path.toString() === join(job.path, job.stuckBefore));
     await drop(() => unlink(path));
     return true;
   }
   let names = await entries(path);
-  // A repository inside is made none in one step first: one deleted halfway can't be read, and would keep the folder for good.
+  // A repository inside is made none in one step first: one deleted halfway can't be read, and would keep the folder for good. A submodule's `.git`
+  // and a linked worktree's are files.
   if (inner && names.some((n) => n.toString() === ".git")) {
-    await rename(under(path, ".git"), under(path, ".git.braid-deleting")).catch(() => undefined);
+    const git = under(path, ".git");
+    if ((await lstat(git)).isDirectory()) {
+      await rename(git, under(path, ".git.braid-deleting")).catch(() => undefined);
+    } else {
+      await drop(() => unlink(git));
+    }
     names = await entries(path);
   }
-  let empty = true;
+  let empty = rules === undefined || depth > 0;
   for (const name of names) {
     const child = under(path, name);
     if (rules !== undefined && RULES.has(name.toString().toLowerCase()) && !(await lstat(child)).isDirectory()) {
@@ -147,6 +159,12 @@ try {
   for (const r of rules.sort((a, b) => b.depth - a.depth)) {
     await drop(() => unlink(r.file));
   }
+  await stick(job.stuckAt === "before-modules");
+  if (job.modules !== undefined) {
+    const { from, to } = job.modules;
+    await drop(() => rename(from, to));
+  }
+  await stick(job.stuckAt === "after-modules");
   await remove(job.path, false);
   process.exit(0);
 } catch (error) {

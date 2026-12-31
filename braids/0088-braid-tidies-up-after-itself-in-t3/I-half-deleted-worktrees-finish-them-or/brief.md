@@ -36,6 +36,14 @@ Expected size: about 390 lines in 9 files, half of them tests.
 - The checks before a removal don't change: this strand changes how a folder that may go is deleted, not which one may go.
 - No agent runs a real clean of a whole project, removes a real scratchpad or writes to T3's database: tests use scratch repositories, a scratch home and a synthetic store (0088/K's).
 
+## Plan
+
+1. `src/braids/delete-folder.ts`: the order stays; new: a `.git` file inside goes in one step before the files around it, and once the folder holds no file any more the record's `modules` is renamed to `modules.braid-deleting`, the one step after which nothing in it is judged again. Then the folder, then those git folders, then git's record.
+2. `src/braids/remove-worktree.ts`: `removeChecked` deletes a folder with submodules itself when each submodule's git folder is in the record's `modules` and names that submodule's folder; any other layout stays with `git worktree remove --force`.
+3. The half-deleted check reads each submodule through its git folder in the record, as it reads the worktree: files gone are no loss, a file changed or new, a commit, tag or stash on no remote, an unfinished operation or a worktree of its own outside keeps the folder, and the line says "half deleted" and what. A submodule folder with files and no such git folder keeps it too.
+4. Folder gone, `modules.braid-deleting` there: braid emptied it, so the next run deletes the rest at its start. Folder gone with `modules` there stays as today (moved by hand).
+5. `src/commands/clean.ts`: the count of folders a stall left, and `braid clean <number>`/`<id>` also takes the checkers whose title names exactly that item (`src/t3/reported.ts`), by `reportedGoes`.
+6. The two skill sentences, docs, decisions; tests in `test/clean-stopped-submodules.test.ts` (new) and `test/clean-reported.test.ts`.
 ## Out of scope
 
 - Worktrees somebody locked, and ones reached through a link: they stay with git's own removal. Speed beyond what the new order brings.
