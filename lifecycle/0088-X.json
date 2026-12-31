@@ -6,6 +6,20 @@
       "at": "2026-12-31T12:58:03.333Z",
       "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
       "branch": "braid/0088/X-braid-clean-lists-claude-s-scratchpads"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-31T16:08:44.124Z",
+      "head": "8ed35ff1d0a812cd25c55f1b99c17213555cfa3a",
+      "review": "https://github.com/exones/braid/pull/874#issuecomment-8257164607",
+      "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-31T16:08:45.386Z",
+      "pr": 874,
+      "merge": "b8c0a29bb0f7447fe2c054f58c7f9afe9fbbd61b",
+      "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb"
     }
   ]
 }
