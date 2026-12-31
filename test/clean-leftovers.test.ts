@@ -640,8 +640,8 @@ test("a half-deleted folder git can't open a folder of is kept, and the public r
   warnStatusForTest("warning: could not open directory 'acme-plans/': Permission denied\n");
   try {
     const why = worktreeKept(w.root, w.a);
-    assert.match(why, /its worktree can't be read \(warning: could not open directory 'acme-plans\/'/);
-    assert.equal(publicWhy(why), "its worktree can't be read");
+    assert.match(why, /its folder is half deleted and can't be read \(warning: could not open directory 'acme-plans\/'/);
+    assert.equal(publicWhy(why), "its folder is half deleted and can't be read");
   } finally {
     warnStatusForTest("");
   }
