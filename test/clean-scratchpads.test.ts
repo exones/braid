@@ -17,6 +17,7 @@ const S: any = await load("../../dist/braids/scratchpads.js");
 const T: any = await load("../../dist/t3/chats.js");
 const P: any = await load("../../dist/braids/pruned-record.js");
 const Z: any = await load("../../dist/braids/sizes.js");
+const { sweepCounts, sweepNames }: any = await load("../../dist/board/sweep.js");
 
 const DAY = 86_400_000;
 /** The scratch files are written now, so clean looks from 60 days on. */
@@ -133,6 +134,12 @@ test("a whole-project clean removes the scratchpads of finished helpers untouche
       }
     }
   }
+  const named = Object.values(KEPT).filter((c) => c.why !== undefined).length;
+  assert.match(dry, new RegExp(`^scratchpads: ${goes.length} would be removed \\([\\d.]+ KB\\), ${named} kept$`, "m"), dry);
+  // The board's hourly clean reads its counts.
+  assert.match(out, new RegExp(`^scratchpads: ${goes.length} removed \\([\\d.]+ KB\\), ${named} kept$`, "m"), out);
+  assert.equal(sweepCounts(out).removed, goes.length);
+  assert.deepEqual(sweepNames(out).sort(), goes.map((f) => `scratchpad ${chatOf(f)}`).sort(), "no path in the board's log");
   assert.deepEqual(others.filter((f) => !existsSync(f)), []);
   assert.match(dry, new RegExp(`^ {2}${goes.length + kept.size} scratchpads under 100 MB: [\\d.]+ KB, 1 empty$`, "m"), dry);
   assert.match(out, new RegExp(`^ {2}${kept.size} scratchpads under 100 MB: [\\d.]+ KB, 0 empty\\n {2}and 3 other files and folders there, not a chat's: not measured, never removed$`, "m"), out);

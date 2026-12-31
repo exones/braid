@@ -167,19 +167,23 @@ export function cleanScratchpads(o: ScratchpadOptions): ScratchpadResult {
     return { lines: [], section: `Claude's scratchpads: not looked at (${found.why})\n` };
   }
   const helpers = found.chats.length === 0 ? new Map<string, HelperChat>() : o.helpers();
-  const { lines, late } = "why" in helpers
-    ? { lines: [`keep Claude's scratchpads in ${dir}: whose they are can't be told (${helpers.why}), so none is removed`], late: new Set<string>() }
+  const { lines, late, bytes } = "why" in helpers
+    ? { lines: [`keep Claude's scratchpads in ${dir}: whose they are can't be told (${helpers.why}), so none is removed`], late: new Set<string>(), bytes: 0 }
     : remove(o, found.chats.flatMap((c) => {
       const helper = helpers.get(c.chat);
       return helper === undefined ? [] : [{ ...c, helper }];
     }));
+  // As the artifact prune counts; the board's sweep reads the line.
+  const goes = lines.filter((l) => /^(?:would )?removed? /.test(l)).length;
+  const kept = lines.filter((l) => l.startsWith("keep scratchpad ")).length;
+  const counts = goes + kept === 0 ? "" : `scratchpads: ${goes} ${o.yes ? "removed" : "would be removed"}${bytes > 0 ? ` (${humanBytes(bytes)})` : ""}, ${kept} kept\n`;
   const known = "why" in helpers ? new Map<string, HelperChat>() : helpers;
   // Only a helper's may have gone; there are thousands of others.
-  return { lines, section: list(o, dir, found.chats.filter((c) => !known.has(c.chat) || existsSync(c.path)), late, found.others, known) };
+  return { lines, section: counts + list(o, dir, found.chats.filter((c) => !known.has(c.chat) || existsSync(c.path)), late, found.others, known) };
 }
 
 /** Judges the helpers' scratchpads and removes those that go: the lines, and the folders the time limit left unread. Everything is read before anything is deleted. */
-function remove(o: ScratchpadOptions, chats: readonly (ChatFolder & { readonly helper: HelperChat })[]): { readonly lines: string[]; readonly late: ReadonlySet<string> } {
+function remove(o: ScratchpadOptions, chats: readonly (ChatFolder & { readonly helper: HelperChat })[]): { readonly lines: string[]; readonly late: ReadonlySet<string>; readonly bytes: number } {
   const clock = o.clock ?? Date.now;
   const old = o.now - SCRATCHPAD_KEEP_DAYS * DAY;
   const lines: string[] = [];
@@ -227,32 +231,35 @@ function remove(o: ScratchpadOptions, chats: readonly (ChatFolder & { readonly h
     lines.push(`${count(late.size, "older scratchpad")} of finished helpers not looked through: the time limit was reached; the next run goes on with them`);
   }
   if (going.length === 0) {
-    return { lines, late };
+    return { lines, late, bytes: 0 };
   }
   const offline = o.yes ? o.fetch() : null;
   if (offline !== null) {
     lines.push(`keep ${count(going.length, "scratchpad")} of finished helpers: origin's branches can't be fetched (${offline}), and one may cite the files`);
-    return { lines, late };
+    return { lines, late, bytes: 0 };
   }
   const cited = o.cited(new Set(going.map((g) => g.helper.item.slice(0, 4))));
   if ("why" in cited) {
     lines.push(`keep ${count(going.length, "scratchpad")} of finished helpers: the texts that may cite the files can't all be read: ${cited.why}`);
-    return { lines, late };
+    return { lines, late, bytes: 0 };
   }
   const start = clock();
   let left = 0;
+  let bytes = 0;
   for (const g of going) {
     const names = g.files.filter((f) => isCited(f.rel, g.helper.item.slice(0, 4), cited));
     if (names.length > 0) {
       lines.push(`keep ${g.what}: a braid's texts name ${names.length === 1 ? `a file in it, ${names[0]?.rel.slice(g.chat.length + 1)}` : `${names.length} files in it, such as ${names[0]?.rel.slice(g.chat.length + 1)}`}`);
     } else if (!o.yes) {
       lines.push(`would remove ${g.what}`);
+      bytes += g.bytes;
     } else if (clock() - start >= o.budgetMs.remove) {
       left += 1;
     } else {
       o.progress?.(`removing ${g.what}`);
       const { line, stop } = removeOne(o, g, old, files);
       lines.push(line);
+      bytes += line.startsWith("removed ") ? g.bytes : 0;
       if (stop) {
         break;
       }
@@ -261,7 +268,7 @@ function remove(o: ScratchpadOptions, chats: readonly (ChatFolder & { readonly h
   if (left > 0) {
     lines.push(`${count(left, "scratchpad")} of finished helpers not removed yet: the time limit was reached; the next run goes on with them`);
   }
-  return { lines, late };
+  return { lines, late, bytes };
 }
 
 /** Removes one, once T3's database and the folder say again what they said; `stop`: nothing more may go in this run. */

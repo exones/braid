@@ -221,11 +221,11 @@ function writeLastSweep(root: string, at: Date): void {
   renameRetry(tmp, file);
 }
 
-/** The counts of a clean run's output: its `worktrees:`, `orphan folders:` and `artifacts:` lines summed; zero when it named nothing. */
+/** The counts of a clean run's output: its `worktrees:`, `orphan folders:`, `artifacts:` and `scratchpads:` lines summed; zero when it named nothing. */
 export function sweepCounts(stdout: string): { readonly removed: number; readonly kept: number } {
   let removed = 0;
   let kept = 0;
-  for (const m of stdout.matchAll(/^(?:worktrees|orphan folders|artifacts): (\d+) removed(?: \([^)\n]*\))?, (\d+) kept$/gm)) {
+  for (const m of stdout.matchAll(/^(?:worktrees|orphan folders|artifacts|scratchpads): (\d+) removed(?: \([^)\n]*\))?, (\d+) kept$/gm)) {
     removed += Number(m[1]);
     kept += Number(m[2]);
   }
@@ -236,7 +236,7 @@ export function sweepCounts(stdout: string): { readonly removed: number; readonl
 export function sweepNames(stdout: string): string[] {
   const lines = [...stdout.matchAll(/^removed (.+?)\r?$/gm)].map((m) => m[1] ?? "").filter((l) => !/: (?:record only|no checkout)\b/.test(l));
   return lines.map((l) =>
-    l.replace(/ \([^()]*\)(?:; .*)?$/, "").replace(/(^|\b(?:worktree|checkout|folder|artifacts) )((?:[A-Za-z]:)?[\\/].*?)(?= and branch |$)/g, (_, what: string, path: string) => `${what}${path.split(/[\\/]/).at(-1) ?? path}`),
+    l.replace(/ \([^()]*\)(?:; .*)?$/, "").replace(/(^|\b(?:worktree|checkout|folder|artifacts|scratchpad) )((?:[A-Za-z]:)?[\\/].*?)(?= and branch |$)/g, (_, what: string, path: string) => `${what}${path.split(/[\\/]/).at(-1) ?? path}`),
   );
 }
 
