@@ -6,11 +6,17 @@ An accepted PR with no merge request disappeared from the panel, count, pushes a
 
 - `hushOf` (`src/board/model.ts`) now returns `soft` for a snoozed question or a braid not active. `hushed` (`src/board/alarms.ts`) silences every alarm under `soft` but the merge: the PM is told, the row comes at 60 minutes (at once without a PM), counted and pushed once.
 - A hold, a snoozed programme or a limit pause still sends nothing and shows no row. The card now keeps a quiet mark, "Merge PR #N" (`mergeSign`). A snoozed question together with a limit pause counts as `all`.
+- A pause with a need of its own (weekly, failed, partial, lapsed) took the card's headline and with it the merge's mark (review, fix round 1). `withStalls` now keeps the mark as a line under the pause's need (`mergeNeed`); `pauseBroken` is as before.
+- A row pushed before a quiet time is cleared with it and pushes again when it comes back, as every row does (the user's decision below); no agent is told again.
 - `docs/board.md`: both places the brief names.
 
 ## Validation
 
-Seven tests added to `test/board-rows.test.ts`. In `test/board-climb.test.ts` the only changed expectations are the merge's own rows: "an accepted PR with no request" × "a snoozed question", "queued" and "not started" now say it is sent. Its other rows are unchanged; `test/held-lane.test.ts` is unchanged.
+22 tests added to `test/board-rows.test.ts`: the seven of the first round, 12 pause states and items, three pushes before a quiet time. In `test/board-climb.test.ts` the only changed expectations are the merge's own rows: "an accepted PR with no request" × "a snoozed question", "queued" and "not started" now say it is sent. Its other rows are unchanged; `test/held-lane.test.ts` is unchanged.
+
+## Decisions
+
+- The user, 2026-12-31 (fresh-carrot-01m3): a merge that comes back after a quiet time may push to the phone again ("A. Allow the second push"). The brief's Change and second proof line say so.
 
 ## Docs
 
@@ -32,12 +38,15 @@ Needs the user: none
 
 ## Verified
 
-- A merge reaches the user with a snoozed question and on a queued braid, with and without a PM, and under a hold, limit pause and snoozed programme sends nothing, keeps the mark, and after it gives one row, one push and one message: `braid gate -- npm run test -- test/board-rows.test.ts`, 54 pass, 0 fail.
-- The new tests fail before the change: the same command with `src` of the parent commit, 47 pass, 7 fail (all seven new tests: the brief's four and the three quiet ones).
+- A merge reaches the user with a snoozed question and on a queued braid, with and without a PM, and under a hold, limit pause and snoozed programme sends nothing, keeps the mark, and after it gives one row, one push and one message: `braid gate -- npm run test -- test/board-rows.test.ts`, 69 pass, 0 fail.
+- A pause's own need keeps the merge's mark: the same run; with the earlier `src/board/model.ts`, 9 of the 12 pause tests fail (every story and final PR case, and a strand under a lapsed pause).
+- A row pushed before a hold, limit pause or snoozed programme is cleared, pushed once more after, and the PM told once: the same run.
+- Slots, places and tidying are unchanged: `braid gate -- npm run test -- test/held-lane.test.ts`, 17 pass, 0 fail, the file unchanged.
+- The new tests fail before the change: the same command with `src` of the parent commit, 47 pass, 7 fail (all seven tests of the first round).
 - Every alarm's table holds: `braid gate -- npm run test -- test/board-climb.test.ts`, 111 pass, 0 fail.
-- Type check: `npm run typecheck`, run before the PR opened, exit 0.
+- Type check: `npm run typecheck` on this head, exit 0.
 
 ## Assumed or not checked
 
-- assumed: `test/held-lane.test.ts` and the rest of the suite pass; CI runs them.
+- assumed: the rest of the suite pass; CI runs them.
 - assumed: the quiet mark looks as a merge the PM still has (`red: false`, asserted in the test); not looked at on a running board.

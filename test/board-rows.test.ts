@@ -644,3 +644,55 @@ for (const [name, quiet] of Object.entries(NOTHING_SENT)) {
     assert.equal(merges(b.sent).length, 1, merges(b.sent).join(", "));
   });
 }
+
+// A pause with a need of its own takes the card's headline: the merge's mark stays beside it.
+const done = { ...stranded, strands: stranded.strands.map((x: any) => ({ ...x, brief: { ...x.brief, status: "Done" } })) };
+const ownPr = { status: { state: "ok" }, prs: new Map([["0007", { number: 7, url: "u/7", state: "open", checks: "passing", base: "main", branch: "braid/7", head: HEAD, failed: [] }]]) };
+const ownAccepted = new Map([["0007", { id: "0007", events: [{ kind: "accepted", at: iso(-1), head: HEAD, review: "", thread: null }] }]]);
+const UNDER_PAUSE: Readonly<Record<string, Scene>> = {
+  "a story": { braid: lone, gh: ownPr, extra: { lifecycle: ownAccepted } },
+  "a goal's final PR": { braid: done, gh: ownPr, extra: { lifecycle: ownAccepted } },
+  "a strand": accepted,
+};
+const partial = (): Map<string, any> => paused({ resumeAt: iso(300), replies: { sent: iso(0), outcome: "partial", answered: 1, total: 2, got: [CO], failed: [], noAnswer: ["x"], reason: null } });
+const PAUSES: Readonly<Record<string, () => Map<string, any>>> = { weekly, failed: failedPause, partial, lapsed: () => paused({ resumeAt: iso(-25) }) };
+
+for (const [state, pauses] of Object.entries(PAUSES)) {
+  for (const [name, scene] of Object.entries(UNDER_PAUSE)) {
+    test(`an unasked merge of ${name} under a ${state} pause: the card keeps its quiet mark`, async () => {
+      const b = recording(() => ({ ...scene, extra: { ...scene.extra, pauses: pauses() } }), true);
+      let shown = await b.look(0);
+      for (const m of [11, 70]) {
+        shown = await b.look(m);
+      }
+      assert.deepEqual(merges(b.sent), []);
+      assert.deepEqual(mergeRows(shown), []);
+      const signs = (marked(shown).broke as any[]).filter((x) => x.title === "Merge PR #7");
+      assert.deepEqual(signs.map((x) => x.red), [false], JSON.stringify(marked(shown)));
+    });
+  }
+}
+
+for (const [name, quiet] of Object.entries(NOTHING_SENT)) {
+  test(`an unasked merge pushed before ${name}: cleared while it lasts, pushed once more at its end, the PM told once`, async () => {
+    let on = false;
+    const b = recording(() => (on ? withExtra(quiet) : accepted), true);
+    const p = phone(`merge ${name}`);
+    const title = "repo 0007/A: Merge PR #7";
+    for (const m of [0, 11, 61, 62]) {
+      await p.read(await b.look(m));
+    }
+    assert.equal(p.sent.filter((t) => t === title).length, 1);
+    on = true;
+    for (const m of [70, 80]) {
+      await p.read(await b.look(m));
+    }
+    assert.deepEqual(p.cleared.filter((c) => /0007-A-merge/.test(c)), ["braid-repo-0007-A-merge"], p.cleared.join(", "));
+    on = false;
+    for (const m of [90, 101, 120]) {
+      await p.read(await b.look(m));
+    }
+    assert.equal(p.sent.filter((t) => t === title).length, 2);
+    assert.equal(merges(b.sent).length, 1, merges(b.sent).join(", "));
+  });
+}

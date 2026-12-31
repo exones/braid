@@ -925,6 +925,15 @@ function under(need: Need, alarm: Need): Need {
   return { ...need, also: need.also === undefined ? alarm : under(need.also, alarm) };
 }
 
+/** The merge nobody asked for among `need` and the lines under it, on its own; null when there is none. */
+function mergeNeed(need: Need | undefined): Need | null {
+  if (need === undefined) {
+    return null;
+  }
+  const { also, ...one } = need;
+  return one.kind === "review" && one.alarm?.merge === true ? one : mergeNeed(also);
+}
+
 /** Whether a paused item's pause needs the user (`pauseBroken`); `shown` is what `withStalls` made of it. */
 const pauseBroke = (paused: unknown, shown: Own | null, s: Stalls): boolean => paused !== null && shown?.need != null && (s.limit !== null || s.overdue !== null || shown.need.kind === "stalled");
 
@@ -935,8 +944,11 @@ const pauseBroke = (paused: unknown, shown: Own | null, s: Stalls): boolean => p
  * and of any item that asks the user.
  */
 function withStalls(own: Own | null, s: Stalls): Own | null {
+  // An unasked merge's mark stays under what replaces its need, or a pause would take it off the board (0205/F).
+  const merge = mergeNeed(own?.need ?? undefined);
+  const replacing = (need: Need): Own => asking(merge === null ? need : under(need, merge));
   if (s.stall !== null) {
-    return asking(s.stall);
+    return replacing(s.stall);
   }
   if (s.broken !== null && own === null) {
     return asking(s.broken);
@@ -948,7 +960,7 @@ function withStalls(own: Own | null, s: Stalls): Own | null {
   }
   // A PR to merge is no question: the alarm replaces it.
   if (shown?.need == null || shown.need.kind === "review") {
-    return asking(alarm);
+    return replacing(alarm);
   }
   return { ...shown, need: under(shown.need, alarm) };
 }
