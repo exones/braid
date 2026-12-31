@@ -36,6 +36,14 @@ Expected size: about 390 lines in 9 files, half of them tests.
 - The checks before a removal don't change: this strand changes how a folder that may go is deleted, not which one may go.
 - No agent runs a real clean of a whole project, removes a real scratchpad or writes to T3's database: tests use scratch repositories, a scratch home and a synthetic store (0088/K's).
 
+## Plan
+
+1. `src/braids/delete-folder.ts`: the order stays; new: a `.git` file inside goes in one step before the files around it, and once the folder holds no file any more the record's `modules` is renamed to `modules.braid-deleting`, the one step after which nothing in it is judged again. Then the folder, then those git folders, then git's record.
+2. `src/braids/remove-worktree.ts`: `removeChecked` deletes a folder with submodules itself when each submodule's git folder is in the record's `modules` and names that submodule's folder; any other layout stays with `git worktree remove --force`.
+3. The half-deleted check reads each submodule through its git folder in the record, as it reads the worktree: files gone are no loss, a file changed or new, a commit, tag or stash on no remote, an unfinished operation or a worktree of its own outside keeps the folder, and the line says "half deleted" and what. A submodule folder with files and no such git folder keeps it too.
+4. Folder gone, `modules.braid-deleting` there: braid emptied it, so the next run deletes the rest at its start. Folder gone with `modules` there stays as today (moved by hand).
+5. `src/commands/clean.ts`: the count of folders a stall left, and `braid clean <number>`/`<id>` also takes the checkers whose title names exactly that item (`src/t3/reported.ts`), by `reportedGoes`.
+6. The two skill sentences, docs, decisions; tests in `test/clean-stopped-submodules.test.ts` (new) and `test/clean-reported.test.ts`.
 ## Out of scope
 
 - Worktrees somebody locked, and ones reached through a link: they stay with git's own removal. Speed beyond what the new order brings.
@@ -46,19 +54,19 @@ A stop right after `.git` went, in the middle of a submodule, between the submod
 
 ## Completion
 
-- [ ] A stopped removal of a checkout with submodules is finished by the next clean
+- [x] A stopped removal of a checkout with submodules is finished by the next clean
   Proof: tests on a scratch repository with a submodule, stopped at each point above; the next run leaves no folder, no record and no submodule git folder.
-- [ ] Work in a submodule keeps the folder, before the first removal and after a stop
+- [x] Work in a submodule keeps the folder, before the first removal and after a stop
   Proof: tests with an unpushed commit, a stash and an uncommitted file; each fails when its check is taken out.
-- [ ] A half-deleted folder that stays is named as half deleted, with what keeps it
+- [x] A half-deleted folder that stays is named as half deleted, with what keeps it
   Proof: a test on the line's text for each kept case.
-- [ ] `braid clean <number>` removes the folder of a reported checker whose title names that braid, and no other checker's
+- [x] `braid clean <number>` removes the folder of a reported checker whose title names that braid, and no other checker's
   Proof: tests with a title that names the braid, another braid, none and several, with and without a programme's record, and one that hasn't reported; each fails when its rule is loosened.
-- [ ] The braid skill and the braid-pm skill each say when to run `braid clean` for the item, and no sentence in them contradicts it
+- [x] The braid skill and the braid-pm skill each say when to run `braid clean` for the item, and no sentence in them contradicts it
   Proof: the diff of the two files, and a search for `braid clean` and for the reviewer's checkout over `.agents/skills/` in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (docs/cli.md, docs/decisions.md), or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated (docs/cli.md, docs/decisions.md), or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI's full suite is the proof of the tests.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

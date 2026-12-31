@@ -1,6 +1,7 @@
 // What `braid clean` asks of a reported reviewer's checkout beyond the checks of every worktree (0088/V): that its commit is on origin, on a branch or
 // at or behind a pull request's head, and that no stash may be its work. When git can't say, the answer is a reason to keep the folder.
 import { gitSync } from "./gitio.js";
+import { halfDeleted } from "./remove-worktree.js";
 
 /** Origin's branch tips and pull request heads: those this repository holds, and how many it doesn't; or why they can't be read. */
 export type RemoteTips = { readonly held: readonly string[]; readonly missing: number } | { readonly why: string };
@@ -58,7 +59,10 @@ export function mayHaveStashed(root: string, path: string): string | null {
   }
   const stashes = gitSync(root, ["log", "-g", "--format=%ct %P", "refs/stash", "--"]);
   // `%gd` with a date gives when HEAD came to each commit.
-  const been = gitSync(path, ["log", "-g", "--date=unix", "--format=%H %gd", "HEAD", "--"]);
+  const log = ["log", "-g", "--date=unix", "--format=%H %gd", "HEAD", "--"];
+  // Git run in a half-deleted folder doesn't answer for it (0088/I).
+  const record = halfDeleted(root, path);
+  const been = record === null ? gitSync(path, log) : gitSync(root, [`--git-dir=${record}`, ...log]);
   if (list.status !== 0 || stashes.status !== 0 || been.status !== 0) {
     return "whether a stash was made in it can't be told";
   }
