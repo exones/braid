@@ -43,6 +43,13 @@
       "at": "2026-12-31T12:48:20.946Z",
       "by": "board",
       "text": "answer to send to the PM or coordinator thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T12:50:15.532Z",
+      "by": "board",
+      "text": "answer not delivered to the PM or coordinator thread",
+      "reason": "send timed out"
     }
   ]
 }
