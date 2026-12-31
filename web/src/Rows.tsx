@@ -60,7 +60,7 @@ export function RowCard({ row, open, onToggle, refresh, tagged, stale }: { row: 
   const chip = <span className={`flex-none rounded-full px-1.5 text-[10.5px] font-bold uppercase text-white ${CHIP_TONE[row.kind]}`}>{row.chip}</span>;
   const folds = row.kind === "alarm";
   return (
-    <div data-row={row.name} data-row-kind={row.kind} className={`mb-1 rounded-md border border-l-[3px] border-slate-200 bg-white px-2 py-1 max-md:px-2.5 max-md:py-2 ${EDGE_TONE[row.kind]} ${stale === undefined ? "" : "border-dashed"}`}>
+    <div data-row={row.name} data-row-project={row.project} data-row-kind={row.kind} className={`mb-1 rounded-md border border-l-[3px] border-slate-200 bg-white px-2 py-1 max-md:px-2.5 max-md:py-2 ${EDGE_TONE[row.kind]} ${stale === undefined ? "" : "border-dashed"}`}>
       <div role="button" tabIndex={0} aria-expanded={open} onClick={onToggle} onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();

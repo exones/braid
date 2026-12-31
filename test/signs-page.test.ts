@@ -26,7 +26,7 @@ await build({
     {
       name: "entry",
       resolveId: (id) => (id.endsWith("signs-entry") ? "\0entry" : null),
-      load: (id) => (id === "\0entry" ? `export { App } from ${src("App.tsx")}; export { createElement } from "react"; export { createRoot } from "react-dom/client";` : null),
+      load: (id) => (id === "\0entry" ? `export { App } from ${src("App.tsx")}; export { reload } from ${src("api.ts")}; export { createElement } from "react"; export { createRoot } from "react-dom/client";` : null),
     },
   ],
   ssr: { noExternal: true },
@@ -112,4 +112,85 @@ test("after a click on a mark the header counts what it did, and a row's link dr
   assert.equal(forYou(), before, "the header's number");
   linkOf().click();
   await seen("the link shows its row", () => !window.location.search.includes("qbraid="));
+});
+
+test("each click on a mark or on a row's link brings the row or card into view, unfolding its groups; a new read moves nothing (0220)", { timeout: 120_000 }, async () => {
+  // The scroll of the last click of the test above is done.
+  await sleep(100);
+  // The rows the page scrolled to, by name.
+  let scrolled: string[] = [];
+  let cards: string[] = [];
+  window.HTMLElement.prototype.scrollIntoView = function (this: any): void {
+    const card = this.getAttribute("data-question");
+    if (card !== null) {
+      cards.push(card);
+    }
+    const name = this.getAttribute("data-row");
+    if (name !== null) {
+      scrolled.push(name);
+    }
+  };
+  const click = async (element: any): Promise<string[]> => {
+    [scrolled, cards] = [[], []];
+    element.click();
+    await sleep(200);
+    return scrolled;
+  };
+  const kindOf = (name: string): string => window.document.querySelector(`[data-row="${name}"]`)?.getAttribute("data-row-kind");
+  // A folding row (an alarm) and one that doesn't (a merge), each by the first mark or link on a card that leads to one.
+  const signs = (): any[] => [...all('[data-sign="broke"] button').filter((e) => /nobody acted/.test(e.textContent)), ...all('[data-sign="waits"]')];
+  let last = "";
+  let mark: any;
+  for (const kind of ["alarm", "merge"]) {
+    let found: any;
+    for (const each of signs()) {
+      const [name] = await click(each);
+      if (name !== undefined && kindOf(name) === kind) {
+        [found, last] = [each, name];
+        break;
+      }
+    }
+    assert.ok(found !== undefined, `a click scrolls to a row of kind ${kind}`);
+    assert.deepEqual(await click(found), [last], "again, with the row already open");
+    mark = found;
+  }
+
+  // A question's card: the second click on its mark scrolls to it again.
+  let asks: any;
+  let asked: string | undefined;
+  for (const each of all('[data-sign="waits"]')) {
+    await click(each);
+    if (cards.length > 0) {
+      [asks, asked] = [each, cards[0]];
+      break;
+    }
+  }
+  assert.ok(asks !== undefined, "a mark scrolls to a question's card");
+  await click(asks);
+  assert.deepEqual(cards, [asked], "again, with the card already open");
+
+  // Every group that holds the merge's row is folded: the click unfolds them.
+  await click(mark);
+  const drawnRow = (): any => window.document.querySelector(`[data-row="${last}"]`);
+  const header = drawnRow().parentElement.previousElementSibling;
+  const outer = header.parentElement.parentElement.previousElementSibling;
+  assert.equal(header.getAttribute("aria-expanded"), "true");
+  header.click();
+  if (outer?.getAttribute("aria-expanded") === "true") {
+    outer.click();
+  }
+  await seen("the row folded away", () => drawnRow() === null);
+  page.reload();
+  await sleep(300);
+  assert.equal(drawnRow(), null, "a new read unfolds nothing");
+  assert.deepEqual(await click(mark), [last], "the click unfolds its groups");
+
+  // A new read with the row open, and then one that brings a row, move nothing.
+  const row = read.rows.find((r: any) => r.name === last);
+  scrolled = [];
+  read.rows = [...read.rows, { ...row, id: `${row.id}-new`, code: `${row.code}-new`, name: `${row.name}-new` }];
+  page.reload();
+  await seen("the row that came by itself", () => window.document.querySelector(`[data-row="${last}-new"]`) !== null);
+  await sleep(200);
+  assert.deepEqual(scrolled, []);
 });

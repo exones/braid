@@ -878,3 +878,17 @@ test("failing checks of an accepted PR beside a snoozed question of its item: th
   assert.match((marked(shown).waits as any).text, /Merge PR #7/);
   assert.ok(!needsOf(card).some((n) => n.kind === "checks failed"), JSON.stringify(needsOf(card)));
 });
+
+test("failed checks a timed wait expects: no row, no count, no push and no mark", async () => {
+  const b = live(() => ({ braid: stranded, gh: pr("failing") }), true);
+  const Rec: any = await load("../../dist/braids/requests.js");
+  await b.look(0);
+  Rec.openRequest(b.w.root, { id: "0007/A", kind: "question", text: "PRs 8 and 9 merge first", at: iso(1), thread: CO, to: "self", doneWhen: `time:${iso(500)}` });
+  for (const m of [11, 21, 41, 90]) {
+    const shown = await b.look(m);
+    assert.deepEqual(itemRows(shown), []);
+    assert.equal(count(shown), 0);
+    assert.deepEqual(rowPushes(shown), []);
+    assert.deepEqual(marked(shown).broke, []);
+  }
+});
