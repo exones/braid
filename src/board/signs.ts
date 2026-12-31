@@ -37,7 +37,7 @@ export interface Signs {
   readonly broke: readonly BrokeSign[];
 }
 
-type Card = Pick<BraidCard, "id" | "lane" | "need" | "ownNeed" | "strands" | "total" | "coordinator">;
+type Card = Pick<BraidCard, "id" | "lane" | "need" | "ownNeed" | "heldMerge" | "strands" | "total" | "coordinator">;
 
 /** What an alarm is called where no clock can say more (a held braid, T3 not read). */
 const PLAIN: Readonly<Record<string, string>> = { "checks failed": "Checks failed", stalled: "Stalled", unreadable: "Brief can't be read", "long turn": "Long turn", limit: "Usage limit" };
@@ -114,6 +114,12 @@ function brokeOf(card: Card, rows: readonly PanelRow[]): BrokeSign[] {
       red: alarm === undefined || (alarm.left === null && (!alarm.merge || alarm.user)),
       who,
     });
+  }
+  // A merge nobody asked for of a held or paused braid: its own mark, whatever needs the card has.
+  for (const { heldMerge: mark, who } of [{ heldMerge: card.heldMerge, who: null }, ...card.strands.map((s) => ({ heldMerge: s.heldMerge, who: s.id }))]) {
+    if (mark !== undefined) {
+      add({ key: mark.name, title: mark.title, detail: mark.title, line: null, row: null, red: false, who });
+    }
   }
   const model = card.coordinator?.alarm;
   if (model !== undefined) {

@@ -48,13 +48,16 @@ interface Who {
   worker?: boolean;
   turns?: Map<string, unknown>;
   pending?: number;
+  /** The item the worker or waiting thread is on (the braid unless given), and its role. */
+  on?: string;
+  role?: string;
   /** Braids whose threads T3 couldn't say in this read. */
   unasked?: string[];
 }
 const t3Of = (o: Who = {}): any => {
   const co = o.coordinator ?? "idle";
   const c = { id: CO, link: `https://t3.example/thread/${CO}`, provider: "claude", model: o.model ?? "right" };
-  const threads = new Map<string, unknown[]>(o.worker === true || o.pending !== undefined ? [["0007", [{ id: "w1", role: "worker", pending: o.pending ?? 0, link: "https://t3.example/thread/w1", provider: null }]]] : []);
+  const threads = new Map<string, unknown[]>(o.worker === true || o.pending !== undefined ? [[o.on ?? "0007", [{ id: "w1", role: o.role ?? "worker", pending: o.pending ?? 0, link: "https://t3.example/thread/w1", provider: null }]]] : []);
   return {
     status: { state: "ok" },
     threads,
@@ -645,7 +648,6 @@ for (const [name, quiet] of Object.entries(NOTHING_SENT)) {
   });
 }
 
-// A pause with a need of its own takes the card's headline: the merge's mark stays beside it.
 const done = { ...stranded, strands: stranded.strands.map((x: any) => ({ ...x, brief: { ...x.brief, status: "Done" } })) };
 const ownPr = { status: { state: "ok" }, prs: new Map([["0007", { number: 7, url: "u/7", state: "open", checks: "passing", base: "main", branch: "braid/7", head: HEAD, failed: [] }]]) };
 const ownAccepted = new Map([["0007", { id: "0007", events: [{ kind: "accepted", at: iso(-1), head: HEAD, review: "", thread: null }] }]]);
@@ -657,18 +659,66 @@ const UNDER_PAUSE: Readonly<Record<string, Scene>> = {
 const partial = (): Map<string, any> => paused({ resumeAt: iso(300), replies: { sent: iso(0), outcome: "partial", answered: 1, total: 2, got: [CO], failed: [], noAnswer: ["x"], reason: null } });
 const PAUSES: Readonly<Record<string, () => Map<string, any>>> = { weekly, failed: failedPause, partial, lapsed: () => paused({ resumeAt: iso(-25) }) };
 
-for (const [state, pauses] of Object.entries(PAUSES)) {
-  for (const [name, scene] of Object.entries(UNDER_PAUSE)) {
-    test(`an unasked merge of ${name} under a ${state} pause: the card keeps its quiet mark`, async () => {
-      const b = recording(() => ({ ...scene, extra: { ...scene.extra, pauses: pauses() } }), true);
+// Whatever need the card ends with, the mark of a quiet merge is on it once. Every need that can stand on top, by quiet cause, by
+// item. Cells that can't occur: a pause's own need under a hold (a braid has one pause record, a hold replaces the limit pause) and
+// under a limit pause (it is that pause). A stall and failed checks never top the item that waits for its merge (the merge holds the
+// stall off and stands before the checks); their scenes run all the same.
+type Item = keyof typeof UNDER_PAUSE;
+const NEEDS: Readonly<Record<string, (item: Item, scene: Scene) => Scene>> = {
+  none: (_i, s) => ({ ...s, who: { coordinator: "running" } }),
+  "a T3 question": (i, s) => ({ ...s, who: { pending: 1, ...(i === "a strand" ? { on: "0007/A" } : i === "a goal's final PR" ? { role: "reviewer" } : {}) } }),
+  "a stall": (_i, s) => s,
+  "a long turn": (i, s) => ({ ...s, who: i === "a strand" ? { worker: true, on: "0007/A", turns: turnOf("w1") } : { coordinator: "running", turns: turnOf(CO) } }),
+  "failed checks": (_i, s) => ({ ...s, gh: { ...s.gh, prs: new Map([...s.gh.prs].map(([k, v]: any) => [k, { ...v, checks: "failing", failed: ["verify"] }])) } }),
+  "a broken wait": (_i, s) => ({ ...s, extra: { ...s.extra, waits: [{ id: "0007", code: "q-1", to: "0002", state: "open", at: iso(-5), eta: iso(0), doneWhen: "braid:0002", thread: CO, events: [], text: "w", kind: "question" }] } }),
+  ...Object.fromEntries(Object.entries(PAUSES).map(([state, pauses]) => [`a ${state} pause`, (_i: Item, s: Scene) => ({ ...s, extra: { ...s.extra, pauses: pauses() } })])),
+};
+const isPause = (need: string): boolean => need.endsWith(" pause");
+const heads = new Set<string>();
+
+for (const [need, on] of Object.entries(NEEDS)) {
+  for (const [cause, quiet] of Object.entries(NOTHING_SENT)) {
+    if (isPause(need) && cause !== "a snoozed programme") {
+      continue;
+    }
+    for (const item of Object.keys(UNDER_PAUSE) as Item[]) {
+      test(`an unasked merge of ${item}, ${need} on top, under ${cause}: its mark once, no row`, async () => {
+        const scene = on(item, UNDER_PAUSE[item] as Scene);
+        const b = recording(() => ({ ...scene, extra: { ...scene.extra, ...quiet } }), true);
+        let shown = await b.look(0);
+        for (const m of [11, 70]) {
+          shown = await b.look(m);
+        }
+        const card = shown.braids.find((c: any) => c.id === "0007");
+        for (const n of [card.need, ...card.strands.map((x: any) => x.need)]) {
+          if (n !== null) {
+            heads.add(n.kind);
+          }
+        }
+        assert.deepEqual(merges(b.sent), []);
+        assert.deepEqual(mergeRows(shown), []);
+        const signs = (marked(shown).broke as any[]).filter((x) => x.title === "Merge PR #7");
+        assert.deepEqual(signs.map((x) => x.red), [false], JSON.stringify(marked(shown)));
+      });
+    }
+  }
+}
+
+test("the table above had each of its needs on top somewhere", () => {
+  assert.deepEqual(["limit", "long turn", "question", "review", "stalled"].filter((k) => !heads.has(k)), []);
+});
+
+for (const [need, on] of Object.entries(NEEDS).filter(([n]) => !isPause(n))) {
+  for (const item of Object.keys(UNDER_PAUSE) as Item[]) {
+    test(`an unasked merge of ${item}, ${need} on top, with nothing quiet: its row, and no quiet mark`, async () => {
+      const scene = on(item, UNDER_PAUSE[item] as Scene);
+      const b = recording(() => scene, true);
       let shown = await b.look(0);
-      for (const m of [11, 70]) {
+      for (const m of [11, 61, 70]) {
         shown = await b.look(m);
       }
-      assert.deepEqual(merges(b.sent), []);
-      assert.deepEqual(mergeRows(shown), []);
-      const signs = (marked(shown).broke as any[]).filter((x) => x.title === "Merge PR #7");
-      assert.deepEqual(signs.map((x) => x.red), [false], JSON.stringify(marked(shown)));
+      assert.equal(mergeRows(shown).length, 1, JSON.stringify(shown.rows.map((r: any) => r.text)));
+      assert.deepEqual((marked(shown).broke as any[]).filter((x) => x.title === "Merge PR #7"), []);
     });
   }
 }
