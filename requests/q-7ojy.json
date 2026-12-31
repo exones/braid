@@ -31,6 +31,25 @@
       "at": "2026-12-31T10:43:52.826Z",
       "by": "pm",
       "text": "Live check passed on a copy of real data: 414 of 421 cards in the same lane, 7 rightly moved out of Needs You, nothing lost, same count everywhere, each alarm told once. Merge PR #865 at 62b81d16. Your merge also approves a few changed sentences in the skills braid and braid-pm (no Needs You lane any more; what to do with an alarm's message) and one deleted test whose list went with the lane. One small fault left for afterwards: a click on a card's mark opens the row but doesn't scroll to it. Not tried: a real phone and a real push."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-31T11:17:21.278Z",
+      "by": "user",
+      "text": "Merge #865 at 62b81d16f8ac92d8c914536f61f344d73906e004, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T11:17:21.279Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T11:17:21.279Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
