@@ -18,6 +18,19 @@
       "event": "opened",
       "at": "2026-12-31T16:49:18.075Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-31T17:24:12.515Z",
+      "by": "pm",
+      "text": "B: one finding to fix first (a junction that names its target by volume is followed when a checkout is removed, and files outside are deleted without a word); one small fix strand, a re-check of the delta and CI, then the new head comes back.",
+      "reason": "fix before the merge, because what is lost can't be got back and nobody notices it, instead of a leftover, though it is rare"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T17:24:12.515Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
