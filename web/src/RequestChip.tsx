@@ -10,6 +10,8 @@ import { SEARCH_EVENT } from "./QuestionControls.tsx";
 
 /** Fired when a chip is clicked, so the phone shows its Requests tab. */
 export const SHOW_REQUESTS_EVENT = "braid-show-requests";
+/** A click on a card opened `<project>/<code>` in the panel: the panel unfolds its groups and scrolls to it. */
+export const SHOW_CARD_EVENT = "braid-show-card";
 
 /** The open requests the page shows (the same list the Questions panel gets); provided once above the cards. */
 export const QuestionsContext = createContext<readonly TaggedQuestion[]>([]);

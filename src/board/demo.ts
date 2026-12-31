@@ -581,7 +581,7 @@ const DEMO_AUTONOMY: AutonomyContext = {
   presets: [
     { name: "careful", summary: "Asks you before each merge and each next item", mergesMain: false },
     { name: "steady", summary: "Merges strands itself; merges into main are yours", mergesMain: false },
-    { name: "free", summary: "Decides and merges everything, into main too, and logs it", mergesMain: true },
+    { name: "free", summary: "Merges into main too and logs its decisions; security comes to you", mergesMain: true },
   ],
 };
 

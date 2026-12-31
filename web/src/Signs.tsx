@@ -6,7 +6,7 @@ import { cardSigns, type BrokeSign, type Signs, type WaitsSign } from "../../src
 import type { TaggedCard } from "./api.ts";
 import { usePhone } from "./Autonomy.tsx";
 import { SEARCH_EVENT } from "./QuestionControls.tsx";
-import { QuestionsContext, RowsContext, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
+import { QuestionsContext, RowsContext, SHOW_CARD_EVENT, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
 import { openCard } from "./sends.ts";
 
 export function useSigns(braid: TaggedCard): Signs {
@@ -23,6 +23,9 @@ function openInPanel(project: string, code: string, search: string): void {
   }
   dispatchEvent(new Event(SHOW_REQUESTS_EVENT));
   openCard(`${project}/${code}`);
+  // Each click brings it into view (0220). In a task of its own, so the panel is drawn, and on the phone after the Requests tab has
+  // its old scroll place back.
+  setTimeout(() => dispatchEvent(new CustomEvent(SHOW_CARD_EVENT, { detail: `${project}/${code}` })), 0);
 }
 
 export function WaitsMark({ braid, sign }: { braid: TaggedCard; sign: WaitsSign }) {

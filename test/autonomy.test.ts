@@ -71,9 +71,19 @@ test("the three shipped presets are in the built package and pass the preset rul
   assert.deepEqual([...parsed.values()].map((p) => [p.merge, p.continue]), [["none", "no"], ["strands", "yes"], ["all", "yes"]]);
   assert.deepEqual(delegatedGuarded(parsed.get("careful")), []);
   assert.deepEqual(delegatedGuarded(parsed.get("steady")), []);
-  assert.deepEqual(delegatedGuarded(parsed.get("free")), ["security", "data", "outward"]);
+  assert.deepEqual(delegatedGuarded(parsed.get("free")), ["data", "outward"]);
   assert.match(SHIPPED_PRESETS.get("careful"), /^Tier L items: always ask\.$/m);
   assert.match(SHIPPED_PRESETS.get("steady"), /^\| security, data, outward \| never \| always \|$/m);
+});
+
+test("free sends security to the user and decides every other case as before", () => {
+  const free = parsePreset(SHIPPED_PRESETS.get("free"), "free", "free");
+  const own = (key: string) => [[key], "always, and log it", "never"];
+  assert.deepEqual(free.rows.map((row: { cases: string[]; decide: string; ask: string }) => [row.cases, row.decide, row.ask]), [
+    [["security"], "never", "always, before the merge into main"],
+    ...["dependency", "architecture", "data", "process", "outward", "scope"].map(own),
+    [["quality"], "never", "always, after two fix rounds"],
+  ]);
 });
 
 test("braid autonomy: the built-in default, the BRAID.md default, the brief's own and a project file", () => {
@@ -214,7 +224,7 @@ test("braid check: preset file errors, missing presets, and a warning for delega
     warned.stderr,
     [
       "warning: autonomy/daring.md: preset daring lets the agents decide data (allowed; make sure it is meant)",
-      "warning: shipped preset free: preset free lets the agents decide security, data, outward (allowed; make sure it is meant)",
+      "warning: shipped preset free: preset free lets the agents decide data, outward (allowed; make sure it is meant)",
       "",
     ].join("\n"),
   );

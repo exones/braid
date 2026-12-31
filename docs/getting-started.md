@@ -201,7 +201,7 @@ A preset is a short Markdown file that says what the coordinator merges by itsel
 
 - `careful`, the default: the coordinator merges nothing and asks you about every stop case.
 - `steady`: it merges strands into the braid branch, starts the next one and decides the small cases; the big decisions and the final PR into `main` are yours.
-- `free`: it merges everything, `main` included, and decides every case, logging each.
+- `free`: it merges everything, `main` included, and decides every case but security, logging each; a security change comes to you before its merge into `main`.
 
 Under a programme manager, a braid's preset still says what its coordinator decides and which strands it merges, and the programme's own autonomy says what the PM decides and who merges into `main` ([two layers](autonomy.md#which-preset-a-braid-runs-on)).
 
