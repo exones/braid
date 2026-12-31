@@ -465,6 +465,15 @@ function WaitLine({ row }: { row: RequestRow }) {
   );
 }
 
+/** The quiet line of failed checks a timed wait says are expected (0221). */
+function ExpectedLine({ text, name, className = "mt-1.5" }: { text: string; name?: string; className?: string }) {
+  return (
+    <div className={`rounded-md border-l-[3px] border-slate-300 bg-slate-50 px-1.5 py-1 text-[12.5px] leading-snug text-slate-700 ${className}`}>
+      {name === undefined ? text : `${name} ${text}`}
+    </div>
+  );
+}
+
 /** The quiet line of a strand parked behind a sibling it depends on. */
 function ParkedLine({ strand, name = false, className = "mt-1.5" }: { strand: StrandCard; name?: boolean; className?: string }) {
   return (
@@ -1151,6 +1160,8 @@ export function Card({ braid, details, extra = null, working = null }: { braid: 
       <SnoozedBadge braid={braid} />
       {details && !open && pmHandling(braid.pm) !== null && <PmLine pm={pmHandling(braid.pm) as PmHandling} />}
       {details && !open && braid.waits.map((w) => <WaitLine key={w.code} row={w} />)}
+      {braid.expected !== undefined && <ExpectedLine text={braid.expected} />}
+      {!open && braid.strands.map((s) => s.expected !== undefined && <ExpectedLine key={s.id} text={s.expected} name={s.id} />)}
       {details && !open && braid.strands.filter((s) => s.waitingOn !== null).map((s) => <ParkedLine key={s.id} strand={s} name />)}
       {open && (
         <div className="mt-2 border-t border-dashed border-slate-200 pt-1">
@@ -1174,6 +1185,7 @@ export function Card({ braid, details, extra = null, working = null }: { braid: 
               <Marks marks={strandMarks(s, details)} />
               <span onClick={(e) => e.stopPropagation()}><Actions id={s.id} lane={s.lane} thread={s.thread} threadRole={s.threadRole} merge={null} /></span>
               {details && s.waitingOn !== null && <ParkedLine strand={s} className="ml-[34px] basis-full" />}
+              {s.expected !== undefined && <ExpectedLine text={s.expected} className="ml-[34px] basis-full" />}
               <span className="ml-[34px] basis-full empty:hidden"><BrokeMarks project={braid.project} signs={signs.broke.filter((b) => b.who === s.id)} /></span>
             </div>
           ))}

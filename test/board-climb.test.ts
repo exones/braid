@@ -538,3 +538,135 @@ test("a fault that joins after a refused send doesn't hold the first one back", 
   await look(16, failing(["A", "B"]));
   assert.ok(calls.some(([thread]) => thread === PM), `the PM hears it: ${calls.map(([t]) => t.slice(0, 2)).join(",")}`);
 });
+
+/** 0007/A's checks fail on the named checks. */
+const failingOn = (...failed: string[]): any => {
+  const gh = pr("failing");
+  return { ...gh, prs: new Map([["0007/A", { ...gh.prs.get("0007/A"), failed }]]) };
+};
+const timedWait = (w: { root: string }, opened: number, until: number, id = "0007/A"): void => {
+  Rec.openRequest(w.root, { id, kind: "question", text: "PRs 8 and 9 merge first", at: iso(opened), thread: CO, to: "self", doneWhen: `time:${iso(until)}` });
+};
+const sends = (b: ReturnType<typeof board>): string[] => b.log.map(([m, who]) => `${m} ${who}`);
+const hhmm = (m: number): string => at(m).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+for (const id of ["0007/A", "0007"]) {
+  test(`failed checks: a timed wait on ${id} opened after them keeps the alarm from the PM and the user, and the card says so`, async () => {
+    const w = world();
+    const b = board(() => ({ braid: stranded, gh: pr("failing") }), { pm: true, w });
+    await b.run(0);
+    timedWait(w, 1, 500, id);
+    const card = await through(b, [2, 11, 21, 41, 90]);
+    assert.deepEqual(b.log, []);
+    assert.equal(card.strands[0].need, null);
+    assert.equal(card.strands[0].expected, `Checks failed: verify · expected until ${hhmm(500)}: PRs 8 and 9 merge first`);
+  });
+}
+
+test("failed checks: a timed wait opened before them, or one on another strand, says nothing of them", async () => {
+  for (const [opened, id] of [[-5, "0007/A"], [1, "0007/B"]] as const) {
+    const w = world();
+    const b = board(() => ({ braid: stranded, gh: pr("failing") }), { pm: true, w });
+    timedWait(w, -10, -9, "0007");
+    if (opened < 0) {
+      timedWait(w, opened, 500, id);
+    }
+    await b.run(0);
+    if (opened > 0) {
+      timedWait(w, opened, 500, id);
+    }
+    const card = await through(b, [11, 21]);
+    assert.deepEqual(sends(b), ["11 coordinator", "21 pm"]);
+    assert.equal(card.strands[0].expected, undefined);
+  }
+});
+
+test("failed checks: the alarm starts again from its beginning when the wait's time has passed, also after a restart", async () => {
+  const w = world();
+  const sc = (): Scenario => ({ braid: stranded, gh: pr("failing") });
+  const first = board(sc, { pm: true, w });
+  await first.run(0);
+  timedWait(w, 1, 60);
+  await through(first, [2, 41]);
+  const again = board(sc, { pm: true, w });
+  await through(again, [50, 59]);
+  assert.deepEqual(again.log, []);
+  await through(again, [61, 70]);
+  assert.deepEqual(again.log, [], "not before ten minutes again");
+  await through(again, [72, 82]);
+  assert.deepEqual(sends(again), ["72 coordinator", "82 pm"]);
+});
+
+test("failed checks: the alarm starts again when the wait is closed with the checks still red, also after a restart", async () => {
+  const w = world();
+  const sc = (): Scenario => ({ braid: stranded, gh: pr("failing") });
+  const first = board(sc, { pm: true, w });
+  await first.run(0);
+  timedWait(w, 1, 500);
+  await through(first, [2, 41]);
+  Rec.closeRequest(w.root, "0007/A", undefined, { state: "withdrawn", who: "coordinator", text: "lifted" });
+  const again = board(sc, { pm: true, w });
+  await through(again, [50, 59]);
+  assert.deepEqual(again.log, [], "not before ten minutes again");
+  await through(again, [61, 71]);
+  assert.deepEqual(sends(again), ["61 coordinator", "71 pm"]);
+});
+
+test("failed checks: another check failing than those red at the wait starts the alarm again, also after a restart; a new wait holds it", async () => {
+  const w = world();
+  let gh = failingOn("verify");
+  const sc = (): Scenario => ({ braid: stranded, gh });
+  const first = board(sc, { pm: true, w });
+  await first.run(0);
+  timedWait(w, 1, 500);
+  await through(first, [2, 20]);
+  gh = failingOn("verify", "lint");
+  const again = board(sc, { pm: true, w });
+  await through(again, [30, 39]);
+  assert.deepEqual(again.log, []);
+  await through(again, [41]);
+  assert.deepEqual(sends(again), ["41 coordinator"]);
+  timedWait(w, 42, 500);
+  const card = await through(again, [43, 51, 90]);
+  assert.deepEqual(sends(again), ["41 coordinator"]);
+  assert.equal(card.strands[0].need, null);
+});
+
+test("failed checks: a re-run of the same check, pending in between, stays expected; after green it is a new failure", async () => {
+  const w = world();
+  let gh = pr("failing");
+  const b = board(() => ({ braid: stranded, gh }), { pm: true, w });
+  await b.run(0);
+  timedWait(w, 1, 500);
+  await b.run(2);
+  gh = pr("pending");
+  await b.run(5);
+  gh = pr("failing");
+  await through(b, [8, 30]);
+  assert.deepEqual(b.log, []);
+  gh = pr("passing");
+  await b.run(31);
+  gh = pr("failing");
+  await through(b, [40, 51]);
+  assert.deepEqual(sends(b), ["51 coordinator"]);
+});
+
+test("failed checks: a wait opened on a broke.json of today, which has only the alarm's first sighting, counts", async () => {
+  const w = world();
+  const file = join(w.root, ".braid", "broke.json");
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify({ "0007/A checks failed": iso(-30) }));
+  timedWait(w, -20, 500);
+  const b = board(() => ({ braid: stranded, gh: pr("failing") }), { pm: true, w });
+  await through(b, [0, 41]);
+  assert.deepEqual(b.log, []);
+});
+
+test("failed checks: the message to the agent names the command that says they are expected", async () => {
+  const b = board(() => ({ braid: stranded, gh: pr("failing") }));
+  await through(b, [0, 11, 21]);
+  assert.equal(b.texts.length, 2);
+  for (const text of b.texts) {
+    assert.match(text, /if it is expected, say so: braid wait 0007\/A "<why>" --until <time>\./);
+  }
+});

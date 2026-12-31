@@ -81,7 +81,7 @@ const marksOf = (key: string): string[] => [...(["coordinator", "pm"] as const).
  * derivation: it starts, keeps or drops the times for the conditions the derivation saw, and notes the agents now due to be told.
  * `changed` says when the times should be written. Who was told when is kept here too (src/board/climb.ts).
  */
-export function brokeClock(initial: Readonly<Record<string, string>>, now: Date): { turnSeen: (thread: string, run: string) => string | null; waitSeen: (thread: string) => string | null; alarm: Signals["alarm"]; climb: (fault: Fault) => Climb | null; silenced: (id: string) => boolean; left: (fault: Fault) => boolean; leftAt: (fault: Fault) => string | null; settle: (alarms: readonly Alarm[]) => void; nudged: (id: string) => boolean; due: () => readonly Tell[]; seen: () => Record<string, string>; changed: () => boolean } {
+export function brokeClock(initial: Readonly<Record<string, string>>, now: Date): { redSince: (key: string, name: string) => string; turnSeen: (thread: string, run: string) => string | null; waitSeen: (thread: string) => string | null; alarm: Signals["alarm"]; climb: (fault: Fault) => Climb | null; silenced: (id: string) => boolean; left: (fault: Fault) => boolean; leftAt: (fault: Fault) => string | null; settle: (alarms: readonly Alarm[]) => void; nudged: (id: string) => boolean; due: () => readonly Tell[]; seen: () => Record<string, string>; changed: () => boolean } {
   const seen: Record<string, string> = { ...initial };
   const due: Tell[] = [];
   let dirty = false;
@@ -114,6 +114,33 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
     seen[`${thread} turn`] = `${run} ${now.toISOString()}`;
     dirty = true;
   };
+  // `<item> red`: when each check of its PR was first seen failing, as JSON by name; kept until the PR is green or gone (0221).
+  const redRecord = (key: string): Record<string, string> | null => {
+    try {
+      return JSON.parse(seen[`${key} red`] ?? "null") as Record<string, string> | null;
+    } catch {
+      return null;
+    }
+  };
+  // With no record yet (a file of before), the checks alarm's first sighting stands for every check.
+  const redSince = (key: string, name: string): string => {
+    const record = redRecord(key);
+    return (record === null ? seen[`${key} checks failed`] : record[name]) ?? now.toISOString();
+  };
+  const sawRed = (key: string, holds: boolean | null, names: readonly string[]): void => {
+    if (holds === false && `${key} red` in seen) {
+      delete seen[`${key} red`];
+      dirty = true;
+    }
+    if (holds !== true) {
+      return;
+    }
+    const value = JSON.stringify({ ...redRecord(key), ...Object.fromEntries((names.length > 0 ? names : [""]).map((name) => [name, redSince(key, name)])) });
+    if (seen[`${key} red`] !== value) {
+      seen[`${key} red`] = value;
+      dirty = true;
+    }
+  };
   const settle = (alarms: readonly Alarm[]): void => {
     for (const { id, reason, holds, fault, run, state, quiet, live } of alarms) {
       if (reason === "turns") {
@@ -142,6 +169,10 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
             dirty = true;
           }
         }
+        continue;
+      }
+      if (reason === "red") {
+        sawRed(id, holds, live ?? []);
         continue;
       }
       if (reason === "turn") {
@@ -208,7 +239,7 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
     }
   };
   const waitSeen = (thread: string): string | null => seen[`${thread} waits`] ?? null;
-  return { turnSeen, waitSeen, alarm, climb, silenced: (id) => quietKey(id) in seen, left: (fault) => isLeft(fault, seen), leftAt: (fault) => (isLeft(fault, seen) ? (seen[leftKey(fault)] ?? null) : null), settle, nudged: (id) => nudgedKey(id) in seen, due: () => due, seen: () => seen, changed: () => dirty };
+  return { redSince, turnSeen, waitSeen, alarm, climb, silenced: (id) => quietKey(id) in seen, left: (fault) => isLeft(fault, seen), leftAt: (fault) => (isLeft(fault, seen) ? (seen[leftKey(fault)] ?? null) : null), settle, nudged: (id) => nudgedKey(id) in seen, due: () => due, seen: () => seen, changed: () => dirty };
 }
 
 /** `file`'s content with what this read changed of `initial`: a key someone wrote since the read is kept. */
@@ -351,6 +382,7 @@ function assemble(root: string, github: Github, now: Date, loaded: Loaded | null
     ...(holdFacts === undefined ? {} : { holdFacts }),
     lifecycle,
     alarm: clock.alarm,
+    redSince: clock.redSince,
     turnSeen: clock.turnSeen,
     waitSeen: clock.waitSeen,
     longRuns,
