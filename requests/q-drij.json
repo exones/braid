@@ -24,6 +24,25 @@
       "at": "2026-12-31T16:33:07.467Z",
       "by": "pm",
       "text": "Merge it: only a test changes, CI is green and the review has nothing blocking. It unblocks #872 (0222) and #874 (0088/X). Merge PR #875 at e879b17436534e940fa591b627f6b5cfb74e12cb"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-31T16:57:18.900Z",
+      "by": "user",
+      "text": "Merge #875 at e879b17436534e940fa591b627f6b5cfb74e12cb, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T16:57:18.900Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T16:57:18.900Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
