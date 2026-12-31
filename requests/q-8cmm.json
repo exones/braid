@@ -1,0 +1,26 @@
+{
+  "code": "q-8cmm",
+  "item": "0205",
+  "kind": "decision",
+  "text": "One more fix strand for a merge hidden by its own snoozed question?",
+  "context": "**Where:** project braid, programme Autonomous dev machine; braid 0205 (The board has no Needs You lane), its final PR #865 into main.\n\n**What this is about:** an accepted PR with no request for its merge must reach the user. The fix strand 0205/F (A merge nobody asked for shows on a snoozed or queued braid too) made that true for another item's snoozed question and for a queued braid. The final PR's re-check found one case left: when a question of the same item is snoozed, the merge has no row, no message to the PM and no mark until the snooze ends.\n\n**The cause:** the board treats any snoozed request of the item as if the merge had been asked for. Only a snoozed request for that merge should count.\n\n**Why it comes to you:** it is the same fault after three fix rounds, where the braid's rule is to ask.\n\n**What was checked:** the reviewer ran it on a story, a final PR and a strand, with and without a PM; the coordinator read the same cause in the code. Everything else in the re-check held, and nothing else is open on the final PR.\n\n**The choice**\n- One more small fix strand, with a table of every kind of request, open, snoozed or with the PM, beside an accepted PR.\n- Merge without it: the case becomes a leftover, and the report and the docs say so. That loosens the braid's box that no case is lost.\n\n**What your answer unblocks:** the final PR #865 and its live check.",
+  "options": [
+    "One more fix strand (recommended)",
+    "Leave it as a leftover"
+  ],
+  "words": "curly penguin",
+  "key": "quality",
+  "by": "coordinator",
+  "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-31T03:57:44.946Z",
+      "by": "coordinator"
+    }
+  ]
+}
