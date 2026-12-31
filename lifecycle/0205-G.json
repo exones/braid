@@ -6,6 +6,20 @@
       "at": "2026-12-31T04:55:18.199Z",
       "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b",
       "branch": "braid/0205/G-a-snoozed-question-doesn-t-hide-its-own"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-31T07:53:26.851Z",
+      "head": "48ccd771dbd8aa8ba4b4f1f994f32459721f680a",
+      "review": "https://github.com/exones/braid/pull/867#issuecomment-8247792642",
+      "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-31T07:53:27.732Z",
+      "pr": 867,
+      "merge": "3102e6bf1f3336ff1a24e47f0fab517251d561b2",
+      "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b"
     }
   ]
 }
