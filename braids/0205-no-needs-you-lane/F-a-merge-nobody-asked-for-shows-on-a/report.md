@@ -12,7 +12,7 @@ An accepted PR with no merge request disappeared from the panel, count, pushes a
 
 ## Validation
 
-Tests in `test/board-rows.test.ts`: the seven of the first round, three pushes before a quiet time, and a table of every need that can stand on top (none, a T3 question, a stall, a long turn, failed checks, a broken wait, a weekly, failed, partial or lapsed pause) by quiet cause by story, final PR and strand, plus the same needs with nothing quiet (one row, no quiet mark). Cells that can't occur: a pause's own need under a hold (a braid has one pause record, and a hold replaces the limit pause) and under a limit pause (it is that pause). A stall and failed checks never top an item whose merge waits (the merge holds the stall off and stands before the checks); their scenes run all the same. In `test/board-climb.test.ts` the only changed expectations are the merge's own rows: "an accepted PR with no request" × "a snoozed question", "queued" and "not started" now say it is sent. Its other rows are unchanged; `test/held-lane.test.ts` is unchanged.
+Tests in `test/board-rows.test.ts`: the seven of the first round, three pushes before a quiet time, and a table of every need that can stand on top (none, a T3 question, a stall, a long turn, failed checks, a broken wait, a weekly, failed, partial or lapsed pause) by quiet cause by story, final PR and strand, plus the same needs with nothing quiet (one row, no quiet mark). The pause needs run under a snoozed programme and with that pause as the only quiet cause, where the pause's own sign stands beside the merge's mark. Each cell also checks its need is on the card, or isn't where it doesn't show. Cells that can't occur: a pause's need under a hold (a braid has one pause record, and a hold replaces the limit pause) and under another limit pause. Cells whose need doesn't show: a stall (the merge holds it off), failed checks (the merge stands before them; the PR reads failing), and a long turn and a broken wait under a hold or a limit pause (a held or paused braid raises neither). In `test/board-climb.test.ts` the only changed expectations are the merge's own rows: "an accepted PR with no request" × "a snoozed question", "queued" and "not started" now say it is sent. Its other rows are unchanged; `test/held-lane.test.ts` is unchanged.
 
 ## Decisions
 
@@ -34,13 +34,13 @@ Needs the user: none
 
 ## Verified
 
-- A merge reaches the user with a snoozed question and on a queued braid, with and without a PM; under a hold, limit pause and snoozed programme nothing is sent and the mark stays; a row pushed before is cleared and pushed once more: `braid gate -- npm run test -- test/board-rows.test.ts`, 142 pass, 0 fail.
-- Every cell of the needs table has the mark once and no row: the same run. With `src` of c277e72f, 12 cells fail (the T3 question and long turn ones).
+- A merge reaches the user with a snoozed question and on a queued braid, with and without a PM; under a hold, limit pause and snoozed programme nothing is sent and the mark stays; a row pushed before is cleared and pushed once more: `braid gate -- npm run test -- test/board-rows.test.ts`, 153 pass, 0 fail.
+- Every cell of the needs table has the mark once and no row, and its need as named above: the same run. With `src` of c277e72f, the T3 question and long turn cells of the then table failed (12 cells).
 - The new tests fail before the change: the same command with `src` of the parent commit, 47 pass, 7 fail (all seven tests of the first round).
 - Every alarm's table holds: `braid gate -- npm run test -- test/board-climb.test.ts`, 111 pass, 0 fail.
 - Type check: `npm run typecheck` on this head, exit 0.
 
 ## Assumed or not checked
 
-- assumed: the rest of the suite pass; CI runs them.
+- assumed: the rest of the suite passes; CI runs them.
 - assumed: the quiet mark looks as a merge the PM still has (`red: false`, asserted in the test); not looked at on a running board.

@@ -656,13 +656,14 @@ const UNDER_PAUSE: Readonly<Record<string, Scene>> = {
   "a goal's final PR": { braid: done, gh: ownPr, extra: { lifecycle: ownAccepted } },
   "a strand": accepted,
 };
-const partial = (): Map<string, any> => paused({ resumeAt: iso(300), replies: { sent: iso(0), outcome: "partial", answered: 1, total: 2, got: [CO], failed: [], noAnswer: ["x"], reason: null } });
+const partial = (): Map<string, any> => paused({ resumeAt: iso(300), replies: { sent: iso(0), outcome: "partial", answered: 1, total: 2, got: [CO], failed: [], noAnswer: [{ item: "0007", thread: "w1", link: null, why: "working" }], reason: null } });
 const PAUSES: Readonly<Record<string, () => Map<string, any>>> = { weekly, failed: failedPause, partial, lapsed: () => paused({ resumeAt: iso(-25) }) };
 
 // Whatever need the card ends with, the mark of a quiet merge is on it once. Every need that can stand on top, by quiet cause, by
-// item. Cells that can't occur: a pause's own need under a hold (a braid has one pause record, a hold replaces the limit pause) and
-// under a limit pause (it is that pause). A stall and failed checks never top the item that waits for its merge (the merge holds the
-// stall off and stands before the checks); their scenes run all the same.
+// item; a pause's need also with that pause as the only quiet cause. Cells that can't occur: a pause's need under a hold (a braid has
+// one pause record, a hold replaces the limit pause) and under another limit pause (one record too). Cells whose need doesn't show,
+// which each cell checks: a stall (the merge holds it off), failed checks (the merge stands before them; the PR reads failing), and
+// a long turn and a broken wait under a hold or a limit pause (a held or paused braid raises neither).
 type Item = keyof typeof UNDER_PAUSE;
 const NEEDS: Readonly<Record<string, (item: Item, scene: Scene) => Scene>> = {
   none: (_i, s) => ({ ...s, who: { coordinator: "running" } }),
@@ -674,13 +675,46 @@ const NEEDS: Readonly<Record<string, (item: Item, scene: Scene) => Scene>> = {
   ...Object.fromEntries(Object.entries(PAUSES).map(([state, pauses]) => [`a ${state} pause`, (_i: Item, s: Scene) => ({ ...s, extra: { ...s.extra, pauses: pauses() } })])),
 };
 const isPause = (need: string): boolean => need.endsWith(" pause");
-const heads = new Set<string>();
+const OWN_PAUSE = "that pause alone";
+
+/** Every need on the card and on its strands, the lines under each included. */
+const needsOf = (card: any): any[] => {
+  const chain = (n: any): any[] => (n == null ? [] : [n, ...chain(n.also)]);
+  return [card.need, card.ownNeed, ...card.strands.map((x: any) => x.need)].flatMap(chain);
+};
+
+/** The need a cell is named after is on its card, or, where it doesn't show, isn't. */
+function assertScene(need: string, cause: string, shown: any): void {
+  const card = shown.braids.find((c: any) => c.id === "0007");
+  const needs = needsOf(card);
+  const has = (kind: string, text: RegExp = /./): boolean => needs.some((n) => n.kind === kind && text.test(n.text));
+  const all = JSON.stringify(needs.map((n) => `${n.kind}: ${n.text}`));
+  const paused = cause === "a hold" || cause === "a limit pause";
+  if (need === "none") {
+    assert.ok(has("review", /Merge PR #7/), all);
+  } else if (need === "a T3 question") {
+    assert.ok(has("question"), all);
+  } else if (need === "a stall") {
+    assert.ok(!has("stalled"), all);
+  } else if (need === "failed checks") {
+    assert.ok([card, ...card.strands].some((x: any) => x.pr?.checks === "failing"), "the PR reads failing");
+    assert.ok(!has("checks failed"), all);
+  } else if (need === "a long turn") {
+    assert.equal(has("long turn"), !paused, all);
+  } else if (need === "a broken wait") {
+    assert.equal(has("stalled", /waiting on braid 0002/), !paused, all);
+  } else {
+    const [kind, text] = need === "a lapsed pause" ? ["stalled", /resume was due/] as const : ["limit", need === "a weekly pause" ? /Weekly limit/ : need === "a failed pause" ? /Pause failed/ : /Pause for codex/] as const;
+    assert.ok(has(kind, text), all);
+    // The pause's own sign stands beside the merge's mark.
+    const signs = (marked(shown).broke as any[]).filter((x) => x.title !== "Merge PR #7");
+    assert.ok(signs.some((x) => /Weekly limit|Pause failed|Pause for codex|Resume overdue|Stalled|Usage limit/.test(`${x.title} ${x.detail}`)), JSON.stringify(signs));
+  }
+}
 
 for (const [need, on] of Object.entries(NEEDS)) {
-  for (const [cause, quiet] of Object.entries(NOTHING_SENT)) {
-    if (isPause(need) && cause !== "a snoozed programme") {
-      continue;
-    }
+  const causes: Record<string, object> = isPause(need) ? { "a snoozed programme": NOTHING_SENT["a snoozed programme"] as object, [OWN_PAUSE]: {} } : { ...NOTHING_SENT };
+  for (const [cause, quiet] of Object.entries(causes)) {
     for (const item of Object.keys(UNDER_PAUSE) as Item[]) {
       test(`an unasked merge of ${item}, ${need} on top, under ${cause}: its mark once, no row`, async () => {
         const scene = on(item, UNDER_PAUSE[item] as Scene);
@@ -689,12 +723,7 @@ for (const [need, on] of Object.entries(NEEDS)) {
         for (const m of [11, 70]) {
           shown = await b.look(m);
         }
-        const card = shown.braids.find((c: any) => c.id === "0007");
-        for (const n of [card.need, ...card.strands.map((x: any) => x.need)]) {
-          if (n !== null) {
-            heads.add(n.kind);
-          }
-        }
+        assertScene(need, cause, shown);
         assert.deepEqual(merges(b.sent), []);
         assert.deepEqual(mergeRows(shown), []);
         const signs = (marked(shown).broke as any[]).filter((x) => x.title === "Merge PR #7");
@@ -703,10 +732,6 @@ for (const [need, on] of Object.entries(NEEDS)) {
     }
   }
 }
-
-test("the table above had each of its needs on top somewhere", () => {
-  assert.deepEqual(["limit", "long turn", "question", "review", "stalled"].filter((k) => !heads.has(k)), []);
-});
 
 for (const [need, on] of Object.entries(NEEDS).filter(([n]) => !isPause(n))) {
   for (const item of Object.keys(UNDER_PAUSE) as Item[]) {
