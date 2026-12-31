@@ -1,0 +1,23 @@
+{
+  "code": "q-yfym",
+  "item": "0088",
+  "kind": "review",
+  "text": "review PR #876 at 89babda",
+  "context": "**Where:** the braid project, programme autonomous-dev-machine, braid 0088 (braid tidies up after itself in T3). PR #876 is its second early PR into `main`; three smaller parts of the braid come later.\n\n**What this is about:** agents leave checkouts and temporary folders behind, and the drive fills up. After the merge, `braid clean --yes` removes three things it kept before:\n- the temporary folders (scratchpads) Claude gave this project's finished helper agents, when untouched for 7 days;\n- a reviewer's or checker's checkout as soon as it has reported, also while its item still runs;\n- what is left of a removal that stopped half way, in a checkout with submodules.\n\nIt also adds the two skill sentences the user approved: when a coordinator and a PM run the clean.\n\n**What changed since the first handover:** the live check found that files behind a rare kind of Windows link (a junction that names its target by volume) were deleted. That is fixed (0088/Y), with a test that ran and passed on Windows in CI.\n\n**Why it needs a person (data):** what goes can't be got back. The board's hourly clean does the same where a project turned it on (it is off by default), with no switch of its own for these three. An agent whose last run failed or was cancelled counts as finished. New files in a checkout's root `temp/` folder and empty new files go with a reviewer's folder. The PR text lists what goes, what stays and the known limits.\n\n**What was checked:**\n- each part and the whole PR were reviewed, with nothing blocking open;\n- the required checks are green on Windows and Ubuntu;\n- the live check of the earlier head passed but for that one finding.\n\n**Not checked:** the junction case live on the new head; Linux and T3's real database live.\n\n**What your answer unblocks:** the merge, then the news of the skill change to running coordinators and PMs.",
+  "words": "grumpy anchor",
+  "by": "coordinator",
+  "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:876",
+  "pr": 876,
+  "head": "89babda95fe2b9356763760d53f9a9e7eb5d1df8",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-31T18:59:56.394Z",
+      "by": "coordinator"
+    }
+  ]
+}
