@@ -1,0 +1,23 @@
+{
+  "code": "q-pzda",
+  "item": "0219",
+  "kind": "review",
+  "text": "review PR #868 at 191cf33",
+  "context": "**Where:** the braid project, 0219 (The usage curve survives a reading one percent lower), a small fast-lane fix. PR #868 into `main`.\n\n**What this is about:** the board's Provider limits panel lost its curve, speed and forecast each time a provider's reading fell by one percent and came back. Now a fall of exactly 1 point with the same reset counts as noise and the measured hours stay. A fall of 2 points or more, or a new reset, still starts the measuring anew. The shown value may read 1 point high for a while.\n\n**What was checked:**\n- The independent review found nothing blocking. It compared the old and new rule on about 11,000 inputs: only the one-point fall differs.\n- CI is green on Windows and Ubuntu at the reviewed commit 191cf33.\n- Not checked live on a running board.\n\n**What your answer unblocks:** the merge into `main`, which finishes this fix.",
+  "words": "happy cloud",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A721dbb9e-1889-43d5-b010-6c03cced54be%3Adelegate-task%3A9a339f62-4710-49bb-a497-819e2aabbc9e",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:868",
+  "pr": 868,
+  "head": "191cf332a22f605cf59fa6007378b4d89862e15c",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-31T06:48:26.165Z",
+      "by": "coordinator"
+    }
+  ]
+}
