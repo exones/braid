@@ -12,12 +12,19 @@
   "doneWhen": "pr:865",
   "pr": 865,
   "head": "62b81d16f8ac92d8c914536f61f344d73906e004",
-  "eta": null,
+  "eta": "2026-12-31T11:39:57.711Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-31T08:37:15.136Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-31T08:39:57.711Z",
+      "by": "pm",
+      "text": "2026-12-31T11:39:57.711Z",
+      "reason": "live check of #865 by a clean checker runs before the user's merge"
     }
   ]
 }
