@@ -1,0 +1,23 @@
+{
+  "code": "q-zstu",
+  "item": "0226",
+  "kind": "review",
+  "text": "review PR #878 at a66d431",
+  "context": "**Where:** the braid project, 0226 (Reviews and proof go only as far as the harm), a small fix run by the PM's fast lane.\n\n**What this is about:** PR #878 (reviews and proof go only as far as the harm) puts the four rules you asked for on 2026-12-31 into the braid skills. It changes only texts, no CLI code. The PR's description shows the old and the new wording side by side.\n\n- **What blocks:** a fault blocks when it is likely, or bad and hard to notice or undo. A wrong number always counts as bad. Rare, easily repaired faults are suggestions.\n- **Not blocking means finished:** suggestions go on the list of leftovers; only you turn one into work.\n- **Re-check:** every code change after a review gets one, whatever its reason. Changes only to texts, docs, reports or logs get none, and neither does a merge of main without conflicts.\n- **Proof:** normal use and each risky path once; every combination only where money or data can be lost.\n\n**What the PM decided after your draft:**\n\n- Your draft gave a re-check only when code changed to fix something that blocked, or to resolve a merge conflict. Code changed for another reason, such as a wish of yours, could then have been merged unreviewed, so now every code change gets one.\n- In a project whose product is its agent instructions, like this one, a wrong instruction counts as wrong behavior, not as wording.\n\n**Two changes that follow from the rules:**\n\n- The PM proposes a sweep, or a braid made of leftovers, to you instead of adding it itself.\n- A review bot's comment is fixed only if it blocks, or if the PR goes back to its worker anyway.\n\n**What was checked:**\n\n- An independent deep review found three passages that contradicted the rules. They were fixed, and two fresh re-checks, the last one at a66d431, found nothing blocking.\n- CI is green on Ubuntu and Windows at a66d431.\n- A trial on made-up data showed that braid accept takes a newer head when only a text changed.\n- Not checked live: whether agents follow the new wording in real work.\n\n**What your answer unblocks:** the merge puts the rules into main. After it, the skills are installed and running agents are told.",
+  "words": "ancient kitten",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A23ad038b-81cd-448f-a12d-9c06524d942b%3Adelegate-task%3A5db2e4b6-92eb-4e78-bef7-9a6c57bc42d1",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:878",
+  "pr": 878,
+  "head": "a66d431952e16ed69be38671ba50bf9448599e5c",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-31T22:35:55.081Z",
+      "by": "coordinator"
+    }
+  ]
+}
