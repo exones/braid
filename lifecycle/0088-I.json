@@ -6,6 +6,20 @@
       "at": "2026-12-31T11:26:54.551Z",
       "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
       "branch": "braid/0088/I-half-deleted-worktrees-finish-them-or"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-31T12:55:27.881Z",
+      "head": "1543ea56a31fec9b7dc2bda3c78f33e71403ad06",
+      "review": "https://github.com/exones/braid/pull/870#issuecomment-8253789069",
+      "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-31T12:55:29.829Z",
+      "pr": 870,
+      "merge": "1760b82d5828c906f2e282d3d82264d9c4b58b03",
+      "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb"
     }
   ]
 }
