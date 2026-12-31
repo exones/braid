@@ -1,0 +1,23 @@
+{
+  "code": "q-drij",
+  "item": "0225",
+  "kind": "review",
+  "text": "review PR #875 at e879b17",
+  "context": "**Where:** the braid project, fast-lane fix 0225 (The Hold test ends when GitHub answers slowly), PR #875 into `main`.\n\n**What this is about:** the Windows check could hang for 15 minutes on one test, \"Hold of a programme finishes while …\". When GitHub answered later than 5 s, the Hold ended with a note, and the test's waiting loop never expected that. Now the loop counts a note as finished, gives up after 60 s naming the click's state, and uses a stand-in `gh` of its own. A new case holds a programme while GitHub is down. Only one test file changes, no product code.\n\n**What was checked:**\n- Both `verify` checks are green on the PR's head. In CI on Windows the Hold test took 4.3 s and the new case 3.4 s.\n- Without the fix the new case failed at the 60 s limit; with it, it passes.\n- Two independent reviews (the code, then the final record) found nothing blocking.\n- Not checked live: only a test changes. That a slow first `gh` call on GitHub's machine caused the hangs is inferred, not measured.\n- The test file changed by 44 lines; the brief expected about 20. The extra lines are the stand-in and the new case.\n\n**What your answer unblocks:** PR #872 (0222) and PR #874 (0088/X), which hang on this test today, and the same hang on `main`.",
+  "words": "tidy muffin",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A2796078e-3827-4ae1-8683-5a0ebd1720f5%3Adelegate-task%3A5b77348a-1a80-425b-83c3-717b38489d74",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:875",
+  "pr": 875,
+  "head": "e879b17436534e940fa591b627f6b5cfb74e12cb",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-31T16:32:40.623Z",
+      "by": "coordinator"
+    }
+  ]
+}
