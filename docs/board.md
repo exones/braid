@@ -4,7 +4,7 @@
 
 ![The board, Details on](design/board-screenshots/31-board.png)
 
-A picture marked *older lanes* was taken before 0205 (some before 0162) and still shows the lanes Needs You or To Review, which are gone; the thing its caption names is as described.
+A picture marked *older lanes* was taken before 0205 (some before 0162) and still shows the lanes Needs You or To Review, or the old line under the page's title; the thing its caption names is as described.
 
 ## Lanes
 
@@ -287,7 +287,7 @@ The message says which item, what is wrong, since when, what to do, and who hear
 
 ### Long turn
 
-A thread whose turn has run for 60 minutes is marked: its card (the strand's, or the braid's for its coordinator) gets a "Something broke" mark, `⚠ Long turn 12 min ago` (the text "⏱ Long turn: the 0071/B worker, 1 h 12 min on one turn" in its tooltip), and a programme's card says it of its PM. On a card that already needs you the other need comes first, the braid's own or a strand's, and the long turn stands beside it; a handover's Merge button stays in the Questions panel. It marks, pushes and tells the next in line ([Alarms climb](#alarms-climb)): nothing is interrupted. The mark goes when the turn ends. One push per turn, when it comes to you; a later turn pushes again.
+A thread whose turn has run for 60 minutes is marked: its card (the strand's, or the braid's for its coordinator) gets a "Something broke" mark, `⚠ Long turn 1 h 12 min ago`, counted from the turn's start or, past a declared run, from its declared time (the text "⏱ Long turn: the 0071/B worker, 1 h 12 min on one turn" in its tooltip), and a programme's card says it of its PM. On a card that already needs you the other need comes first, the braid's own or a strand's, and the long turn stands beside it; a handover's Merge button stays in the Questions panel. It marks, pushes and tells the next in line ([Alarms climb](#alarms-climb)): nothing is interrupted. The mark goes when the turn ends. One push per turn, when it comes to you; a later turn pushes again.
 
 - **Which threads:** a braid's running coordinator, its items' running workers, reviewers and researchers, and a programme's PM. A PM's checker and a steering thread are never marked.
 - **A turn** is a run T3 names as active (`activeRunId`). A thread that only waits on background work between turns has none. It starts when T3 says the run started, which only the [signed-in read](#the-read-over-mcp) does; signed out, at the first refresh that saw the run (`<thread> turn` in `.braid/broke.json`), so a turn that began before the board did counts from there.
@@ -676,7 +676,7 @@ Beside the questions the panel holds what nobody asked but only you can act on (
 | Weekly limit used up, one row per provider, whatever the pause's replies were (a pause that didn't reach everyone has its own row beside it) | at once | none | **Something broke** |
 | The PM is silent, or on a long turn | once the PM is the last one to tell and hasn't acted | Open thread | **Something broke** |
 
-Rows of held, snoozed, queued and not-started braids are not shown, as their alarms tell nobody ([Alarms climb](#alarms-climb)). The count beside the title, on the rail and on the phone's Requests tab includes the rows. The programme, project, braid and search filters work on them (a limit's or pause's row over several braids stays under a programme's filter when all of them are in it); the Kind and Asked-by filters show questions and merge or T3 rows that match, never **Something broke**. With nothing to show the panel says "Nothing waits for you."; when a filter leaves only Not active questions it says "Nothing here, but Not active below has what matches."
+Alarm and merge rows of a braid whose alarms tell nobody (held, paused, snoozed, or queued or not started with nothing running; [Alarms climb](#alarms-climb) has the exceptions) are not shown. An agent's wait in T3 and a weekly limit show whatever the braid's state, unless it is Done. The count beside the title, on the rail and on the phone's Requests tab includes the rows. The programme, project, braid and search filters work on them (a limit's or pause's row over several braids stays under a programme's filter when all of them are in it); the Kind and Asked-by filters show questions and merge or T3 rows that match, never **Something broke**. With nothing to show the panel says "Nothing waits for you."; when a filter leaves only Not active questions it says "Nothing here, but Not active below has what matches."
 
 **With agents: N**, a folded list under them, holds the alarms an agent still has: who was told and when, and who is told next. They are in no count and push nothing.
 
@@ -753,17 +753,17 @@ The header chip `Inbox N leftovers · M ideas` (grey when both are 0) opens the 
 
 The page has two lists, **Leftovers** (with "sweep due" at 3 or more open) and **Ideas**, each headed by its open count. Each entry is a collapsed row: its title, for a leftover its source (`review 0012/A`, `0020/A`, `PR #124`), the age, and an amber "passed over ×N" when a sweep passed it over; an idea also shows the first line of its text. A click opens the full text, its links and its id. An empty list says what fills it (`braid note`, `$braid-idea`).
 
-![The inbox page, one leftover and one idea open](design/board-screenshots/52-inbox-open.png)
+![The inbox page, one leftover and one idea open](design/board-screenshots/52-inbox-open.png) *Older lanes.*
 
-![An empty inbox](design/board-screenshots/53-inbox-empty.png)
+![An empty inbox](design/board-screenshots/53-inbox-empty.png) *Older lanes.*
 
 **Promote to Braid.** Each idea row carries a **Promote to Braid** button on the right of the collapsed row (full width under the preview on a phone, 44 px high). It opens a confirmation (the idea, what launches, what happens after, the model, the base branch and the branch name); on confirm the board posts `promote` with `{ id }`, an idea id, and a new **coordinator thread** starts in T3 whose first message asks it to plan a braid from that idea with the braid skill. The message quotes the idea in full and says that it comes from Promote to Braid, which is the user's request to *plan* the idea, not to start it; the plan still needs your approval in that thread, and after the approval the coordinator takes the idea out of the inbox with `braid inbox take <idea> --into <braid ids>`. The board writes nothing to `braid-inbox` itself, so the idea stays in the list until then. Leftovers have no button: they go through sweeps.
 
 The server reads the inbox again (fetching `braid-inbox`) and refuses with `Promote: <reason>` when the entry isn't an open idea, T3 isn't reachable or a coordinator for the idea runs. Otherwise it does what Start does: `git fetch origin`, a free branch `coordinator/idea-<idea id>` (`-2`, `-3` when taken) from `origin/<main>`, `t3 thread start` with no model flags (T3's project default) and the first message on standard input, and the same model warning when the thread's model differs from BRAID.md. The thread is titled `🧠 <repo> idea coordinator: <idea title>`; the coordinator renames it with `braid title` once the braid has a number. A running thread on `coordinator/idea-<idea id>` (or its `-2`, `-3`) marks the idea **Being planned**: the row shows that and an **Open thread** button (`open` with `{ idea }`) instead of Promote. Over Tailscale it works like Start (the session token rules in [Actions and the session token](#actions-and-the-session-token) apply).
 
-![Ideas with Promote to Braid, and one being planned](design/board-screenshots/54-inbox-promote.png)
+![Ideas with Promote to Braid, and one being planned](design/board-screenshots/54-inbox-promote.png) *Older lanes.*
 
-![The confirmation](design/board-screenshots/55-promote-confirm.png)
+![The confirmation](design/board-screenshots/55-promote-confirm.png) *Older lanes.*
 
 ![On a phone](design/board-screenshots/56-promote-phone.png)
 
