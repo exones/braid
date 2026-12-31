@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-31T18:59:56.394Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-31T19:04:29.212Z",
+      "by": "pm",
+      "text": "Live check passed, also the fixed junction case. Merge it: PR #876 at 89babda95fe2b9356763760d53f9a9e7eb5d1df8. It is yours to decide, as deleted folders can't be got back. After the merge the hourly clean does it by itself where clean-sweep is on"
     }
   ]
 }
