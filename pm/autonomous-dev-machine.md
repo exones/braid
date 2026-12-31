@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "0226: new review and proof rules, the user reviews the PR. P111: speed tests and process review go on"
+next: "0226: the user reviews the PR. P111: speed tests, then a fifth run, braid with corrections and without a PM"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1763,3 +1763,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2026-12-31 20:14: installed main 2a0a6ecb at 20:10 with 0088's part (V, I, X, Y); the two active PMs of the first other project were told of the skill news. First use: braid clean 0088 removed the 9 checkouts of its reported checkers and reviewers (1.7 GB).
 - 2026-12-31 22:15: P111 (the test of four ways to build the same app): the blind judging is done and its result is with the user in chat; the figures go on record here once the last run has ended, so that no run can read them. Still to come: the speed tests on a quiet computer and the process review. Main's CI is green on 2a0a6ecb.
 - 2026-12-31 22:35: the user answered fancy-anchor-65e3 with A: draft the new review and proof rules now. 0226 (Reviews and proof go only as far as the harm) runs on the fast lane, an exception to the feature stop on the user's word; the user reviews the texts in the PR and merges. PM decision: strand sizes stay as they are, and the new skills are installed only after P111's last run has ended (2 January at the latest), because that run reads the installed skills.
+- 2026-12-31 23:20: P111: the last of the four runs ended by itself at 22:46, so the new skills may be installed once merged. The process review is done and with the user. The user decided on a fifth run (calm-garden-oatp, A): the same app with today's braid skills, without a PM, with a page of corrections on top. It starts after the speed tests, on the PM's word.
