@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "0205: last fix 0205/G, final PR #865, live check; then 0088/I and X; P111: judging when the braid run is done"
+next: "0088/I and X, then its PR into main; 0220 (small fix); P111: judging when the braid run is done"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -111,7 +111,7 @@ rows:
   - P98 | 0202 | The question stands above its context, easy to read | done
   - P99 | 0203 | A request on the board shows its pictures and full text | dropped
   - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | done
-  - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | running
+  - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | done
   - P102 | 0206 | A braid's plan is checked against today before it starts | backlog
   - P103 | 0209 | braid on the phone as an app: a notification opens its question | running
   - P104 | 0212 | The board asks git only when something moved | planned
@@ -1723,3 +1723,6 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2026-12-31 11:08: the first other project's PM: no deadline is at risk at 3 at work; it needs 4 from 2027-01-04 to 2027-01-08 and says so by name before; three items without a near deadline are put back.
 - 2026-12-31 11:43: live check of #865 (0205, The board has no Needs You lane) passed at 62b81d16: on a copy of real data 414 of 421 cards in the same lane, 7 rightly moved from Needs You to Working, one count everywhere, each alarm told once, nothing pushed again on the first start. The real board is signed in to T3, so the slow first minutes of a signed-out one don't apply. Forwarded to the user (fancy-window-7ojy), merge recommended. Left: a click on a mark doesn't scroll to its row (leftover; a small fix after the merge).
 - 2026-12-31 11:43: P111: looked into why braid's run takes so long (the user's wish): the six features were merged after 2 h 42; the 10 hours since went into three parts, nearly all of it waiting for browser tests of rare cases. In the local learnings (P15, H16 to H18). Expected done between 15:00 and 18:00.
+- 2026-12-31 12:24: the user merged 0205 (The board has no Needs You lane) from the board (fancy-window-7ojy): #865 at 62b81d16, 61e58f44. Installed; the first start sent and pushed nothing again (broke.json and notified.json unchanged but for the PM's own turn). News sent to both other PMs for their running coordinators; the experimenter notes both of today's installs in the test's log. Still to see: the first real alarms and one real push.
+- 2026-12-31 12:24: Go: continue 0088 (braid tidies up after itself in T3), fresh session from 2026-12-30T184544Z-after-V.md: 0088/I, 0088/X, then the PR into main. Taken past the others in the line, because the user's feature stop allows only 0088/I and X.
+- 2026-12-31 12:24: fast lane 0220 (A click on a card's mark scrolls to its row in the panel), from leftover 2026-12-31-g8lg, a fault. Sprinter launched; the merge is the user's.
