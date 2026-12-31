@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-31T22:35:55.081Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-31T22:36:26.275Z",
+      "by": "pm",
+      "text": "recommended: merge PR #878 at a66d4319 (the PM merges). Only skill texts and docs; reviewed, CI green, no live check needed. It is installed after the fifth test run, so that nothing changes under that run."
     }
   ]
 }
