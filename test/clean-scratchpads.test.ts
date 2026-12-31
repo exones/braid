@@ -15,6 +15,8 @@ import { addThreads, useStore, type StoredThread } from "./support/t3-store.ts";
 const A: any = await load("../../dist/braids/artifacts.js");
 const S: any = await load("../../dist/braids/scratchpads.js");
 const T: any = await load("../../dist/t3/chats.js");
+const F: any = await load("../../dist/t3/thread-folders.js");
+const C: any = await load("../../dist/braids/citations.js");
 const P: any = await load("../../dist/braids/pruned-record.js");
 const Z: any = await load("../../dist/braids/sizes.js");
 const { sweepCounts, sweepNames }: any = await load("../../dist/board/sweep.js");
@@ -111,6 +113,8 @@ test("a whole-project clean removes the scratchpads of finished helpers untouche
     w.threads.push(...(c.more?.(id, chatOf(folder)) ?? []));
     kept.set(id, folder);
   }
+  // The names of the folders every scratchpad has, alone: they cite nothing.
+  put(w.root, "braids/0001-alpha/log-4.md", "Notes went to `scratchpad/`, output to tasks/ and \\tasks\\.\n");
   // Not a chat's: other names beside the chats, and a file.
   const others = [put(w.dir, "made-by-an-agent/x.txt"), put(w.dir, "loose.txt"), put(join(w.dir, HEX), "notes/x.txt")];
   w.store();
@@ -209,6 +213,127 @@ test("a helper that starts again, or a file written, between the look and the re
   assert.match(lineOf(out, shared), /^keep .*no longer ties the chat to that helper alone/, out);
   assert.deepEqual([woken, written, shared, goes].map((f) => existsSync(join(f, "scratchpad", "a", "b.txt"))), [true, true, true, false]);
   assert.equal(P.readPruned(w.root).length, 1, "what stays whole is not on record");
+});
+
+const PRE = "orchestration_v2_projection_";
+/** What changes in T3's database while the removal of `w-old`'s scratchpad starts, and why it stays then. */
+const MEANWHILE: Record<string, { change: string | ((file: string, chat: string) => unknown); why: RegExp }> = {
+  "a run again": { change: `UPDATE ${PRE}runs SET status = 'running' WHERE thread_id = 'old'`, why: /goes on \(its run is running\)/ },
+  "a run of a later T3's status": { change: `UPDATE ${PRE}runs SET status = 'dreaming' WHERE thread_id = 'old'`, why: /its run is dreaming/ },
+  "a turn": { change: `UPDATE ${PRE}provider_threads SET status = 'active' WHERE thread_id = 'old'`, why: /its turn is active/ },
+  "a background task": { change: `UPDATE ${PRE}provider_threads SET payload_json = '{"pendingBackgroundTasks":[{}]}' WHERE thread_id = 'old' AND provider_thread_id = (SELECT min(provider_thread_id) FROM ${PRE}provider_threads WHERE thread_id = 'old')`, why: /pending background task/ },
+  "a command": { change: `UPDATE ${PRE}turn_items SET status = 'running' WHERE thread_id = 'old'`, why: /a command is running/ },
+  "a result on its way": { change: `UPDATE ${PRE}subagents SET completion_delivery_state = 'pending' WHERE thread_id = 'old'`, why: /a subagent's result is on its way/ },
+  "a question": { change: `UPDATE ${PRE}runtime_requests SET status = 'pending' WHERE thread_id = 'old'`, why: /it waits for an answer/ },
+  "a scheduled task": { change: "INSERT INTO scheduled_tasks VALUES ('st', 'old', 1, '2027-01-01', '{}')", why: /scheduled wake-up/ },
+  "a known subagent runs": { change: `UPDATE ${PRE}runs SET status = 'running' WHERE thread_id = 'deep'`, why: /goes on \(its subagent deep: its run is running\)/ },
+  // Each found in one way only: by the root it shares, by the time it changed, or by having no root.
+  "a new subagent below the same root": { change: (f) => addThreads(f, [{ id: "new", parent: "old", root: "coord", run: "running" }]), why: /subagent new: its run is running/ },
+  "a new subagent with a root of its own": { change: (f) => addThreads(f, [{ id: "new", parent: "deep", root: "new", project: "p2", updated: new Date().toISOString(), run: "running" }]), why: /subagent new: its run is running/ },
+  "a new subagent without a root": { change: (f) => addThreads(f, [{ id: "new", parent: "deep", root: null, run: "running" }]), why: /subagent new: its run is running/ },
+  "work without a thread": { change: `UPDATE ${PRE}provider_threads SET thread_id = NULL, status = 'active' WHERE thread_id = 'coord'`, why: /work under way that names no thread/ },
+  "a run without a thread": { change: `UPDATE ${PRE}runs SET thread_id = '', status = 'running' WHERE thread_id = 'coord'`, why: /work under way that names no thread/ },
+  "a thread in a way braid doesn't know": { change: (f) => { addThreads(f, [{ id: "new", project: "p2", updated: new Date().toISOString() }]); sql(f, `UPDATE ${PRE}threads SET archived_at = 'soon' WHERE thread_id = 'new'`); }, why: /archived time in another way than braid knows/ },
+  "another title": { change: `UPDATE ${PRE}threads SET payload_json = json_set(payload_json, '$.title', 'my own chat') WHERE thread_id = 'old'`, why: /no longer ties the chat to that helper alone/ },
+  "another project": { change: `UPDATE ${PRE}threads SET project_id = 'p2' WHERE thread_id = 'old'`, why: /no longer ties the chat/ },
+  "no parent any more": { change: `UPDATE ${PRE}threads SET payload_json = json_set(payload_json, '$.lineage.relationshipToParent', 'fork') WHERE thread_id = 'old'`, why: /no longer ties the chat/ },
+  "the thread is gone": { change: `DELETE FROM ${PRE}threads WHERE thread_id = 'old'`, why: /no longer ties the chat/ },
+  "a second thread": { change: (f, chat) => addThreads(f, [{ id: "someone", chats: [chat] }]), why: /no longer ties the chat/ },
+  "ended later": { change: `UPDATE ${PRE}runs SET completed_at = '${iso(NOW - DAY)}' WHERE thread_id = 'old'`, why: /its helper ran again/ },
+  "the database missing": { change: () => { process.env["BRAID_T3_DB"] = join(scratch, "nowhere.sqlite"); }, why: /there is no T3 database/ },
+  "a table gone": { change: `DROP TABLE ${PRE}subagents`, why: /has no table orchestration_v2_projection_subagents/ },
+  "a column gone": { change: `ALTER TABLE ${PRE}runtime_requests RENAME COLUMN status TO state`, why: /has no column status/ },
+  "a payload that is no JSON": { change: `UPDATE ${PRE}threads SET payload_json = '{' WHERE thread_id = 'old'`, why: /can't be read \(malformed JSON\)/ },
+};
+function sql(file: string, text: string): void {
+  const db = new DatabaseSync(file);
+  db.exec(text);
+  db.close();
+}
+
+/** Those whose answer clean itself puts together, and one of each other kind; the rest are asked of the read alone. */
+const THROUGH_CLEAN = /^(a run again|a new subagent below.*|another .*|no parent.*|the thread is gone|a second thread|ended later|the database .*|a table gone)$/;
+
+test("the read by id before a removal keeps the scratchpad in every case the read of all threads does (0088/X)", async () => {
+  const w = world();
+  const f = w.add("old");
+  // Its subagents: a stopped one of a stopped one.
+  w.threads.push({ id: "sub", parent: "old", root: "coord" }, { id: "deep", parent: "sub", root: "coord" });
+  const locks: DatabaseSync[] = [];
+  const cases: typeof MEANWHILE = { ...MEANWHILE, "the database locked": { change: (file) => { const lock = new DatabaseSync(file); lock.exec("BEGIN EXCLUSIVE"); locks.push(lock); }, why: /can't be read \(database is locked\)/ } };
+  for (const [name, { change, why }] of Object.entries(cases)) {
+    const file = w.store();
+    const since = new Date();
+    const before = F.readStoredThreads();
+    assert.equal(F.childGoesOn(before, "old"), null);
+    const act = (): unknown => (typeof change === "string" ? sql(file, change) : change(file, chatOf(f)));
+    if (THROUGH_CLEAN.test(name)) {
+      let asked = 0;
+      const out = await w.clean(["--yes"], { progress: (line: string) => line.startsWith("removing scratchpad") && (asked++, act()) });
+      assert.equal(asked, 1, name);
+      assert.match(lineOf(out, f), why, `${name}: ${out}`);
+      assert.ok(existsSync(join(f, "scratchpad", "a", "b.txt")), name);
+    } else {
+      act();
+      const now = F.readThread("old", before.threads, since);
+      assert.match(now.why ?? now.goes, why, name);
+    }
+    // The same words from the read of all.
+    const now = F.readThread("old", before.threads, since);
+    assert.equal(now === null ? null : now.why === undefined ? now.goes : F.childGoesOn(now, "old"), name === "the thread is gone" ? null : F.childGoesOn(F.readStoredThreads(), "old"), name);
+    locks.splice(0).forEach((lock) => lock.close());
+  }
+  w.store();
+  const before = F.readStoredThreads();
+  assert.match(F.readThread("old", before.threads, new Date(), ["coord", "lost"]).why, /doesn't have thread lost, which T3 lists/);
+  const out = await w.clean(["--yes"]);
+  assert.equal(existsSync(f), false, out);
+});
+
+test("the read by id goes through T3's indexes, but for the scheduled tasks (0088/X)", () => {
+  const file = useStore([{ id: "coord" }, { id: "old", ...HELPER }, { id: "sub", parent: "old", root: "coord" }]);
+  const before = F.readStoredThreads();
+  const asked: string[] = [];
+  const real = DatabaseSync.prototype.prepare;
+  DatabaseSync.prototype.prepare = function (this: DatabaseSync, text: string) {
+    asked.push(text);
+    return real.call(this, text);
+  } as typeof real;
+  try {
+    assert.equal(F.readThread("old", before.threads, new Date(), ["coord"]).goes, null);
+  } finally {
+    DatabaseSync.prototype.prepare = real;
+  }
+  const db = new DatabaseSync(file);
+  const plans = [...new Set(asked)].filter((text) => !text.includes("pragma_table_info")).flatMap((text) => db.prepare(`EXPLAIN QUERY PLAN ${text}`).all().map((r: any) => r.detail as string));
+  db.close();
+  assert.ok(plans.length >= 14, plans.join("\n"));
+  assert.deepEqual([...new Set(plans.filter((p) => !/^SEARCH .* USING (COVERING )?INDEX /.test(p)))], ["SCAN scheduled_tasks"], plans.join("\n"));
+});
+
+test("the names scratchpad and tasks alone cite nothing; what a text names in them does, and the artifact prune's rule is as before (0088/X)", () => {
+  const w = world();
+  const chat = `${HEX}/${chatId()}`;
+  const own = chat.slice(HEX.length + 1);
+  const cites = (text: string, rel: string): boolean => {
+    put(w.root, "braids/0001-alpha/log-5.md", text);
+    return C.isCited(`${own}/${rel}`, "0001", C.citations(w.root, "", new Set(["0001"]), S.SCRATCHPAD_PATH), S.SCRATCHPAD_PATH.fixed);
+  };
+  for (const [dir, file] of [["scratchpad", "a/b.txt"], ["tasks", "t.output"]] as const) {
+    const rel = `${dir}/${file}`;
+    for (const text of [`in ${dir}/`, `in \`${dir}/\`, then`, `in ${dir}\\.`, `in ${dir}`, `the my-${dir}/${file.slice(0, 1)} folder`, `in ${dir}/other.txt`]) {
+      assert.equal(cites(text, rel), false, text);
+    }
+    for (const text of [`see ${dir}/${file}`, `see ${dir}\\${file.replace("/", "\\")}:12`, `"~\\\\${dir}\\\\${file.replace("/", "\\\\")}"`, `see ${dir}/${file.slice(0, 1)}*`, `all of ${dir}/*`, `all of ${dir}/…`, `${dir}/{x,y}`, `see ${file.split("/").at(-1)}`, `in ${chat}/${dir}/`, `in ${own}/${dir}`]) {
+      assert.equal(cites(text, rel), true, text);
+    }
+  }
+  assert.equal(cites("in scratchpad/a/", "scratchpad/a/b.txt"), true);
+  assert.equal(cites("in scratchpad/my pictures/", "scratchpad/my pictures/b.txt"), true);
+  // A deeper folder of the same name is one the agent made.
+  assert.equal(cites("in tasks/", "scratchpad/tasks/x.txt"), true);
+  put(w.root, "braids/0001-alpha/log-5.md", "in scratchpad/");
+  assert.equal(C.isCited("0001/scratchpad/a.txt", "0001", C.citations(w.root, "repo", new Set(["0001"]))), true);
 });
 
 test("a removal that was stopped is finished by the next run (0088/X)", async () => {
@@ -336,6 +461,30 @@ test("a walk of one that stays ends at the first sign of it (0088/X)", () => {
   const { lines } = direct(w, [clone, young1], { files }).run();
   assert.deepEqual([lists.get(chatOf(clone)), lists.get(chatOf(young1))], [0, 1]);
   assert.deepEqual(lines, [`keep scratchpad ${clone} (worker of 0001/A): it holds a git repository or worktree`]);
+});
+
+test("the time limits end a walk of a huge folder, which then waits behind the others (0088/X)", () => {
+  const w = world();
+  const [huge, small, other] = [w.add("a", {}, []), w.add("b"), w.add("c", {}, [])];
+  for (let i = 0; i < 300; i++) {
+    put(huge, `scratchpad/f${i}.txt`, "x");
+    put(other, `scratchpad/f${i}.txt`, "x");
+  }
+  // Every look at the clock takes 1 ms, and each folder and file is one: the huge ones would take 300.
+  let t = NOW;
+  const limits = { check: 50, sizes: 40, remove: 0 };
+  const run = (): any => direct(w, [huge, small], { files: undefined, walk: undefined, clock: () => ++t, budgetMs: limits }).run();
+  const first = run();
+  assert.ok(t - NOW < limits.check + limits.sizes + 20, `${t - NOW} ms`);
+  assert.deepEqual(first.lines.filter((l: string) => l.startsWith("may remove")).map((l: string) => l.includes(chatOf(huge))), [true, false]);
+  assert.match(first.section, /^ {2}3 scratchpads under 100 MB or not measured yet: at least \d+ B \(3 not measured yet\), 0 empty$/m);
+  const at = t;
+  const second = run();
+  assert.ok(t - at < limits.check + limits.sizes + 20, `${t - at} ms`);
+  assert.match(second.lines.join("\n"), new RegExp(`^would remove scratchpad .*${chatOf(small)}`, "m"), "the huge one doesn't keep it waiting");
+  // With time enough for it alone, it is looked through.
+  limits.check = 1000;
+  assert.match(run().lines.join("\n"), new RegExp(`^would remove scratchpad .*${chatOf(huge)} .*, 300 B\\)$`, "m"));
 });
 
 test("one that can't be read whole stays, with its reason (0088/X)", () => {

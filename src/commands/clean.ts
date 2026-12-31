@@ -38,7 +38,7 @@ import { startThreadBeat, type Beat } from "../braids/heartbeat.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
 import { parsePlan, planPath } from "../braids/plan.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
-import { childGoesOn, folderHeld, readStoredThreads, type OwnChildren, type StoredThread, type StoredThreads } from "../t3/thread-folders.js";
+import { childGoesOn, folderHeld, readStoredThreads, readThread, type OwnChildren, type StoredThread, type StoredThreads } from "../t3/thread-folders.js";
 import { checkedItem, notReported, reviewerIn, reviews } from "../t3/reported.js";
 import { mayHaveStashed, notOnRemote, remoteTips, type RemoteTips } from "../braids/on-remote.js";
 import { LIVE_STATUSES } from "../board/t3-mcp.js";
@@ -216,7 +216,9 @@ const NOBODY: Own = new Map();
 
 /** What T3's database says of every thread, read when first asked and shared by a dry run's two passes (0088/K). */
 let stored: StoredThreads | null = null;
-/** Reads T3's database now; set per run, with the threads T3's list named. Until then nothing is known, so everything is kept. */
+/** The threads T3's own list named, set per run: the database must have them. */
+let listedThreads: () => readonly string[] = () => [];
+/** Reads T3's database now; set per run. Until then nothing is known, so everything is kept. */
 let readStored: () => StoredThreads = () => ({ why: "it was not read" });
 
 /** Origin's branches and pull request heads, read once per run, when the first reported reviewer's folder is judged (0088/V). */
@@ -1253,7 +1255,8 @@ async function cleanRun(root: string, args: readonly string[], src: CleanSources
   }
   const liveList: Live | undefined = locked.length === 0 ? undefined : await (src.live ?? (age === undefined ? signedInLive() : cachedLive(root, signedInLive(), age)))();
   // The threads T3's list named must be in the database read, or it is not the one T3 uses.
-  readStored = () => readStoredThreads([...(first?.t3.states?.keys() ?? []), ...disputed]);
+  listedThreads = () => [...(first?.t3.states?.keys() ?? []), ...disputed];
+  readStored = () => readStoredThreads(listedThreads());
   out.unlockable = (path) => liveList !== undefined && !("why" in liveList) && first?.t3.status.state === "ok" && !liveList.threads.some((l) => l.folder !== null && norm(l.folder) === norm(path));
   lockKept = (path) => {
     const lock = listed.find((t) => norm(t.path) === norm(path))?.lock;
@@ -1581,20 +1584,32 @@ function finish(root: string, yes: boolean, claim: boolean, out: Out, braids: re
 /** Claude's scratchpads (0088/X) with T3's database, the project's texts and the record of deletions. */
 function scratchpads(root: string, o: Pick<ScratchpadOptions, "home" | "temp" | "yes" | "now" | "fetch" | "budgetMs">): ScratchpadResult {
   const project = mainCheckout(root);
+  let since = new Date();
   return cleanScratchpads({
     ...o,
     helpers: () => {
+      if (o.yes) {
+        // The reads by id before the removals go on from this one.
+        since = new Date();
+        stored = readNow();
+      }
       const now = (stored ??= readNow());
       return "why" in now ? now : helperChats([...now.threads.values()].flatMap((t) => helperOf(t, project, threadFolder) ?? []));
     },
     goesOn: (thread) => childGoesOn((stored ??= readNow()), thread),
     again: (chat, helper) => {
-      const now = (stored = readNow());
-      const goes = childGoesOn(now, helper.thread);
-      const thread = "why" in now ? undefined : now.threads.get(helper.thread);
-      const still = thread === undefined ? null : helperOf(thread, project, threadFolder);
+      const before = (stored ??= readNow());
+      const now = "why" in before ? before : readThread(helper.thread, before.threads, since, listedThreads());
+      if (now !== null && "why" in now) {
+        storeSaid.why = now.why;
+        return { why: childGoesOn(now, helper.thread) ?? now.why };
+      }
+      if (now !== null && now.goes !== null) {
+        return { why: now.goes };
+      }
+      const still = now === null ? null : helperOf(now, project, threadFolder);
       const chats = still === null ? new Map<string, HelperChat>() : helperChats([still]);
-      return goes !== null ? { why: goes } : "why" in chats ? chats : (chats.get(chat) ?? { why: "T3's database no longer ties the chat to that helper alone" });
+      return "why" in chats ? chats : (chats.get(chat) ?? { why: "T3's database no longer ties the chat to that helper alone" });
     },
     cited: (numbers) => citations(root, "", numbers, SCRATCHPAD_PATH),
     record: (p) => recordPruned(root, p),

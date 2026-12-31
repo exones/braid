@@ -26,8 +26,12 @@ for (const sql of [THREADS, PROJECT, RUNNING]) {
 db.close();
 mkdirSync(home, { recursive: true });
 const began = performance.now();
+// The two limited parts lie between the others: looking through from the end of the database's part to the texts, measuring from there to the end.
 const took = {};
-const step = (name, body) => { const t = performance.now(); try { return body(); } finally { took[name] = Math.round(performance.now() - t) / 1000; } };
+const at = {};
+const secs = (ms) => Math.round(ms) / 1000;
+const step = (name, body) => { const t = performance.now(); try { return body(); } finally { at[name] = [t, performance.now()]; took[name] = secs(at[name][1] - t); } };
+let asking = 0;
 const temp = claudeTemp();
 const ask = (sql, value) => { const r = readT3Store(t3StorePath(), {}, (select) => select(sql, value)); if ("unavailable" in r) throw new Error(r.unavailable); return r.value; };
 let helpers = new Map();
@@ -41,14 +45,20 @@ const result = cleanScratchpads({
     if ("why" in chats) throw new Error("the database can't tell");
     return chats;
   })),
-  goesOn: (thread) => (ask(RUNNING, thread).length > 0 ? "running" : null),
+  goesOn: (thread) => { const t = performance.now(); const runs = ask(RUNNING, thread).length > 0; asking += performance.now() - t; return runs ? "running" : null; },
   again: () => { throw new Error("a dry run removes nothing"); },
   fetch: () => { throw new Error("a dry run fetches nothing"); },
   record: () => { throw new Error("a dry run records nothing"); },
   cited: (numbers) => step("citations", () => citations(process.cwd(), "", numbers, SCRATCHPAD_PATH)),
   budgetMs: { check: 30_000, sizes: 30_000, remove: 0 },
 });
-took.all = Math.round(performance.now() - began) / 1000;
+const ended = performance.now();
+took["is it running"] = secs(asking);
+if (at.citations !== undefined) {
+  took["looking through (limit 30)"] = secs(at.citations[0] - at.database[1] - asking);
+  took["measuring (limit 30)"] = secs(ended - at.citations[1]);
+}
+took.all = secs(ended - began);
 const sizes = readSizes(home);
 const found = chatFolders(temp.dir);
 const kinds = {};
@@ -59,6 +69,7 @@ for (const c of found.chats) {
   const s = sizes.get(normPath(c.path));
   k.folders += 1;
   if (s === undefined) k.notMeasured += 1;
+  else if (s.partial === true) { k.partly = (k.partly ?? 0) + 1; k.gb += s.bytes / 1024 ** 3; }
   else { k.gb += s.bytes / 1024 ** 3; k.empty += s.bytes === 0 ? 1 : 0; }
 }
 for (const k of Object.values(kinds)) k.gb = Math.round(k.gb * 100) / 100;
@@ -73,5 +84,5 @@ for (const l of result.lines) {
 }
 for (const e of Object.values(lines)) e.gb = Math.round(e.gb * 1000) / 1000;
 console.table(lines);
-console.log(`other things in Claude's folder: ${found.others}; listed lines of 100 MB or more: ${result.section.split("\n").filter((l) => /^ {2}[\d.]+ [KMG]?B {2}/.test(l)).length}`);
+console.log(`other things in Claude's folder: ${found.others}; listed lines of 100 MB or more: ${result.section.split("\n").filter((l) => /^ {2}(at least )?[\d.]+ [KMG]?B {2}/.test(l)).length}`);
 console.log("seconds", JSON.stringify(took));

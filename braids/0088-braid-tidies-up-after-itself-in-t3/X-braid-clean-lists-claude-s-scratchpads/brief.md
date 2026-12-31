@@ -71,7 +71,7 @@ Each kept case is a test that fails when its rule is loosened: a running or wait
   Proof: a test on Windows and one on Linux whose target still has its files afterwards.
 - [x] Other chats' scratchpads are listed with their size and never removed
   Proof: tests, and a read-only dry listing on a real computer in report.md: counts and sizes per kind, no title or path.
-- [ ] A clean of one item or braid neither walks nor names scratchpads, and the listing keeps to the time limits
+- [x] A clean of one item or braid neither walks nor names scratchpads, and the listing keeps to the time limits
   Proof: a test that counts the folders read; the time of the real listing in report.md, first run and second.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated (docs/cli.md, docs/getting-started.md if it lists what braid removes, docs/decisions.md, the help text), or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.

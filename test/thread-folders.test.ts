@@ -164,7 +164,8 @@ const SHAPES: [field: string, threads: StoredThread[], sql: string, why: RegExp]
   ...["'true'", "NULL", "2"].map((v): [string, StoredThread[], string, RegExp] => [`a scheduled task's enabled ${v}`, [coord, kid({ scheduled: [1, "2026-12-24T10:00:00.000Z"] })], v === "NULL" ? "UPDATE scheduled_tasks SET enabled = NULL" : `UPDATE scheduled_tasks SET enabled = ${v}`, /it has a scheduled wake-up/]),
   ["next_run_at no time", [coord, kid({ scheduled: [1, "soon"] })], "SELECT 1", /it has a scheduled wake-up/],
   ["a schedule's type a number", [coord, kid({ scheduled: [1, null] })], "UPDATE scheduled_tasks SET schedule_json = '{\"type\":5}'", /it has a scheduled wake-up/],
-  ["work under way without a thread", [elsewhere], `UPDATE ${P}runs SET thread_id = NULL, status = 'running'`, /work under way that names no thread/],
+  ["work under way without a thread", [elsewhere], `UPDATE ${P}provider_threads SET thread_id = NULL, status = 'running'`, /work under way that names no thread/],
+  ["a run without a thread", [elsewhere], `UPDATE ${P}runs SET thread_id = '', status = 'running'`, /work under way that names no thread/],
   ["no thread at all", [elsewhere], `DELETE FROM ${P}threads`, /T3's database has no thread\)/],
 ];
 for (const [field, threads, sql, why] of SHAPES) {

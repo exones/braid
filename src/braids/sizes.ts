@@ -11,6 +11,8 @@ export interface Sized {
   readonly bytes: number;
   /** When it was measured, ms since the epoch. */
   readonly at: number;
+  /** The time limit ended the walk (`cut`): it has at least this much. */
+  readonly partial?: true;
 }
 
 export const sizesFile = (home: string): string => join(home, "sizes.json");
@@ -24,15 +26,18 @@ export const STORE_AGE_MS = 24 * 60 * 60_000;
 export const SCRATCHPAD_AGE_MS = 7 * 24 * 60 * 60_000;
 
 /** The bytes of the files under `path` (a file: its own size), links not followed; 0 when it can't be read. */
-export function walkSize(path: string): number {
+export const walkSize = (path: string): number => walkUntil(path, () => false).bytes;
+
+/** The same, ended once `over` says so, asked before each folder and file. */
+function walkUntil(path: string, over: () => boolean): Walked {
   let top;
   try {
     top = lstatSync(path);
   } catch {
-    return 0;
+    return { bytes: 0 };
   }
   if (!top.isDirectory()) {
-    return top.isSymbolicLink() ? 0 : top.size;
+    return { bytes: top.isSymbolicLink() ? 0 : top.size };
   }
   let total = 0;
   const stack = [path];
@@ -45,6 +50,9 @@ export function walkSize(path: string): number {
       continue;
     }
     for (const e of entries) {
+      if (over()) {
+        return { bytes: total, partial: true };
+      }
       const p = join(d, e.name);
       if (e.isDirectory()) {
         stack.push(p);
@@ -57,7 +65,7 @@ export function walkSize(path: string): number {
       }
     }
   }
-  return total;
+  return { bytes: total };
 }
 
 /** The cache, by normalised path; empty when the file is missing or can't be read. */
@@ -66,9 +74,9 @@ export function readSizes(home: string): Map<string, Sized> {
     const raw = JSON.parse(readFileSync(sizesFile(home), "utf8")) as { sizes?: Record<string, unknown> };
     const out = new Map<string, Sized>();
     for (const [k, v] of Object.entries(raw.sizes ?? {})) {
-      const s = v as { bytes?: unknown; at?: unknown };
+      const s = v as { bytes?: unknown; at?: unknown; partial?: unknown };
       if (typeof s.bytes === "number" && typeof s.at === "number") {
-        out.set(k, { bytes: s.bytes, at: s.at });
+        out.set(k, { bytes: s.bytes, at: s.at, ...(s.partial === true ? { partial: true } : {}) });
       }
     }
     return out;
@@ -93,14 +101,19 @@ export interface SizeAsk {
   readonly knownOnly?: boolean;
 }
 
+/** What a walk found: the bytes, and whether it was ended before it had them all. */
+export type Walked = Omit<Sized, "at">;
+
 export interface MeasureOptions {
   /** `~/.braid`, where the cache is kept. */
   readonly home: string;
   /** No new walk starts once this much time has passed. */
   readonly budgetMs: number;
   readonly now?: () => number;
-  /** The walk; `walkSize` unless given. Null: it ended before it knew the size, so what was known stays. */
-  readonly walk?: (path: string) => number | null;
+  /** The walk; `walkSize` unless given. `over`: the budget is spent. Null: it ended before it knew the size, so what was known stays. */
+  readonly walk?: (path: string, over: () => boolean) => number | Walked | null;
+  /** End the walk the budget runs out in, instead of finishing it: what it found counts as "at least", and the folder is due again, after those measured before it. */
+  readonly cut?: true;
   /**
    * `asks` are all there is under this folder, just listed, each below it through real folders only (no link): sizes kept of anything else in it are
    * dropped, and the file system is asked for this folder's real path once instead of about each of thousands.
@@ -114,9 +127,10 @@ export interface MeasureOptions {
  */
 export function measure(asks: readonly SizeAsk[], opts: MeasureOptions): Map<string, Sized> {
   const now = opts.now ?? Date.now;
-  const walk = opts.walk ?? walkSize;
+  const walk = opts.walk ?? (opts.cut === true ? walkUntil : walkSize);
   const cache = readSizes(opts.home);
   const start = now();
+  const over = (): boolean => now() - start >= opts.budgetMs;
   const out = new Map<string, Sized>();
   let changed = false;
   // With its key: `normPath` asks the file system, too slow to ask again for each comparison of thousands.
@@ -141,7 +155,7 @@ export function measure(asks: readonly SizeAsk[], opts: MeasureOptions): Map<str
       }
       continue;
     }
-    if (had !== undefined && start - had.at <= a.maxAgeMs) {
+    if (had !== undefined && had.partial !== true && start - had.at <= a.maxAgeMs) {
       out.set(a.path, had);
     } else {
       if (a.knownOnly !== true) {
@@ -161,14 +175,14 @@ export function measure(asks: readonly SizeAsk[], opts: MeasureOptions): Map<str
   }
   due.sort((a, b) => a.at - b.at);
   for (const a of due) {
-    if (now() - start >= opts.budgetMs) {
+    if (over()) {
       break;
     }
-    const bytes = walk(a.path);
-    if (bytes === null) {
+    const got = walk(a.path, over);
+    if (got === null) {
       continue;
     }
-    const s = { bytes, at: now() };
+    const s = { ...(typeof got === "number" ? { bytes: got } : got), at: now() };
     cache.set(a.k, s);
     out.set(a.path, s);
     changed = true;
@@ -183,7 +197,7 @@ export function measure(asks: readonly SizeAsk[], opts: MeasureOptions): Map<str
   return out;
 }
 
-/** The sum of the sizes known of `paths` and how many have none yet. */
+/** The sum of the sizes known of `paths` and how many have none yet, or only part of one. */
 export function total(paths: readonly string[], sizes: ReadonlyMap<string, Sized>): { readonly bytes: number; readonly unmeasured: number } {
   let bytes = 0;
   let unmeasured = 0;
@@ -193,6 +207,7 @@ export function total(paths: readonly string[], sizes: ReadonlyMap<string, Sized
       unmeasured += 1;
     } else {
       bytes += s.bytes;
+      unmeasured += s.partial === true ? 1 : 0;
     }
   }
   return { bytes, unmeasured };

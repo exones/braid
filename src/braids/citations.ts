@@ -21,6 +21,8 @@ export interface Citations {
   readonly paths: readonly string[];
   /** By braid number: the words of the braid's own texts (`OWN`), on any branch, one before a separator with `/` too; a file they name without its path is cited too. */
   readonly words: ReadonlyMap<string, ReadonlySet<string>>;
+  /** By braid number: what the braid's own texts name in a fixed folder (`CitedPath.fixed`), that folder's name first; the folder alone isn't in it. */
+  readonly inFixed?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 const fold = (s: string): string => (process.platform === "win32" ? s.toLowerCase() : s);
@@ -46,6 +48,8 @@ function textFiles(root: string, folder: string): string[] {
 export interface CitedPath {
   readonly at: RegExp;
   readonly may: RegExp;
+  /** The folders every entry has: a text that names one alone cites nothing, one that names something in it does. */
+  readonly fixed?: readonly string[];
 }
 
 /**
@@ -61,6 +65,8 @@ export function citations(root: string, repo: string, numbers: ReadonlySet<strin
   const may = where?.may ?? new RegExp(`artifacts[\\\\/]+${esc}[\\\\/]`, "i");
   const paths = new Set<string>();
   const words = new Map<string, Set<string>>();
+  const inFixed = new Map<string, Set<string>>();
+  const fixed = where?.fixed === undefined ? null : new RegExp(`(?<![\\p{L}\\p{N}_.-])(${where.fixed.join("|")})/([^\\s)\\]\`'"<>*|{$%]*)([<*|{$%]?)`, "giu");
   const take = (path: string, text: string): void => {
     // `\\` too: a JSON file doubles a Windows path's separators.
     for (const m of may.test(text) ? text.replace(/[\\/]+/g, "/").matchAll(pattern) : []) {
@@ -76,6 +82,16 @@ export function citations(root: string, repo: string, numbers: ReadonlySet<strin
     if (number !== undefined && numbers.has(number)) {
       const own = words.get(number) ?? new Set<string>();
       words.set(number, own);
+      for (const [, folder = "", rest = "", after = ""] of fixed === null ? [] : text.replace(/[\\/]+/g, "/").matchAll(fixed)) {
+        // As for a path: cut at a pattern too. `scratchpad/*.png` and `scratchpad/…` may mean any file in it; `scratchpad/`, with or without a full stop, none.
+        const cut = rest.split(/\.\.\.|[…[(?]/, 1)[0] ?? "";
+        const named = [rest, cut].map((form) => form.replace(/[.,;:!?]+$/, ""));
+        if (named[0] !== "" || cut !== rest || after !== "") {
+          const its = inFixed.get(number) ?? new Set<string>();
+          inFixed.set(number, its);
+          named.forEach((form) => (form !== "" || cut !== rest || after !== "") && its.add(fold(`${folder}/${form}`)));
+        }
+      }
       for (const [word] of text.matchAll(/[\p{L}\p{N}_.-]+[\\/]?/gu)) {
         const w = fold(word).replace("\\", "/");
         if (!own.has(w)) {
@@ -115,7 +131,7 @@ export function citations(root: string, repo: string, numbers: ReadonlySet<strin
       take(b.path, text);
     }
   }
-  return { paths: [...paths], words };
+  return { paths: [...paths], words, ...(fixed === null ? {} : { inFixed }) };
 }
 
 /**
@@ -123,9 +139,9 @@ export function citations(root: string, repo: string, numbers: ReadonlySet<strin
  * the citation (a cited folder, a path cut short), or the citation starts with it, whatever follows (`gate.log:12`, `a.png#top`, `c.png_`), or with
  * one of its folders followed by anything but `/`, a letter or a digit (`shots:3`). Or the braid's own texts name the file (`see gate-3.log`), or a
  * folder inside the entry (`in shots/`; never the entry itself, which every braid names). A name with a space or another character no word has
- * counts when its first word is there (for a folder, its last).
+ * counts when its first word is there (for a folder, its last). Of an entry's own `fixed` folders only what is named in them counts, not their names.
  */
-export function isCited(rel: string, number: string, c: Citations): boolean {
+export function isCited(rel: string, number: string, c: Citations, fixed: readonly string[] = []): boolean {
   const r = fold(rel);
   const folders = r.split("/").slice(0, -1);
   const above = folders.map((_, i) => folders.slice(0, i + 1).join("/"));
@@ -136,7 +152,11 @@ export function isCited(rel: string, number: string, c: Citations): boolean {
   if (own === undefined) {
     return false;
   }
+  const inside = r.slice(r.indexOf("/") + 1);
+  if ([...(c.inFixed?.get(number) ?? [])].some((p) => inside.startsWith(p) || p.startsWith(inside))) {
+    return true;
+  }
   const name = r.slice(r.lastIndexOf("/") + 1);
   return own.has(name) || (/[^\p{L}\p{N}_.-]/u.test(name) && own.has(/[\p{L}\p{N}_.-]+/u.exec(name)?.[0] ?? name))
-    || folders.slice(1).some((f) => own.has(`${/[\p{L}\p{N}_.-]+$/u.exec(f)?.[0] ?? f}/`));
+    || folders.slice(folders[1] !== undefined && fixed.includes(folders[1]) ? 2 : 1).some((f) => own.has(`${/[\p{L}\p{N}_.-]+$/u.exec(f)?.[0] ?? f}/`));
 }

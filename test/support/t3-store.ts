@@ -15,6 +15,10 @@ export interface StoredThread {
   /** Its checkout; none (T3's null) when not given. */
   folder?: string | null;
   parent?: string;
+  /** The root thread T3 keeps for it; its parent, else itself, when not given (null: none). */
+  root?: string | null;
+  /** When T3 last changed it; when it was made, when not given. */
+  updated?: string;
   /** `subagent` when it has a parent, unless given. */
   rel?: string | null;
   title?: string;
@@ -57,11 +61,11 @@ export function addThreads(file: string, threads: readonly StoredThread[]): void
   const add = (table: string, ...values: (string | null)[]) => db.prepare(`INSERT INTO ${table} VALUES (${values.map(() => "?").join(", ")})`).run(...values);
   for (const t of threads) {
     const time = "2026-12-23T00:00:00.000Z";
-    const lineage = { rootThreadId: t.parent ?? t.id, parentThreadId: t.parent ?? null, relationshipToParent: t.rel === undefined ? (t.parent === undefined ? null : "subagent") : t.rel };
+    const lineage = { rootThreadId: t.root === undefined ? (t.parent ?? t.id) : t.root, parentThreadId: t.parent ?? null, relationshipToParent: t.rel === undefined ? (t.parent === undefined ? null : "subagent") : t.rel };
     // Each a second after the one before: "oldest first" is the order they are given in.
     const created = new Date(Date.parse("2026-12-01T00:00:00.000Z") + 1000 * ++n).toISOString();
     const payload = { title: t.title ?? "t", worktreePath: t.folder ?? null, branch: null, lineage, settledOverride: t.settled === true ? "settled" : (t.settled || null), pinnedAt: t.pinned === true ? time : null };
-    add(`${P}threads`, t.id, t.project ?? "p1", t.archived === true ? time : null, t.deleted === true ? time : null, JSON.stringify(payload), created);
+    add(`${P}threads`, t.id, t.project ?? "p1", t.archived === true ? time : null, t.deleted === true ? time : null, JSON.stringify(payload), created, t.updated ?? created);
     add(`${P}runs`, `run-${++n}`, t.id, t.run ?? "completed", t.requested ?? time, JSON.stringify(t.prepares === undefined ? {} : { workspacePreparation: { type: t.prepares } }), String(n), t.ended ?? t.requested ?? time);
     for (const cwd of t.cwds ?? []) {
       add(`${P}provider_sessions`, `ps-${++n}`, t.id, JSON.stringify({ cwd }));
@@ -73,7 +77,7 @@ export function addThreads(file: string, threads: readonly StoredThread[]): void
     add(`${P}turn_items`, `i-${++n}`, t.id, t.item?.[0] ?? "command_execution", t.item?.[1] ?? "completed");
     add(`${P}subagents`, `s-${++n}`, t.id, t.owed ?? "delivered", null, "completed", time, time);
     for (const [i, [status, state, ended]] of (t.results ?? []).entries()) {
-      add(`${P}subagents`, `s-${++n}`, t.parent ?? null, state, t.id, status, new Date(Date.parse(time) + i).toISOString(), ended === undefined ? "2026-12-23T01:00:00.000Z" : ended);
+      add(`${P}subagents`, `s-${++n}`, t.parent ?? "", state, t.id, status, new Date(Date.parse(time) + i).toISOString(), ended === undefined ? "2026-12-23T01:00:00.000Z" : ended);
     }
     add(`${P}runtime_requests`, `q-${++n}`, t.id, t.request ?? "resolved");
     if (t.scheduled !== undefined) {
@@ -89,8 +93,10 @@ export function t3Store(threads: readonly StoredThread[] = [], roots: Record<str
   const file = join(scratch, `s${++n}.sqlite`);
   const db = new DatabaseSync(file);
   db.exec("PRAGMA synchronous = OFF; BEGIN");
-  db.exec(`CREATE TABLE ${P}threads (thread_id TEXT PRIMARY KEY, project_id TEXT, archived_at TEXT, deleted_at TEXT, payload_json TEXT, created_at TEXT);
-    CREATE TABLE ${P}runs (run_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT, requested_at TEXT, payload_json TEXT, ordinal INTEGER NOT NULL, completed_at TEXT);
+  db.exec(`CREATE TABLE ${P}threads (thread_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, archived_at TEXT, deleted_at TEXT, payload_json TEXT, created_at TEXT, updated_at TEXT NOT NULL);
+    CREATE INDEX ${P}threads_project_updated_idx ON ${P}threads (project_id, updated_at);
+    CREATE INDEX ${P}threads_root_thread_idx ON ${P}threads (CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.lineage.rootThreadId') END);
+    CREATE TABLE ${P}runs (run_id TEXT PRIMARY KEY, thread_id TEXT NOT NULL, status TEXT, requested_at TEXT, payload_json TEXT, ordinal INTEGER NOT NULL, completed_at TEXT);
     CREATE TABLE ${P}provider_sessions (provider_session_id TEXT PRIMARY KEY, thread_id TEXT, payload_json TEXT);
     CREATE TABLE ${P}provider_threads (provider_thread_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT, payload_json TEXT, driver TEXT, provider_instance_id TEXT);
     CREATE INDEX ${P}provider_threads_native_id_idx ON ${P}provider_threads (driver, provider_instance_id, CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.nativeThreadRef.nativeId') END, thread_id)
@@ -98,8 +104,11 @@ export function t3Store(threads: readonly StoredThread[] = [], roots: Record<str
     CREATE INDEX ${P}provider_threads_thread_idx ON ${P}provider_threads (thread_id);
     CREATE INDEX ${P}runs_thread_ordinal_idx ON ${P}runs (thread_id, ordinal);
     CREATE TABLE ${P}turn_items (turn_item_id TEXT PRIMARY KEY, thread_id TEXT NOT NULL, type TEXT NOT NULL, status TEXT NOT NULL);
-    CREATE TABLE ${P}subagents (subagent_id TEXT PRIMARY KEY, thread_id TEXT, completion_delivery_state TEXT, child_thread_id TEXT, status TEXT, started_at TEXT, completed_at TEXT);
-    CREATE TABLE ${P}runtime_requests (runtime_request_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT);
+    CREATE INDEX ${P}turn_items_thread_type_idx ON ${P}turn_items (thread_id, type, status);
+    CREATE TABLE ${P}subagents (subagent_id TEXT PRIMARY KEY, thread_id TEXT NOT NULL, completion_delivery_state TEXT, child_thread_id TEXT, status TEXT, started_at TEXT, completed_at TEXT);
+    CREATE TABLE ${P}runtime_requests (runtime_request_id TEXT PRIMARY KEY, thread_id TEXT NOT NULL, status TEXT);
+    CREATE INDEX ${P}subagents_thread_idx ON ${P}subagents (thread_id);
+    CREATE INDEX ${P}runtime_requests_thread_status_idx ON ${P}runtime_requests (thread_id, status);
     CREATE TABLE scheduled_tasks (task_id TEXT PRIMARY KEY, thread_id TEXT, enabled INTEGER, next_run_at TEXT, schedule_json TEXT);
     CREATE TABLE projection_projects (project_id TEXT PRIMARY KEY, workspace_root TEXT);`);
   for (const [id, root] of Object.entries({ p1: join(scratch, "project"), ...roots })) {

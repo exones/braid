@@ -9,7 +9,7 @@ import { CHAT_ID, type HelperChat } from "../t3/chats.js";
 import { filesUnder, holdsGit, humanBytes, message, partialText, removeListed, type Found } from "./artifacts.js";
 import { isCited, type Citations, type CitedPath } from "./citations.js";
 import { DamagedRecord, type Pruned } from "./pruned-record.js";
-import { measure, SCRATCHPAD_AGE_MS, total } from "./sizes.js";
+import { measure, SCRATCHPAD_AGE_MS, total, type MeasureOptions } from "./sizes.js";
 
 /** A finished helper's scratchpad stays this many days after its last run and its newest file. */
 export const SCRATCHPAD_KEEP_DAYS = 7;
@@ -96,10 +96,13 @@ export function chatFolders(dir: string): { readonly chats: readonly ChatFolder[
 }
 
 const UUID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
+/** The folders Claude makes in a chat's own: many texts name them, meaning no file. */
+const FIXED = ["scratchpad", "tasks"];
 /** A text cites a scratchpad's file by a path with the chat's folder in it; the folder alone keeps all it holds. */
 export const SCRATCHPAD_PATH: CitedPath = {
   at: new RegExp(`((?:(?<=/)${UUID}|${UUID}(?=/))[^\\s)\\]\`'"<>*|{$%]*)`, "gi"),
   may: new RegExp(`[\\\\/]${UUID}|${UUID}[\\\\/]`, "i"),
+  fixed: FIXED,
 };
 
 export interface ScratchpadOptions {
@@ -126,7 +129,7 @@ export interface ScratchpadOptions {
   /** The files of a folder that may go; `filesUnder` unless given (tests). */
   readonly files?: typeof filesUnder;
   /** The size of a folder that is only listed; `walkSize` unless given (tests). */
-  readonly walk?: (path: string) => number;
+  readonly walk?: NonNullable<MeasureOptions["walk"]>;
 }
 
 export interface ScratchpadResult {
@@ -193,15 +196,21 @@ function remove(o: ScratchpadOptions, chats: readonly (ChatFolder & { readonly h
   const files = o.files ?? filesUnder;
   measure([...due.keys()].map((path) => ({ path, maxAgeMs: -Infinity })), {
     home: o.home, budgetMs: o.budgetMs.check, now: clock,
-    walk: (path) => {
+    walk: (path, over) => {
       // The first sign that it stays ends the walk: a clone's tens of thousands of files need no look. Its size is the list's to measure.
       let stays: "young" | { readonly why: string } | null = null;
+      let late = false;
       const stop = (rel: string, at: number | null): boolean => {
-        stays = /(^|\/)\.git$/.test(rel) ? { why: GIT } : at !== null && at > old ? "young" : null;
-        return stays !== null;
+        // The time limit ends it too: it counts as not looked through, and as looked at last, so a huge one doesn't keep the others waiting.
+        late = over();
+        stays = late ? null : /(^|\/)\.git$/.test(rel) ? { why: GIT } : at !== null && at > old ? "young" : null;
+        return late || stays !== null;
       };
       try {
         const all = files(dirname(path), path, stop);
+        if (late) {
+          return { bytes: all.reduce((n, f) => n + f.bytes, 0), partial: true };
+        }
         read.set(path, stays ?? (holdsGit(all) ? { why: GIT } : all));
         return stays === null ? all.reduce((n, f) => n + f.bytes, 0) : null;
       } catch (error) {
@@ -247,7 +256,7 @@ function remove(o: ScratchpadOptions, chats: readonly (ChatFolder & { readonly h
   let left = 0;
   let bytes = 0;
   for (const g of going) {
-    const names = g.files.filter((f) => isCited(f.rel, g.helper.item.slice(0, 4), cited));
+    const names = g.files.filter((f) => isCited(f.rel, g.helper.item.slice(0, 4), cited, FIXED));
     if (names.length > 0) {
       lines.push(`keep ${g.what}: a braid's texts name ${names.length === 1 ? `a file in it, ${names[0]?.rel.slice(g.chat.length + 1)}` : `${names.length} files in it, such as ${names[0]?.rel.slice(g.chat.length + 1)}`}`);
     } else if (!o.yes) {
@@ -311,7 +320,7 @@ function list(o: ScratchpadOptions, dir: string, chats: readonly ChatFolder[], l
   // takes those measured longest ago first, so it must not look fresh.
   // This project's helpers first: they may go.
   const asks = [...chats.filter((c) => helpers.has(c.chat)), ...chats.filter((c) => !helpers.has(c.chat))];
-  const sizes = measure(asks.map((c) => ({ path: c.path, maxAgeMs: SCRATCHPAD_AGE_MS, knownOnly: late.has(c.path) })), { home: o.home, budgetMs: o.budgetMs.sizes, all: dir, ...(o.clock === undefined ? {} : { now: o.clock }), ...(o.walk === undefined ? {} : { walk: o.walk }) });
+  const sizes = measure(asks.map((c) => ({ path: c.path, maxAgeMs: SCRATCHPAD_AGE_MS, knownOnly: late.has(c.path) })), { home: o.home, budgetMs: o.budgetMs.sizes, all: dir, cut: true, ...(o.clock === undefined ? {} : { now: o.clock }), ...(o.walk === undefined ? {} : { walk: o.walk }) });
   const sizeOf = (c: ChatFolder): number => sizes.get(c.path)?.bytes ?? 0;
   const big = chats.filter((c) => sizeOf(c) >= LISTED_BYTES).sort((a, b) => sizeOf(b) - sizeOf(a));
   const rest = chats.filter((c) => sizeOf(c) < LISTED_BYTES).map((c) => c.path);
@@ -319,11 +328,11 @@ function list(o: ScratchpadOptions, dir: string, chats: readonly ChatFolder[], l
     const h = helpers.get(c.chat);
     return h === undefined ? "another chat" : `${h.role} of ${h.item}`;
   };
-  const out = [`Claude's scratchpads in ${dir}:`, ...big.map((c) => `  ${humanBytes(sizeOf(c))}  ${c.path}  ${whose(c)}`)];
+  const out = [`Claude's scratchpads in ${dir}:`, ...big.map((c) => `  ${sizes.get(c.path)?.partial === true ? "at least " : ""}${humanBytes(sizeOf(c))}  ${c.path}  ${whose(c)}`)];
   if (rest.length > 0) {
     const sum = total(rest, sizes);
-    const empty = rest.filter((p) => sizes.get(p)?.bytes === 0).length;
-    out.push(`  ${big.length === 0 ? "" : "and "}${count(rest.length, "scratchpad")} under ${humanBytes(LISTED_BYTES)}${sum.unmeasured === 0 ? "" : " or not measured yet"}: ${sum.unmeasured === rest.length ? "?" : partialText(sum)}, ${empty} empty`);
+    const empty = rest.filter((p) => sizes.get(p)?.bytes === 0 && sizes.get(p)?.partial !== true).length;
+    out.push(`  ${big.length === 0 ? "" : "and "}${count(rest.length, "scratchpad")} under ${humanBytes(LISTED_BYTES)}${sum.unmeasured === 0 ? "" : " or not measured yet"}: ${sum.unmeasured === rest.length && sum.bytes === 0 ? "?" : partialText(sum)}, ${empty} empty`);
   }
   if (others > 0) {
     out.push(`  and ${count(others, "other file or folder", "other files and folders")} there, not a chat's: not measured, never removed`);
