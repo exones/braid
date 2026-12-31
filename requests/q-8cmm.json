@@ -27,6 +27,24 @@
       "at": "2026-12-31T03:58:47.034Z",
       "by": "pm",
       "text": "Recommended A: one more small fix strand. The cause is known, and without it an accepted PR can stay out of sight for as long as a question of the same braid is snoozed, which is what this braid promises can't happen. It starts now only while at least 8% of the week is left, else after the 07:00 reset."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-31T04:53:40.872Z",
+      "by": "user",
+      "text": "A. One more fix strand (recommended)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T04:53:40.872Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T04:53:40.872Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
