@@ -24,6 +24,25 @@
       "at": "2026-12-31T17:34:21.585Z",
       "by": "pm",
       "text": "Merge it: CI is green and the review has nothing blocking. Not checked live: nobody pressed the new buttons in a browser. Merge PR #872 at 57bc0065a23c924b53398ed3f10f9cb159453169"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-31T17:59:30.173Z",
+      "by": "user",
+      "text": "Merge #872 at 57bc0065a23c924b53398ed3f10f9cb159453169, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T17:59:30.175Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T17:59:30.175Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
