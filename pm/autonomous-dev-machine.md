@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0205: the user's word on curly-penguin-8cmm (one more fix strand), then its final PR #865 and the live check; then 0088/I and X; the test (P111): braid still runs, judging after Thursday 07:00"
+next: "0205: one more fix strand, final PR #865, live check; then 0088/I and X; P111: judging after Thursday 07:00"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1708,3 +1708,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2026-12-31 00:50: 0205/D (The lane is gone) merged into its braid branch (#862); 0205's coordinator restarted in a fresh session from its hand-off, next 0205/E (docs). P111: three of four runs say they are done, braid's is half way; judging moves from Sunday to as soon as all are done and the week has reset. The user asked to collect learnings; kept locally until the test is over.
 - 2026-12-31 00:55: 0088/V (A reviewer's or checker's folder goes once it has reported) was already merged into its braid branch on 2026-12-30 19:44 (#863, CI green); left of 0088: I and X.
 - 2026-12-31 05:00: 0205 (The board has no Needs You lane): 0205/E (docs) and 0205/F (A merge nobody asked for shows on a snoozed or queued braid too, #866) merged into the braid branch; the final PR #865 is open. The user on fresh-carrot-01m3: A, a merge that comes back after a hold may push to the phone again. The re-check of #865 found one case left (an accepted PR hidden while a question of the same braid is snoozed): curly-penguin-8cmm forwarded to the user, recommended A, one more small fix strand (quality after two fix rounds is the user's). 91% of the week used.
+- 2026-12-31 05:54: the user on curly-penguin-8cmm: "A. One more fix strand (recommended)". 0205's coordinator has the answer, in a fresh session from 2026-12-31T035917Z-wait.md; it starts the strand while at least 8% of the week is left, else after the 07:00 reset.
