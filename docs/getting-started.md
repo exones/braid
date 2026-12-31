@@ -205,7 +205,7 @@ A preset is a short Markdown file that says what the coordinator merges by itsel
 
 Under a programme manager, a braid's preset still says what its coordinator decides and which strands it merges, and the programme's own autonomy says what the PM decides and who merges into `main` ([two layers](autonomy.md#which-preset-a-braid-runs-on)).
 
-Whatever the preset, a merge by the coordinator needs green CI (`ci` a list or `all`, not `none`), an independent review with nothing blocking, started with CI (with `reviewer-with-bots: L-only`, the review bots' resolved review for tier S and M), and the reviewed head commit or a newer one that needs no re-check: only a change that fixes a blocking finding or a red check, or resolves a merge conflict, needs one. Each decision it makes is logged as `Decided: <what>, because <why>, instead of <alternative>`; your answers, and the PM's with its reason, are on the request record (below). You read them together in the recap (`braid decisions <number>` lists them).
+Whatever the preset, a merge by the coordinator needs green CI (`ci` a list or `all`, not `none`), an independent review with nothing blocking, started with CI (with `reviewer-with-bots: L-only`, the review bots' resolved review for tier S and M), and the reviewed head commit or a newer one that needs no re-check: any code change since the review needs one, whatever its reason. Each decision it makes is logged as `Decided: <what>, because <why>, instead of <alternative>`; your answers, and the PM's with its reason, are on the request record (below). You read them together in the recap (`braid decisions <number>` lists them).
 
 **For a project,** set `autonomy: <name>` in `BRAID.md`. Every braid without its own preset runs on it.
 

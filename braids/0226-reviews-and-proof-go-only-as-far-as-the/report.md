@@ -4,7 +4,7 @@ The four rules are in the skills, each in full in one place: reviews and proof g
 | --- | --- | --- |
 | 1 the blocking bar follows the harm | `braid-reviewer`, "Blocking bar" | the report's shape, `braid-pm`, `braid-worker` (review bots) |
 | 2 not blocking means finished | `braid`, "Accept and hand over" step 1 | `workflow.md` "Gaps and the inbox", `braid-pm` "Checking the result live" |
-| 3 a re-check only for changed code that fixed something blocking | `braid`, the same step | `autonomy.md` condition 7, `workflow.md` "Acceptance" and "Tiers", `fast-lane.md` |
+| 3 changed code gets a re-check, whatever the reason | `braid`, the same step | `autonomy.md` condition 7, `workflow.md` "Acceptance" and "Tiers", `fast-lane.md` |
 | 4 proof follows the harm | brief template, "Completion" | `braid-worker` "Work", `braid` "Plan" step 5 |
 
 So that the skills don't grow, passages next to the changes were shortened without changing their meaning; the planning step and the brief template now point to `braid-worker`'s evidence rules instead of repeating them.
@@ -13,10 +13,12 @@ The four examples:
 
 - A wrong sum in a rare case blocks: "or when it is bad and hard to notice or undo: lost work or data, a wrong number, …".
 - A cut-off label doesn't: "so are wording and a display fault that doesn't stop the user."
-- A sentence corrected after the review needs no re-check: "Changes only to texts, docs, briefs, reports or logs, and a merge of `main` without conflicts, get none". Where agent instructions are the product (this repository), their files count as code.
-- A fix of a blocking bug does: "a new head gets one when code changed since the reviewed head to fix a blocking finding or a red check".
+- A sentence corrected after the review needs no re-check: "Changes only to texts, docs, briefs, reports or logs, and a merge of `main` without conflicts, get none". Where agent instructions are the product (this repository), their files count as code, and a wrong instruction is wrong behavior.
+- A fix of a blocking bug does: "a new head gets one when code changed since the reviewed head (a blocking fix, …)".
 
 Searches, over `.agents/skills` and the docs: `rg -n -i "blocking|re-check|new head|suggestion|leftover"`, and after the review `rg -n -i "once per head|every head|per head|same head|new head|sweep|fix(es)? each|every comment|each comment|reviewed head"`.
+
+After the PM closed the two gaps: `rg -n -i "blocking finding or a red check|merge conflict|something that blocked|needs no re-check|no re-check" .agents/skills docs`: the rule, `getting-started.md` and D0226.3 reworded; the pointers to the rule (`autonomy.md`, `workflow.md`) and `stop-cases.md`'s merge conflict fit.
 
 | Hits | Judged |
 | --- | --- |
@@ -35,8 +37,8 @@ Searches, over `.agents/skills` and the docs: `rg -n -i "blocking|re-check|new h
 
 Docs checked: `docs/decisions.md` updated (D0226.1 to D0226.4), `docs/decisions-history.md`, `docs/getting-started.md`, `docs/braids-format.md` and `docs/cli.md` updated; `README.md`, `docs/board.md`, `docs/autonomy.md`, `docs/development.md`, `docs/roadmap.md`, `docs/npm-distribution.md` unchanged.
 
-Decisions: `braid-pm` now proposes a sweep or a braid of leftovers to the user instead of adding it. `braid-worker` now fixes a review bot's comment only if it blocks by the reviewer's bar (or the PR goes back anyway); fixing every comment would contradict rules 2 and 3.
-For later items: the CLI's help (`src/cli.ts`, accept) and the refusal in `src/commands/done.ts` still say "reviewed head" for `--head`, which may now be a newer head. Open for the user: code changed after a review for another reason (such as a change the user asks for) gets no re-check; rule 1 calls wording a suggestion without saying that where agent instructions are the product, a wrong instruction is behavior.
+Decisions: the PM, 2026-12-31: every code change since the review gets a re-check, and where agent instructions are the product a wrong one is wrong behavior. Own: `braid-pm` now proposes a sweep or a braid of leftovers to the user instead of adding it. `braid-worker` now fixes a review bot's comment only if it blocks by the reviewer's bar (or the PR goes back anyway); fixing every comment would contradict rules 2 and 3.
+For later items: the CLI's help (`src/cli.ts`, accept) and the refusal in `src/commands/done.ts` still say "reviewed head" for `--head`, which may now be a newer head.
 Needs the user: `process`: the four rules change the braid skills; review and merge the PR.
 
 ## Impact
@@ -49,7 +51,7 @@ Needs the user: `process`: the four rules change the braid skills; review and me
 
 - `braid accept` takes a head newer than the reviewed one when only a text changed: a throwaway test on the `done-fixtures` world (story PR, a `NOTES.md` commit pushed after the review, `--merge` with the older review's link), without a preset and with `--preset` under `free`; the old head was refused. `braid gate -- npm run test -- test/zz-tmp-0226.test.ts`: tests 2, pass 2, fail 0. The file is not committed.
 - The only head comparison is `--head` against the PR's current head: `src/commands/done.ts`, `ready()`, `pr.headRefOid.startsWith(head.toLowerCase())` (line 311); `presetAllows` compares no head. No existing test covers a text-only newer head; `test/done-merge.test.ts` line 49 covers the refusal of another head.
-- The skills are not longer: characters of `.agents/skills/**/*.md` at aae4bddf 191154, now 191114 (`git show <sha>:<file> | tr -d '\r' | wc -m`). Per changed file, before → after: `braid/SKILL.md` 49869 → 49551, `braid-pm` 32528 → 32702, `braid-reviewer` 9765 → 10141, `braid-worker` 19114 → 18999, `brief.md` 8988 → 8705, `autonomy.md` 5086 → 5101, `fast-lane.md` 2277 → 2341, `resuming.md` 2190 → 2188, `workflow.md` 14097 → 14146.
+- The skills are not longer: characters of `.agents/skills/**/*.md` at aae4bddf 191154, now 191111 (`git show <sha>:<file> | tr -d '\r' | wc -m`). Per changed file, before → after: `braid/SKILL.md` 49869 → 49511, `braid-pm` 32528 → 32702, `braid-reviewer` 9765 → 10178, `braid-worker` 19114 → 18999, `brief.md` 8988 → 8705, `autonomy.md` 5086 → 5101, `fast-lane.md` 2277 → 2341, `resuming.md` 2190 → 2188, `workflow.md` 14097 → 14146.
 - Worker gate: `braid gate` (`npm run typecheck`), exit 0.
 - Docs gate: `pwsh -File scripts/Test-DocsGate.ps1`: passed.
 

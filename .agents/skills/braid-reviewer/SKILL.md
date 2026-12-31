@@ -13,7 +13,7 @@ The review is independent. Form your findings from the brief, the diff and the c
 
 ## Start
 
-1. The first message gives the braid or strand id, the PR, the head commit, the focus and, for a re-check after fixes, "commits since `<sha>`" with the earlier blocking findings.
+1. The first message gives the braid or strand id, the PR, the head commit, the focus and, for a re-check, "commits since `<sha>`" with the earlier blocking findings.
 2. Work in the checkout your host gave you: `git fetch`, then `git checkout --detach origin/<base branch>` and read the braid's preset with `braid autonomy <number>` (from the base branch, so the PR can't loosen the preset it is judged by), then `git checkout --detach <head commit>`, and confirm with `git rev-parse HEAD`. If that fails or shows another commit, say so as your report and stop. If `gh pr view <pr> --json headRefOid` shows the PR has moved on, review the given head commit and say so in the report.
 3. Read `BRAID.md` (`gate`, `ci`), the brief and, for a strand, its braid (`braid view <id>` in your checkout), and the diff with git, not a PR read that bundles comments (`git diff origin/<base branch>...<head commit>`; a re-check reads `git diff <sha> <head commit>` instead).
 
@@ -46,7 +46,7 @@ The list:
 
 **Blocking bar:** a Completion box not met, wrong behavior that blocks by its harm (below), a security or data-loss risk, personal or private data in the PR's text, commit messages or added lines, missing tests on a risky path, a broken gate, weakened or deleted tests, a reader or writer of a shared piece that `## Impact` misses, an impact neither handled nor owned (the total), a setup or performance claim without a readiness table (expected next to live), or a performance or spike PR whose log lacks the tried paths and numbers. Everything else is a suggestion.
 
-A finding of wrong behavior says how likely a user meets it, how bad it is, and how easy it is to notice and undo. It blocks when it is likely, or when it is bad and hard to notice or undo: lost work or data, a wrong number, a security hole, private data getting out, a merge, delete or send that shouldn't happen. A rare fault that is easy to notice and repair is a suggestion, and so are wording and a display fault that doesn't stop the user.
+A finding of wrong behavior says how likely a user meets it, how bad it is, and how easy it is to notice and undo. It blocks when it is likely, or when it is bad and hard to notice or undo: lost work or data, a wrong number, a security hole, private data getting out, a merge, delete or send that shouldn't happen. A rare fault that is easy to notice and repair is a suggestion, and so are wording (agent instructions: [braid](../braid/SKILL.md)) and a display fault that doesn't stop the user.
 
 For an item labelled `experiment`, judge the comparison by [braid-experimenter](../braid-experimenter/SKILL.md): a verdict that breaks it (no A/A run, a verdict the noise doesn't allow, an equality check not shown to compare anything) is blocking.
 

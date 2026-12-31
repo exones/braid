@@ -108,7 +108,7 @@ Decisions that still hold in part, as their rows read before the current text re
 
 ## Decision log
 
-- 2026-12-31, user (0226, Reviews and proof go only as far as the harm): adopted D0226.1 to D0226.4, which change D57, D104, D0113.1 and D0122.1. The user reviews and merges the wording. Reason: severity and probability are weighed against the added work.
+- 2026-12-31, user (0226, Reviews and proof go only as far as the harm): adopted D0226.1 to D0226.4, which change D57, D104, D0113.1 and D0122.1. The user reviews and merges the wording. Reason: severity and probability are weighed against the added work. The PM then had D0226.3 cover every code change and count a wrong agent instruction as wrong behavior, else code could merge unreviewed.
 - 2026-12-31, user: adopted D0223.1, the shipped `free` preset asks about security (built in 0223). Documented in [autonomy presets](autonomy.md#free).
 - 2026-12-28, user (0214, A review can be launched for a braid's extra pull request; bumpy-lemon-dc9f): adopted D0214.1: a full URL of this repository takes an extra PR for the item. Reason: such a review was refused and started by hand, off the record.
 - 2026-12-24, the braid's plan (0193, An accepted change stays accepted; built in 0193/A): adopted D0193.1: hand-offs, and checkpoints of an item whose PR waits for its merge, go to the record branch. D0106.1 and D0120.1 changed; their former rows are under former wording.

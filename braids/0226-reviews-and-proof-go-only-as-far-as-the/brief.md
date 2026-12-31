@@ -33,11 +33,11 @@ The meaning of the four rules is settled; the wording may get shorter. Each rule
 
    A live check's remarks are judged by the same bar: what doesn't block is listed, and the merge goes on.
 
-3. **A re-check only when code changed to fix something that blocked** (`braid`, "Accept and hand over" step 1; `autonomy.md`, condition 7; `workflow.md`, "Acceptance" and "Tiers"; `fast-lane.md`):
+3. **Changed code gets a re-check, whatever the reason** (`braid`, "Accept and hand over" step 1; `autonomy.md`, condition 7; `workflow.md`, "Acceptance" and "Tiers"; `fast-lane.md`):
 
-   > A new head gets a re-check when code changed since the reviewed head to fix a blocking finding or a red check, or to resolve a merge conflict. Changes only to texts, docs, briefs, reports or logs, and a merge of `main` without conflicts, get none: name them in the handover with the reviewed head, rely on CI at the new head, and accept with the earlier review's link.
+   > A new head gets a re-check when code changed since the reviewed head, whatever the reason (a blocking fix, a red check, a merge conflict, a wish of the user). Changes only to texts, docs, briefs, reports or logs, and a merge of `main` without conflicts, get none: name them in the handover with the reviewed head, rely on CI at the new head, and accept with the earlier review's link.
 
-   In a project whose product is its agent instructions, those files count as code here.
+   In a project whose product is its agent instructions, those files count as code, and a wrong instruction in them as wrong behavior, not wording.
 
 4. **Proof follows the harm** (the brief template's Completion section, which planners and workers both read; one pointer in `braid-worker`, "Work"):
 
