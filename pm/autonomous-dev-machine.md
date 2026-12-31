@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "0088/I and X, then its PR into main; 0221, 0222, 0223 (small fixes); P111: judging when the braid run is done"
+next: "0088/I and X, then its PR into main; 0222, 0223 (small fixes); P111: judging when the braid run is done"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1732,3 +1732,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2026-12-31 14:05: the user merged #869 (0220, A click on a card's mark scrolls to its row in the panel; d9af0b42), cleaned. The first install was refused because other braid commands ran; it runs again in the background once they end. News from the first other project's PM: the user decided there that every security change goes to them before its merge into main, in every programme and preset. Here that holds already (steady). Whether the shipped preset free should say so too is a question for the user.
 - 2026-12-31 14:20: the user chose A: the shipped preset free sends every security change to them, the rest of it stays. Fast lane 0223 (The free preset asks the user about security) launched; with its install, tell the PMs that run on free. The user asked whether the test shows if braid reviews, tests or live-checks too much: only for this app; two checks without new builds were added to the learnings (per layer in this run, per layer in past braids), planned for the judging.
 - 2026-12-31 14:43: 0221 (A coordinator can say that a failed check is expected) is ready: PR #871 at 85274a33, review and CI green, not checked live; forwarded to the user (muddy-violin-082o). The user's idea 2026-12-31-porb (Keep the ledger in its own private repository) is noted, nothing planned.
+- 2026-12-31 14:53: 0221 (A coordinator can say that a failed check is expected) merged on the user's word (#871, d1ae4858) and cleaned; it is installed together with 0220 once no other braid command runs. The test's braid run (P111): final PR open since 14:31; its final review led to an eleventh strand (ids in the README, tap colour).
