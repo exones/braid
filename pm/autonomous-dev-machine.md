@@ -3,11 +3,11 @@ programme: autonomous-dev-machine
 title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
-limit: 2
+limit: 1
 state: running
 hold:
 
-next: "0205: one more fix strand, final PR #865, live check; then 0088/I and X; P111: judging after Thursday 07:00"
+next: "0205: last fix 0205/G, final PR #865, live check; then 0088/I and X; P111: judging when the braid run is done"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1709,3 +1709,8 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2026-12-31 00:55: 0088/V (A reviewer's or checker's folder goes once it has reported) was already merged into its braid branch on 2026-12-30 19:44 (#863, CI green); left of 0088: I and X.
 - 2026-12-31 05:00: 0205 (The board has no Needs You lane): 0205/E (docs) and 0205/F (A merge nobody asked for shows on a snoozed or queued braid too, #866) merged into the braid branch; the final PR #865 is open. The user on fresh-carrot-01m3: A, a merge that comes back after a hold may push to the phone again. The re-check of #865 found one case left (an accepted PR hidden while a question of the same braid is snoozed): curly-penguin-8cmm forwarded to the user, recommended A, one more small fix strand (quality after two fix rounds is the user's). 91% of the week used.
 - 2026-12-31 05:54: the user on curly-penguin-8cmm: "A. One more fix strand (recommended)". 0205's coordinator has the answer, in a fresh session from 2026-12-31T035917Z-wait.md; it starts the strand while at least 8% of the week is left, else after the 07:00 reset.
+- 2026-12-31 07:15: the week has reset. Caps of the user (wild-tomato-8i3t): the first other project 4 at work, a 5th from Monday 2027-01-04 if the forecast stays under 90%; the third project 1 (its PM told); braid 1 (limit set here), the test and fast-lane fixes apart.
+- 2026-12-31 07:15: 0135 (Work at the pace of the usage): the week of pacing by hand is judged: it ended at 92% against an aim of 95%, without reaching the pause. The forecast from the last 24 hours was 1 to 2 points off one and two days ahead, and 14 off after a quiet stretch. It stays as it is for the first full week, to 2027-01-07 07:00. The test P111 took at most 5 points before the reset.
+- 2026-12-31 07:15: fast lane 0219 (The usage curve survives a reading one percent lower), from leftover 2026-12-30-sdfg: a fault, so the feature stop doesn't hold it. Sprinter launched; the merge is the user's.
+- 2026-12-31 07:15: P111: braid's run is on its last strands; the other three are done. No usage stop any more; judging follows when it is done. 0205/G (A snoozed question doesn't hide its own item's merge): PR #867 open, review and CI running.
+- 2026-12-31 07:15: the red macOS first run on main (52580459577, attempt 3) was no fault of braid: the job was cancelled after 15 minutes without a single step, so no machine was given (inferred). The same check passes on macOS in #865 and #867 today.
