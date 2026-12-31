@@ -36,6 +36,7 @@ What a user can try at the end: `braid t3 prune-refs` in dry run lists only safe
 | 0088/I | A stopped removal of a checkout with submodules is finished by the next clean (what is left of the old 0088/I) | L | V |
 | 0088/W | `braid clean` ends with a table of what is left; the small texts of the last live check | M | I |
 | 0088/X | `braid clean` lists Claude's scratchpads and removes old ones of finished helpers | L | W |
+| 0088/Y | clean never deletes through a junction that names a volume (the live check of the second early PR) | S | |
 | 0088/F | Docs: braid tidies up after itself in T3 | S | all |
 
 Approved by the PM on 2026-12-29 (proud-anchor-sojl): V, I, W, X, then an early PR into `main`; then D, F and the final PR. 0088/L is dropped: finished checkers' folders move to 0088/V, the wrong reason text to 0088/W.
