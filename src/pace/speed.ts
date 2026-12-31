@@ -44,13 +44,13 @@ export const usedOf = (m: Measure): number | null => lastOf(m)?.[0] ?? null;
 
 export interface Added {
   readonly measure: Measure;
-  /** The measuring started again: a new window, or a value that fell with the same reset; null otherwise. */
+  /** The measuring started again: a new window, or a value that fell two points or more with the same reset; null otherwise. */
   readonly event: "new-window" | "reading-drop" | null;
 }
 
 /**
  * Adds one reading. An older or equal one changes nothing, unless the last one lies in the future (the clock was set back): then the
- * measuring starts again, as it does for another reset and for a value that fell.
+ * measuring starts again, as it does for another reset and for a value that fell by two points or more. One point down is noise.
  */
 export function addReading(was: Measure | undefined, r: Reading, now: number): Added {
   const used = whole(r.used);
@@ -69,10 +69,12 @@ export function addReading(was: Measure | undefined, r: Reading, now: number): A
     const next = was.resetsAt !== null && (r.at >= was.resetsAt - SAME_RESET_MS || (r.resetsAt !== null && r.resetsAt > was.resetsAt));
     return { measure: fresh, event: next && last[0] > 0 ? "new-window" : null };
   }
-  if (used < last[0]) {
+  if (used < last[0] - 1) {
     return { measure: fresh, event: "reading-drop" };
   }
-  const runs: Run[] = used === last[0] ? [...was.runs.slice(0, -1), [used, last[1], r.at]] : [...was.runs, [used, r.at, r.at]];
+  // T3's whole percents go back and forth between two neighbours at a step, so one point down keeps the value: it may then read one
+  // point high for a while, which is the careful side. A slow real fall still shows, as each reading is compared with the kept value.
+  const runs: Run[] = used <= last[0] ? [...was.runs.slice(0, -1), [last[0], last[1], r.at]] : [...was.runs, [used, r.at, r.at]];
   return { measure: { resetsAt: was.resetsAt, runs }, event: null };
 }
 

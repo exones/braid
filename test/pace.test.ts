@@ -94,6 +94,36 @@ test("a new window, a drop with the same reset, an older reading, a reset or a c
   assert.equal(V.forecastOf(m, V.speedOf(m, null, 4), 95, at(110)), null, "a passed reset has no forecast");
 });
 
+/** Like `measured`, but with the event of each reading. */
+const followed = (...readings: [number, number][]) =>
+  readings.reduce(
+    (was: any, [h, used]) => {
+      const added = V.addReading(was.measure, { used, resetsAt: at(109), at: at(h) }, at(h));
+      return { measure: added.measure, events: [...was.events, added.event] };
+    },
+    { measure: undefined, events: [] },
+  );
+
+test("one point down with the same reset is noise: the runs, the hours and the next step stay", () => {
+  const back = followed([0, 88], [4, 87], [5, 88], [6, 89]);
+  assert.deepEqual(back.events, [null, null, null, null]);
+  assert.deepEqual(back.measure.runs, [[88, at(0), at(5)], [89, at(6), at(6)]]);
+  const s = V.speedOf(back.measure, null, 4);
+  assert.equal(s.hours, 6);
+  assert.ok(s.high !== null, "the speed is still known");
+  const stays = followed([0, 88], [1, 87], [2, 87], [3, 87]);
+  assert.deepEqual([stays.events, stays.measure.runs], [[null, null, null, null], [[88, at(0), at(3)]]]);
+});
+
+test("a real fall still starts the measuring anew: two points at once or one after another, and a new reset", () => {
+  const atOnce = followed([0, 88], [1, 86]);
+  assert.deepEqual([atOnce.events, atOnce.measure.runs], [[null, "reading-drop"], [[86, at(1), at(1)]]]);
+  const slow = followed([0, 88], [1, 87], [2, 86]);
+  assert.deepEqual([slow.events, slow.measure.runs], [[null, null, "reading-drop"], [[86, at(2), at(2)]]]);
+  const reset = V.addReading(followed([0, 88]).measure, { used: 87, resetsAt: at(109 + 168), at: at(110) }, at(110));
+  assert.deepEqual([reset.event, reset.measure.runs], ["new-window", [[87, at(110), at(110)]]]);
+});
+
 test("the aim in force stays 3 points under the pause; a short window needs less time", () => {
   assert.deepEqual([V.aimInForce(95, 98), V.aimInForce(95, 90), V.aimInForce(80, 90)], [95, 87, 80]);
   assert.deepEqual([V.neededHours(4, 10_080), V.neededHours(4, 300)], [4, 1]);
