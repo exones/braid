@@ -6,6 +6,20 @@
       "at": "2026-12-31T17:25:50.258Z",
       "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
       "branch": "braid/0088/Y-clean-never-deletes-through-a-junction"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-31T18:21:16.026Z",
+      "head": "709f6c44e5be49f44dff8e14f669a7c4e67859b1",
+      "review": "https://github.com/exones/braid/pull/877#issuecomment-8261452335",
+      "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-31T18:21:16.854Z",
+      "pr": 877,
+      "merge": "76f3d686588bc6c88a2b36036f4bcfb5a0e85f68",
+      "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb"
     }
   ]
 }
