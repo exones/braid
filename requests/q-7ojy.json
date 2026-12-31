@@ -1,0 +1,23 @@
+{
+  "code": "q-7ojy",
+  "item": "0205",
+  "kind": "review",
+  "text": "review PR #865 at 62b81d1",
+  "context": "**Where:** project braid, programme Autonomous dev machine; braid 0205 (The board has no Needs You lane), its final PR #865 into `main`, head 62b81d16.\n\n**What this is about:** the board loses its Needs You lane. What waits for the user is in the Questions panel, with one count everywhere; each card stays in the lane of its work, with a mark when it waits for the user or something broke. An alarm goes to the coordinator first, then the PM, and to the user only when nobody ended it.\n\n**What was checked**\n- Both `verify` checks are green on this head; `main` has not moved since the branch started.\n- The third independent review has nothing blocking. The two before each found an accepted PR that could stay out of sight; 0205/F (A merge nobody asked for shows on a snoozed or queued braid too) and 0205/G (A snoozed question doesn't hide its own item's merge) fixed them.\n\n**Not checked:** the board on real data, a first start on real state files, the times of real alarms, a push on a real phone. The PR lists five things for the live check before the merge.\n\n**What needs the user's word**\n- The skills braid and braid-pm change: the lanes' table, and what to do with an alarm's message.\n- One test is deleted, because the list it tested went with the lane.\n\n**What your answer unblocks:** the merge finishes the braid. After it: the install, the news to running coordinators and PMs, and the check of the first real alarms. The app on the phone (0209/D) is best done after it.",
+  "words": "fancy window",
+  "by": "coordinator",
+  "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:865",
+  "pr": 865,
+  "head": "62b81d16f8ac92d8c914536f61f344d73906e004",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-31T08:37:15.136Z",
+      "by": "coordinator"
+    }
+  ]
+}
