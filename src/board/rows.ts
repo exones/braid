@@ -230,7 +230,7 @@ export function rowsOf(alarms: readonly Alarm[], cards: readonly BraidCard[], pr
       if (c.user && pr !== null) {
         const told = toldWords(c, now);
         rows.push({
-          ...base(f.name, item.id, item.id, c.since, owner, titleOf(item)), kind: "merge", chip: "merge", text: `Merge PR #${pr.number}: ${titleOf(item)}`, detail: `Accepted, not merged. No request is open.${told === null ? "" : ` ${told}`}`, act: "merge", t3: false, link, pr, leave: [],
+          ...base(f.name, item.id, item.id, c.since, owner, titleOf(item)), kind: "merge", chip: "merge", text: `Merge PR #${pr.number}: ${titleOf(item)}`, detail: `Accepted, not merged. No request for its merge is open.${told === null ? "" : ` ${told}`}`, act: "merge", t3: false, link, pr, leave: [],
           push: { key: `${item.id}|Waiting|review|#${pr.number}`, item: f.name, subject: item.id, title: `Merge PR #${pr.number}`, head: titleOf(item), tag: "eyes", priority: "default" },
         });
         continue;
