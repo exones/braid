@@ -6,6 +6,12 @@
       "at": "2026-12-31T06:09:17.114Z",
       "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
       "folder": "0219-the-usage-curve-survives-a-reading-one"
+    },
+    {
+      "kind": "started",
+      "at": "2026-12-31T06:12:20.420Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A721dbb9e-1889-43d5-b010-6c03cced54be%3Adelegate-task%3A9a339f62-4710-49bb-a497-819e2aabbc9e",
+      "branch": "braid/0219-the-usage-curve-survives-a-reading-one"
     }
   ]
 }
