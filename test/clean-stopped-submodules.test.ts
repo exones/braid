@@ -1,11 +1,12 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, rmdirSync, writeFileSync } from "node:fs";
+import { dirname, join, parse, relative } from "node:path";
 import { afterEach, test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
-import { cleanCommand, git, gone, load, src } from "./support/start-fixtures.ts";
+import { fileURLToPath } from "node:url";
+import { cleanCommand, git, gone, load, repo, src } from "./support/start-fixtures.ts";
 import { init, who, withSubmodules } from "./support/submodules.ts";
 
 // 0088/I: a removal of a worktree with submodules that was stopped at any point is finished by the next one, or the folder is named as half deleted with what
@@ -227,4 +228,103 @@ test("whether a stash may be of a half-deleted checkout is told by its record (0
   assert.equal(mayHaveStashed(w.root, path), null);
   stop(w, path, { stuckAt: "after-git" });
   assert.equal(mayHaveStashed(w.root, path), null);
+});
+
+// 0088/Y. A junction that names its target by volume: `lstat` and `readlink` call it a folder, only the parent's listing calls it a link. Every target
+// here is a scratch folder of the test's own, and each junction is removed with `rmdir`, which never goes through it, before anything else is cleaned up.
+const deleteScript = fileURLToPath(new URL("../dist/braids/delete-folder.js", import.meta.url));
+const runScript = (job: object, ...node: string[]) => spawnSync(process.execPath, [...node, deleteScript, JSON.stringify({ first: [], stallMs: 60_000, ...job })], { encoding: "utf8" });
+
+/** Makes `link` a junction to `target` by its volume name; why it can't be, or null. */
+function byVolume(link: string, target: string): string | null {
+  if (process.platform !== "win32") {
+    return "junctions are Windows' own";
+  }
+  const drive = parse(target).root;
+  const volume = spawnSync("mountvol", [drive, "/L"], { encoding: "utf8" });
+  if (volume.status !== 0) {
+    return "mountvol doesn't name the drive's volume";
+  }
+  const made = spawnSync("cmd", ["/c", "mklink", "/J", link, `${volume.stdout.trim()}${relative(drive, target)}`], { encoding: "utf8" });
+  return made.status === 0 && existsSync(link) ? null : "this system makes no junction by volume name";
+}
+
+test("a junction that names its target by volume goes as a link and the files behind it stay, with and without submodules (0088/Y)", async (t) => {
+  const w = await withSubmodules();
+  const outside = join(dirname(w.root), "outside-volume");
+  const kept = join(outside, "sub", "keep.txt");
+  mkdirSync(dirname(kept), { recursive: true });
+  writeFileSync(kept, "keep");
+  writeFileSync(join(w.root, ".git", "info", "exclude"), "node_modules/\n");
+  const links: string[] = [];
+  const link = (at: string): string | null => {
+    mkdirSync(dirname(at), { recursive: true });
+    links.push(at);
+    return byVolume(at, outside);
+  };
+  t.after(() => links.filter((l) => existsSync(l)).forEach((l) => rmdirSync(l)));
+
+  const withLib = add(w, "with-submodules");
+  const no = link(join(withLib.path, "node_modules", "pkg"));
+  if (no !== null) {
+    t.skip(no);
+    return;
+  }
+  const without = join(dirname(w.root), "trees", "without-submodules");
+  git(w.root, "worktree", "add", "-q", "--detach", without, "main^1");
+  assert.equal(link(join(without, "node_modules", "pkg")), null);
+  for (const path of [withLib.path, without]) {
+    assert.deepEqual(removeWorktree(w.root, path), { removed: true });
+    assert.ok(!existsSync(path), path);
+    assert.equal(readFileSync(kept, "utf8"), "keep");
+  }
+
+  // On the way to one of `first`, and in the folder's own place.
+  const on = join(dirname(w.root), "on-the-way");
+  assert.equal(link(join(on, "pkg")), null);
+  const first = runScript({ path: on, first: ["pkg/sub/keep.txt"] });
+  assert.equal(first.status, 0, first.stderr);
+  assert.ok(!existsSync(on));
+  const own = join(dirname(w.root), "own-place");
+  assert.equal(link(own), null);
+  const self = runScript({ path: own, first: ["sub/keep.txt"] });
+  assert.equal(self.status, 0, self.stderr);
+  assert.ok(!existsSync(own));
+  assert.equal(readFileSync(kept, "utf8"), "keep");
+});
+
+/** Deletes a scratch folder whose folder `sealed` answers `readlink` with `code`, by a module loaded before the delete. */
+function unreadable(code: string) {
+  const dir = join(dirname(repo().root), "unsure");
+  const inside = join(dir, "sealed", "inside.txt");
+  mkdirSync(dirname(inside), { recursive: true });
+  writeFileSync(inside, "x");
+  const preload = `import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const real = fs.promises.readlink;
+fs.promises.readlink = async (p, ...rest) => {
+  if (String(p).endsWith("sealed")) throw Object.assign(new Error("${code}: injected"), { code: "${code}" });
+  return real(p, ...rest);
+};
+syncBuiltinESMExports();`;
+  return { dir, inside, r: runScript({ path: dir }, "--import", `data:text/javascript,${encodeURIComponent(preload)}`) };
+}
+const keptUnsure = ({ inside, r }: ReturnType<typeof unreadable>, code: string): void => {
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, new RegExp(`can't tell whether .*sealed is a folder or a link, so it stays \\(${code}: injected\\)`));
+  assert.ok(existsSync(inside));
+};
+
+test("what can't be told to be a folder or a link is not gone into and keeps the folder, with the reason (0088/Y)", () => {
+  keptUnsure(unreadable("EIO"), "EIO");
+});
+
+test("EISDIR from `readlink`, as on a Windows volume without reparse points, is no link there; elsewhere it keeps the folder (0088/Y)", () => {
+  const got = unreadable("EISDIR");
+  if (process.platform !== "win32") {
+    keptUnsure(got, "EISDIR");
+    return;
+  }
+  assert.equal(got.r.status, 0, got.r.stderr);
+  assert.ok(!existsSync(got.dir));
 });
