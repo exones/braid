@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "Only finishing: 0088's one fix, then its PR into main; P111: result tonight, then speed and process review"
+next: "Install 0088's part; P111: result tonight, then speed and process review. Nothing new: the week's usage goes elsewhere"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1759,3 +1759,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2026-12-31 18:24: live check of 0088 (braid tidies up after itself in T3, #876 at fb2f62d7): passed with remarks. One finding is fixed before the merge: a junction that names its target by volume is followed and files outside the checkout are deleted unseen. Rare, but it can't be undone and nobody notices, so fixed now by the rule agreed on 31 December, instead of a leftover. One small strand, one re-check of the delta, then the user's merge.
 - 2026-12-31 19:02: 0222 (Your own second answer reads calmly, not as a failure) merged by the user's click on the board (#872, 0499b470) and cleaned; not checked live, told to the user; the install waits for a quiet moment. 0224 (A pressed Merge leaves the questions for the Outgoing line) isn't launched: the week's usage goes to the biggest programme.
 - 2026-12-31 19:17: installed main with 0222 (Your own second answer reads calmly, not as a failure) and 0225 (The Hold test ends when GitHub answers slowly).
+- 2026-12-31 20:09: 0088 (braid tidies up after itself in T3), its part V, I, X and Y merged by the user's click on the board (#876 at 89babda9, merge 2a0a6ecb) after a passed live check and a re-check of the fixed junction. The rest (W, D, F) is back in the line and waits: feature stop, and the week's usage goes to the biggest programme. The install and the skill news to the active PMs follow.
