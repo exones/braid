@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-31T11:39:57.711Z",
       "reason": "live check of #865 by a clean checker runs before the user's merge"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-31T10:43:52.826Z",
+      "by": "pm",
+      "text": "Live check passed on a copy of real data: 414 of 421 cards in the same lane, 7 rightly moved out of Needs You, nothing lost, same count everywhere, each alarm told once. Merge PR #865 at 62b81d16. Your merge also approves a few changed sentences in the skills braid and braid-pm (no Needs You lane any more; what to do with an alarm's message) and one deleted test whose list went with the lane. One small fault left for afterwards: a click on a card's mark opens the row but doesn't scroll to it. Not tried: a real phone and a real push."
     }
   ]
 }
