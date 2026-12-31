@@ -2,7 +2,7 @@
 id: '0219'
 title: "The usage curve survives a reading one percent lower"
 status: Planned
-labels: []
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: epic
 ---
