@@ -133,7 +133,7 @@ Isolation, for every strand: a test board uses a home of its own, and a `trace.j
 
 - [x] The board has no Needs You lane, on a desktop and a phone, and every card is in its real lane
   Proof: 0205/D's lane tests and pictures beside the approved mockups; the PM's live check after the install.
-- [x] No case of the table above is lost: each ends as a row in the panel or as a message to an agent
+- [ ] No case of the table above is lost: each ends as a row in the panel or as a message to an agent
   Proof: 0205/D's test with one item per row of the table; it fails when a case has neither.
 - [x] An alarm reaches the user only after the agents had their time, or at once when there is nobody to tell
   Proof: 0205/B's and 0205/C's clock tests; in the live check, the messages and times of the real alarms since the install.
