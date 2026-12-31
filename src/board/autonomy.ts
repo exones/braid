@@ -27,7 +27,7 @@ export interface AutonomyView extends AutonomyContext {
 const SHIPPED_SUMMARY: Readonly<Record<string, string>> = {
   careful: "Asks you before each merge and each next item",
   steady: "Merges strands itself; merges into main are yours",
-  free: "Decides and merges everything, into main too, and logs it",
+  free: "Merges into main too and logs its decisions; security comes to you",
 };
 
 /** The presets a project offers, shipped ones first; a project file that doesn't parse is left out. */

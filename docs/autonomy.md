@@ -122,12 +122,14 @@ You look at the result and at the big decisions.
 
 ### free
 
-The agents decide everything themselves and log it.
+The agents decide everything but security themselves and log it.
 
 - `merge: all`, `continue: yes`.
-- Every case "always, and log it" and "never", except `quality`: you, after two fix rounds.
+- `security`: always you, before the merge into `main`. For you it includes secrets and tokens, user rights, what a bot may merge, and credentials in logs or on command lines, on top of what the [stop case](../.agents/skills/braid/references/stop-cases.md) means.
+- `quality`: you, after two fix rounds.
+- Every other case: "always, and log it" and "never".
 
-`free` delegates `security`, `data` and `outward`, so `braid check` warns when the project or a braid uses it.
+`free` delegates `data` and `outward`, so `braid check` warns when the project or a braid uses it.
 
 Print any of them in full with `braid autonomy <number>` on a braid that runs on it.
 

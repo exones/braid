@@ -33,13 +33,15 @@ The user decided on 2026-12-31 that every security change goes to them before it
 
 ## Plan
 
-Change the test of the warning and add one for the row, shown failing on today's code; then the preset's text, then the docs.
+1. In `test/autonomy.test.ts`: change the warning's expectation to `data, outward` and add a test that reads the parsed `free` row by row; run that file on today's preset and see both fail for `security` only.
+2. `src/braids/presets.ts`: the `security` row, the heading and a line under the table.
+3. The docs and the board's one-line summary of `free` (`src/board/autonomy.ts`, `src/board/demo.ts`), which would otherwise say it merges everything; then `docs/decisions.md`.
 
 ## Completion
 
-- [ ] `free` sends security to the user and nothing else changes in it.
+- [x] `free` sends security to the user and nothing else changes in it.
   Proof: a test that reads the parsed preset row by row and fails on today's code for `security` only.
-- [ ] `braid check` no longer lists `security` among what `free` delegates.
+- [x] `braid check` no longer lists `security` among what `free` delegates.
   Proof: the test of the warning in `test/autonomy.test.ts`.
-- [ ] The docs describe the behaviour this braid built.
+- [x] The docs describe the behaviour this braid built.
   Proof: `docs/autonomy.md` (the section on `free`) and every other public or internal doc that says what `free` decides; `docs/decisions.md` has the decision with its why.
