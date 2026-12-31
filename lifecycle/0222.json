@@ -12,6 +12,13 @@
       "at": "2026-12-31T12:47:28.483Z",
       "thread": "thread:delegated-task:command%3Amcp%3Ac94a7696-d67f-4f52-ae02-1737b8169a17%3Adelegate-task%3Ac40472a1-c015-4611-9738-38cff8bf8378",
       "branch": "braid/0222-your-own-second-answer-reads-calmly-not"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-31T17:33:30.320Z",
+      "head": "57bc0065a23c924b53398ed3f10f9cb159453169",
+      "review": "https://github.com/exones/braid/pull/872#issuecomment-8256057259",
+      "thread": "thread:delegated-task:command%3Amcp%3Ac94a7696-d67f-4f52-ae02-1737b8169a17%3Adelegate-task%3Ac40472a1-c015-4611-9738-38cff8bf8378"
     }
   ]
 }
