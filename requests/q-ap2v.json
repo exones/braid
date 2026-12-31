@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-31T21:55:46.495Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-31T21:58:30.917Z",
+      "by": "user",
+      "text": "B (Yes to the repository, but without GitHub's test runs). The user adds: \"Just make overrides sufficiently generic, not tailored to this particular task.\""
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-31T21:58:30.917Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
