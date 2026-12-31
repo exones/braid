@@ -6,6 +6,12 @@
       "at": "2026-12-31T12:04:19.665Z",
       "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
       "folder": "0221-a-coordinator-can-say-that-a-failed"
+    },
+    {
+      "kind": "started",
+      "at": "2026-12-31T12:05:34.136Z",
+      "thread": "thread:delegated-task:command%3Amcp%3Aa58c443a-ec4c-4240-8251-e5ac819f7d47%3Adelegate-task%3A8a3b55a9-03c0-41c7-8544-0461797ca50f",
+      "branch": "braid/0221-a-coordinator-can-say-that-a-failed"
     }
   ]
 }
