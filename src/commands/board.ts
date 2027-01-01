@@ -371,7 +371,7 @@ async function takenBranches(git: GitRunner, root: string, who = "Start"): Promi
 export function startAction(src: Sources, root: string, t3: T3Runner, git: GitRunner = runGit): Action {
   return async (body) => {
     const plan = await startAsk(src, root, git, body);
-    const out = await launch(src, root, t3, plan);
+    const out = await launch(src, root, t3, plan, fromBase(plan));
     if (out.state !== "sent") {
       throw new UsageError(`Not started: ${out.why}`);
     }
@@ -434,15 +434,36 @@ async function startAsk(src: Sources, root: string, git: GitRunner, body: unknow
   return { id, base, branch, planned: card.start.planned, title: card.title, ctx };
 }
 
+/** How Start launches: a worktree of its own from the base, and the brief's first message. */
+const fromBase = (plan: { id: string; base: string; branch: string; planned: boolean }) => ({ where: ["--worktree", plan.base, "--branch", plan.branch], message: coordinatorMessage(plan.id, plan) });
+
 /** The title of a launched coordinator's thread. It goes through cmd.exe on Windows: no quote or shell character may reach it. */
 const coordinatorTitle = (repo: string, id: string, title: string): string => threadTitle(repo, id, "coordinator", title).replace(/["%^&|<>!\s]+/g, " ").trim();
 
+/**
+ * A new owner for a braid that has started and whose own thread is gone (deleted, or archived): `braid programme start-next` comes here instead
+ * of Start, which is for To Do braids. It starts in the project's folder, with no worktree: `braid take` finds the braid's own.
+ */
+export async function startOwner(src: Sources, root: string, t3: T3Runner, raw: string): Promise<{ readonly link: string | null; readonly warning: string | null }> {
+  const id = normaliseId(raw);
+  const { braids, github, t3: read, sig, start: ctx } = await readInputs(src);
+  const card = deriveBoard(src.repo, braids, github, read, sig, ctx).board.braids.find((c) => c.id === id);
+  if (card === undefined) {
+    throw new UsageError(`no braid ${id}`);
+  }
+  const message = `Use the braid skill. You are the new owner of braid ${id}; the thread of the one before you is gone, its work is not. Start with \`braid take ${id}\`: it names the folder to work in and what is there already. Change nothing in the folder you start in.`;
+  const out = await launch(src, root, t3, { id, title: card.title, ctx }, { where: [], message });
+  if (out.state !== "sent") {
+    throw new UsageError(`${out.why}`);
+  }
+  return { link: out.link, warning: out.warning };
+}
+
 /** `t3 thread start` for a coordinator: `lost` when no reply came (it may have launched), `refused` when T3 said no or there is no `t3`. */
-async function launch(src: Sources, root: string, t3: T3Runner, plan: { id: string; base: string; branch: string; planned: boolean; title: string; ctx: StartContext }): Promise<Answer & { why?: string; lost?: boolean }> {
-  const { id, base, branch } = plan;
-  const title = coordinatorTitle(src.repo, id, plan.title);
-  const args = ["thread", "start", src.project(), "-", "--title", title, "--worktree", base, "--branch", branch, "--json"];
-  const started = await t3(root, args, coordinatorMessage(id, plan));
+async function launch(src: Sources, root: string, t3: T3Runner, plan: { id: string; title: string; ctx: StartContext }, how: { readonly where: readonly string[]; readonly message: string }): Promise<Answer & { why?: string; lost?: boolean }> {
+  const title = coordinatorTitle(src.repo, plan.id, plan.title);
+  const args = ["thread", "start", src.project(), "-", "--title", title, ...how.where, "--json"];
+  const started = await t3(root, args, how.message);
   if (started.error !== undefined || started.status !== 0) {
     const why = (started.stderr.trim().split("\n")[0] ?? "") || started.error?.message || "t3 failed";
     // No exit status: it was killed or timed out, so T3 may have taken it.
@@ -905,7 +926,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     answer: answerKind(root, (body, click) => answerNow(body, undefined, undefined, click), (r) => retryWakes(notices?.direct ?? t3, root, r, new Date(), archivedBy(() => lastT3?.states, root, t3), lastT3)),
     snooze: snoozeKind(root, (body, click) => step("snooze", "record", () => snoozeNow(body, click)), notices?.run ?? t3),
     merge: mergeKind({ ask: (body) => mergeAsk(src, body, undefined, true), refuse: (good, id, head) => refuseKnownClosedPr(good, id, head), t3, root }),
-    start: startKind({ ask: (body) => startAsk(src, root, runGit, body), launch: (plan) => launch(src, root, t3, plan), context: () => src.start(), project: () => src.project(), title: (plan) => coordinatorTitle(src.repo, plan.id, plan.title), t3, root }),
+    start: startKind({ ask: (body) => startAsk(src, root, runGit, body), launch: (plan) => launch(src, root, t3, plan, fromBase(plan)), context: () => src.start(), project: () => src.project(), title: (plan) => coordinatorTitle(src.repo, plan.id, plan.title), t3, root }),
     ...moveKinds(root, { act: (name) => threadedAction(root, name, t3, () => lastT3), t3: notices?.run ?? t3, steer: () => steer }),
   }, clicks);
   let steer: (() => void) | null = null;

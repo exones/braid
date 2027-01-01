@@ -20,7 +20,7 @@ import { deriveBoard } from "../board/model.js";
 import { readPlansSync } from "../board/plans.js";
 import { runT3Slow, showThread } from "../board/t3.js";
 import { recordStatuses } from "./braids.js";
-import { repoSources, startAction } from "./board.js";
+import { repoSources, startAction, startOwner } from "./board.js";
 import { parse, str } from "./edit.js";
 import { answer, answerThere, checkoutFor, commitFolder, commitOf, firstLineOf, freshMain, git, me, must, push, requestOptions, type OwnerOptions, type OwnerResult } from "./owner-common.js";
 import { pmMayDecide } from "./owner-autonomy.js";
@@ -34,6 +34,8 @@ export interface Starter {
   free(slug: string): Promise<number | null>;
   /** A new thread for the braid, as the board's Start makes it; its link, and a warning when it runs on another model than BRAID.md's. */
   start(number: string): Promise<{ readonly link: string | null; readonly warning: string | null }>;
+  /** A new owner for a started braid whose own thread is gone. */
+  takeOver(number: string): Promise<{ readonly link: string | null; readonly warning: string | null }>;
   /** Sends the text to the braid's own thread; false when it has none. */
   tell(number: string, text: string): Promise<boolean>;
 }
@@ -368,6 +370,7 @@ function boardStarter(root: string, opts: ProgrammeOptions): Starter {
       const out = (await startAction(src, root, t3)({ id: number })) as { link: string | null; warning: string | null };
       return { link: out.link, warning: out.warning };
     },
+    takeOver: (number) => startOwner(src, root, t3, number),
     async tell(number, text) {
       const thread = coordinators(number);
       if (thread === undefined) {
@@ -410,13 +413,13 @@ async function startNext(root: string, slug: string, opts: ProgrammeOptions): Pr
     const title = plan.rows.find((r) => r.braid === number)?.title ?? "";
     const go = /send its coordinator "([^]*)"\n/.exec(taken.stderr)?.[1];
     try {
-      const goesOn = /^continue /m.test(taken.stderr) && go !== undefined && (await starter.tell(number, go));
-      if (goesOn) {
+      const begun = /^continue /m.test(taken.stderr);
+      if (begun && go !== undefined && (await starter.tell(number, go))) {
         lines.push(`${number} ${title}: told to go on.`);
         continue;
       }
-      const out = await starter.start(number);
-      lines.push(`${number} ${title}: started${out.link === null ? "" : `, ${out.link}`}.`);
+      const out = await (begun ? starter.takeOver(number) : starter.start(number));
+      lines.push(`${number} ${title}: ${begun ? "goes on with a new owner, its thread was gone" : "started"}${out.link === null ? "" : `, ${out.link}`}.`);
       stderr += out.warning === null ? "" : `warning: ${number}: ${out.warning}\n`;
     } catch (error) {
       queueCommand(root, [number, "--at", "1", "--programme", slug], requestOptions(opts));

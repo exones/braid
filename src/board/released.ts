@@ -136,6 +136,13 @@ async function lifeNow(root: string, before: ReadonlyMap<string, Lifecycle> = ne
   return new Map([...before, ...(fresh ?? [])]);
 }
 
+/** The PM of the running programme that lists this braid, from the plans; null when none does or they can't be read. */
+async function pmOfBraid(root: string, item: string): Promise<string | null> {
+  const plans = await readPlans(root).catch((): readonly PlanRead[] => []);
+  const read = plans.find((r) => r.plan !== null && planRuns(r.plan) && [...r.plan.queue, ...r.plan.rows].some((e) => e.braid === item.slice(0, 4)));
+  return read?.plan?.thread ?? null;
+}
+
 /** Sends one go or backlog text; one T3 refuses twice shows as an FYI on the board (`reportUnreached`). */
 async function sendLate(s: Sender, root: string, to: { readonly item: string; readonly kind: PauseTarget["kind"]; readonly thread: string }, text: string, came?: Outcome): Promise<void> {
   const out = await deliver(s.t3, root, to.thread, text);
@@ -144,7 +151,7 @@ async function sendLate(s: Sender, root: string, to: { readonly item: string; re
     return;
   }
   s.warn?.(`a send to ${to.thread.slice(0, 8)} failed (${out.reason})`, `send ${to.thread} ${out.reason}`);
-  const fyi = reportUnreached(root, { failed: [{ ...to, reason: out.reason }], viaCoordinator: [] });
+  const fyi = isArchived(out.reason) ? null : reportUnreached(root, { failed: [{ ...to, reason: out.reason }], viaCoordinator: [] }, await pmOfBraid(root, to.item));
   came?.failed.push({ ...to, reason: out.reason });
   if (fyi !== null) {
     came?.fyis.add(fyi);
@@ -254,24 +261,41 @@ export async function sendOwed(s: Sender, root: string, braids: readonly string[
   }
 }
 
+/** Why no go is sent to a thread T3 shows as archived. */
+export const ARCHIVED = "its thread is archived";
+/** Whether a thread wasn't told because it is archived (the words above, or T3's own refusal): nobody works there, so nobody waits for the go. */
+export const isArchived = (reason: string): boolean => /\barchived\b/i.test(reason);
+
 /**
  * Makes a go that did not reach everyone visible on the board (0156): one FYI request (a look, blocking nothing) on the first braid
- * concerned, naming the braid ids and thread ids only (requests are public) and who was told instead. Nothing when every thread got its go.
- * A request that can't be written is not an error here: the command output and the exit code already say it.
+ * concerned, naming the braid ids and thread ids only (requests are public), who was told instead and what the user does about it.
+ * Nothing when every thread got its go, or only archived ones didn't. `pm`: the PM's thread, which the FYI's "Open asking thread"
+ * opens; without one it opens the thread that wasn't told. A request that can't be written is not an error here: the command output
+ * and the exit code already say it.
  */
-export function reportUnreached(root: string, reply: Pick<GoReply, "failed" | "viaCoordinator">, now: Date = new Date()): string | null {
-  const first = reply.failed[0];
+export function reportUnreached(root: string, reply: Pick<GoReply, "failed" | "viaCoordinator">, pm: string | null, now: Date = new Date()): string | null {
+  const failed = reply.failed.filter((f) => !isArchived(f.reason));
+  const first = failed[0];
   if (first === undefined) {
     return null;
   }
   // Requests are public: braid ids and thread ids and fixed words only. T3's own reason (it may carry a path or a host name) stays in the command output.
-  const lines = reply.failed.map((f) => {
+  const lines = failed.map((f) => {
     const to = reply.viaCoordinator.find((v) => v.thread === f.thread)?.coordinator;
-    return `${f.item} ${f.kind} thread ${f.thread} couldn't be reached (the send failed twice)${to === undefined ? "; nobody was told instead" : `; the coordinator thread ${to} was told instead`}`;
+    return `- ${f.item} ${f.kind} (thread ${f.thread})${to === undefined ? "" : `: its coordinator was told instead (thread ${to})`}`;
   });
+  const id = /^\d{4}/.exec(first.item)?.[0] ?? first.item;
+  const wait = [...new Set(failed.filter((f) => !reply.viaCoordinator.some((v) => v.thread === f.thread)).map((f) => f.item))];
+  // The PM itself not told, or no PM: the user writes to the thread the link opens.
+  const todo =
+    wait.length === 0
+      ? "nothing, the coordinator goes on with it."
+      : pm === null
+        ? `open the thread (the button below) and write: "${first.item} is released, go on".`
+        : `open the PM's thread (the button below) and write: "${wait.join(", ")} ${wait.length === 1 ? "is" : "are"} released, but the message didn't arrive. Get the work going again."`;
+  const context = [`**What happened:** the hold is released, but T3 refused the message that says so (tried twice). These agents may still be waiting:\n\n${lines.join("\n")}`, `**What to do:** ${todo}`].join("\n\n");
   try {
-    const id = /^\d{4}/.exec(first.item)?.[0] ?? first.item;
-    return openRequest(root, { id, kind: "look", text: "A go text did not reach every thread", context: lines.join("\n"), at: now.toISOString(), thread: null }).handle;
+    return openRequest(root, { id, kind: "look", text: wait.length === 0 ? `${id} is released; one agent was told through its coordinator` : `${id} is released, but not every agent heard it`, context, at: now.toISOString(), thread: pm ?? first.thread }).handle;
   } catch {
     return null;
   }

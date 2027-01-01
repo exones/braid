@@ -56,6 +56,7 @@ const board = (await load("../dist/commands/board.js")) as {
   demoSources(down?: boolean): Sources;
   startAction(src: Sources, root: string, t3: (root: string, args: readonly string[], input?: string) => Promise<Result>, git?: (root: string, args: readonly string[]) => Result): (body: unknown) => Promise<Started>;
   readStartContext(root: string): { main: string; expected: { provider: string; model: string } | null };
+  startOwner(src: Sources, root: string, t3: unknown, id: string): Promise<{ link: string | null; warning: string | null }>;
   coordinatorMessage(id: string, start: { base: string; branch: string; planned: boolean }): string;
   openAction?: unknown;
 };
@@ -124,6 +125,17 @@ test("start launches one coordinator thread: title, base branch, first message o
   assert.ok(!(start?.args ?? []).some((a) => a === "--model" || a === "--provider"));
   assert.deepEqual(t3.calls[1]?.args, ["thread", "show", "new-1", "--json"]);
   assert.equal(t3.calls.length, 2);
+});
+
+test("a started braid whose thread is gone gets a new owner, in the project's folder and not by Start", async () => {
+  const begun = (await cards()).find((c) => /isn't To Do/.test(c.start.reason ?? ""));
+  assert.ok(begun);
+  const t3 = fake();
+  await assert.rejects(board.startAction(board.demoSources(), scratch, t3.run, fakeGit().run)({ id: begun.id }), /^UsageError: Start: /);
+  assert.deepEqual(await board.startOwner(board.demoSources(), scratch, t3.run, begun.id), { link: "https://t3.example/thread/new-1", warning: null });
+  assert.deepEqual(t3.calls[0]?.args.filter((a) => a.startsWith("--")), ["--title", "--json"]);
+  assert.match(t3.calls[0]?.input ?? "", new RegExp(`^Use the braid skill\\. You are the new owner of braid ${begun.id}.*braid take ${begun.id}`));
+  await assert.rejects(board.startOwner(board.demoSources(), scratch, fake("x", "y", 1).run, begun.id), /T3 is not running/);
 });
 
 test("a braid with a braid branch starts from it, on a coordinator branch; one without a braid branch starts from origin/main", async () => {
