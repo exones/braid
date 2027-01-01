@@ -382,7 +382,7 @@ export async function requestPlaceCommand(root: string, args: readonly string[],
     return no;
   }
   opts.trace?.(argv, Date.now());
-  return answer([`${id} may be built.`, `\nThe report, ${item.folder}/report.md, when it works. ${ITS_FORM}`], `build it in ${at.root}, tick each box you have seen work, write ${item.folder}/report.md, commit; then braid request-review ${id}`, out.stderr);
+  return answer([`${id} may be built.`, `\nThe report, ${item.folder}/report.md, when it works. ${ITS_FORM}`], `build it in ${at.root}, tick each box you have seen work, write ${item.folder}/report.md, commit; then braid request-review ${id}. It runs the whole gate: before it, run only the tests of what you change, and start it in the background`, out.stderr);
 }
 
 // ---------------------------------------------------------------- request-review
@@ -409,13 +409,14 @@ function readAsked(file: string): Asked[] {
 /** The reviews asked for an item, oldest first. */
 const askedReviews = (root: string, id: string): Asked[] => readAsked(askedFile(root)).filter((a) => a.id === id);
 
-function recordAsked(root: string, asked: Asked): void {
+/** `instead`: the request nobody answered, whose place this one takes. */
+function recordAsked(root: string, asked: Asked, instead: Asked | null): void {
   const file = askedFile(root);
   locked(
     file,
     () => {
       const tmp = `${file}.${process.pid}.tmp`;
-      writeFileSync(tmp, `${JSON.stringify([...readAsked(file), asked], null, 2)}\n`);
+      writeFileSync(tmp, `${JSON.stringify([...readAsked(file).filter((a) => instead === null || a.id !== instead.id || a.at !== instead.at || a.head !== instead.head), asked], null, 2)}\n`);
       renameRetry(tmp, file);
     },
     "the record of asked reviews",
@@ -532,13 +533,20 @@ export async function requestReviewCommand(root: string, args: readonly string[]
 
   // The same commit again is the same question, not a new round.
   const head = must(here, "can't read the branch", "rev-parse", "HEAD");
-  const before = askedReviews(root, id);
-  const last = before.at(-1);
+  const run = retryingReads(opts.gh ?? runGh);
+  const asked = askedReviews(root, id);
+  const last = asked.at(-1);
   const again = last?.head === head;
+  // A request nobody answered was no review: this one takes its place and covers all it covered.
+  const unanswered = last !== undefined && !again && reviewSince(run, here, last) === null ? last : null;
+  const before = unanswered === null ? asked : asked.slice(0, -1);
   const round = again ? before.length : before.length + 1;
   if (last !== undefined && !again) {
-    if (toReview(here, last.head, head)?.length === 0) {
+    if (toReview(here, last.head, head)?.length === 0 && !(unanswered !== null && values["again"] === true)) {
       pushItem(here, at.branch, t, braid);
+      if (unanswered !== null) {
+        return answer([`Only texts changed since the review asked for at ${last.at}, and that one has no answer yet: it still counts for this.`], `wait for it; only if that reviewer is gone: braid request-review ${id} --again`);
+      }
       return answer(["Since the last review only texts changed, so none is needed."], `braid deliver ${id} --file <summary_file>`);
     }
     if (round > REVIEW_ROUNDS && values["again"] !== true) {
@@ -557,7 +565,6 @@ export async function requestReviewCommand(root: string, args: readonly string[]
       return answer([`The gate failed (exit ${code}); nothing was pushed.`], `fix it, then braid request-review ${id}`, "", 1);
     }
   }
-  const run = retryingReads(opts.gh ?? runGh);
   const found = prOf(run, here, at.branch);
   if (found !== null && found.state !== "OPEN") {
     throw new UsageError(`pull request #${found.number} of ${id} is ${found.state.toLowerCase()}; nothing was asked`);
@@ -568,7 +575,7 @@ export async function requestReviewCommand(root: string, args: readonly string[]
   pushItem(here, at.branch, t, braid);
   const pr = found ?? makePr(run, here, letter === null ? mainBranch(here) : `braid/${braid.folder.slice("braids/".length)}`, at.branch, item, readFileSync(join(here, item.folder, "report.md"), "utf8"));
 
-  const previous = again ? before.at(-2) : last;
+  const previous = before.at(again ? -2 : -1);
   const focus = [
     ...(previous === undefined ? [] : [`only what changed since ${previous.head.slice(0, 8)}, and the points still open in the last review`]),
     ...(letter === null && braid.strands.length > 0 ? ["each strand was reviewed, so look at what they do together"] : []),
@@ -581,10 +588,11 @@ export async function requestReviewCommand(root: string, args: readonly string[]
   }
   opts.trace?.(argv, Date.now());
   if (!again) {
-    recordAsked(root, { id, head, pr: pr.number, at: (opts.now ?? (() => new Date()))().toISOString() });
+    recordAsked(root, { id, head, pr: pr.number, at: (opts.now ?? (() => new Date()))().toISOString() }, unanswered);
   }
   return answer(
-    [`Pull request${found === null ? " made" : ""}: ${pr.url}`, again ? `Asked already at ${last.at} for this commit: start a reviewer only if that one is gone.` : null, `Review ${round} of at most ${REVIEW_ROUNDS}. The input for delegate_task:`, out.stdout],
+    [`Pull request${found === null ? " made" : ""}: ${pr.url}`, again ? `Asked already at ${last.at} for this commit: start a reviewer only if that one is gone.` : null,
+      unanswered === null ? null : `The review asked for at ${unanswered.at} (${unanswered.head.slice(0, 8)}) has no answer, so it doesn't count, and this one covers what it covered. Stop that reviewer first if it still runs: its answer would be for the older commit.`, `Review ${round} of at most ${REVIEW_ROUNDS}. The input for delegate_task:`, out.stdout],
     `call delegate_task with it, then braid launch ${id} --role review --child <thread_id_it_gives>, and end your turn; the reviewer's answer wakes you`,
     out.stderr,
   );

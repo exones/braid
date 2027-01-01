@@ -23,6 +23,11 @@ export const MERGE_USER_MS = 60 * 60_000;
 /** The value of an `owed` key when no send is under way: it failed, or there was nobody to send to. */
 export const NEVER = new Date(0).toISOString();
 
+/** What a stall asks for when the last run was interrupted: the agent reads "interrupted by user" also when a program did it, and would ask the user. */
+export const CUT_OFF = "The last run was cut off. That was not the user stopping this work: they would have put it on hold. Check what is half done and go on.";
+/** What a stall asks for otherwise. */
+export const GO_ON = "Go on with the next step, or open a request or wait and end your turn.";
+
 export interface Fault {
   /** The alarm's lasting name, `<item>-<what>` (`0123-A-checks`), the same until the fault ends. */
   readonly name: string;

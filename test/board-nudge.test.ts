@@ -417,6 +417,25 @@ test("the limit clash (0080/E): a coordinator whose last run failed on a usage l
   assert.equal(s.sent.length, 1, "without the limit failure it is nudged as before");
 });
 
+test("a stall after an interrupted run says it was no stop by the user, to the coordinator and to the PM", async () => {
+  const cutOff = /The last run was cut off\. That was not the user stopping this work: they would have put it on hold\. Check what is half done and go on\. Next: /;
+  for (const b of [lone, braided]) {
+    const w = world();
+    const s = sender();
+    const failures = new Map([[CO7, { kind: "stopped", short: "Stopped", full: "interrupted" }]]);
+    refresh(w.root, at(0), b, T3(), { failures });
+    const r = refresh(w.root, at(10), b, T3(), { failures });
+    await nudger(s.t3)({ root: w.root, good: { sig: r.sig } }, at(10), warn);
+    assert.match(s.sent[0]?.text ?? "", cutOff);
+  }
+  const w = world();
+  const s = sender();
+  pmRefresh(w.root, at(0), "interrupted");
+  const r = pmRefresh(w.root, at(10), "interrupted");
+  await nudger(s.t3)({ root: w.root, good: { sig: r.sig } }, at(10), warn);
+  assert.match(s.sent[0]?.text ?? "", cutOff);
+});
+
 test("0086/C: a programme's hold, recorded or still only in its plan, stops the wake and the reminder of its braid like any hold", async () => {
   const held = (state: string, hold = ""): any[] => [planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", `thread: ${PM}`, `state: ${state}`, ...(hold === "" ? [] : [`hold: ${hold}`]), "rows:", "  - P1 | 0001 | One | running", "---", ""].join("\n"))];
   const recorded = (root: string): Map<string, unknown> => new Map(loadPauses(root).pauses.map((p: any) => [p.braid, p]));
