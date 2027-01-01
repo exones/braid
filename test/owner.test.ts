@@ -1,0 +1,433 @@
+import "./support/git-pin.ts";
+// The commands of a braid's owner (`take`, `request-place`, `request-review`, `deliver`) and of a programme's PM (`programme take|add-braid|
+// start-next|log`), run through on a real repository with a fake GitHub and T3: what they write is what the commands inside them write.
+import assert from "node:assert/strict";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { git, load, ok, resetGithubMemory, scratch, world } from "./support/done-fixtures.ts";
+
+interface Out {
+  stdout: string;
+  stderr: string;
+  code: number;
+}
+type Run = (root: string, args: string[], opts: object) => Promise<Out>;
+const owner = (await load("../../dist/commands/owner.js")) as { takeCommand: Run; requestPlaceCommand: Run; requestReviewCommand: Run; deliverCommand: (root: string, args: string[], cwd: string, opts: object) => Promise<Out>; contextOf: (s: string) => string };
+const { programmeRunCommand } = (await load("../../dist/commands/programme-run.js")) as { programmeRunCommand: (root: string, args: string[], cwd: string, opts: object) => Promise<Out> };
+const { loadRequests } = (await load("../../dist/braids/requests.js")) as { loadRequests: (root: string) => { id: string; code: string; kind: string; to?: string; pm?: string; context?: string; head?: string; text: string }[] };
+const { loadLifecycle } = (await load("../../dist/braids/lifecycle.js")) as { loadLifecycle: (root: string) => Map<string, { events: { kind: string; review?: string }[] }> };
+const { forwardCommand, answerOrChange } = (await load("../../dist/commands/requests.js")) as { forwardCommand: (root: string, args: string[], opts: object) => string; answerOrChange: (root: string, cwd: string, args: string[], opts: object) => Promise<string> };
+const { newStrand } = (await load("../../dist/commands/edit.js")) as { newStrand: (root: string, args: string[]) => unknown };
+const { htmlOf } = (await load("../../dist/commands/result-page.js")) as { htmlOf: (s: string, folder: string) => string };
+
+const caches = fileURLToPath(new URL("./fixtures/limits", import.meta.url));
+const NOW = new Date("2026-11-21T18:05:00.000Z");
+const OWNER = "mcp:launch:aaaaaaaa-2345-4678-9abc-def012345678";
+const PM = "mcp:launch:bbbbbbbb-2345-4678-9abc-def012345678";
+
+/** The fixtures' project with the models `launch` needs, a fake `gh` that also makes pull requests and holds review comments. */
+function project(preset = "") {
+  const w = world(preset);
+  const main = join(w.root, "..", "maincopy");
+  git(w.root, "worktree", "add", "-q", "--detach", main, "origin/main");
+  const md = join(main, "BRAID.md");
+  writeFileSync(md, readFileSync(md, "utf8").replaceAll("\r\n", "\n").replace(/\n---\n/, "\nmodels:\n  coordinator: claude_ok / claude-opus-5-5 / effort=medium\n  worker: claude_ok / claude-sonnet-5-5 / effort=medium\n  reviewer: claude_ok / claude-sonnet-5-5 / effort=medium; skill braid-reviewer\n---\n"));
+  git(main, "commit", "-q", "-am", "models");
+  git(main, "push", "-q", "origin", "HEAD:main");
+  git(w.root, "fetch", "-q", "origin");
+  git(w.root, "worktree", "remove", "--force", main);
+  git(w.root, "checkout", "-q", "-B", "main", "origin/main");
+  const reviews: { body: string; createdAt: string; url: string }[] = [];
+  const bodies: string[] = [];
+  const gh = (root: string, args: readonly string[]) => {
+    if (args[1] === "create") {
+      const at = (flag: string) => args[args.indexOf(flag) + 1] ?? "";
+      bodies.push(`${at("--title")}\n${readFileSync(at("--body-file"), "utf8")}`);
+      w.prs.push({ number: 20 + bodies.length, branch: at("--head"), base: at("--base"), state: "OPEN", checks: "SUCCESS", mergeable: "MERGEABLE" });
+      return ok("");
+    }
+    return args[1] === "view" && args.at(-1) === "comments" ? ok({ comments: reviews }) : w.opts.gh(root, args);
+  };
+  const home = mkdtempSync(join(scratch, "home-"));
+  writeFileSync(join(home, "pace.json"), JSON.stringify({ version: 1, mode: "off", settings: {}, providers: {} }));
+  const gates: string[] = [];
+  const traced: string[] = [];
+  const opts = {
+    ...w.opts, gh, caches, home, now: () => NOW,
+    env: { ...process.env, T3CODE_THREAD_ID: OWNER },
+    gate: (root: string) => Promise.resolve(gates.push(root) * 0),
+    trace: (argv: readonly string[]) => void traced.push(argv[0] ?? ""),
+  };
+  return { ...w, opts, reviews, bodies, gates, traced, home };
+}
+
+const write = (root: string, path: string, text: string) => {
+  mkdirSync(dirname(join(root, path)), { recursive: true });
+  writeFileSync(join(root, path), text);
+};
+const BODY = "\n## Goal\n\nThe invoice as PDF.\n\n## Plan\n\nOne part.\nExpected size: about 20 lines.\n\n## Completion\n\n- [ ] A button makes the PDF\n  Proof: pressed it\n\nFrom: https://tracker.example/214\n";
+const REPORT = "Invoices can be exported.\n\nCloses #214\n\n## Impact\n\n- no impact outside its own code\n\n## Verified\n\n- the button: pressed it\n\n## Assumed or not checked\n\n- none\n";
+const folderOf = (out: Out) => /^Folder: (.+?) \(/m.exec(out.stdout)?.[1] ?? "";
+const events = (root: string, id: string) => (loadLifecycle(root).get(id)?.events ?? []).map((e) => e.kind);
+
+/** A braid taken, planned and built, ready for its review. */
+async function built(p: ReturnType<typeof project>, title = "Export invoices") {
+  const taken = await owner.takeCommand(p.root, ["--new", title], p.opts);
+  const dir = folderOf(taken);
+  const id = /^(\d{4}) /.exec(taken.stdout)?.[1] ?? "";
+  const item = /^Brief: (\S+)\/brief\.md/m.exec(taken.stdout)?.[1] ?? "";
+  const brief = join(dir, item, "brief.md");
+  writeFileSync(brief, `${/^---\r?\n[\s\S]*?\n---\r?\n/.exec(readFileSync(brief, "utf8"))?.[0] ?? ""}${BODY}`);
+  resetGithubMemory();
+  await owner.requestPlaceCommand(dir, [id], p.opts);
+  write(dir, "pdf.txt", "one\n");
+  writeFileSync(brief, readFileSync(brief, "utf8").replace("- [ ]", "- [x]"));
+  write(dir, `${item}/report.md`, REPORT);
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "feat: invoices as PDF");
+  resetGithubMemory();
+  return { dir, id, item, brief };
+}
+const answered = (p: ReturnType<typeof project>, text = "OK, ran it") => void p.reviews.push({ body: text, createdAt: NOW.toISOString(), url: "https://x/pr#c9" });
+
+test("one braid from the goal to merged, with what today's commands record", async () => {
+  const p = project();
+  const taken = await owner.takeCommand(p.root, ["--new", "Export invoices"], p.opts);
+  const dir = folderOf(taken);
+  assert.match(taken.stdout, /^0003 Export invoices\n/);
+  assert.match(dir, /0003$/);
+  assert.equal(git(dir, "branch", "--show-current"), "braid/0003-export-invoices");
+  assert.match(taken.stdout, /Title of this thread: 🧠 \S+ 0003 coordinator: Export invoices/);
+  assert.match(taken.stdout, /What you may decide/);
+  assert.match(taken.stdout, /\nNext: write braids\/0003-export-invoices\/brief\.md/);
+  await assert.rejects(owner.takeCommand(p.root, ["--new", "Export invoices"], p.opts), /already 0003 with this name/);
+  await assert.rejects(owner.requestPlaceCommand(p.root, ["3"], p.opts), /still has open places: <what the user gets/);
+
+  const brief = join(dir, "braids/0003-export-invoices/brief.md");
+  writeFileSync(brief, `${/^---\r?\n[\s\S]*?\n---\r?\n/.exec(readFileSync(brief, "utf8"))?.[0] ?? ""}${BODY}`);
+  // Called from the main checkout it still works in the braid's own folder.
+  const place = await owner.requestPlaceCommand(p.root, ["3"], p.opts);
+  assert.equal(place.code, 0);
+  assert.match(place.stdout, /^0003 may be built\.\nNext: build it in /);
+  assert.deepEqual(events(p.root, "0003"), ["reserved", "started"]);
+  assert.match(p.show("braid/0003-export-invoices", "braids/0003-export-invoices/brief.md"), /The invoice as PDF/);
+  assert.equal((await owner.requestPlaceCommand(p.root, ["3"], p.opts)).code, 0);
+  assert.deepEqual(events(p.root, "0003"), ["reserved", "started"], "asked twice, started once");
+
+  // What a reviewer shouldn't have to find is said before the pull request is made.
+  write(dir, "pdf.txt", "one\n");
+  await assert.rejects(owner.requestReviewCommand(dir, ["3"], p.opts), /not committed: pdf\.txt/);
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "feat: invoices as PDF");
+  await assert.rejects(owner.requestReviewCommand(dir, ["3"], p.opts), /report\.md is missing/);
+  write(dir, "braids/0003-export-invoices/report.md", REPORT);
+  await assert.rejects(owner.requestReviewCommand(dir, ["3"], p.opts), /boxes not ticked: A button makes the PDF/);
+  writeFileSync(brief, readFileSync(brief, "utf8").replace("- [ ]", "- [x]"));
+  resetGithubMemory();
+  const review = await owner.requestReviewCommand(dir, ["3"], p.opts);
+  assert.equal(p.gates.length, 1);
+  assert.equal(p.bodies.length, 1);
+  assert.match(p.bodies[0] ?? "", /^feat: invoices as PDF \(0003\)\nInvoices can be exported\.\n\nCloses #214\n/, "the text is the owner's own");
+  assert.match(review.stdout, /Review 1 of at most 3/);
+  const input = JSON.parse(/\{[\s\S]*\n\}/.exec(review.stdout)?.[0] ?? "") as { task: string; target: { model: string } };
+  assert.match(input.task, /braid reviewer for 0003\. Use the braid-reviewer skill/);
+  assert.doesNotMatch(input.task, /Focus/);
+  resetGithubMemory();
+  const again = await owner.requestReviewCommand(dir, ["3"], p.opts);
+  assert.match(again.stdout, /Review 1 of at most 3/);
+  assert.deepEqual([p.bodies.length, p.gates.length], [1, 1], "the same commit: no second pull request, gate or round");
+
+  const summary = join(scratch, "summary.md");
+  writeFileSync(summary, "Invoices can be exported as PDF.\n\n## How to try it\n\n- press **Export**\n");
+  await assert.rejects(owner.deliverCommand(dir, ["3", "--file", summary], dir, p.opts), /reviewer hasn't answered/);
+  answered(p);
+  resetGithubMemory();
+  const delivered = await owner.deliverCommand(dir, ["3", "--file", summary], dir, p.opts);
+  const page = /show the user (.+?) \(in T3/.exec(delivered.stdout)?.[1] ?? "";
+  assert.ok(existsSync(page), delivered.stdout);
+  assert.match(readFileSync(page, "utf8"), /<h1>Export invoices<\/h1>[\s\S]*<h2>How to try it<\/h2>/);
+  assert.match(delivered.stdout, /From: https:\/\/tracker\.example\/214/);
+  assert.match(delivered.stdout, /end your turn; the board wakes you with the yes/);
+  const open = loadRequests(p.root).filter((r) => r.id === "0003");
+  assert.deepEqual(open.map((r) => [r.kind, r.to]), [["review", undefined]]);
+  assert.match(open[0]?.context ?? "", /^Invoices can be exported as PDF\.\n\n\*\*How to try it\*\*/);
+  assert.equal(loadLifecycle(p.root).get("0003")?.events.find((e) => e.kind === "accepted")?.review, "https://x/pr#c9");
+  resetGithubMemory();
+  assert.match((await owner.deliverCommand(dir, ["3", "--file", summary], dir, p.opts)).stdout, /delivered already/);
+  assert.equal(loadRequests(p.root).filter((r) => r.id === "0003").length, 1);
+  assert.ok(p.traced.includes("handover"), "the metrics count it");
+
+  resetGithubMemory();
+  const merged = await owner.deliverCommand(dir, ["3", "--merge", open[0]?.head ?? ""], dir, p.opts);
+  assert.equal(p.merges.length, 1);
+  assert.match(merged.stdout, /merged PR #21/);
+  assert.ok(events(p.root, "0003").includes("done"));
+  assert.match(merged.stdout, /that is the end\n$/);
+  resetGithubMemory();
+  await assert.rejects(owner.takeCommand(p.root, ["3"], p.opts), /0003 is done; nothing was taken/);
+});
+
+test("a later review sees only what changed; texts need none; after three whoever merges is asked", async () => {
+  const p = project();
+  const b = await built(p);
+  const first = git(b.dir, "rev-parse", "HEAD").slice(0, 8);
+  await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  const change = (path: string) => {
+    write(b.dir, path, "");
+    appendFileSync(join(b.dir, path), `${path} ${git(b.dir, "rev-parse", "HEAD")}\n`);
+    git(b.dir, "add", "-A");
+    git(b.dir, "commit", "-q", "-m", "fix: it");
+    resetGithubMemory();
+  };
+  change("docs/guide.md");
+  assert.match((await owner.requestReviewCommand(b.dir, [b.id], p.opts)).stdout, /only texts changed, so none is needed/);
+  change(".agents/skills/x/SKILL.md");
+  const second = await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  assert.match(second.stdout, /Review 2 of at most 3/);
+  assert.ok(second.stdout.includes(`Focus: only what changed since ${first}, and the points still open in the last review.`), second.stdout);
+  change("pdf.txt");
+  assert.match((await owner.requestReviewCommand(b.dir, [b.id], p.opts)).stdout, /Review 3 of at most 3/);
+  change("pdf.txt");
+  const fourth = await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  assert.equal(fourth.code, 1);
+  assert.match(fourth.stdout, /had 3 reviews.*\nNext: braid ask/);
+  // Code nobody has seen is never delivered.
+  const summary = join(scratch, "s2.md");
+  writeFileSync(summary, "Done.\n");
+  answered(p);
+  git(b.dir, "push", "-q");
+  await assert.rejects(owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts), /changed since the last review: pdf\.txt/);
+  assert.equal((await owner.requestReviewCommand(b.dir, [b.id, "--again"], p.opts)).code, 0);
+});
+
+test("a failed gate or check stops it, and a private detail in the summary is refused before anything is recorded", async () => {
+  const p = project();
+  const b = await built(p);
+  const failed = await owner.requestReviewCommand(b.dir, [b.id], { ...p.opts, gate: () => Promise.resolve(2) });
+  assert.match(failed.stdout, /The gate failed \(exit 2\); nothing was pushed\.\nNext: fix it/);
+  assert.equal(p.bodies.length, 0);
+  await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  answered(p);
+  const summary = join(scratch, "s3.md");
+  writeFileSync(summary, "See C:\\Users\\someone\\x.png\n");
+  await assert.rejects(owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts), /the summary/);
+  writeFileSync(summary, "Done.\n");
+  (p.prs.at(-1) as { checks: string }).checks = "FAILURE";
+  resetGithubMemory();
+  const out = await owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts);
+  assert.equal(out.code, 1);
+  assert.match(out.stdout, /Next: find out why, fix it, then braid request-review/);
+  assert.ok(!events(p.root, b.id).includes("accepted"));
+});
+
+test("a braid whose autonomy merges all is merged by its owner; another agent's braid isn't taken", async () => {
+  const p = project("free");
+  const b = await built(p);
+  await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  answered(p);
+  const summary = join(scratch, "s4.md");
+  writeFileSync(summary, "Done.\n");
+  resetGithubMemory();
+  const out = await owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts);
+  assert.equal(p.merges.length, 1, out.stdout);
+  assert.deepEqual(loadRequests(p.root).filter((r) => r.id === b.id), []);
+  assert.match(out.stdout, /that is the end/);
+
+  p.setThreads([{ threadId: "mcp:launch:cccccccc-1", status: "running", title: "🧠 remote 0002 coordinator: T 0002", branch: "x", _at: "elsewhere" }]);
+  resetGithubMemory();
+  await assert.rejects(owner.takeCommand(p.root, ["2"], p.opts), /being worked on by another agent \(thread mcp:launch:cccccccc-1\)/);
+  p.setThreads([]);
+  const taken = await owner.takeCommand(p.root, ["2"], p.opts);
+  assert.match(taken.stdout, /Pull request: u\/6 \(open\)[\s\S]*Next: read the newest comments on u\/6/);
+  assert.equal(git(folderOf(taken), "branch", "--show-current"), "braid/0002-story");
+  assert.match((await owner.takeCommand(p.root, ["2"], p.opts)).stdout, /0002 T 0002/, "taken again by the same agent");
+});
+
+test("what the reviewer wants changed isn't merged without a look, a stranger's comment is no review, and a no is no yes", async () => {
+  const p = project("free");
+  const b = await built(p);
+  const report = join(b.dir, b.item, "report.md");
+  writeFileSync(report, REPORT.replace("pressed it", "ran C:\\Users\\someone\\x.exe"));
+  git(b.dir, "commit", "-q", "-am", "docs: report");
+  await assert.rejects(owner.requestReviewCommand(b.dir, [b.id], p.opts), /report\.md would be published/);
+  assert.equal(p.bodies.length, 0);
+  writeFileSync(report, REPORT);
+  git(b.dir, "commit", "-q", "-am", "docs: report again");
+  await assert.rejects(owner.requestReviewCommand(b.dir, [b.id], p.opts), /a commit not pushed yet .*git commit --amend/, "the commit before still holds it");
+  git(b.dir, "reset", "-q", "--soft", "HEAD~2");
+  await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  const summary = join(scratch, "s6.md");
+  writeFileSync(summary, "Done.\n");
+  p.reviews.push({ body: "OK, looks fine", createdAt: NOW.toISOString(), url: "https://x/pr#c1", authorAssociation: "NONE" } as never);
+  resetGithubMemory();
+  await assert.rejects(owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts), /reviewer hasn't answered/);
+  answered(p, `**Review of ${b.id} at abc** \u2014 blocking`);
+  const out = await owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts);
+  assert.equal(p.merges.length, 0, out.stdout);
+  const asked = loadRequests(p.root).find((x) => x.id === b.id);
+  assert.match(asked?.context ?? "", /asked for changes:\*\* https:\/\/x\/pr#c9/);
+  for (const [i, text] of ["Fix the button colour first, then merge it", "OK (but only after Monday)", `Merge #21 at ${asked?.head ?? ""} only after Monday`].entries()) {
+    await answerOrChange(p.root, p.root, [i === 0 ? b.id : asked?.code ?? "", text, "--from", "user", ...(i === 0 ? [] : ["--change"])], p.opts);
+    await assert.rejects(owner.deliverCommand(b.dir, [b.id, "--merge", asked?.head ?? ""], b.dir, p.opts), /which is no plain yes/, text);
+  }
+  assert.equal(p.merges.length, 0);
+});
+
+test("a strand's pull request finds its braid's branch on GitHub", async () => {
+  const p = project();
+  const dir = folderOf(await owner.takeCommand(p.root, ["--new", "Big one"], p.opts));
+  assert.equal(git(dir, "status", "--porcelain"), "", "the brief is on the branch");
+  newStrand(dir, ["3", "First part"]);
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "docs(braids): strand");
+  resetGithubMemory();
+  const taken = await owner.takeCommand(p.root, ["3/A"], p.opts);
+  const strand = folderOf(taken);
+  const brief = join(strand, /^Brief: (\S+)/m.exec(taken.stdout)?.[1] ?? "");
+  writeFileSync(brief, `${/^---\r?\n[\s\S]*?\n---\r?\n/.exec(readFileSync(brief, "utf8"))?.[0] ?? ""}${BODY}`);
+  await owner.requestPlaceCommand(strand, ["3/A"], p.opts);
+  assert.match(git(p.root, "ls-remote", "origin"), /refs\/heads\/braid\/0003-big-one\n[\s\S]*refs\/heads\/braid\/0003\/A-first-part/);
+
+  // A merged strand moves the braid's branch on GitHub past the local copy.
+  const merged = join(p.root, "..", "merged");
+  git(p.root, "worktree", "add", "-q", "--detach", merged, "origin/braid/0003-big-one");
+  write(merged, "other.txt", "one\n");
+  git(merged, "add", "-A");
+  git(merged, "commit", "-q", "-m", "Merge a strand");
+  git(merged, "push", "-q", "origin", "HEAD:refs/heads/braid/0003-big-one");
+  const tip = git(merged, "rev-parse", "HEAD");
+  assert.equal((await owner.requestPlaceCommand(strand, ["3/A"], p.opts)).code, 0);
+  assert.ok(git(p.root, "ls-remote", "origin", "refs/heads/braid/0003-big-one").startsWith(tip), "and stays as GitHub has it");
+});
+
+test("T3's own free checkout carries the braid; someone's checkout is left alone", async () => {
+  const p = project();
+  const mine = join(p.root, "..", "t3-made");
+  git(p.root, "worktree", "add", "-q", "-b", "coordinator/0003-x", mine, "origin/main");
+  const taken = await owner.takeCommand(mine, ["--new", "Here"], p.opts);
+  assert.equal(git(mine, "branch", "--show-current"), "braid/0003-here");
+  assert.ok(existsSync(join(mine, "braids/0003-here/brief.md")), taken.stdout);
+  const other = join(p.root, "..", "someone");
+  git(p.root, "worktree", "add", "-q", "-b", "feat/mine", other, "origin/main");
+  const next = await owner.takeCommand(other, ["--new", "There"], p.opts);
+  assert.equal(git(other, "branch", "--show-current"), "feat/mine");
+  assert.match(folderOf(next), /000\d$/);
+});
+
+test("a programme: planned, started in order, delivered to its PM, the first braid merged by the user", async () => {
+  const p = project();
+  const pm = { ...p.opts, env: { ...process.env, T3CODE_THREAD_ID: PM } };
+  const started: string[] = [];
+  const starter = { free: () => Promise.resolve(2 - started.length), start: (n: string) => Promise.resolve({ link: null, warning: null, n: started.push(n) }), tell: () => Promise.resolve(false) };
+  const run = (...args: string[]) => programmeRunCommand(p.root, args, p.root, { ...pm, starter });
+  const plan = () => p.show("pm/invoice-export", "pm/invoice-export.md");
+
+  assert.match((await run("take", "--new", "Invoice export")).stdout, /^Programme invoice-export: Invoice export\n/);
+  await assert.rejects(run("take", "--new", "Invoice export"), /already a programme invoice-export/);
+  write(scratch, "plan.md", "# Order\n\nFirst the PDF, needed by 12 January.\n");
+  await run("log", "invoice-export", "--file", join(scratch, "plan.md"));
+  await run("log", "invoice-export", "Only PDF, no XML");
+  await run("log", "invoice-export", "Only PDF, no XML");
+  assert.match(plan(), /## Plan\n\n### Order\n\nFirst the PDF, needed by 12 January\.\n\n## Decisions\n\n- 2026-11-21: Only PDF, no XML/);
+  assert.equal(plan().match(/Only PDF, no XML/g)?.length, 1, "said once");
+
+  write(scratch, "brief.md", "The invoice as PDF.\n\nFrom: https://tracker.example/214\n");
+  const add = (title: string, ...more: string[]) => run("add-braid", "invoice-export", title, "--brief", join(scratch, "brief.md"), ...more);
+  assert.match((await add("First: the PDF")).stdout, /^0003 First: the PDF is planned and last in the line/);
+  assert.match((await add("First: the PDF")).stdout, /in the plan already/);
+  assert.match((await add("Second", "--after", "3")).stdout, /^0004 Second .*waits until 0003 is merged/);
+  await assert.rejects(add("Third", "--after", "9"), /no such braid/);
+  assert.match(plan(), /rows:\n {2}- "P1 \| 0003 \| First: the PDF \| planned"\n {2}- P2 \| 0004 \| Second \| planned\nqueue:\n {2}- 0003 \S+\n {2}- 0004 /);
+
+  write(scratch, "hand.md", "Waiting for the PDF.\n");
+  await run("log", "invoice-export", "--hand-off", join(scratch, "hand.md"));
+  assert.match((await run("log", "invoice-export", "--hand-off", join(scratch, "hand.md"))).stdout, /already/);
+  assert.match((await run("take", "invoice-export")).stdout, /Hand-off of the PM before you \(2026-11-21T180500Z-limit\.md\):\nWaiting for the PDF\./);
+
+  const go = await run("start-next", "invoice-export");
+  assert.deepEqual(started, ["0003"], go.stdout);
+  assert.match(go.stdout, /^0003 First: the PDF: started\.\nskipped 0004: .*0003.*\n/);
+  assert.match((await run("take", "invoice-export")).stdout, /0004 Second: Planned, place 1 in the line/);
+
+  // The owner, in its own thread: the brief from the PM, the form for the rest, and when to tell the PM.
+  resetGithubMemory();
+  const taken = await owner.takeCommand(p.root, ["3"], p.opts);
+  assert.match(taken.stdout, /The invoice as PDF\.[\s\S]*## Completion[\s\S]*This braid is part of a programme/);
+  const dir = folderOf(taken);
+  const item = "braids/0003-first-the-pdf";
+  const brief = join(dir, item, "brief.md");
+  writeFileSync(brief, `${/^---\r?\n[\s\S]*?\n---\r?\n/.exec(readFileSync(brief, "utf8"))?.[0] ?? ""}${BODY.replace("- [ ]", "- [x]")}`);
+  await owner.requestPlaceCommand(dir, ["3"], p.opts);
+  write(dir, "pdf.txt", "one\n");
+  write(dir, `${item}/report.md`, REPORT);
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "feat: pdf");
+  resetGithubMemory();
+  await owner.requestReviewCommand(dir, ["3"], p.opts);
+  answered(p);
+  write(scratch, "s5.md", "Done.\n");
+  resetGithubMemory();
+  const out = await owner.deliverCommand(dir, ["3", "--file", join(scratch, "s5.md")], dir, p.opts);
+  assert.match(out.stdout, /its PM merges it or brings it to the user/);
+  const open = loadRequests(p.root).filter((r) => r.id === "0003");
+  assert.deepEqual(open.map((r) => [r.kind, r.to, r.pm]), [["review", "pm", PM]], "the PM is found in the plan");
+  assert.match((await run("take", "invoice-export")).stdout, /Waits for you:\n {2}\S+ \(0003\): review PR #21/);
+
+  const head = open[0]?.head ?? "";
+  resetGithubMemory();
+  await assert.rejects(owner.deliverCommand(p.root, ["3", "--merge", head], p.root, pm), /first braid of pm\/invoice-export, and the user merges that one/);
+  // Nor does its owner, before the PM brought it to the user; and after that the PM can't give the yes in the user's place.
+  await assert.rejects(owner.deliverCommand(dir, ["3", "--merge", head], dir, p.opts), /it is with the PM \(.*braid answer/);
+  forwardCommand(p.root, ["3", "--note", "fine"], pm);
+  await assert.rejects(owner.deliverCommand(p.root, ["3", "--merge", head], p.root, pm), /it waits for the user/);
+  assert.equal(p.merges.length, 0);
+
+  // The user wants something else after all, while it waits for their merge: built, reviewed and brought again; the old yes is void.
+  write(dir, "pdf.txt", "two\n");
+  git(dir, "commit", "-q", "-am", "fix: as the user said");
+  resetGithubMemory();
+  await owner.requestReviewCommand(dir, ["3"], p.opts);
+  answered(p);
+  resetGithubMemory();
+  await owner.deliverCommand(dir, ["3", "--file", join(scratch, "s5.md")], dir, p.opts);
+  const newer = loadRequests(p.root).filter((r) => r.id === "0003");
+  assert.deepEqual(newer.map((r) => [r.kind, r.to, r.head === head]), [["review", "pm", false]]);
+  await assert.rejects(owner.deliverCommand(dir, ["3", "--merge", head], dir, p.opts));
+  const head2 = newer[0]?.head ?? "";
+  forwardCommand(p.root, ["3", "--note", "now with two"], pm);
+  await assert.rejects(owner.deliverCommand(dir, ["3", "--merge", "abcdef1"], dir, p.opts), /was never delivered/);
+  await owner.deliverCommand(dir, ["3", "--merge", head2], dir, p.opts);
+  assert.equal(p.merges.length, 1);
+  assert.match((await run("take", "invoice-export")).stdout, /Done: 0003 First: the PDF/);
+  await run("start-next", "invoice-export");
+  assert.deepEqual(started, ["0003", "0004"], "what waited for it starts after its merge");
+});
+
+test("a braid that doesn't start goes back to the front of the line", async () => {
+  const p = project();
+  const pm = { ...p.opts, env: { ...process.env, T3CODE_THREAD_ID: PM } };
+  const starter = { free: () => Promise.resolve(2), start: () => Promise.reject(new Error("T3 is not running")), tell: () => Promise.resolve(false) };
+  const run = (...args: string[]) => programmeRunCommand(p.root, args, p.root, { ...pm, starter });
+  await run("take", "--new", "Plan B");
+  write(scratch, "b.md", "x\n");
+  const url = git(p.root, "remote", "get-url", "--push", "origin");
+  git(p.root, "remote", "set-url", "--push", "origin", join(scratch, "nowhere"));
+  await assert.rejects(run("add-braid", "plan-b", "One", "--brief", join(scratch, "b.md")), /can't push/);
+  git(p.root, "remote", "set-url", "--push", "origin", url);
+  assert.match((await run("add-braid", "plan-b", "One", "--brief", join(scratch, "b.md"))).stdout, /^0003 One is planned/, "the same braid, not a second one");
+  const out = await run("start-next", "plan-b");
+  assert.equal(out.code, 1);
+  assert.match(out.stdout, /didn't start \(T3 is not running\) and is first in the line again/);
+  assert.match(p.show("pm/plan-b", "pm/plan-b.md"), /queue:\n {2}- 0003/);
+});
+
+test("the page and the request's text from one summary", () => {
+  assert.equal(owner.contextOf("All good."), "**What you have now:** All good.");
+  const long = owner.contextOf(`## Part\n\n${"- a fact\n".repeat(900)}`);
+  assert.ok(long.length <= 4000 && long.endsWith("on the result page in the chat."));
+  assert.equal(owner.contextOf("**A:** b\n\n![shot](C:/x/y.png)"), "**A:** b");
+  const html = htmlOf("| a | b |\n|---|---|\n| `<x>` | **2** |\n\n1. one\n2. two\n\n<script>", ".");
+  assert.match(html, /<th>a<\/th>[\s\S]*<td><code>&lt;x&gt;<\/code><\/td><td><strong>2<\/strong><\/td>[\s\S]*<ol>\n<li>one<\/li>[\s\S]*&lt;script&gt;/);
+});

@@ -64,6 +64,10 @@ export function helpText(version: string): string {
     "  init [--yes] [--gate <command>] [--provider <name> | --model \"<provider / model / options>\"]  Make this Git repository a braid project: BRAID.md from the packaged template with what it finds (main branch, gate from package.json, ci from the workflows; the models from T3's own providers over braid's sign-in (braid t3 login): one that does the work (asked when there are several, or --provider), the reviewer and steering.fallback a second one, each with the favourite model in T3, else the first listed, and T3's default options; --model fills every role instead (the fallback another provider when T3 has one); what it does not know stays a placeholder and is listed), braids/, .gitignore lines and a ## braid section in AGENTS.md (and CLAUDE.md). Shows what it writes and asks once (--yes or no terminal: no question), commits nothing; run again, it changes no filled value. Ends with what braid doctor finds missing",
     "  list [--open|--dropped] [--fresh]  List braids and their strands in run order, dropped ones left out; --open: every unfinished braid on any branch, with its goal (--no-fetch), a Working one marked stale when no thread runs, no PR is open and it has no log entry, commit or record event for 24 hours; --dropped: every dropped braid and strand with the why of its drop; GitHub's pull requests may be up to 30 s old, --fresh reads them now",
     "  view <id> [--links] [--fresh]  Show a braid (0002) or a strand (0002/A); --links adds the open braids that link to a braid; GitHub's pull requests may be up to 30 s old, --fresh reads them now",
+    "  take <braid_id> | --new \"<short_title>\"  This job is mine: finds or makes the braid with its branch and folder, and prints the brief, where to work, what is open and what you may decide. Refused while another agent works on it, or when it is Done or Dropped. The first of the four commands of a braid's owner, the one agent that plans, builds and delivers it; each ends with Next: and may be run again",
+    "  request-place <braid_id>    May I start building? Commits and pushes the brief, then checks the limits and the free place as braid launch --role worker does, for the owner's own model (models.coordinator), and records the start; no agent is launched. Exit 4 without a free place, 3 at a usage limit: the board wakes the owner again",
+    "  request-review <braid_id> [--again]  Look at it: checks the boxes and the report, runs the gate, pushes, makes the pull request (its text is report.md; a later call leaves the text alone) and prints the reviewer's delegate_task input; from the second review on only what changed. After three reviews it says to ask whoever merges; --again is their yes to one more",
+    "  deliver <braid_id> --file <summary_file> | --merge <commit>  It is finished: waits for the checks, accepts it, makes an HTML page from the Markdown summary and prints its path, then merges it where the braid's autonomy allows, hands it to the programme's PM, or asks the user on the board. --merge is the yes to that commit: merges it, records Done and cleans up (the PM's under the programme's autonomy; never its first braid)",
     "  new <title>                 Create a braid with the next free number, reserved on origin first (on braid-records, with the folder's name) so nobody planning at the same moment gets it too; offline, without a remote or with --no-fetch the braid is created all the same and a warning says the number isn't reserved; a folder here whose number is reserved for another one is named. The title and --slug are public: a local path, this machine's user or host name, a Tailscale name or an IP address in them is refused",
     "  strand new <braid> <title>  Create a strand with the next free letter. The title and --slug are public: a local path, this machine's user or host name, a Tailscale name or an IP address in them is refused",
     "  title <id> --role <role> [--thread <id>]  Print the thread title for an item: <emoji> <repo> <id> <role>: <title> (role coordinator, worker, review, research or sprinter); with tracing on, also ties the thread (by --thread, else by the title) in the trace database",
@@ -83,6 +87,10 @@ export function helpText(version: string): string {
     "  pause <number> --hold \"<words>\" --thread <id>  Record a deliberate hold (yours or the PM's): no provider, no resume time, never stalled; shows paused with your words until braid resume (--waits-for \"<what>\": what it waits for; --by user|pm|coordinator: who held it); the running board sends the braid's threads (not --thread's), its coordinator and its PM the hold text and counts their Held: replies, signed in to T3 stopping the working threads first; a limit pause it replaces comes back with braid resume",
     "  pause --all --hold \"<words>\"  Hold all in this repository: one switch (holds/all.json on braid-records) over every open braid, later ones too; a braid with a hold of its own, or its programme's, stays held by that after Go all; older versions of braid read it from a mark per braid (--waits-for, --thread: left untold, --by user|pm|coordinator); the running board sends the hold texts and counts the Held: replies",
     "  pause --programme <slug> --hold \"<words>\"  Hold a programme with one switch: the hold: line of its plan on pm/<slug>, one commit, over every open braid of it, later ones and its sprinters' too, with no record on any braid; started braids go to the front of its line; refused, nothing held, when the remote can't be reached; a braid's own hold stays (--waits-for, --by pm|user, --thread: the plan's PM thread unless given). The board, its limit pause, resume, nudges, reminders and wakes honour it like any hold",
+    "  programme take <programme_name> | --new \"<short_title>\"  The PM's programme: prints the goal, the plan, the decisions, how each braid stands, what waits for the PM and what it may merge, and makes the calling thread its PM (refused while another one works); --new makes the plan on pm/<slug>",
+    "  programme add-braid <programme_name> \"<short_title>\" --brief <brief_file> [--after <braid_id>]  Plans a braid on its own branch with that brief and puts it last in the programme's line; --after: it waits until that braid is merged",
+    "  programme start-next <programme_name>  Starts braids of the line as the board's Start does, a started one is told to go on, as many as the programme's limit and the places allow; or says why none",
+    "  programme log <programme_name> \"<text>\" | --file <plan_file> | --hand-off <file>  Puts a decision, the plan, or the hand-off to the next PM session beside the programme's plan, with the command as its only writer",
     "  programme close <slug> [--by user|pm]  Record that a finished programme is closed: who and when, as a request on pm/<slug> (key programme-close, answered Close); it answers the PM's open close question when there is one. The board's Close button on a programme with every row done records the same; a programme reads finished from it, or from an older plan's state: done. Never writes the PM's branch",
     "  programme autonomy <slug> [<preset>|none [--until <iso|16:30|2h> [--then <preset>]] [--by user|pm]]  The programme's autonomy (0173): without a preset prints autonomy: in the plan on pm/<slug>, the preset in force now and when it changes, then that preset's text as origin/main has it (a project file replaces a shipped one), so the PM reads its table; with one, checks the presets exist and the time is to come, and writes one commit on pm/<slug> (on origin while the PM's worktree has the branch) that changes the autonomy: line and adds a change-log line; none removes it (the project default runs). Past the until-time the then-preset runs, else the project default",
     "  resume <number>             Clear a braid's pause and print what was cleared; --limit resumes a limit pause only, never a hold: the board's record is cleared and each paused agent gets its resume text by code (a send that fails stays pending and the board retries it); --limit --all: every board pause of the repository, a PM-run braid by one message to its PM; a cleared hold (one braid's own, or --programme <slug> [--first <n>]: the programme's, leaving a braid's own; a braid held only by its programme is refused as by braid release) sends the go texts the board's Go sends (a thread still unreachable after a retry, such as an archived one, is named, its coordinator is told instead and an FYI shows it on the board; exit 1 only when no thread got the go); --all-holds (Go all): end Hold all and send the go texts, leaving other holds and limit pauses; every resume is refused while .braid/pauses.json is unreadable",
@@ -461,6 +469,45 @@ export function helpFor(argv: readonly string[], version: string): string | null
 /** `braid board --help`: the board's lines of the help. */
 export const boardHelp = (version: string): string => `${helpText(version).split("\n").filter((line) => /^ {2}board( |$)/.test(line)).join("\n")}\n`;
 
+/** The commands of a braid's owner and of a programme's PM (src/commands/owner.ts, programme-run.ts): each runs several of today's commands. */
+async function ownersCommand(argv: readonly string[]): Promise<void> {
+  const [name = "", ...rest] = argv;
+  try {
+    const root = await rootOf(process.cwd());
+    const { traceCommandEvent } = await import("./trace/events.js");
+    const { originRepoName } = await import("./braids/repo.js");
+    const opts = {
+      preflight: async (r: string) => (await import("./braids/setup.js")).launchRefusals(r),
+      say: (line: string) => void process.stderr.write(`${line}\n`),
+      // The events keep the names of the commands run inside, which the metrics count.
+      trace: (inside: readonly string[], startedAt: number) => traceCommandEvent(inside, startedAt, 0, () => originRepoName(root), undefined, { root: () => root }),
+    };
+    const owner = name === "programme" ? null : await import("./commands/owner.js");
+    const out =
+      owner === null ? await (await import("./commands/programme-run.js")).programmeRunCommand(root, rest, process.cwd(), opts)
+      : name === "take" ? await owner.takeCommand(root, rest, opts)
+      : name === "request-place" ? await owner.requestPlaceCommand(root, rest, opts)
+      : name === "request-review" ? await owner.requestReviewCommand(root, rest, opts)
+      : await owner.deliverCommand(root, rest, process.cwd(), opts);
+    process.stdout.write(out.stdout);
+    process.stderr.write(out.stderr);
+    process.exitCode = out.code;
+  } catch (error) {
+    const E = await errorClasses();
+    if (error instanceof E.UsageError || error instanceof E.GitError || error instanceof E.PublicTextError || error instanceof E.LockError) {
+      process.stderr.write(`error: ${error.message}\n`);
+      process.exitCode = 1;
+      return;
+    }
+    if (error instanceof E.FormatError) {
+      process.stderr.write(`error: ${error.file}: ${error.message}\n`);
+      process.exitCode = 2;
+      return;
+    }
+    throw error;
+  }
+}
+
 async function dispatchMain(given: readonly string[]): Promise<void> {
   const argv = await takeFresh(given);
   const help = argv[0] === "board" ? null : helpFor(argv, readVersion());
@@ -744,6 +791,10 @@ async function dispatchMain(given: readonly string[]): Promise<void> {
       }
       throw error;
     }
+    return;
+  }
+  if (["take", "request-place", "request-review", "deliver"].includes(argv[0] ?? "") || (argv[0] === "programme" && ["take", "add-braid", "start-next", "log"].includes(argv[1] ?? ""))) {
+    await ownersCommand(argv);
     return;
   }
   if (argv[0] === "launch") {
