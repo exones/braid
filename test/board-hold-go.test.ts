@@ -365,6 +365,7 @@ test("the seam is the only sender of hold, go, pause and limit-resume texts: eve
     "board/deliver.ts": "the seam itself",
     "commands/board.ts": "Merge on request: the merge message to a coordinator",
     "board/launch-clicks.ts": "Merge on request as a click: the same merge message, asked once from the outgoing list (0204/D)",
+    "commands/programme-run.ts": "braid programme start-next: a started braid of the line is told to go on, as its PM told it by hand",
     "board/wake.ts": "a request's wake",
     "board/remind.ts": "a reminder",
     "board/nudge.ts": "a nudge",
