@@ -52,7 +52,7 @@ WOKEN
   IF a braid ended or a place is free: RUN
 
 MERGE
-  read the summary and the review, and compare what it touches with what the other braids are changing
+  read the report (its decisions too) and the review, and compare what it touches with what the other braids are changing
   IF something else has to go first:   braid eta <request_name> <when> "<why>", end your turn
   IF the reviewer couldn't run it:     let a helper try it as a user would, end your turn
   IF you may merge it yourself, and it isn't the programme's first braid:
