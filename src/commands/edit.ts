@@ -455,7 +455,7 @@ function fieldsOf(item: Item): BriefFields {
  * `started` event names, also once the branch is deleted after the merge), `own` true; else, for a strand, its braid's
  * branch, `own` false; empty when the brief lives in the working tree only (a braid not started, on `main` or a `plan/` branch).
  */
-function homeOf(root: string, id: string): { branches: string[]; own: boolean } {
+export function homeOf(root: string, id: string): { branches: string[]; own: boolean } {
   const [number, letter] = id.split("/");
   const refs = braidBranches(root, number);
   const names = (l: string | null): string[] => refs.filter((r) => r.number === number && r.letter === l).map((r) => (r.local ? r.branch : r.branch.replace(/^[^/]+\//, "")));

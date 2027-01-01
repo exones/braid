@@ -74,7 +74,7 @@ export function helpText(version: string): string {
     "  handoff <number> [--file <path>|- [--moment <word>] [--thread <id>]]  Print the newest hand-off of a braid (on braid-records, or in the braid's own handoffs/ folder where it lives), with the branch and file it read, then each item's newest checkpoint on braid-records; a first line `note:` says when the record couldn't be fetched or read. With --file: write a new one to braid-records and push it, never to a braid branch, so a PR that waits for its merge keeps its head; the opening lines (time, moment, thread, the previous hand-off) are added and its name is printed; the text is public: a local path, this machine's user or host name, a Tailscale name or an IP address in it is refused, the text kept in a file under .braid/ with the command that sends it again",
     "  edit <id>                   Change --status (Backlog, Planned, Working, Done, Dropped; an older word such as To Do is written as its new one; a status the record on braid-records reads otherwise is recorded there too; Done needs a merged PR and records it, refused over a drop or backlog move; outside the branch its brief lives on --status only records the move, leaving the working tree alone), --title, --labels, --dep, --related, --order, --delivery, --autonomy (none clears a list, the order or the preset). The title is public: a private detail in it is refused, as by braid new",
     "  backlog <id> [--thread <id>]  Move a Planned braid or strand back to Backlog: recorded at once on braid-records, from any checkout; a held braid too (started or not): its hold is released, it leaves the line and its threads are told; refused for a started unheld, Done or dropped item. The brief catches up at its branch's next commit (braid edit <id> --status Backlog)",
-    "  drop <id> --why \"<reason>\" [--force] [--thread <id>]  Drop a braid or strand that isn't Done: recorded at once on braid-records with the why (public: a local path, this machine's user or host name, a Tailscale name or an IP address in it is refused); it reads Dropped everywhere, leaves braid list and shows in the board's Done lane. Refused while an agent of it runs (a braid's coordinator too) or a PR of it is open, naming them, or while GitHub, T3 or a thread that may be its own can't be read, unless --force. Its dependants stay blocked until they are dropped too or their dependencies change. --undo instead of --why moves a dropped item back to Backlog",
+    "  drop <id> --why \"<reason>\" [--force] [--thread <id>]  Drop a braid or strand that isn't Done: recorded at once on braid-records with the why (public: a local path, this machine's user or host name, a Tailscale name or an IP address in it is refused); it reads Dropped everywhere (run in the braid's own folder, the brief is changed too: commit it), leaves braid list and shows in the board's Done lane. Refused while an agent of it runs (a braid's coordinator too) or a PR of it is open, naming them, or while GitHub, T3 or a thread that may be its own can't be read, unless --force. Its dependants stay blocked until they are dropped too or their dependencies change. --undo instead of --why moves a dropped item back to Backlog",
     "  autonomy <id>               Print the autonomy preset a braid (or a strand's braid) runs on, read as origin/<the PR's base> has it, where its name and text come from, and the brief's ## Autonomy section (<preset> instead of an id: that preset's text, before any braid too; --list: the presets available here)",
     "  limits [<instance>]         Whether an agent may be launched on each provider in BRAID.md models, from T3's usage caches: windows, what is left, verdict ok|pause|unknown, for pause the resume time (--role <role> [--tier <T>] [--kind <k>] narrows, e.g. --role worker --kind story; review is reviewer; --json; exit 3 on pause). The session and weekly thresholds are this machine's, in ~/.braid/limits.json (seeded once from the lowest among the projects of braid projects; BRAID.md's own keys are then ignored, with a note): braid limits set session|weekly \"<n>% left\" changes one",
     "  pace [--json]               How fast each provider's usage is spent (a range, from the used percent alone), where it stands at the reset at that speed, the places (stories or strands worked on at once) that fit, what takes them, the paused items that take none with why, and overbooking, kept by the acting board in ~/.braid/pace.json. braid pace off|shadow|on sets the machine's mode: shadow (the default) only measures, on lets a new story or strand start only when a place is free (braid launch and braid queue --take say so; reviews, fix rounds, relaunches of an item worked on in the last 24 hours (an answer counts) and other roles never wait), off measures nothing; braid pace set aim|room|hours|min|max|pace-stale|refresh <value>; braid pace set goes-back started|done sets who goes back first when more stories and strands are at work than places: started first (the default) or closest to done; braid pace log [--since <iso|2h|1d>] [--json]: the changes of places, the launches, refusals and messages, and why (tracing on)",
@@ -347,7 +347,7 @@ async function dispatch(command: string, args: readonly string[], cwd: string, r
     case "backlog":
       return (await import("./board/held-moves.js")).backlogAny(root, args);
     case "drop":
-      return (await import("./commands/moves.js")).dropCommand(root, args);
+      return (await import("./commands/moves.js")).dropCommand(root, args, {}, true);
     case "log":
       return (await import("./commands/logs.js")).logEntry(root, cwd, args);
     case "report":
@@ -374,7 +374,7 @@ async function braidsCommand(command: string, args: readonly string[], cwd: stri
   } catch (error) {
     const E = await errorClasses();
     if (error instanceof E.UsageError || error instanceof E.GitError || error instanceof E.LockError) {
-      return fail(1, error.message);
+      return fail(1, (await import("./commands/outside.js")).whereToRun(cwd, error.message));
     }
     if (error instanceof E.ImportRefusal) {
       return { code: error.code, stdout: "", stderr: error.problems.map((p) => `error: ${p}
@@ -500,7 +500,7 @@ async function ownersCommand(argv: readonly string[]): Promise<void> {
   } catch (error) {
     const E = await errorClasses();
     if (error instanceof E.UsageError || error instanceof E.GitError || error instanceof E.PublicTextError || error instanceof E.LockError) {
-      process.stderr.write(`error: ${error.message}\n`);
+      process.stderr.write(`error: ${(await import("./commands/outside.js")).whereToRun(process.cwd(), error.message)}\n`);
       process.exitCode = 1;
       return;
     }
