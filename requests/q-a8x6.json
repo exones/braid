@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2027-01-01T11:51:47.208Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2027-01-01T11:53:39.699Z",
+      "by": "pm",
+      "text": "Recommended: A, merge it. Tried on the real case with this PR's build: the strand and its braid read Done, PR found; a dry run of clean was looked at too."
     }
   ]
 }
