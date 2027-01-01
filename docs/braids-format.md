@@ -106,7 +106,7 @@ Done: parser. Next: the `braid log` command. Open: none.
 
 A **checkpoint** is an entry whose heading ends in ` checkpoint`: a place a thread can be resumed from, written with `--checkpoint`. Its text says what is done, what comes next and what is open. The last checkpoint in a log is the current one. While the item's PR waits for its merge the checkpoint goes to [the record branch](#hand-offs) instead of the log.
 
-Other entries, except a strand's merge entry (the log rule's one fixed-format exception), hold one event each, led by a label: `Plan:`, `Measured:`, `Tried:`, `Found:`, `Fixed:` or `Decided:` (the [braid-worker skill](../.agents/skills/braid-worker/SKILL.md), "The log"). `braid log` stages the file and never commits it.
+Other entries, except a strand's merge entry (the log rule's one fixed-format exception), hold one event each, led by a label: `Decided:`, `Found:` or `Stopped:` (the [braid skill](../.agents/skills/braid/SKILL.md), "The log"); older ones also have `Plan:`, `Measured:`, `Tried:` and `Fixed:`. `braid log` stages the file and never commits it.
 
 ## Branches
 
@@ -393,7 +393,7 @@ A coordinator's hand-off (0193/A) is a file on `braid-records`, `handoffs/<numbe
 
 A programme manager (the `braid-pm` agent) keeps its programme in `pm/<slug>.md` on the branch `pm/<slug>`. Its front matter is what [the board](board.md#programmes) reads; the body (the goal in full, decisions, change log) is for people and is never read. The front matter uses the brief's YAML subset (`key: value`, quoted or plain strings, lists), read by `parsePlan` in `src/braids/plan.ts`:
 
-The PM's hand-offs (`.agents/skills/braid/references/handoff.md`) are files in `pm/<slug>/handoffs/` on the same branch, one per hand-off, named `<UTC time>-<moment>.md`; the plan file is never read from that folder.
+The PM's hand-offs (`braid programme log <name> --hand-off <file>`) are files in `pm/<slug>/handoffs/` on the same branch, one per hand-off, named `<UTC time>-<moment>.md`; the plan file is never read from that folder.
 
 ```markdown
 ---

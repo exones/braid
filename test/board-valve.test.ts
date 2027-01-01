@@ -224,7 +224,7 @@ test("the cache trigger sends the hand-off message once; a smaller context, a sh
   await r.run({}, T0, usage(400_000, true, 50));
   assert.equal(r.s.sent.length, 1);
   assert.equal(r.s.sent[0]?.thread, CO);
-  assert.match(r.s.sent[0]?.text ?? "", /^From the board: your context is over 300k tokens and idle for 45 minutes; .*Write your hand-off now, as the hand-off reference of the braid skill says/);
+  assert.match(r.s.sent[0]?.text ?? "", /^From the board: your context is over 300k tokens and idle for 45 minutes; .*Write your hand-off now, as Resuming in your skill says/);
   assert.equal(r.rec().trigger, "cache");
   assert.equal(r.rec().context, 400_000);
   await r.run({}, at(1), usage(400_000, true, 51, at(1)));
@@ -241,7 +241,7 @@ test("the ask has no quote or shell character, and says whether the board will s
     }
   }
   const pm = V.handoffMessage({ ...w, kind: "pm", who: "p" }, "size", LIM, true);
-  assert.match(pm, /pm\/p\/handoffs\/ on the branch pm\/p/);
+  assert.match(pm, /braid programme log p --hand-off/);
 });
 
 test("the safe moment: each condition alone withholds the size trigger's send", async () => {
@@ -476,7 +476,7 @@ test("a PM's restart reads its plan branch's hand-off and sends the PM's resume 
   r.handoff.pm = "2026-12-04T1002Z-daily.md";
   await r.run({ coordinator: "none", pm: { items: 3510 } }, at(3));
   assert.equal(r.m.calls[0]?.args.threadId, PM);
-  assert.equal(r.m.calls[0]?.args.message, 'Fresh session for programme p. Reread your skills (braid-pm), check out the branch pm/p in a worktree and do "Resuming" from its plan file and pm/p/handoffs/2026-12-04T1002Z-daily.md (only that one); continue from its Next; don\'t redo finished work.');
+  assert.equal(r.m.calls[0]?.args.message, 'Fresh session for programme p. Reread your skills (braid-pm), run braid programme take p (prints the plan and the newest hand-off, 2026-12-04T1002Z-daily.md) and continue from there; don\'t redo finished work.');
 });
 
 test("a failed restart records nothing and is tried again; signed out, there is no restart and the mark says to start it by hand", async () => {

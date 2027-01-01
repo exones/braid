@@ -29,9 +29,9 @@ ECC is a Claude Code plugin, now running on 7 harnesses, that bundles agents, sk
 | [braid/references/workflow.md](../../.agents/skills/braid/references/workflow.md) | 1,938 |
 | [braid/assets/brief.md](../../.agents/skills/braid/assets/brief.md) | 1,382 |
 | [braid-researcher/SKILL.md](../../.agents/skills/braid-researcher/SKILL.md) | 952 |
-| [braid/references/autonomy.md](../../.agents/skills/braid/references/autonomy.md) | 819 |
+| braid/references/autonomy.md | 819 |
 | [braid-reviewer/SKILL.md](../../.agents/skills/braid-reviewer/SKILL.md) | 776 |
-| [braid/references/limits.md](../../.agents/skills/braid/references/limits.md) | 549 |
+| braid/references/limits.md | 549 |
 | [braid/references/stop-cases.md](../../.agents/skills/braid/references/stop-cases.md) | 503 |
 
 - **The coordinator skill** grew from 1,903 words on 2026-11-11 to about 6,500 on 2026-11-30 (git history), which looks like a rule added per incident [I]. It is larger than ECC's largest skill (6,379) and 6.3 times ECC's median.

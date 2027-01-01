@@ -186,29 +186,20 @@ Describe 'Install-Skills.ps1' {
       @(Get-ChildItem -LiteralPath $root -Force | ForEach-Object Name | Sort-Object) | Should -Be @('braid', 'braid-experimenter', 'braid-idea', 'braid-pm', 'braid-researcher', 'braid-reviewer', 'braid-worker')
       Get-Installed $root 'braid-reviewer/SKILL.md' | Should -Match '(?m)^name: braid-reviewer$'
       Test-Path -LiteralPath (Join-Path $root 'braid-reviewer/.braid-install.json') -PathType Leaf | Should -BeTrue
-      # One stop-cases.md, in braid; the other two skills link to it and the link resolves where they are installed.
-      @(Get-ChildItem -LiteralPath $root -Recurse -File -Filter 'stop-cases.md').Count | Should -Be 1
-      foreach ($skill in @('braid-reviewer', 'braid-worker')) {
-        $link = '../braid/references/stop-cases.md'
-        Get-Installed $root "$skill/SKILL.md" | Should -Match ([regex]::Escape("]($link)"))
-        Test-Path -LiteralPath (Join-Path $root "$skill/$link") -PathType Leaf | Should -BeTrue
-      }
-      # braid-worker sends spikes to braid-researcher's method; the link resolves where they are installed.
-      Get-Installed $root 'braid-researcher/SKILL.md' | Should -Match '(?m)^name: braid-researcher$'
-      Get-Installed $root 'braid-worker/SKILL.md' | Should -Match ([regex]::Escape('](../braid-researcher/SKILL.md)'))
-      Test-Path -LiteralPath (Join-Path $root 'braid-worker/../braid-researcher/SKILL.md') -PathType Leaf | Should -BeTrue
-      # braid-worker points experiment items to braid-experimenter, whose citations resolve in its own references.
-      Get-Installed $root 'braid-worker/SKILL.md' | Should -Match ([regex]::Escape('](../braid-experimenter/SKILL.md)'))
+      # braid-worker builds by the braid skill's rules; the link resolves where they are installed.
+      Get-Installed $root 'braid-worker/SKILL.md' | Should -Match ([regex]::Escape('](../braid/SKILL.md)'))
+      Test-Path -LiteralPath (Join-Path $root 'braid-worker/../braid/SKILL.md') -PathType Leaf | Should -BeTrue
+      # braid-experimenter's citations resolve in its own references.
       Get-Installed $root 'braid-experimenter/SKILL.md' | Should -Match '(?m)^name: braid-experimenter$'
       Test-Path -LiteralPath (Join-Path $root 'braid-experimenter/references/sources.md') -PathType Leaf | Should -BeTrue
       # braid-idea links to braid's setup reference, which resolves where it is installed.
       Get-Installed $root 'braid-idea/SKILL.md' | Should -Match '(?m)^name: braid-idea$'
       Get-Installed $root 'braid-idea/SKILL.md' | Should -Match ([regex]::Escape('](../braid/references/setup.md)'))
       Test-Path -LiteralPath (Join-Path $root 'braid-idea/../braid/references/setup.md') -PathType Leaf | Should -BeTrue
-      # braid-pm links to the braid skill it launches coordinators of; the link resolves where it is installed.
+      # braid-pm links to braid's setup reference too.
       Get-Installed $root 'braid-pm/SKILL.md' | Should -Match '(?m)^name: braid-pm$'
-      Get-Installed $root 'braid-pm/SKILL.md' | Should -Match ([regex]::Escape('](../braid/SKILL.md)'))
-      Test-Path -LiteralPath (Join-Path $root 'braid-pm/../braid/SKILL.md') -PathType Leaf | Should -BeTrue
+      Get-Installed $root 'braid-pm/SKILL.md' | Should -Match ([regex]::Escape('](../braid/references/setup.md)'))
+      Test-Path -LiteralPath (Join-Path $root 'braid-pm/../braid/references/setup.md') -PathType Leaf | Should -BeTrue
     }
 
     $result = Invoke-Install

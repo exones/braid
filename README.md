@@ -101,11 +101,10 @@ Away from your desk, the same board fits a phone, and the inbox keeps ideas and 
 
 ## The parts
 
-- **A programme manager** takes a business goal, slices it into braids and runs their coordinators for you.
-- **A coordinator** is the agent you talk to. It plans with you, launches the other agents and reports back.
-- **Workers** each do one item on their own branch, run the gate and open a PR. In T3 a worker is a subagent the coordinator launches with `braid launch`, and the coordinator, not the worker, waits for the PR's CI.
-- **Reviewers** check every PR independently before it reaches you, at a depth set by what it can break.
-- **Braids and strands:** a braid is a story or a goal; a goal is split into strands, its parts, which run in order.
+- **An owner** is the agent you talk to about one braid. It plans, builds and delivers it, decides what is cheap to change later and asks you about the rest.
+- **A reviewer** is a fresh agent that runs and reads every change before it reaches you.
+- **A programme manager** takes a goal too big for one braid, cuts it into braids, settles with you what is expensive to change later, and has their owners started in order.
+- **Braids and strands:** a braid is one job with one pull request. Only one that doesn't fit in one piece has strands, its parts.
 - **The ledger** is the `braids/` folder: one folder per braid and strand with its brief, logs and report, plain Markdown in Git, managed with the `braid` CLI.
 
 ## Quick start
