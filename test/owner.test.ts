@@ -16,9 +16,9 @@ interface Out {
 type Run = (root: string, args: string[], opts: object) => Promise<Out>;
 const owner = (await load("../../dist/commands/owner.js")) as { takeCommand: Run; requestPlaceCommand: Run; requestReviewCommand: Run; deliverCommand: (root: string, args: string[], cwd: string, opts: object) => Promise<Out>; contextOf: (s: string) => string };
 const { programmeRunCommand } = (await load("../../dist/commands/programme-run.js")) as { programmeRunCommand: (root: string, args: string[], cwd: string, opts: object) => Promise<Out> };
-const { loadRequests } = (await load("../../dist/braids/requests.js")) as { loadRequests: (root: string) => { id: string; kind: string; to?: string; pm?: string; context?: string; head?: string; text: string }[] };
+const { loadRequests } = (await load("../../dist/braids/requests.js")) as { loadRequests: (root: string) => { id: string; code: string; kind: string; to?: string; pm?: string; context?: string; head?: string; text: string }[] };
 const { loadLifecycle } = (await load("../../dist/braids/lifecycle.js")) as { loadLifecycle: (root: string) => Map<string, { events: { kind: string; review?: string }[] }> };
-const { forwardCommand, answerCommand } = (await load("../../dist/commands/requests.js")) as { forwardCommand: (root: string, args: string[], opts: object) => string; answerCommand: (root: string, cwd: string, args: string[], opts: object) => string };
+const { forwardCommand, answerCommand, answerOrChange } = (await load("../../dist/commands/requests.js")) as { forwardCommand: (root: string, args: string[], opts: object) => string; answerCommand: (root: string, cwd: string, args: string[], opts: object) => string; answerOrChange: (root: string, cwd: string, args: string[], opts: object) => Promise<string> };
 const { newStrand } = (await load("../../dist/commands/edit.js")) as { newStrand: (root: string, args: string[]) => unknown };
 const { htmlOf } = (await load("../../dist/commands/result-page.js")) as { htmlOf: (s: string, folder: string) => string };
 
@@ -269,7 +269,7 @@ test("what the reviewer wants changed isn't merged without a look, a stranger's 
   const asked = loadRequests(p.root).find((x) => x.id === b.id);
   assert.match(asked?.context ?? "", /asked for changes:\*\* https:\/\/x\/pr#c9/);
   for (const [i, text] of ["Fix the button colour first, then merge it", "OK (but only after Monday)", `Merge #21 at ${asked?.head ?? ""} only after Monday`].entries()) {
-    answerCommand(p.root, p.root, [b.id, text, "--from", "user", ...(i === 0 ? [] : ["--change"])], p.opts);
+    await answerOrChange(p.root, p.root, [i === 0 ? b.id : asked?.code ?? "", text, "--from", "user", ...(i === 0 ? [] : ["--change"])], p.opts);
     await assert.rejects(owner.deliverCommand(b.dir, [b.id, "--merge", asked?.head ?? ""], b.dir, p.opts), /which is no plain yes/, text);
   }
   assert.equal(p.merges.length, 0);
