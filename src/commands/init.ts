@@ -20,7 +20,7 @@ export const SECTION = [
   "",
   "Goals and stories are braids in `braids/`, kept with the `braid` CLI; braid's project facts are in [BRAID.md](BRAID.md). Plan and run them with the `braid` skill.",
   "",
-  "After a context compaction, if you are working under a braid skill, reread that skill's SKILL.md and every reference file it names before your next action.",
+  "After a context compaction, if you are working under a braid skill, reread that skill's SKILL.md before your next action, then do its 'Resuming'.",
 ].join("\n");
 
 const GITIGNORE_LINES = ["braids/**/temp/", ".braid/"];

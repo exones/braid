@@ -17,7 +17,7 @@ braid is a TypeScript/Node.js CLI; see [README](README.md). This file lists the 
 ## Hard limits
 
 - Don't publish packages, create releases or tags, deploy, or change repository settings unless the user asks for it.
-- Agents merge only on the user's explicit request, or as the braid's [autonomy preset](docs/autonomy.md) allows (the `braid` skill). Here that is a strand into its braid branch (`braid/<number>-<slug>`); everything into `main` stays the user's merge or their explicit request. A programme's autonomy while it has `merge: all` (`free`, set with `braid programme autonomy`) is the user's recorded, time-bound request for its PM to have stories and final PRs merged into `main` after a review whose reviewer ran the change, and green CI (`braid deliver --merge`); the programme's first braid is always the user's merge. See [the workflow](.agents/skills/braid/references/workflow.md).
+- Agents merge only on the user's explicit request, or as the braid's [autonomy preset](docs/autonomy.md) allows (the `braid` skill). Here that is a strand into its braid branch (`braid/<number>-<slug>`); everything into `main` stays the user's merge or their explicit request. A programme's autonomy while it has `merge: all` (`free`, set with `braid programme autonomy`) is the user's recorded, time-bound request for its PM to have stories and final PRs merged into `main` after a review whose reviewer ran the change, and green CI (`braid deliver --merge`); the programme's first braid is always the user's merge. See [the workflow](docs/workflow.md).
 - Changes to `.agents/skills/`, `AGENTS.md`, `CLAUDE.md` or `BRAID.md` are made only when the user asks, and the user merges them.
 - One writer per checkout. Don't reset, clean, switch branches or commit in a checkout that the user or another agent is working in, and leave changes you didn't make alone.
 - No secrets in chat, files, commits or logs. Get credentials only through the host's secret mechanism.
@@ -31,7 +31,7 @@ braid is a TypeScript/Node.js CLI; see [README](README.md). This file lists the 
 - Answering one research question with checked evidence: [braid-researcher](.agents/skills/braid-researcher/SKILL.md), only when started for that question.
 - Ordinary questions and small direct edits need no skill.
 - After a context compaction, if you are working under a braid skill (braid, braid-pm, braid-worker, braid-reviewer, braid-researcher, and braid-experimenter once it exists), reread that skill's SKILL.md before your next action, then do its "Resuming". Don't act on remembered rules.
-- Items, branches and merges: [the workflow](.agents/skills/braid/references/workflow.md).
+- Items, branches and merges: [the workflow](docs/workflow.md).
 - Using the skills in other projects: [docs/getting-started.md](docs/getting-started.md).
 - Decisions and their reasons: [docs/decisions.md](docs/decisions.md). Later stages: [docs/roadmap.md](docs/roadmap.md).
 

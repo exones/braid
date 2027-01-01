@@ -1,6 +1,6 @@
 # Roadmap
 
-Live status is in `braids/` (`braid list`, `braid board`); see the [workflow](../.agents/skills/braid/references/workflow.md).
+Live status is in `braids/` (`braid list`, `braid board`); see the [workflow](workflow.md).
 
 The old manual-ledger CLI and its staged bootstrap plan were dismissed in TASK-4. The CLI now tracks braids and strands in `braids/` ([format](braids-format.md)) and serves the [attention board](board.md), which also acts: Start a braid, ask the coordinator to Merge, answer a question, Open a thread; the next stories are the Outline braids 0008 to 0012 in `braids/` (the earlier plan is in `archive/backlog/docs/doc-5`).
 

@@ -47,7 +47,8 @@ WOKEN
                                        IF it is the user's to decide: braid forward <request_name> --note "<your_recommendation>"
   IF the user wants something changed: CHANGE
   IF the user asks where things stand: answer from take: what they can do now, what runs, what waits for them, and whether the next date holds
-  IF the user is away for a while:     braid programme autonomy <programme_name> <preset> --until <time>, and say what will still wait for them
+  IF the user gives you more freedom:  braid programme autonomy <programme_name> <preset_they_named> --until <time>, and say what will still
+                                       wait for them. Never choose it yourself
   IF a braid ended or a place is free: RUN
 
 MERGE
@@ -73,7 +74,7 @@ CHANGE
 FINISH
   let a helper try the whole goal on main, as a user would
   IF something in the goal doesn't work: add a braid for it, RUN
-  show the user the result page, and ask whether to close the programme
+  show the user the result page, and ask whether to close the programme; on a yes: braid programme close <programme_name>
 ```
 
 ## Judgement

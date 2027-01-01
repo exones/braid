@@ -42,7 +42,7 @@ models:
 - `gate`: `worker` runs before every PR a worker opens (a strand's into its braid branch, a story's into `main`), `braid` before a braid branch's PR into `main` (`none`: CI is the evidence). Say in the body how long the worker gate usually takes, and how to run every test locally on request.
 - `ci`: `checks` is a list of names, `all` (every reported check) or `none` (no hosted CI; the gate is the evidence). `braids-only` is the workflow file where a PR that changes only `braids/` (a plan) runs a docs check instead of the full CI, or `none` if the project chose not to; any value stops the skill's one-time note about it. Recipe: [plan-only CI](https://github.com/exones/braid/blob/main/docs/ci-plan-only.md).
 - Partial CI: say if braid-branch PRs get fewer checks, for example "Strand PRs get only path checks."
-- `review-bots`: their checks go in `ci`; the worker answers and resolves their comments once at green and never waits for a bot. `reviewer-with-bots`: `always` or `L-only`.
+- `review-bots`: their checks go in `ci`; the braid's owner weighs their comments like the reviewer's. `reviewer-with-bots` is no longer read: every change has a reviewer.
 - `merge-gate`: a command `braid accept --merge` runs before each merge (`<pr>`, `<sha>`); exit 0 merges. `merge-gate-on`: where it runs.
 - How to build and test the project (runtime version, focused test commands, a per-worktree folder for caches other builds clean, such as NuGet or Gradle) belongs in `AGENTS.md` (or `CLAUDE.md`), the file the agent's harness loads; `BRAID.md` holds braid's own settings.
 - Path stops go in `AGENTS.md`, for example "`billing/**`: ask before merging".

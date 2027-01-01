@@ -29,6 +29,7 @@ TAKE
                                        several goals at once: say so, and propose how to divide them
                                        unclear: look with braid list and braid inbox, then ask
   take prints the brief, your folder, what is still open, and what you may decide without asking
+  read BRAID.md: what this project wants of its agents
   IF the work is already there, or no longer needed:    say so to the user, with what shows it, end your turn
 
 PLAN
@@ -39,7 +40,7 @@ PLAN
 BUILD
   braid request-place <braid_id>
   IF no place is free:                 end your turn, you are woken when one is
-  build it, bring the docs up to date, tick each box you have seen work, write report.md, commit
+  build it, bring the docs up to date as BRAID.md says, tick each box you have seen work, write report.md, commit
 
 REVIEW
   braid request-review <braid_id>
@@ -49,7 +50,7 @@ VERDICT
   IF this was the third review and something worth fixing now is still open:
       ask the user, end your turn      three reviews are not an approval
                                        yes to one more: braid request-review <braid_id> --again
-  FOR EACH fault, the reviewer's and those you know of yourself:
+  FOR EACH fault, the reviewer's, a review bot's and those you know of yourself:
       look at the code yourself
       IF it is not a fault:            say why, with proof, in the pull request
       IF it is worth fixing now:       fix it, the smallest way
@@ -81,6 +82,8 @@ DELIVER
 
 **Build** the smallest change that reaches the goal. Removing or narrowing code beats adding a helper, an option or a guard.
 
+**Try it on test data.** Writing to real data, or changing its form, needs the user's yes first.
+
 **Proof:** normal use and each risky path, once. Every combination only where money or data can be lost, and there one of each kind. It covers everything you changed. Say what you measured and what you assume; to measure or compare, read the `braid-experimenter` skill first. Keep a test only if it catches a mistake someone is likely to make and nothing else catches; delete the ones you wrote just to look.
 
 **Brake.** Stop and ask the user when it takes twice what you expected, or when the reviewer's findings make the change clearly bigger, whatever round it is. Say what works already, what is left and why it grew; the answers are usually go on, deliver the smaller part, or stop. A test that fails now and then gets twenty minutes, then it is a note. Work you find is not work you were given.
@@ -105,7 +108,7 @@ The user reads this on the board, maybe on a phone, without your chat and coming
 **After your answer:** <what goes on, and what waits until then>
 ```
 
-Requests are public: no local paths, names of people, computers or clients, no addresses.
+Requests, the report and all that stands on the pull request are public: no local paths, names of people, computers or clients, no addresses.
 
 `braid ask` gives the request a name of two words and prints it, like `yellow-bear-7f3k`. Say that name when you mention the request, so the user can find it.
 

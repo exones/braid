@@ -1,6 +1,6 @@
 # Development
 
-How to build, test and verify braid from a checkout. braid is a strict TypeScript CLI on Node.js, ESM, compiled to `dist/`; PowerShell provides the build and verification automation. GitHub hosts the source and Actions; npm (`@exones/braid`) is the package registry ([npm distribution](npm-distribution.md)). Project facts and limits for agents are in [AGENTS.md](../AGENTS.md); how work is planned, reviewed and merged is in the [workflow](../.agents/skills/braid/references/workflow.md).
+How to build, test and verify braid from a checkout. braid is a strict TypeScript CLI on Node.js, ESM, compiled to `dist/`; PowerShell provides the build and verification automation. GitHub hosts the source and Actions; npm (`@exones/braid`) is the package registry ([npm distribution](npm-distribution.md)). Project facts and limits for agents are in [AGENTS.md](../AGENTS.md); how work is planned, reviewed and merged is in the [workflow](workflow.md).
 
 ## Requirements
 

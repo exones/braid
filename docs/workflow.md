@@ -1,13 +1,13 @@
 # How work moves
 
-For people, and for an agent that needs to know how braid is built up. The skills don't ask you to read it.
+What happens to a piece of work between the goal and its merge. The skills carry all an agent needs, so none reads this page.
 
 - **A braid** is one job: `braids/<number>-<slug>/` with `brief.md`, one log file per thread and `report.md`. One agent owns it: plans, builds and delivers it. **A strand** is a part of a braid too big for one piece. **A programme** is a goal of several braids, with a PM and a plan on the branch `pm/<name>`.
 - **Statuses:** `Backlog` (an idea or an outline), `Planned`, `Working`, `Done` (its pull request merged), `Dropped`. They are on the record branch `braid-records`, changed only by commands. Queued and Held are lanes of the board.
 
 | | Branch | Pull request into | Merged by |
 | --- | --- | --- | --- |
-| A braid | `braid/<number>-<slug>` from `main` | `main` | the user, or its owner or PM where the [autonomy](https://github.com/exones/braid/blob/main/docs/autonomy.md) says so |
+| A braid | `braid/<number>-<slug>` from `main` | `main` | the user, or its owner or PM where the [autonomy](autonomy.md) says so |
 | A strand | `braid/<number>/<letter>-<slug>` from the braid's branch | the braid's branch | its owner, unless the autonomy keeps it for the user |
 | A programme's first braid | as a braid | `main` | always the user |
 
