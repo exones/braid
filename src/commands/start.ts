@@ -82,7 +82,7 @@ export function mainBranch(root: string): string {
 }
 
 /** The newest copy of a branch, a local one on a tie. */
-function tip(refs: readonly BranchRef[]): BranchRef | undefined {
+export function tip(refs: readonly BranchRef[]): BranchRef | undefined {
   return [...refs].sort((a, b) => b.time - a.time || Number(b.local) - Number(a.local))[0];
 }
 
@@ -199,7 +199,7 @@ function baseOf(root: string, w: World, number: string, letter: string | null): 
 }
 
 /** A branch ref without its `origin/` prefix. */
-const plain = (r: BranchRef): string => (r.local ? r.branch : r.branch.slice(r.branch.indexOf("/") + 1));
+export const plain = (r: BranchRef): string => (r.local ? r.branch : r.branch.slice(r.branch.indexOf("/") + 1));
 
 export interface BranchStart {
   readonly branch: string;
@@ -272,7 +272,7 @@ function startOnExisting(root: string, id: string, ref: BranchRef, folder: strin
 }
 
 /** The worktrees git knows: folder, checked-out branch (without `refs/heads/`) and HEAD. */
-function worktrees(root: string): { path: string; branch: string | null; head: string }[] {
+export function worktrees(root: string): { path: string; branch: string | null; head: string }[] {
   return git(root, ["worktree", "list", "--porcelain"])
     .stdout.split(/\r?\n\r?\n/)
     .map((block) => {

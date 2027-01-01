@@ -1,0 +1,635 @@
+// The commands of a braid's owner, the one agent that plans, builds and delivers it: `braid take`, `request-place`, `request-review` and
+// `deliver`. Each says what the owner wants and runs today's commands for it (`new`, `launch`, `accept`, `handover`, `clean`), so the same
+// records are written and the board sees no difference. Every one may be run again without a second effect, also after the old commands
+// were used by hand, and each ends with `Next:`.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { artifactsDir } from "../braids/artifacts.js";
+import { finished } from "../braids/brief.js";
+import { loadKnownBraids } from "../braids/branches.js";
+import { checkBraids } from "../braids/check.js";
+import { reportProblem } from "../braids/evidence.js";
+import { lastMove, loadLifecycle } from "../braids/lifecycle.js";
+import { threadShort } from "../braids/logs.js";
+import { checkPublicText } from "../braids/private-text.js";
+import { mainCheckout, originRepoName } from "../braids/repo.js";
+import { CONTEXT_MAX, loadRecord, loadRequests, REQUESTS_BRANCH, type Request } from "../braids/requests.js";
+import { loadReviews } from "../braids/reviews.js";
+import { sprinterLinks } from "../braids/sprinters.js";
+import { locked, renameRetry } from "../braids/state.js";
+import type { Braid, Item } from "../braids/store.js";
+import { threadTitle, titleRepoName } from "../braids/title.js";
+import { handleOf } from "../braids/words.js";
+import { agentsDir } from "../braids/worktree-folders.js";
+import { workFolder } from "../braids/worktrees.js";
+import { slugify } from "../braids/write.js";
+import { runGh, type GhRunner } from "../board/github.js";
+import { t3Note } from "../board/t3.js";
+import { braidHome } from "../notify/config.js";
+import { autonomyCommand } from "./autonomy.js";
+import { cleanCommand } from "./clean.js";
+import { read } from "./coordinate.js";
+import { acceptCommand, gh, openBoxes, retryingReads, view } from "./done.js";
+import { find, newBraid, parse, str } from "./edit.js";
+import { gateCommand } from "./gate.js";
+import { handoffCommand } from "./handoff.js";
+import { launchCommand, NO_PLACE_EXIT, type LaunchOptions } from "./launch.js";
+import { PAUSE_EXIT } from "./limits.js";
+import {
+  answer, answerThere, checkoutFor, clock, commitFolder, commitOf, fillForm, firstLineOf, freeHere, freshMain, git, inner, itemOf, me, must, programmeRunning, push, REPORT_FORM, requestOptions, sources,
+  threadFlag, unfilled, workRoot, type ItemRef, type OwnerOptions, type OwnerResult,
+} from "./owner-common.js";
+import { prWaitCommand } from "./pr-wait.js";
+import { answerCommand, handoverCommand } from "./requests.js";
+import { resultPage } from "./result-page.js";
+import { mainBranch, plain, tip, worktrees } from "./start.js";
+import { UsageError } from "./usage-error.js";
+import { waitForCommand } from "./waitfor.js";
+
+/** After this many reviews the open points go to whoever merges. */
+export const REVIEW_ROUNDS = 3;
+/** One wait for the checks stays under the longest command an agent's host lets run. */
+const CHECKS_MINUTES = "25";
+
+/** What the owner is told only when its braid is in a programme. */
+const IN_A_PROGRAMME = `This braid is part of a programme. Its PM decides what runs and when it is merged; \`braid deliver\` hands your work there by itself. Your questions still go to the user. The PM hears from you only when
+- your plan touches something another running braid also changes, or that others build on,
+- the job grows past about twice what was planned, or should become several,
+- something outside your braid blocks you, and the PM can move it,
+- the PM merges here without the user, and the third review still left something open:
+braid ask <braid_id> "<what>" --to pm --context-file <context_file>`;
+
+const openOn = (root: string, id: string): Request[] => loadRequests(root).filter((r) => r.id === id);
+/** Whether the user has to answer it: asked of them, or brought to them by the PM. */
+const usersOwn = (r: Request): boolean => r.forwarded !== undefined || r.to === undefined || r.to === "user";
+
+/** The item as the checkout has it, with its braid. */
+function itemAt(root: string, id: string, command: string): { readonly item: Item; readonly braid: Braid } {
+  const braids = loadKnownBraids(root, id.slice(0, 4));
+  const { item } = find(braids, id, command);
+  return { item, braid: braids.find((b) => b.number === id.slice(0, 4)) as Braid };
+}
+
+// ---------------------------------------------------------------- take
+
+const TAKE_USAGE = 'usage: braid take <braid_id>  or  braid take --new "<short_title>"';
+
+/** `braid take`: this job is mine. Finds or makes the braid and the folder to work in, and prints all its owner needs to go on. */
+export async function takeCommand(root: string, args: readonly string[], opts: OwnerOptions = {}): Promise<OwnerResult> {
+  const { positionals, values } = parse("braid take", args, { new: { type: "string" } });
+  const title = str(values, "new");
+  if (title === undefined ? positionals.length !== 1 : positionals.length > 0) {
+    throw new UsageError(TAKE_USAGE);
+  }
+  return title === undefined ? await takeExisting(root, itemOf(positionals[0], TAKE_USAGE), opts) : await takeNew(root, title, opts);
+}
+
+/** The open braid of the same name, if there is one; it may so far be only a branch in a worktree. */
+function sameName(root: string, slug: string): string | null {
+  const known = loadKnownBraids(root).find((b) => b.folder.endsWith(`-${slug}`) && b.folder.length === "braids/0000-".length + slug.length && !finished(b.brief.status));
+  return known?.number ?? worktrees(root).flatMap((w) => new RegExp(`^braid/(\\d{4})-${slug}$`).exec(w.branch ?? "")?.[1] ?? [])[0] ?? null;
+}
+
+export interface MadeBraid {
+  readonly number: string;
+  /** `braids/0231-export-invoices`. */
+  readonly folder: string;
+  readonly branch: string;
+  /** The checkout it was made in. */
+  readonly root: string;
+  readonly stderr: string;
+}
+
+/** A new braid on its own branch from main, in a new worktree or, for its owner, this thread's free checkout; `braid new` gives the number. */
+export async function makeBraid(root: string, title: string, owner: boolean, opts: OwnerOptions): Promise<MadeBraid> {
+  const env = opts.env ?? process.env;
+  const base = freshMain(root);
+  const there = sameName(root, slugify(title, "braid"));
+  if (there !== null) {
+    throw new UsageError(`there is already ${there} with this name: braid take ${there}; nothing was created`);
+  }
+  const here = owner && freeHere(root);
+  const before = git(root, "symbolic-ref", "--short", "-q", "HEAD").stdout.trim();
+  const parent = agentsDir(root, env);
+  mkdirSync(parent, { recursive: true });
+  const first = here ? root : mkdtempSync(join(parent, "new-"));
+  try {
+    must(root, "can't make the folder for the braid", ...(here ? ["switch", "-q", "--detach", base] : ["worktree", "add", "-q", "--detach", first, base]));
+    const made = await inner(opts, ["new", title], () => newBraid(first, [title]));
+    const [, number = "", folder = ""] = /^Created (\d{4}) (braids\/\S+)/m.exec(made.stdout) ?? [];
+    const branch = `braid/${folder.slice("braids/".length)}`;
+    must(first, `can't make the branch ${branch}`, "switch", "-q", "--no-track", "-c", branch);
+    // The number is known only now. A folder that can't be renamed (a program has it open) keeps its name: nothing reads it.
+    const named = join(parent, workFolder(number, null));
+    const moved = !here && !existsSync(named) && git(root, "worktree", "move", first, named).status === 0;
+    return { number, folder, branch, root: resolve(moved ? named : first), stderr: made.stderr };
+  } catch (error) {
+    if (here) {
+      git(root, "switch", "-q", before);
+    } else {
+      git(root, "worktree", "remove", "--force", first);
+      rmSync(first, { recursive: true, force: true });
+    }
+    throw error;
+  }
+}
+
+async function takeNew(root: string, title: string, opts: OwnerOptions): Promise<OwnerResult> {
+  const made = await makeBraid(root, title, true, opts);
+  const { number } = made;
+  fillForm(join(made.root, made.folder, "brief.md"));
+  return answer(
+    [`${number} ${title}`, ...where(root, made.root, made.folder, number, title), ...mayDecide(made.root, number)],
+    `write ${made.folder}/brief.md (the form is in it) and commit it; ask the user what is expensive to change later; then braid request-place ${number}`,
+    made.stderr,
+  );
+}
+
+const where = (root: string, folder: string, item: string, id: string, title: string): string[] => [
+  `Folder: ${folder} (work only there)`,
+  `Brief: ${item}/brief.md`,
+  `Title of this thread: ${threadTitle(titleRepoName(root), id, "coordinator", title)} (in T3: t3_thread_update, unless it has it)`,
+];
+
+/** The autonomy in its own words, without the head lines about where the text comes from. */
+const mayDecide = (root: string, number: string): string[] => [`\nWhat you may decide without asking (braid autonomy ${number}):`, autonomyCommand(root, [number]).replace(/^(?:Name from|Text from|Base): .*\n/gm, "")];
+
+/** The hand-off of the owner before; null when none was written. */
+function handoffOf(root: string, number: string): string | null {
+  try {
+    return `\nHand-off of the owner before you:\n${handoffCommand(root, [number])}`;
+  } catch {
+    return null;
+  }
+}
+
+async function takeExisting(root: string, t: ItemRef, opts: OwnerOptions): Promise<OwnerResult> {
+  const { id, number, letter } = t;
+  const base = freshMain(root);
+  const w = await read(root, number, "take", { ...sources(opts), braidOf: number, noDoneDates: true });
+  const { item } = find([w.braid], id, "braid take");
+  const card = letter === null ? w.card : w.card.strands.find((s) => s.id === id);
+  const ended = card?.status === "Dropped" ? "dropped" : card?.lane === "Done" ? "done" : null;
+  if (ended !== null) {
+    throw new UsageError(`${id} is ${ended}; nothing was taken`);
+  }
+  // Another agent works on it: the older skills' coordinator, worker or sprinter, or another owner.
+  const worker = (w.t3.threads.get(id) ?? []).find((a) => a.role === "worker")?.id;
+  const sprinter = letter === null ? sprinterLinks(loadReviews(root)).get(number)?.thread : undefined;
+  const other = [letter === null ? w.t3.coordinators?.get(number)?.id : undefined, worker, sprinter !== undefined && w.t3.states?.get(sprinter) === "running" ? sprinter : undefined].find((a) => a !== undefined && a !== me(opts));
+  if (other !== undefined) {
+    throw new UsageError(`${id} is being worked on by another agent (thread ${other}); nothing was taken`);
+  }
+  const own = tip(w.refs.filter((r) => r.number === number && r.letter === letter));
+  const above = tip(w.refs.filter((r) => r.number === number && r.letter === null));
+  if (letter !== null && above === undefined) {
+    throw new UsageError(`braid ${number} has no branch yet: braid take ${number} first`);
+  }
+  const branch = own === undefined ? `braid/${letter === null ? item.folder.slice("braids/".length) : `${number}/${item.folder.slice(item.folder.lastIndexOf("/") + 1)}`}` : plain(own);
+  const folder = checkoutFor(root, workFolder(number, letter), branch, letter === null ? base : (above?.branch ?? base), opts.env ?? process.env);
+  const file = join(folder, item.folder, "brief.md");
+  const started = lastMove(loadLifecycle(root).get(id))?.kind === "started";
+  const pr = w.github.prs.get(id);
+  const added = !started && pr === undefined && existsSync(file) && fillForm(file);
+  const text = existsSync(file) ? readFileSync(file, "utf8").replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "") : item.brief.body;
+  const open = openOn(root, id);
+  const merge = open.find((r) => r.kind === "review");
+  const asked = open.find((r) => usersOwn(r) || r.to === "pm");
+  const review = `braid request-review ${id}`;
+  const next =
+    merge !== undefined ? `end your turn: ${handleOf(merge)} waits for the merge`
+    : asked !== undefined ? `end your turn: ${handleOf(asked)} waits for an answer, and the board wakes you`
+    : pr?.state === "open" ? `read the newest comments on ${pr.url}; fix what is worth it and ${review}, or braid deliver ${id} --file <summary_file>`
+    : letter === null && w.braid.strands.length > 0 ? `go on with its strands, one after the other (braid take ${id}/<letter>); then the whole: ${review}`
+    : started ? `go on building; then ${review}`
+    : `${unfilled(text).length > 0 ? `complete ${item.folder}/brief.md and commit it; ask the user what is expensive to change later; then ` : ""}braid request-place ${id}`;
+  return answer(
+    [
+      `${id} ${item.brief.title}`,
+      ...where(root, folder, item.folder, id, item.brief.title),
+      pr === undefined ? null : `Pull request: ${pr.url} (${pr.state})`,
+      open.length === 0 ? null : `Open:\n${open.map((r) => `  ${handleOf(r)}: ${r.text} (${usersOwn(r) ? "the user's" : r.to === "pm" ? "the PM's" : "a wait"})`).join("\n")}`,
+      answerThere(text),
+      `\n${text.trim()}`,
+      added ? "\n(The brief lacked parts: their form is at its end.)" : null,
+      handoffOf(root, number),
+      ...mayDecide(folder, number),
+      programmeRunning(root, number) === null ? null : `\n${IN_A_PROGRAMME.replace("<braid_id>", id)}`,
+    ],
+    next,
+    t3Note(w.t3),
+  );
+}
+
+// ---------------------------------------------------------------- request-place
+
+const launchOptions = (o: OwnerOptions): LaunchOptions => ({
+  ...clock(o),
+  src: sources(o),
+  ...(o.gh === undefined ? {} : { gh: o.gh }),
+  ...(o.t3 === undefined ? {} : { t3: o.t3 }),
+  ...(o.signIn === undefined ? {} : { signIn: o.signIn }),
+  ...(o.caches === undefined ? {} : { caches: o.caches }),
+  ...(o.home === undefined ? {} : { home: o.home }),
+  ...(o.traceHome === undefined ? {} : { traceHome: o.traceHome }),
+  ...(o.preflight === undefined ? {} : { preflight: o.preflight }),
+});
+
+/** What a launch refused for a limit or for want of a place says; null for one that went ahead. Something always wakes the owner again. */
+function refused(root: string, id: string, out: OwnerResult, again: string, opts: OwnerOptions): OwnerResult | null {
+  if (out.code !== PAUSE_EXIT && out.code !== NO_PLACE_EXIT) {
+    return null;
+  }
+  const what = out.code === PAUSE_EXIT ? "the end of a usage limit" : "a free place";
+  // In a programme's line its PM is told of the free place and starts the braid again; otherwise an hour's wait does it.
+  const inLine = out.code === NO_PLACE_EXIT && out.stderr.includes("waits in its programme's line");
+  if (!inLine && !openOn(root, id).some((r) => r.to === "self" && r.text === what)) {
+    waitForCommand(root, [id, what, "--until", "1h", ...threadFlag(opts)], requestOptions(opts));
+  }
+  const words = out.stderr.trim().split("\n").filter((l) => !l.includes("is in no line, so nobody is told"));
+  return answer([...words, inLine ? null : "The board wakes you in an hour."], `end your turn; woken, run ${again} again`, "", out.code);
+}
+
+/** `braid request-place`: may I start building? The limits, the free place and the start on record, as for a worker's launch, without an agent. */
+export async function requestPlaceCommand(root: string, args: readonly string[], opts: OwnerOptions = {}): Promise<OwnerResult> {
+  const { positionals } = parse("braid request-place", args, {});
+  const t = itemOf(positionals.length === 1 ? positionals[0] : undefined, "usage: braid request-place <braid_id>");
+  const { id } = t;
+  const at = workRoot(root, t);
+  const { item, braid } = itemAt(at.root, id, "braid request-place");
+  if (t.letter === null && braid.strands.length > 0) {
+    throw new UsageError(`${id} has strands, and each asks for its own place: braid request-place ${id}/<letter>`);
+  }
+  const gaps = unfilled(readFileSync(join(at.root, item.folder, "brief.md"), "utf8"));
+  if (gaps.length > 0) {
+    throw new UsageError(`${item.folder}/brief.md still has open places: ${gaps.join(", ")}; fill them in or take the line out, then run this again`);
+  }
+  commitFolder(at.root, item.folder, `docs(braids): plan ${id}`);
+  push(at.root, at.branch);
+  const argv = ["launch", id, "--role", "worker", ...threadFlag(opts)];
+  // `launch` prints the input for a worker's agent; the owner builds it itself, so that stays unsaid.
+  const out = await launchCommand(at.root, argv.slice(1), { ...launchOptions(opts), owner: true });
+  const no = refused(root, id, out, `braid request-place ${id}`, opts);
+  if (no !== null) {
+    return no;
+  }
+  opts.trace?.(argv, Date.now());
+  return answer([`${id} may be built.`], `build it in ${at.root}, tick each box you have seen work, write ${item.folder}/report.md, commit; then braid request-review ${id}`, out.stderr);
+}
+
+// ---------------------------------------------------------------- request-review
+
+interface Asked {
+  readonly id: string;
+  readonly head: string;
+  readonly pr: number;
+  /** When the review was asked for, ISO. */
+  readonly at: string;
+}
+
+const askedFile = (root: string): string => join(mainCheckout(root), ".braid", "asked-reviews.json");
+
+function readAsked(file: string): Asked[] {
+  try {
+    const all: unknown = JSON.parse(readFileSync(file, "utf8"));
+    return Array.isArray(all) ? (all as Partial<Asked>[]).filter((a): a is Asked => typeof a?.id === "string" && typeof a.head === "string" && typeof a.at === "string" && typeof a.pr === "number") : [];
+  } catch {
+    return []; // none was asked yet
+  }
+}
+
+/** The reviews asked for an item, oldest first. */
+const askedReviews = (root: string, id: string): Asked[] => readAsked(askedFile(root)).filter((a) => a.id === id);
+
+function recordAsked(root: string, asked: Asked): void {
+  const file = askedFile(root);
+  locked(
+    file,
+    () => {
+      const tmp = `${file}.${process.pid}.tmp`;
+      writeFileSync(tmp, `${JSON.stringify([...readAsked(file), asked], null, 2)}\n`);
+      renameRetry(tmp, file);
+    },
+    "the record of asked reviews",
+  );
+}
+
+/** Files nobody has to look at again: the braid's own folder, and texts that instruct no agent. */
+const isText = (path: string): boolean => path.startsWith("braids/") || (/\.md$/i.test(path) && !/(?:^|\/)(?:\.agents\/|\.claude\/|(?:AGENTS|CLAUDE|BRAID|SKILL)\.md$)/i.test(path));
+
+/** The files changed between two commits that need a look; null when it can't be told. */
+function toReview(root: string, from: string, to: string): string[] | null {
+  const r = from === to ? null : git(root, "diff", "--name-only", from, to);
+  return r === null ? [] : r.status !== 0 ? null : r.stdout.split(/\r?\n/).filter((f) => f !== "" && !isText(f));
+}
+
+interface PrRef {
+  readonly number: number;
+  readonly url: string;
+  readonly state: string;
+}
+
+/** The pull request of a branch: the open one, else the newest. */
+function prOf(run: GhRunner, root: string, branch: string): PrRef | null {
+  const found = JSON.parse(gh(run, root, ["pr", "list", "--head", branch, "--state", "all", "--json", "number,url,state"], `can't list the pull requests of ${branch}`)) as PrRef[];
+  return found.find((p) => p.state === "OPEN") ?? found.sort((a, b) => b.number - a.number)[0] ?? null;
+}
+
+/** The subject of the newest commit that changed more than the braid's folder, else the item's name; always with the id. */
+function prTitle(root: string, base: string, item: Item): string {
+  const r = git(root, "log", "-1", "--no-merges", "--format=%s", `origin/${base}..HEAD`, "--", ".", ":(exclude)braids");
+  const title = (r.status === 0 ? r.stdout.trim() : "") || item.brief.title;
+  return title.includes(item.brief.id) ? title : `${title} (${item.brief.id})`;
+}
+
+/** Makes the pull request with the owner's report as its text; a later call never rewrites what stands there. */
+function makePr(run: GhRunner, root: string, base: string, branch: string, item: Item, text: string): PrRef {
+  const folder = mkdtempSync(join(tmpdir(), "braid-pr-"));
+  try {
+    const body = join(folder, "body.md");
+    writeFileSync(body, text);
+    gh(run, root, ["pr", "create", "--base", base, "--head", branch, "--title", prTitle(root, base, item), "--body-file", body], "can't make the pull request");
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+  const pr = prOf(run, root, branch);
+  if (pr === null) {
+    throw new UsageError(`GitHub made the pull request of ${item.brief.id} but doesn't list it yet; run this again`);
+  }
+  return pr;
+}
+
+/** What a reviewer shouldn't have to find: boxes, report and form. */
+function notReadyYet(root: string, item: Item): string[] {
+  const file = join(root, item.folder, "report.md");
+  if (!existsSync(file)) {
+    return [`${item.folder}/report.md is missing. Its form:\n\n${REPORT_FORM}`];
+  }
+  const report = readFileSync(file, "utf8");
+  const boxes = openBoxes(readFileSync(join(root, item.folder, "brief.md"), "utf8"));
+  const problem = reportProblem(report);
+  return [
+    ...(boxes.length === 0 ? [] : [`boxes not ticked: ${boxes.join("; ")} (tick what you have seen work; a goal that changed is the user's)`]),
+    ...(unfilled(report).length === 0 ? [] : [`report.md still has open places: ${unfilled(report).join(", ")}`]),
+    ...(problem === null ? [] : [`report.md ${problem}`]),
+    ...checkBraids(root).errors.filter((e) => e.replaceAll("\\", "/").includes(`${item.folder}/`)),
+  ];
+}
+
+/** `braid request-review`: look at it. Checks what a reviewer shouldn't have to, makes the pull request, and prints the reviewer's first message. */
+export async function requestReviewCommand(root: string, args: readonly string[], opts: OwnerOptions = {}): Promise<OwnerResult> {
+  const { positionals, values } = parse("braid request-review", args, { again: { type: "boolean" } });
+  const t = itemOf(positionals.length === 1 ? positionals[0] : undefined, "usage: braid request-review <braid_id> [--again]");
+  const { id, number, letter } = t;
+  const at = workRoot(root, t);
+  const here = at.root;
+  const { item, braid } = itemAt(here, id, "braid request-review");
+  const loose = git(here, "status", "--porcelain").stdout.split(/\r?\n/).filter((l) => l !== "").map((l) => l.slice(3).replace(/^"|"$/g, "")).filter((p) => !p.startsWith("braids/"));
+  if (loose.length > 0) {
+    throw new UsageError(`not committed: ${loose.join(", ")}; commit it or take it out, then run this again`);
+  }
+  const wrong = notReadyYet(here, item);
+  if (wrong.length > 0) {
+    throw new UsageError(`${id} isn't ready for a review:\n${wrong.map((l) => `- ${l}`).join("\n")}`);
+  }
+  commitFolder(here, item.folder, `docs(braids): report for ${id}`);
+
+  // The same commit again is the same question, not a new round.
+  const head = must(here, "can't read the branch", "rev-parse", "HEAD");
+  const before = askedReviews(root, id);
+  const last = before.at(-1);
+  const again = last?.head === head;
+  const round = again ? before.length : before.length + 1;
+  if (last !== undefined && !again) {
+    if (toReview(here, last.head, head)?.length === 0) {
+      push(here, at.branch);
+      return answer(["Since the last review only texts changed, so none is needed."], `braid deliver ${id} --file <summary_file>`);
+    }
+    if (round > REVIEW_ROUNDS && values["again"] !== true) {
+      return answer(
+        [`${id} had ${before.length} reviews, and that many are not an approval. Whoever merges decides now.`],
+        `braid ask ${id} "<what is still open>" with what works, what is open and why${programmeRunning(root, number) === null ? "" : " (--to pm when the PM merges here without the user)"}, and end your turn; on a yes to one more: braid request-review ${id} --again`,
+        "",
+        1,
+      );
+    }
+  }
+  if (!again) {
+    opts.say?.("running the gate");
+    const code = await (opts.gate ?? ((r: string) => gateCommand(r, [])))(here);
+    if (code !== 0) {
+      return answer([`The gate failed (exit ${code}); nothing was pushed.`], `fix it, then braid request-review ${id}`, "", 1);
+    }
+  }
+  const run = retryingReads(opts.gh ?? runGh);
+  const found = prOf(run, here, at.branch);
+  if (found !== null && found.state !== "OPEN") {
+    throw new UsageError(`pull request #${found.number} of ${id} is ${found.state.toLowerCase()}; nothing was asked`);
+  }
+  push(here, at.branch);
+  const pr = found ?? makePr(run, here, letter === null ? mainBranch(here) : `braid/${braid.folder.slice("braids/".length)}`, at.branch, item, readFileSync(join(here, item.folder, "report.md"), "utf8"));
+
+  const previous = again ? before.at(-2) : last;
+  const focus = [
+    ...(previous === undefined ? [] : [`only what changed since ${previous.head.slice(0, 8)}, and the points still open in the last review`]),
+    ...(letter === null && braid.strands.length > 0 ? ["each strand was reviewed, so look at what they do together"] : []),
+  ].join("; ");
+  const argv = ["launch", id, "--role", "review", "--pr", String(pr.number), ...threadFlag(opts), ...(focus === "" ? [] : ["--focus", focus])];
+  const out = await launchCommand(here, argv.slice(1), launchOptions(opts));
+  const no = refused(root, id, out, `braid request-review ${id}`, opts);
+  if (no !== null) {
+    return no;
+  }
+  opts.trace?.(argv, Date.now());
+  if (!again) {
+    recordAsked(root, { id, head, pr: pr.number, at: (opts.now ?? (() => new Date()))().toISOString() });
+  }
+  return answer(
+    [`Pull request${found === null ? " made" : ""}: ${pr.url}`, `Review ${round} of at most ${REVIEW_ROUNDS}. The input for delegate_task:`, out.stdout],
+    `call delegate_task with it, then braid launch ${id} --role review --child <thread_id_it_gives>, and end your turn; the reviewer's answer wakes you`,
+    out.stderr,
+  );
+}
+
+// ---------------------------------------------------------------- deliver
+
+const DELIVER_USAGE = "usage: braid deliver <braid_id> --file <summary_file>  or, after the yes, braid deliver <braid_id> --merge <commit>";
+
+interface Comment {
+  readonly body: string;
+  readonly createdAt: string;
+  readonly url: string;
+}
+
+/** The reviewer's answer since the review was asked for: the newest comment on the pull request that starts with OK or CHANGES. */
+function reviewSince(run: GhRunner, root: string, asked: Asked): Comment | null {
+  const out = JSON.parse(gh(run, root, ["pr", "view", String(asked.pr), "--json", "comments"], `can't read the comments on #${asked.pr}`)) as { comments?: Comment[] };
+  // A minute's grace: the two clocks are not the same.
+  return (out.comments ?? []).filter((c) => Date.parse(c.createdAt) >= Date.parse(asked.at) - 60_000 && /^\W*(?:OK|CHANGES)\b/.test(c.body)).at(-1) ?? null;
+}
+
+/** The summary as the merge request's context: in labelled parts, not too long. Pictures stay on the page. */
+export function contextOf(summary: string): string {
+  const text = summary
+    .replace(/^﻿/, "")
+    .replace(/\r\n/g, "\n")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/^#{1,4}\s+(.+?)\s*$/gm, "**$1**")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  const labelled = /^\s*(?:[-*]\s+)?\*\*[^*]+\*\*/m.test(text) ? text : `**What you have now:** ${text}`;
+  if (labelled.length <= CONTEXT_MAX) {
+    return labelled;
+  }
+  const more = "\n\n**More:** on the result page in the chat.";
+  const cut = labelled.slice(0, CONTEXT_MAX - more.length);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf("\n"), CONTEXT_MAX / 2))}${more}`;
+}
+
+const acceptOptions = (o: OwnerOptions) => ({ ...sources(o), ...clock(o), ...(o.sleep === undefined ? {} : { sleep: o.sleep }), ...(o.say === undefined ? {} : { progress: o.say }) });
+
+/** `braid deliver`: it is finished. Waits for the checks, accepts it, makes the result page, and merges it or hands it to whoever merges. */
+export async function deliverCommand(root: string, args: readonly string[], cwd: string, opts: OwnerOptions = {}): Promise<OwnerResult> {
+  const { positionals, values } = parse("braid deliver", args, { file: { type: "string" }, merge: { type: "string" } });
+  const t = itemOf(positionals.length === 1 ? positionals[0] : undefined, DELIVER_USAGE);
+  const file = str(values, "file");
+  const commit = str(values, "merge");
+  if (file !== undefined && commit === undefined) {
+    return await handOn(root, t, resolve(cwd, file), opts);
+  }
+  if (commit !== undefined && file === undefined) {
+    return await mergeNow(root, t, commit, opts);
+  }
+  throw new UsageError(DELIVER_USAGE);
+}
+
+async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions): Promise<OwnerResult> {
+  const { id, number, letter } = t;
+  if (!existsSync(file)) {
+    throw new UsageError(`can't read the summary ${file}; nothing changed`);
+  }
+  const summary = readFileSync(file, "utf8");
+  const context = contextOf(summary);
+  // Before anything is recorded: the request it goes into is public.
+  checkPublicText(root, REQUESTS_BRANCH, [["the summary", context]], "nothing changed");
+  const at = workRoot(root, t);
+  const { item } = itemAt(at.root, id, "braid deliver");
+  const review = `braid request-review ${id}`;
+  const fail = (why: string): never => {
+    throw new UsageError(`${id} not delivered: ${why}; nothing changed`);
+  };
+  const run = retryingReads(opts.gh ?? runGh);
+  const ref = prOf(run, at.root, at.branch) ?? fail(`it has no pull request: ${review}`);
+  const last = askedReviews(root, id).at(-1) ?? fail(`it had no review: ${review}`);
+  if (ref.state !== "OPEN") {
+    fail(`pull request #${ref.number} is ${ref.state.toLowerCase()}${ref.state === "MERGED" ? ` (braid accept ${id} puts that on record)` : ""}`);
+  }
+  const head = view(run, at.root, ref.number).headRefOid;
+  if (commitOf(at.root, "HEAD") !== head || git(at.root, "status", "--porcelain").stdout.trim() !== "") {
+    fail(`your folder isn't what the pull request has (${head.slice(0, 7)}): commit, then ${review}`);
+  }
+  const unseen = toReview(at.root, last.head, head);
+  if (unseen === null || unseen.length > 0) {
+    fail(`changed since the last review: ${unseen?.join(", ") ?? "it can't be told what"}; ${review}`);
+  }
+  const said = reviewSince(run, at.root, last) ?? fail(`the reviewer hasn't answered on ${ref.url} yet (a comment that starts with OK or CHANGES)`);
+
+  const page = (foot: string): string => {
+    const out = join(artifactsDir(opts.home ?? braidHome()), originRepoName(root), number, letter === null ? "result.html" : `result-${letter}.html`);
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, resultPage({ id, title: item.brief.title, markdown: summary, folder: dirname(file), foot }));
+    return out;
+  };
+  const show = (path: string): string => `show the user ${path} (in T3: html_render with its path)`;
+  const open = openOn(root, id).find((r) => r.kind === "review" && r.head === head);
+  if (open !== undefined) {
+    return answer([`${id} is delivered already: ${handleOf(open)} waits for the merge.`], `${show(page(`Waits for the merge: ${ref.url}`))}, unless you did; end your turn`);
+  }
+
+  opts.say?.("waiting for the checks on GitHub");
+  const wait = ["pr", "wait", String(ref.number), "--item", id, "--head", head, "--timeout", CHECKS_MINUTES];
+  const checks = await inner(opts, wait, () => prWaitCommand(at.root, wait.slice(2), { gh: run, ...(opts.sleep === undefined ? {} : { sleep: opts.sleep }) }));
+  if (checks.code !== 0) {
+    const next = checks.code === 3 ? "run the same braid deliver again; it goes on waiting" : checks.code === 1 ? `find out why, fix it, then ${review}` : `look at ${ref.url}, then run the same braid deliver again`;
+    return answer([checks.stdout], next, "", checks.code);
+  }
+
+  const programme = letter === null ? programmeRunning(root, number) : null;
+  const accept = ["accept", id, "--head", head, "--review", said.url, ...threadFlag(opts)];
+  const from = answerThere(item.brief.body);
+  if (programme === null && mergesItself(at.root, number, letter)) {
+    const argv = [...accept, "--merge", "--preset"];
+    const merged = await inner(opts, argv, () => acceptCommand(at.root, argv.slice(1), acceptOptions(opts)));
+    return answer(
+      [merged, await tidy(root, t, opts), from],
+      letter === null ? `${show(page(`Merged: ${ref.url}`))}; that is the end` : `reread the rest of the plan of ${number}: does it still fit? Then its next strand, or the whole`,
+    );
+  }
+  // A strand is accepted with its merge, so only the request goes out before the yes.
+  const accepted = letter !== null ? null : await inner(opts, accept, () => acceptCommand(at.root, accept.slice(1), acceptOptions(opts)));
+  const hand = ["handover", id, "--head", head, "--context", context, ...(programme === null ? [] : ["--to", "pm"]), ...threadFlag(opts)];
+  const handed = await inner(opts, hand, () => handoverCommand(at.root, hand.slice(1), requestOptions(opts)));
+  // The recap `handover` prints below its own lines is for the coordinator's message, which the page replaces.
+  return answer(
+    [accepted, handed.split("\n\n")[0] ?? "", from],
+    `${show(page(programme === null ? `Waits for your merge on the board: ${ref.url}` : `The programme merges it: ${ref.url}`))} and end your turn; ${programme === null ? "the board wakes you with the yes" : "its PM merges it or brings it to the user"}`,
+  );
+}
+
+/** Whether the braid's own autonomy lets its owner merge this pull request; `accept --preset` checks it again, on the base too. */
+function mergesItself(root: string, number: string, letter: string | null): boolean {
+  const merge = /^merge:\s*(\S+)/m.exec(autonomyCommand(root, [number]))?.[1];
+  return merge === "all" || (merge === "strands" && letter !== null);
+}
+
+/** Clears what the agents of a merged braid leave, their checkouts and the branch. The folder in use stays for the board's clean-up. */
+async function tidy(root: string, t: ItemRef, opts: OwnerOptions): Promise<string | null> {
+  if (t.letter !== null) {
+    return null;
+  }
+  const argv = ["clean", t.number, "--yes"];
+  try {
+    await inner(opts, argv, () => cleanCommand(mainCheckout(root), argv.slice(1), { ...sources(opts), ...(opts.home === undefined ? {} : { home: opts.home }) }, opts.env ?? process.env, opts.now ?? (() => new Date())));
+    return "Cleaned up what the agents left.";
+  } catch (error) {
+    return `The clean-up didn't finish (${firstLineOf(error)}); the merge stands.`;
+  }
+}
+
+/** `--merge <commit>`: the user's or the PM's yes to exactly that commit. */
+async function mergeNow(root: string, t: ItemRef, commit: string, opts: OwnerOptions): Promise<OwnerResult> {
+  const { id, number, letter } = t;
+  if (!/^[0-9a-f]{7,40}$/i.test(commit)) {
+    throw new UsageError(`--merge needs the commit the yes was for; got: ${commit}`);
+  }
+  const request = loadRecord(root).requests.filter((r) => r.id === id && r.kind === "review" && r.head?.startsWith(commit.toLowerCase()) === true).at(-1);
+  if (request === undefined || request.state === "withdrawn") {
+    throw new UsageError(`${id} not merged: ${commit.slice(0, 7)} ${request === undefined ? "was never delivered" : "is no longer asked for"}, so no yes can be for it: braid deliver ${id} --file <summary_file>; nothing changed`);
+  }
+  const mine = me(opts);
+  const running = letter === null ? programmeRunning(root, number) : null;
+  const programme = running !== null && (mine === null || threadShort(mine) === threadShort(running.plan.thread ?? undefined)) ? running : null;
+  // The PM on its own: the merge stands on the programme's autonomy, which `accept --programme` checks. In every other case on the user's yes.
+  const pms = programme !== null && request.state === "open" && request.to === "pm" && request.forwarded === undefined;
+  if (pms) {
+    const life = loadLifecycle(root);
+    if (!programme.plan.rows.some((r) => r.braid !== null && r.braid !== number && life.get(r.braid)?.events.some((e) => e.kind === "done") === true)) {
+      throw new UsageError(`${id} not merged: it is the first braid of pm/${programme.slug}, and the user merges that one whatever the autonomy says: braid forward ${handleOf(request)} --note "<your_remark_in_one_line>"; nothing changed`);
+    }
+  }
+  const { item } = itemAt(root, id, "braid deliver");
+  const last = askedReviews(root, id).at(-1);
+  const link = last === undefined ? undefined : reviewSince(retryingReads(opts.gh ?? runGh), root, last)?.url;
+  if (request.state === "open" && request.forwarded !== undefined) {
+    // What was brought to the user stays theirs until it is answered: this is the answer.
+    const yes = ["answer", handleOf(request), `Merge #${request.pr ?? ""} at ${commit}`, "--from", "user", ...threadFlag(opts)];
+    await inner(opts, yes, () => answerCommand(root, root, yes.slice(1), requestOptions(opts)));
+  }
+  const argv = ["accept", id, "--head", commit, "--merge", ...(pms ? ["--programme"] : []), ...(link === undefined ? [] : ["--review", link]), ...threadFlag(opts)];
+  const merged = await inner(opts, argv, () => acceptCommand(root, argv.slice(1), acceptOptions(opts)));
+  return answer(
+    [merged, await tidy(root, t, opts), answerThere(item.brief.body)],
+    programme !== null ? `braid programme start-next ${programme.slug}` : letter === null ? "tell the user in one line that it is merged; that is the end" : `go on with the next strand of ${number}, or with the whole`,
+  );
+}

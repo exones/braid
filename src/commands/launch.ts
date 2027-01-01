@@ -70,6 +70,8 @@ export interface LaunchOptions {
   readonly traceHome?: string;
   /** Where the machine thresholds are read (default `~/.braid`). */
   readonly home?: string;
+  /** `braid request-place`: the braid's owner builds it itself, so the limits and the place are those of its own model (`models.coordinator`), not a worker's. */
+  readonly owner?: boolean;
   /** Why nothing may start here (`braid doctor`'s quick checks); none when absent. */
   readonly preflight?: (root: string) => Promise<readonly string[]>;
 }
@@ -162,7 +164,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   if (refused.length > 0) {
     throw new UsageError(`braid launch: ${refused.join("; ")}; nothing was started (braid doctor checks the rest)`);
   }
-  const modelsKey = role === "sprinter" && readModelLines(root).some((l) => l.role === "sprinter" || l.role.startsWith("sprinter.")) ? "sprinter" : r.models;
+  const modelsKey = role === "sprinter" && readModelLines(root).some((l) => l.role === "sprinter" || l.role.startsWith("sprinter.")) ? "sprinter" : opts.owner === true && role === "worker" ? "coordinator" : r.models;
 
   // 1. The limits check for the role's model.
   const checked = limitsCommand(root, ["--role", modelsKey, ...(label("tier") === null ? [] : ["--tier", label("tier") ?? ""]), ...(label("kind") === null ? [] : ["--kind", label("kind") ?? ""])], { ...(opts.caches === undefined ? {} : { caches: opts.caches }), ...(opts.now === undefined ? {} : { now: opts.now() }), ...(opts.home === undefined ? {} : { home: opts.home }) });

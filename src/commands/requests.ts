@@ -122,14 +122,16 @@ function braidHere(root: string, number: string): Braid | undefined {
   }
 }
 
-/** The PM's thread named by the braid's brief (`PM-run (thread <id>)`), or null. */
+/** The PM's thread: named by the braid's brief (`PM-run (thread <id>)`), its sprinter's launch, or the running programme it is a row of; null without one. */
 export function pmOfBraid(root: string, id: string): string | null {
   const braid = braidOf(root, id.slice(0, 4));
   if (braid === undefined) {
     return null;
   }
   // The brief's line wins; else the PM a sprinter of the braid was launched under (0134), the newest launch when several.
-  return PM_RUN.exec(braid.brief.body)?.[1] ?? sprinterLinks(loadReviews(root)).get(braid.number)?.pm ?? null;
+  const named = PM_RUN.exec(braid.brief.body)?.[1] ?? sprinterLinks(loadReviews(root)).get(braid.number)?.pm;
+  // Neither says it: the running programme whose rows hold the braid, as the board ties it (`braid take` writes no such line).
+  return named ?? readPlansSync(root).find((p) => planRuns(p.plan) && p.plan.rows.some((r) => r.braid === braid.number && r.state !== "dropped"))?.plan?.thread ?? null;
 }
 
 /**
@@ -154,7 +156,7 @@ function addressee(root: string, values: Parameters<typeof str>[0], id: string):
   }
   const pm = pmOfBraid(root, id);
   if (pm === null) {
-    throw new UsageError(`${id} not opened: --to pm needs the PM's thread: braid ${id.slice(0, 4)}'s brief has no "PM-run (thread <id>)" line and no sprinter of it was launched under a PM (braid launch --role sprinter --thread <pm>); nothing changed`);
+    throw new UsageError(`${id} not opened: --to pm needs the PM's thread: braid ${id.slice(0, 4)}'s brief has no "PM-run (thread <id>)" line and no sprinter of it was launched under a PM (braid launch --role sprinter --thread <pm>), and no running programme has it in its rows; nothing changed`);
   }
   return { to: "pm", pm };
 }

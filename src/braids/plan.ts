@@ -348,6 +348,24 @@ export function setQueue(text: string, queue: readonly QueueEntry[]): string {
   return bom + all.join(eol);
 }
 
+/** The plan file's text with a braid added as its last row, and as the last one in its line (`braid programme add-braid`). */
+export function addRow(text: string, row: Omit<PlanRow, "old">, queue: readonly QueueEntry[]): string {
+  const { all, eol, bom, end } = planLines(text);
+  const line = `${row.row} | ${row.braid ?? "-"} | ${row.title.replaceAll("|", "/")} | ${row.state}`;
+  const item = `  - ${/^[\w |./,()+-]+$/.test(line) ? line : JSON.stringify(line)}`;
+  const at = all.findIndex((l, i) => i > 0 && i < end && /^rows:/.test(l));
+  if (at === -1) {
+    all.splice(end, 0, "rows:", item);
+  } else {
+    let stop = at + 1;
+    while (stop < end && /^\s+-\s/.test(all[stop] ?? "")) {
+      stop++;
+    }
+    all.splice(stop, 0, item);
+  }
+  return setQueue(bom + all.join(eol), queue);
+}
+
 /** The plan's lines (no BOM), its line ending, its BOM and the index of the front matter's closing `---`. */
 function planLines(text: string): { all: string[]; eol: string; bom: string; end: number } {
   const eol = /\r\n/.test(text) ? "\r\n" : "\n";
@@ -431,16 +449,18 @@ export function braidsNamed(text: string): string[] | null {
 }
 
 /** The plan file's text with `- <day>: <entry>` added as the last item of its `## Change log` section; the section is added at the end when it has none. */
-export function addChangeLog(text: string, day: string, entry: string): string {
+export const addChangeLog = (text: string, day: string, entry: string): string => addItem(text, "Change log", `- ${day}: ${entry}`);
+
+/** The plan file's text with the line `item` added at the end of its `## <section>`; the section is added at the end when it has none. */
+export function addItem(text: string, section: string, item: string): string {
   const { all, eol, bom, end } = planLines(text);
-  const item = `- ${day}: ${entry}`;
-  const head = all.findIndex((l, i) => i > end && /^##\s+Change log\s*$/i.test(l));
+  const head = all.findIndex((l, i) => i > end && l.trim().toLowerCase() === `## ${section.toLowerCase()}`);
   if (head === -1) {
     let last = all.length;
     while (last > end + 1 && (all[last - 1] ?? "").trim() === "") {
       last--;
     }
-    all.splice(last, all.length - last, "", "## Change log", "", item, "");
+    all.splice(last, all.length - last, "", `## ${section}`, "", item, "");
     return bom + all.join(eol);
   }
   let stop = all.findIndex((l, i) => i > head && /^#{1,2}\s/.test(l));
@@ -449,7 +469,8 @@ export function addChangeLog(text: string, day: string, entry: string): string {
   while (after > head + 1 && (all[after - 1] ?? "").trim() === "") {
     after--;
   }
-  all.splice(after, 0, item);
+  // An empty section: a blank line under its heading, and the file's last line ends.
+  all.splice(after, 0, ...(after === head + 1 ? ["", item, ...(after >= all.length ? [""] : [])] : [item]));
   return bom + all.join(eol);
 }
 
