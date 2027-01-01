@@ -255,6 +255,8 @@ test("what the reviewer wants changed isn't merged without a look, a stranger's 
   assert.equal(p.bodies.length, 0);
   writeFileSync(report, REPORT);
   git(b.dir, "commit", "-q", "-am", "docs: report again");
+  await assert.rejects(owner.requestReviewCommand(b.dir, [b.id], p.opts), /a commit not pushed yet .*git commit --amend/, "the commit before still holds it");
+  git(b.dir, "reset", "-q", "--soft", "HEAD~2");
   await owner.requestReviewCommand(b.dir, [b.id], p.opts);
   const summary = join(scratch, "s6.md");
   writeFileSync(summary, "Done.\n");
@@ -266,8 +268,8 @@ test("what the reviewer wants changed isn't merged without a look, a stranger's 
   assert.equal(p.merges.length, 0, out.stdout);
   const asked = loadRequests(p.root).find((x) => x.id === b.id);
   assert.match(asked?.context ?? "", /asked for changes:\*\* https:\/\/x\/pr#c9/);
-  answerCommand(p.root, p.root, [b.id, "No, do not merge this yet", "--from", "user"], p.opts);
-  await assert.rejects(owner.deliverCommand(b.dir, [b.id, "--merge", asked?.head ?? ""], b.dir, p.opts), /which is no yes to a merge/);
+  answerCommand(p.root, p.root, [b.id, "Fix the button colour first, then merge it", "--from", "user"], p.opts);
+  await assert.rejects(owner.deliverCommand(b.dir, [b.id, "--merge", asked?.head ?? ""], b.dir, p.opts), /which is no plain yes/);
   assert.equal(p.merges.length, 0);
 });
 
@@ -364,12 +366,26 @@ test("a programme: planned, started in order, delivered to its PM, the first bra
   resetGithubMemory();
   await assert.rejects(owner.deliverCommand(p.root, ["3", "--merge", head], p.root, pm), /first braid of pm\/invoice-export, and the user merges that one/);
   // Nor does its owner, before the PM brought it to the user; and after that the PM can't give the yes in the user's place.
-  await assert.rejects(owner.deliverCommand(dir, ["3", "--merge", head], dir, p.opts), /first braid of pm\/invoice-export/);
+  await assert.rejects(owner.deliverCommand(dir, ["3", "--merge", head], dir, p.opts), /it is with the PM \(.*braid answer/);
   forwardCommand(p.root, ["3", "--note", "fine"], pm);
   await assert.rejects(owner.deliverCommand(p.root, ["3", "--merge", head], p.root, pm), /it waits for the user/);
   assert.equal(p.merges.length, 0);
+
+  // The user wants something else after all, while it waits for their merge: built, reviewed and brought again; the old yes is void.
+  write(dir, "pdf.txt", "two\n");
+  git(dir, "commit", "-q", "-am", "fix: as the user said");
+  resetGithubMemory();
+  await owner.requestReviewCommand(dir, ["3"], p.opts);
+  answered(p);
+  resetGithubMemory();
+  await owner.deliverCommand(dir, ["3", "--file", join(scratch, "s5.md")], dir, p.opts);
+  const newer = loadRequests(p.root).filter((r) => r.id === "0003");
+  assert.deepEqual(newer.map((r) => [r.kind, r.to, r.head === head]), [["review", "pm", false]]);
+  await assert.rejects(owner.deliverCommand(dir, ["3", "--merge", head], dir, p.opts));
+  const head2 = newer[0]?.head ?? "";
+  forwardCommand(p.root, ["3", "--note", "now with two"], pm);
   await assert.rejects(owner.deliverCommand(dir, ["3", "--merge", "abcdef1"], dir, p.opts), /was never delivered/);
-  await owner.deliverCommand(dir, ["3", "--merge", head], dir, p.opts);
+  await owner.deliverCommand(dir, ["3", "--merge", head2], dir, p.opts);
   assert.equal(p.merges.length, 1);
   assert.match((await run("take", "invoice-export")).stdout, /Done: 0003 First: the PDF/);
   await run("start-next", "invoice-export");
