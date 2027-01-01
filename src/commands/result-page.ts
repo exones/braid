@@ -1,24 +1,28 @@
 // The result page of `braid deliver`: a few lines of Markdown made into one HTML page with the same look everywhere. Its visible outline
-// makes it stand out in a chat. The page is one file: pictures are put into it, so it also shows where local files can't be read.
+// makes it stand out in a chat. The page is one file: pictures and clips are put into it, so it also shows where local files can't be read.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, isAbsolute, resolve } from "node:path";
 
 const IMAGE_TYPES: Readonly<Record<string, string>> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
+/** A short recording, shown with its play button. */
+const CLIP_TYPES: Readonly<Record<string, string>> = { ".mp4": "video/mp4", ".webm": "video/webm" };
 /** A bigger picture is named instead of shown. */
 const IMAGE_MAX = 5 * 1024 * 1024;
+const CLIP_MAX = 10 * 1024 * 1024;
 
 const escape = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** The picture as the page holds it, or its words when it can't be read. */
+/** The picture or clip as the page holds it, or its words when it can't be read. */
 function picture(alt: string, target: string, folder: string): string {
-  const shown = (src: string): string => `<img src="${src}" alt="${alt}">`;
+  const clip = CLIP_TYPES[extname(target).toLowerCase()];
+  const shown = (src: string): string => (clip === undefined ? `<img src="${src}" alt="${alt}">` : `<video src="${src}" aria-label="${alt}" controls muted playsinline></video>`);
   if (/^https:\/\//.test(target)) {
     return shown(target);
   }
   const file = isAbsolute(target) ? target : resolve(folder, target);
-  const type = IMAGE_TYPES[extname(file).toLowerCase()];
-  return type === undefined || !existsSync(file) || statSync(file).size > IMAGE_MAX
-    ? `<em>${alt === "" ? "picture" : alt} (not shown: ${type === undefined ? "no picture file" : existsSync(file) ? "larger than 5 MB" : "file not found"})</em>`
+  const type = IMAGE_TYPES[extname(file).toLowerCase()] ?? clip;
+  return type === undefined || !existsSync(file) || statSync(file).size > (clip === undefined ? IMAGE_MAX : CLIP_MAX)
+    ? `<em>${alt === "" ? "picture" : alt} (not shown: ${type === undefined ? "no picture or clip" : existsSync(file) ? `larger than ${clip === undefined ? 5 : 10} MB` : "file not found"})</em>`
     : shown(`data:${type};base64,${readFileSync(file).toString("base64")}`);
 }
 
@@ -110,7 +114,7 @@ h2 { font-size: 18px; margin: 22px 0 6px; }
 h3 { font-size: 16px; margin: 16px 0 4px; }
 p, ul, ol { margin: 8px 0; }
 ul, ol { padding-left: 22px; }
-img { display: block; max-width: 100%; margin: 12px 0; border-radius: 10px; border: 1px solid var(--tint); }
+img, video { display: block; max-width: 100%; margin: 12px 0; border-radius: 10px; border: 1px solid var(--tint); }
 code { background: var(--tint); border-radius: 5px; padding: 1px 5px; font-size: 14px; }
 pre { background: var(--tint); border-radius: 10px; padding: 12px; overflow-x: auto; }
 pre code { padding: 0; }
