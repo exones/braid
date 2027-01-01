@@ -12,6 +12,13 @@
       "at": "2027-01-01T01:02:10.754Z",
       "thread": "thread:delegated-task:command%3Amcp%3A3366bb29-0049-4ba3-a418-96c779d9676a%3Adelegate-task%3A70ede798-0272-43d7-963e-e1fc31070d8e",
       "branch": "braid/0227-a-planned-merge-isn-t-shown-as-a"
+    },
+    {
+      "kind": "accepted",
+      "at": "2027-01-01T02:35:33.234Z",
+      "head": "3ae58912062947760a06d030a908f1fdc6ff54b0",
+      "review": "https://github.com/exones/braid/pull/879#issuecomment-8270998557",
+      "thread": "thread:delegated-task:command%3Amcp%3A3366bb29-0049-4ba3-a418-96c779d9676a%3Adelegate-task%3A70ede798-0272-43d7-963e-e1fc31070d8e"
     }
   ]
 }
