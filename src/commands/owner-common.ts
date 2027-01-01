@@ -187,6 +187,9 @@ export function freshMain(root: string): string {
 export function checkoutFor(root: string, folderName: string, branch: string, from: string, env: NodeJS.ProcessEnv): string {
   const has = worktrees(root).find((w) => w.branch === branch);
   if (has !== undefined) {
+    if (sameFolder(has.path, mainCheckout(root))) {
+      throw new UsageError(`${branch} is checked out in the main checkout, where the user may be working: it has to stand on another branch first; nothing was taken`);
+    }
     // Someone may have pushed to it since; a folder with own changes stays as it is.
     git(has.path, "merge", "-q", "--ff-only", `origin/${branch}`);
     return resolve(has.path);

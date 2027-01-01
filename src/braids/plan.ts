@@ -361,7 +361,9 @@ export function addRow(text: string, row: Omit<PlanRow, "old">, queue: readonly 
     while (stop < end && /^\s+-\s/.test(all[stop] ?? "")) {
       stop++;
     }
-    all.splice(stop, 0, item);
+    // A row that held the place of a braid to come is filled.
+    const held = all.findIndex((l, i) => i > at && i < stop && new RegExp(`^\\s+-\\s+["']?${row.row} \\|`).test(l));
+    all.splice(held === -1 ? stop : held, held === -1 ? 0 : 1, item);
   }
   return setQueue(bom + all.join(eol), queue);
 }
