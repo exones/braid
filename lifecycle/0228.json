@@ -6,6 +6,12 @@
       "at": "2027-01-01T10:57:43.848Z",
       "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
       "folder": "0228-a-merged-pr-is-found-when-its-branch-has"
+    },
+    {
+      "kind": "started",
+      "at": "2027-01-01T10:58:50.857Z",
+      "thread": "thread:delegated-task:command%3Amcp%3Ad34cd9be-54e9-44f2-adaf-b0ec37028ad1%3Adelegate-task%3A0104ceb8-0052-46a7-8b85-95bf88912535",
+      "branch": "braid/0228-a-merged-pr-is-found-when-its-branch-has"
     }
   ]
 }
