@@ -58,7 +58,8 @@ MERGE
                                        braid deliver <braid_id> --merge <commit>
   ELSE:                                braid forward <request_name> --note "<your_remark_in_one_line>"
                                        the board brings the user's yes to its owner, who merges;
-                                       IF they say yes here: braid deliver <braid_id> --merge <commit>
+                                       IF they say yes here: braid answer <request_name> "Merge it: <their_words>" --from user,
+                                       then braid deliver <braid_id> --merge <commit>
   IF the user can now do something new: show them the result page and go on; their remarks are a CHANGE
   RUN
 
