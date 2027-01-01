@@ -452,6 +452,7 @@ test("a programme: planned, started in order, delivered to its PM, the first bra
   resetGithubMemory();
   const taken = await owner.takeCommand(p.root, ["3"], p.opts);
   assert.match(taken.stdout, /The invoice as PDF\.[\s\S]*## Completion[\s\S]*This braid is part of a programme/);
+  assert.match(taken.stdout, /- your question would change a rule of the project \(AGENTS\.md, BRAID\.md\), or its answer holds for other braids too; the PM brings it to the user/);
   const dir = folderOf(taken);
   const item = "braids/0003-first-the-pdf";
   const brief = join(dir, item, "brief.md");

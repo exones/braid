@@ -62,6 +62,7 @@ const IN_A_PROGRAMME = `This braid is part of a programme. Its PM decides what r
 - your plan touches something another running braid also changes, or that others build on,
 - the job grows past about twice what was planned, or should become several,
 - something outside your braid blocks you, and the PM can move it,
+- your question would change a rule of the project (AGENTS.md, BRAID.md), or its answer holds for other braids too; the PM brings it to the user if it is the user's,
 - a brief planned a while ago no longer fits what is in main now: its goal, a decision in it, or all of it is there already,
 - the PM merges here without the user, and the third review still left something open:
 braid ask <braid_id> "<what>" --to pm --context-file <context_file>`;
