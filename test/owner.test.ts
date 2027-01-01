@@ -45,8 +45,21 @@ function project(preset = "") {
   git(w.root, "checkout", "-q", "-B", "main", "origin/main");
   const reviews: { body: string; createdAt: string; url: string }[] = [];
   const bodies: string[] = [];
+  const drafts = new Set<number>();
   const gh = (root: string, args: readonly string[]) => {
+    if (args[1] === "ready") {
+      const pr = Number(args[2]);
+      args.includes("--undo") ? drafts.add(pr) : drafts.delete(pr);
+      return ok("");
+    }
+    if (args[1] === "list" && args.includes("number,url,state,isDraft")) {
+      const r = w.opts.gh(root, args);
+      return { ...r, stdout: JSON.stringify((JSON.parse(r.stdout) as { number: number }[]).map((x) => ({ ...x, isDraft: drafts.has(x.number) }))) };
+    }
     if (args[1] === "create") {
+      if (args.includes("--draft")) {
+        drafts.add(21 + bodies.length);
+      }
       const at = (flag: string) => args[args.indexOf(flag) + 1] ?? "";
       bodies.push(`${at("--title")}\n${readFileSync(at("--body-file"), "utf8")}`);
       w.prs.push({ number: 20 + bodies.length, branch: at("--head"), base: at("--base"), state: "OPEN", checks: "SUCCESS", mergeable: "MERGEABLE" });
@@ -64,7 +77,7 @@ function project(preset = "") {
     gate: (root: string) => Promise.resolve(gates.push(root) * 0),
     trace: (argv: readonly string[]) => void traced.push(argv[0] ?? ""),
   };
-  return { ...w, opts, reviews, bodies, gates, traced, home };
+  return { ...w, opts, reviews, bodies, drafts, gates, traced, home };
 }
 
 const write = (root: string, path: string, text: string) => {
@@ -240,6 +253,30 @@ test("a later review sees only what changed; texts need none; after three whoeve
   git(b.dir, "push", "-q");
   await assert.rejects(owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts), /changed since the last review: pdf\.txt/);
   assert.equal((await owner.requestReviewCommand(b.dir, [b.id, "--again"], p.opts)).code, 0);
+});
+
+test("a pull request is a draft until it is delivered, and again while work on it goes on; without drafts it is a plain one", async () => {
+  const p = project();
+  const b = await built(p);
+  await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  assert.deepEqual([...p.drafts], [21], "made as a draft");
+  const summary = join(scratch, "draft.md");
+  writeFileSync(summary, "Done.\n");
+  answered(p);
+  resetGithubMemory();
+  assert.equal((await owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts)).code, 0);
+  assert.deepEqual([...p.drafts], [], "delivered: may be merged");
+  write(b.dir, "pdf.txt", "two\n");
+  git(b.dir, "commit", "-q", "-am", "fix: it");
+  resetGithubMemory();
+  await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  assert.deepEqual([...p.drafts], [21], "a draft again");
+
+  const free = project();
+  const f = await built(free);
+  const gh = (root: string, args: readonly string[]) => (args.includes("--draft") ? { status: 1, stdout: "", stderr: "pull request create failed: GraphQL: Draft pull requests are not supported in this repository. (createPullRequest)" } : free.opts.gh(root, args));
+  assert.match((await owner.requestReviewCommand(f.dir, [f.id], { ...free.opts, gh })).stdout, /^Pull request made: /);
+  assert.deepEqual([free.bodies.length, free.drafts.size], [1, 0]);
 });
 
 test("a failed gate or check stops it, and a private detail in the summary is refused before anything is recorded", async () => {
@@ -610,4 +647,6 @@ test("the page and the request's text from one summary", () => {
   assert.equal(owner.contextOf("**A:** b\n\n![shot](C:/x/y.png)"), "**A:** b");
   const html = htmlOf("| a | b |\n|---|---|\n| `<x>` | **2** |\n\n1. one\n2. two\n\n<script>", ".");
   assert.match(html, /<th>a<\/th>[\s\S]*<td><code>&lt;x&gt;<\/code><\/td><td><strong>2<\/strong><\/td>[\s\S]*<ol>\n<li>one<\/li>[\s\S]*&lt;script&gt;/);
+  writeFileSync(join(scratch, "clip.mp4"), "x");
+  assert.equal(htmlOf("![adding one](clip.mp4)", scratch), '<p>\n<video src="data:video/mp4;base64,eA==" aria-label="adding one" controls muted playsinline></video>\n</p>');
 });

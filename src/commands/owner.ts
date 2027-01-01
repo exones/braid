@@ -435,11 +435,12 @@ interface PrRef {
   readonly number: number;
   readonly url: string;
   readonly state: string;
+  readonly isDraft?: boolean;
 }
 
 /** The pull request of a branch: the open one, else the newest. */
 function prOf(run: GhRunner, root: string, branch: string): PrRef | null {
-  const found = JSON.parse(gh(run, root, ["pr", "list", "--head", branch, "--state", "all", "--json", "number,url,state"], `can't list the pull requests of ${branch}`)) as PrRef[];
+  const found = JSON.parse(gh(run, root, ["pr", "list", "--head", branch, "--state", "all", "--json", "number,url,state,isDraft"], `can't list the pull requests of ${branch}`)) as PrRef[];
   return found.find((p) => p.state === "OPEN") ?? found.sort((a, b) => b.number - a.number)[0] ?? null;
 }
 
@@ -450,13 +451,24 @@ function prTitle(root: string, base: string, item: Item): string {
   return title.includes(item.brief.id) ? title : `${title} (${item.brief.id})`;
 }
 
-/** Makes the pull request with the owner's report as its text; a later call never rewrites what stands there. */
+/**
+ * Makes the pull request with the owner's report as its text; a later call never rewrites what stands there. It is a draft, so GitHub
+ * lets nobody merge it, until `deliver` says it is ready. GitHub has no drafts for private projects of a free account: there it is a plain one.
+ */
 function makePr(run: GhRunner, root: string, base: string, branch: string, item: Item, text: string): PrRef {
   const folder = mkdtempSync(join(tmpdir(), "braid-pr-"));
   try {
     const body = join(folder, "body.md");
     writeFileSync(body, text);
-    gh(run, root, ["pr", "create", "--base", base, "--head", branch, "--title", prTitle(root, base, item), "--body-file", body], "can't make the pull request");
+    const create = ["pr", "create", "--base", base, "--head", branch, "--title", prTitle(root, base, item), "--body-file", body];
+    try {
+      gh(run, root, [...create, "--draft"], "can't make the pull request");
+    } catch (error) {
+      if (!/draft pull requests are not supported/i.test(error instanceof Error ? error.message : "")) {
+        throw error;
+      }
+      gh(run, root, create, "can't make the pull request");
+    }
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -465,6 +477,13 @@ function makePr(run: GhRunner, root: string, base: string, branch: string, item:
     throw new UsageError(`GitHub made the pull request of ${item.brief.id} but doesn't list it yet; run this again`);
   }
   return pr;
+}
+
+/** Work on a delivered pull request goes on: a draft again, where GitHub has drafts. Without them nothing is lost: a merge is for one commit. */
+function backToDraft(run: GhRunner, root: string, pr: PrRef): void {
+  if (pr.isDraft !== true) {
+    run(root, ["pr", "ready", String(pr.number), "--undo"]);
+  }
 }
 
 /** The form as `take` and `request-place` show it, before the report is written, and a refusal for a report without its parts. */
@@ -542,6 +561,9 @@ export async function requestReviewCommand(root: string, args: readonly string[]
   const found = prOf(run, here, at.branch);
   if (found !== null && found.state !== "OPEN") {
     throw new UsageError(`pull request #${found.number} of ${id} is ${found.state.toLowerCase()}; nothing was asked`);
+  }
+  if (found !== null && !again) {
+    backToDraft(run, here, found);
   }
   pushItem(here, at.branch, t, braid);
   const pr = found ?? makePr(run, here, letter === null ? mainBranch(here) : `braid/${braid.folder.slice("braids/".length)}`, at.branch, item, readFileSync(join(here, item.folder, "report.md"), "utf8"));
@@ -684,6 +706,10 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
   if (checks.code !== 0) {
     const next = checks.code === 3 ? "run the same braid deliver again; it goes on waiting" : checks.code === 1 ? `find out why, fix it, then ${review}` : `look at ${ref.url}, then run the same braid deliver again`;
     return answer([checks.stdout], next, "", checks.code);
+  }
+
+  if (ref.isDraft === true) {
+    gh(run, at.root, ["pr", "ready", String(ref.number)], `can't mark pull request #${ref.number} as ready`);
   }
 
   // A merge asked for an older commit is void now; while it is open nothing new could be asked.
