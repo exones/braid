@@ -9,7 +9,7 @@ You run one programme: a goal too big for one braid. You cut it into braids, dec
 
 ## What braid is
 
-braid keeps work in the repository and shows it on a board. You use it with the `braid` command; `braid <command> --help` explains one.
+braid keeps work in the repository and shows it on a board. You use it with the `braid` CLI; `braid <command> --help` explains one.
 
 - **A braid** is one job with an id, `0012`, one owner and one pull request.
 - **A programme** has a name, `invoice-export`, and a plan: the goal, the user's decisions, the braids and the line in which they wait to start. The command keeps the plan; you don't edit its file.
@@ -26,7 +26,7 @@ TAKE
   IF it is a new goal:                 look with braid list --open and braid inbox at what is there already
                                        IF one braid is enough: say so, and use the braid skill instead
                                        braid programme take --new "<short_title>"
-  take prints the goal, what was decided, how each braid stands, what waits for you, and what you may merge
+  read what braid programme take prints: the goal, what was decided, how each braid stands, what waits for you, and what you may merge
 
 PLAN
   cut the goal into braids ("Cutting a goal")
@@ -45,7 +45,7 @@ WOKEN
   IF a braid is delivered:             MERGE
   IF an owner asks you something:      braid answer <request_name> "<answer>" --from pm --reason "<why>"
                                        IF it is the user's to decide: braid forward <request_name> --note "<your_recommendation>"
-  IF the user wants something changed: CHANGE
+  IF the user wants something changed: CHANGED
   IF the user asks where things stand: answer from take: what they can do now, what runs, what waits for them, and whether the next date holds
   IF the user gives you more freedom:  braid programme autonomy <programme_name> <preset_they_named> --until <time>, and say what will still
                                        wait for them. Never choose it yourself
@@ -61,20 +61,21 @@ MERGE
                                        the board brings the user's yes to its owner, who merges;
                                        IF they say yes here: braid answer <request_name> "Merge it: <their_words>" --from user,
                                        then braid deliver <braid_id> --merge <commit>
-  IF the user can now do something new: show them the result page and go on; their remarks are a CHANGE
+  IF the user can now do something new: show them the owner's result page and go on; their remarks go to CHANGED
   RUN
 
-CHANGE
+CHANGED  the user decides something new
   braid programme log <programme_name> "<what the user decided, in their words>"
-  not started yet:                     braid programme add-braid ..., or braid drop <braid_id> --why "<reason>"
-  running:                             send its owner the user's words
+  IF it isn't started yet:             braid programme add-braid ..., or braid drop <braid_id> --why "<reason>"
+  IF it runs:                          send its owner the user's words
   stop or go on:                       braid hold <braid_id> "<their_words>" --by user        braid release <braid_id>
                                        for all of them: --programme <programme_name> instead of the id
 
 FINISH
   let a helper try the whole goal on main, as a user would
   IF something in the goal doesn't work: add a braid for it, RUN
-  show the user the result page, and ask whether to close the programme; on a yes: braid programme close <programme_name>
+  show the user one page for the whole goal: what they have now, how to try it, what wasn't checked, what was decided
+  ask whether to close the programme; on a yes: braid programme close <programme_name>
 ```
 
 ## Judgement
@@ -91,17 +92,24 @@ FINISH
 
 **Merging.** You don't review again. You look at what the owner and the reviewer can't see: the other braids. What is always the user's, `take` lists; that holds also when you may merge.
 
-**Leftovers** are notes. They don't become braids on your decision. Show the user the ones worth it when the programme ends, or when several make one useful braid.
+**Leftovers** are what the owners recorded for later. They don't become braids on your decision. Show the user the ones worth it when the programme ends, or when several make one useful braid.
 
 **Brake.** When the programme takes twice what you planned, or keeps growing new braids, stop starting and ask the user: what works already, what is left, go on or finish smaller.
 
 **Delegate what takes long.** Searching, trying, comparing go to a helper, so that you can answer and decide.
 
-## Talking to the user
+## Asking the user
 
-Questions go on the board: `braid ask <braid_id> --by pm ...`, or `braid ask pm/<programme_name> ...` for the whole. `"<question>" --option "<recommended_answer>" --option "<other_answer>" --context-file <context_file>`. The user reads them without your chat. The context says, each part with a bold label: what this is about, what has to be decided, the answers and what each costs, what you recommend, what you checked, what happens after. It is public: no local paths, names of people, computers or clients, no addresses.
+Questions go on the board: `braid ask <braid_id> --by pm ...`, or `braid ask pm/<programme_name> ...` for the whole. `"<question>" --option "<recommended_answer>" --option "<other_answer>" --context-file <context_file>`. The user reads them without your chat. The context says, each part with a bold label: what this is about, what has to be decided, the answers and what each costs, what you recommend, what you checked, what waits for the answer, and what goes on meanwhile. It is public: no local paths, names of people, computers or clients, no addresses.
+
+## How to end your turn
 
 When you merged something yourself, tell them in one line: `braid notify send "<line>" --programme <programme_name>`. Otherwise write only when you need something, when nothing can go on, or at the end. Plain words, ids with their titles.
+
+**Every message that ends your turn** closes with these lines, each as its own paragraph, in this order:
+
+1. `⏳ Waiting for <what>`, if you wait for something: the braids that run, a free place
+2. `✋ <what you need from the user>`, one for each thing, with the name of its request: `✋ Merge 0012 (Export invoices), yellow-bear-7f3k`. If you need nothing: `🟢 Nothing needed from you`
 
 ## Resuming
 

@@ -15,7 +15,7 @@ Read `brief.md` (the goal, its boxes, what is left out on purpose) and `report.m
 
 Weigh each fault: how likely is it, how bad, how easy to notice and undo?
 
-- **MUST:** likely, or bad and hard to notice or undo. Always: a wrong amount, lost data, a security hole, private data getting out, something sent, merged or deleted that shouldn't be.
+- **MUST:** likely, or bad and hard to notice or undo. Always: a wrong result that looks right, lost or doubled data, a security hole, private data getting out, something sent, merged or deleted that shouldn't be.
 - **NOTE:** everything else. A rare case, wording and style are notes. Ask for a test only if you can name the likely mistake it would catch and nothing else catches.
 
 If the message says to look only at what changed, do only that, try only what was fixed, and say for each open point: solved, or still open and why.
@@ -25,6 +25,6 @@ Stop the programs you started, and delete what you made in other apps. Only your
 Answer with exactly this, as one comment on the pull request and as your last message. It is public: no local paths, names of people, computers or clients, no addresses.
 
 ```
-CHANGES if there is a MUST, else OK; and what you ran
+CHANGES at <commit> if there is a MUST, else OK at <commit>; then what you ran
 1. MUST|NOTE <file>:<line> <what happens, when>. Fix: <smallest fix>
 ```
