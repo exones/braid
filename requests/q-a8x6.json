@@ -24,6 +24,25 @@
       "at": "2027-01-01T11:53:39.699Z",
       "by": "pm",
       "text": "Recommended: A, merge it. Tried on the real case with this PR's build: the strand and its braid read Done, PR found; a dry run of clean was looked at too."
+    },
+    {
+      "event": "answered",
+      "at": "2027-01-01T13:06:03.962Z",
+      "by": "user",
+      "text": "Merge #880 at be896dc429d0761ae0cfb1a51e32dfdfc0e8845d, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2027-01-01T13:06:03.962Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2027-01-01T13:06:03.962Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
