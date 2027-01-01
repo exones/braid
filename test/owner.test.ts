@@ -107,6 +107,7 @@ test("one braid from the goal to merged, with what today's commands record", asy
 
   const brief = join(dir, "braids/0003-export-invoices/brief.md");
   writeFileSync(brief, `${/^---\r?\n[\s\S]*?\n---\r?\n/.exec(readFileSync(brief, "utf8"))?.[0] ?? ""}${BODY}`);
+  appendFileSync(brief, "\n## Steps\n\n- [x] The page\n- [ ] The button\n");
   // Called from the main checkout it still works in the braid's own folder.
   const place = await owner.requestPlaceCommand(p.root, ["3"], p.opts);
   assert.equal(place.code, 0);
@@ -124,6 +125,10 @@ test("one braid from the goal to merged, with what today's commands record", asy
   await assert.rejects(owner.requestReviewCommand(dir, ["3"], p.opts), /report\.md is missing/);
   write(dir, "braids/0003-export-invoices/report.md", REPORT);
   await assert.rejects(owner.requestReviewCommand(dir, ["3"], p.opts), /boxes not ticked: A button makes the PDF/);
+  writeFileSync(brief, readFileSync(brief, "utf8").replace("- [ ]", "- [x]"));
+  const resumed = await owner.takeCommand(p.root, ["3"], p.opts);
+  assert.match(resumed.stdout, /\nSteps done: 1 of 2\n[\s\S]*\nNext: go on with the step "The button"; then braid request-review 0003/);
+  await assert.rejects(owner.requestReviewCommand(dir, ["3"], p.opts), /steps not ticked: The button/);
   writeFileSync(brief, readFileSync(brief, "utf8").replace("- [ ]", "- [x]"));
   resetGithubMemory();
   const review = await owner.requestReviewCommand(dir, ["3"], p.opts);

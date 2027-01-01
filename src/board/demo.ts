@@ -84,7 +84,7 @@ const BASE_FILES: Readonly<Record<string, string>> = {
   "braids/0032-sample-nightly-build/brief.md": brief("0032", "Sample nightly build", "In Progress", "labels:\n  - tier:M\n"),
   "braids/0032-sample-nightly-build/A-runner/brief.md": brief("0032/A", "Second runner", "Done", "order: 1\n"),
   "braids/0032-sample-nightly-build/B-schedule/brief.md": brief("0032/B", "Nightly schedule", "To Do", "order: 2\n"),
-  "braids/0033-sample-onboarding/brief.md": brief("0033", "Sample onboarding tour", "In Progress", "labels:\n  - tier:M\n"),
+  "braids/0033-sample-onboarding/brief.md": brief("0033", "Sample onboarding tour", "In Progress", "labels:\n  - tier:M\n") + "\n## Steps\n\n- [x] The tour opens on the first visit\n- [x] Three stops: list, filter, export\n- [ ] Skip, and never show it again\n- [ ] The phone layout\n- [ ] Help page with a picture\n",
   "braids/0034-sample-upload-retry/brief.md": brief("0034", "Sample upload retry", "In Progress", "labels:\n  - tier:S\n"),
   // The Queued lane (0162/D): working-product's line, 0035, 0036, then 0038 (held, so it shows in Held and returns to the line on release), then 0037. Plans approved, not started.
   "braids/0035-sample-saved-searches/brief.md": brief("0035", "Sample saved searches", "Planned", "labels:\n  - tier:M\n"),

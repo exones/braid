@@ -115,6 +115,19 @@ export function parseSections(body: string): Section[] {
   return sections.map(({ title, lines }) => ({ title, text: lines.join("\n").trim() }));
 }
 
+export interface Step {
+  readonly text: string;
+  readonly done: boolean;
+}
+
+/** The boxes under `## Steps`: how the one agent of an item builds it, ticked as it goes. */
+export function stepsOf(body: string): Step[] {
+  return sectionLines(body).flatMap((l) => {
+    const box = l.fenced || l.section?.toLowerCase() !== "steps" ? null : /^[-*]\s+\[([ xX])\]\s+(.*?)\s*$/.exec(l.text);
+    return box === null ? [] : [{ text: box[2] ?? "", done: box[1] !== " " }];
+  });
+}
+
 /**
  * Parses a brief.md. `expectedId` is the id the folder implies; the front matter must
  * match it. Every error names `file`.
