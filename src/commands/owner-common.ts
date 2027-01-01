@@ -106,6 +106,7 @@ const FORM: readonly (readonly [section: string, text: string])[] = [
   ["Already decided", "- <what, and by whom>"],
   ["Out of scope", "- <what is left out on purpose>"],
   ["Plan", "<the parts it touches, what others also use of them, the order of work>\nExpected size: about <number> lines."],
+  ["Steps", "- [ ] <one step of the work, that leaves something working>"],
   ["Completion", "- [ ] <something the user gets, that can be tried>\n  Proof: <how it will be shown to work>"],
 ];
 

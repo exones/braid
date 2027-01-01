@@ -80,7 +80,7 @@ const BASE_FILES: Readonly<Record<string, string>> = {
   "braids/0029-sample-date-format/brief.md": brief("0029", "Sample date format in exports", "In Progress", "labels:\n  - kind:story\n  - tier:S\n  - sprinter\n"),
   "braids/0030-sample-footer/brief.md": brief("0030", "Sample typo in the invoice footer", "Done", "labels:\n  - kind:story\n  - tier:S\n  - sprinter\n"),
   // Working with the waits badge (0145, 0162/D): started, nothing of them running, waiting on purpose: 0031 to 0033 for the PM's go (0033 past its until time), 0034 on the PM's live check.
-  "braids/0031-sample-settings-tabs/brief.md": brief("0031", "Sample settings tabs", "In Progress", "labels:\n  - tier:M\n"),
+  "braids/0031-sample-settings-tabs/brief.md": brief("0031", "Sample settings tabs", "In Progress", "labels:\n  - tier:M\n") + "\n## Steps\n\n- [x] Tabs for account, team and billing\n- [x] Each tab keeps what was typed\n- [ ] A link opens its tab\n- [ ] The phone layout\n- [ ] Help page with a picture\n",
   "braids/0032-sample-nightly-build/brief.md": brief("0032", "Sample nightly build", "In Progress", "labels:\n  - tier:M\n"),
   "braids/0032-sample-nightly-build/A-runner/brief.md": brief("0032/A", "Second runner", "Done", "order: 1\n"),
   "braids/0032-sample-nightly-build/B-schedule/brief.md": brief("0032/B", "Nightly schedule", "To Do", "order: 2\n"),

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { artifactsDir } from "../braids/artifacts.js";
-import { finished } from "../braids/brief.js";
+import { finished, stepsOf } from "../braids/brief.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { checkBraids } from "../braids/check.js";
 import { reportProblem } from "../braids/evidence.js";
@@ -195,6 +195,8 @@ async function takeExisting(root: string, t: ItemRef, opts: OwnerOptions): Promi
   const pr = w.github.prs.get(id);
   const added = !started && pr === undefined && existsSync(file) && fillForm(file);
   const text = existsSync(file) ? readFileSync(file, "utf8").replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "") : item.brief.body;
+  const steps = stepsOf(text);
+  const step = steps.find((s) => !s.done);
   const open = openOn(root, id);
   const merge = open.find((r) => r.kind === "review");
   const asked = open.find((r) => usersOwn(r) || r.to === "pm");
@@ -204,7 +206,7 @@ async function takeExisting(root: string, t: ItemRef, opts: OwnerOptions): Promi
     : asked !== undefined ? `end your turn: ${handleOf(asked)} waits for an answer, and the board wakes you`
     : pr?.state === "open" ? `read the newest comments on ${pr.url}; fix what is worth it and ${review}, or braid deliver ${id} --file <summary_file>`
     : letter === null && w.braid.strands.length > 0 ? `go on with its strands, one after the other (braid take ${id}/<letter>); then the whole: ${review}`
-    : started ? `go on building; then ${review}`
+    : started ? `go on ${step === undefined ? "building" : `with the step "${step.text}"`}; then ${review}`
     : `${unfilled(text).length > 0 ? `complete ${item.folder}/brief.md and commit it; ask the user what is expensive to change later; then ` : ""}braid request-place ${id}`;
   return answer(
     [
@@ -212,6 +214,7 @@ async function takeExisting(root: string, t: ItemRef, opts: OwnerOptions): Promi
       ...where(root, folder, item.folder, id, item.brief.title),
       pr === undefined ? null : `Pull request: ${pr.url} (${pr.state})`,
       open.length === 0 ? null : `Open:\n${open.map((r) => `  ${handleOf(r)}: ${r.text} (${usersOwn(r) ? "the user's" : r.to === "pm" ? "the PM's" : "a wait"})`).join("\n")}`,
+      steps.length === 0 ? null : `Steps done: ${steps.filter((s) => s.done).length} of ${steps.length}`,
       answerThere(text),
       `\n${text.trim()}`,
       added ? "\n(The brief lacked parts: their form is at its end.)" : null,
@@ -240,7 +243,10 @@ function pushItem(root: string, branch: string, t: ItemRef, braid: Braid): void 
   const added = must(root, "can't read the commits to push", "log", "-p", "--no-color", "--no-ext-diff", "--format=", "HEAD", ...(both ? [`refs/heads/${above}`] : []), "--not", "--remotes", "--", "braids")
     .split(/\r?\n/).filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1)).join("\n");
   checkPublicText(root, branch, [["a commit not pushed yet (rewording the file isn't enough: git commit --amend, or git reset --soft to the last pushed commit and commit again)", added]], "nothing was pushed");
-  if (both) {
+  // A merged strand moved it on GitHub: then GitHub has all of this copy, and there is nothing to push.
+  const remote = `refs/remotes/origin/${above}`;
+  const there = both && git(root, "fetch", "-q", "origin", `+refs/heads/${above}:${remote}`).status === 0 && git(root, "merge-base", "--is-ancestor", `refs/heads/${above}`, remote).status === 0;
+  if (both && !there) {
     must(root, `can't push ${above}`, "push", "-q", "origin", `refs/heads/${above}:refs/heads/${above}`);
   }
   push(root, branch);
@@ -390,10 +396,13 @@ function notReadyYet(root: string, item: Item): string[] {
     return [`${item.folder}/report.md is missing. Its form:\n\n${REPORT_FORM}`];
   }
   const report = readFileSync(file, "utf8");
-  const boxes = openBoxes(readFileSync(join(root, item.folder, "brief.md"), "utf8"));
+  const brief = readFileSync(join(root, item.folder, "brief.md"), "utf8");
+  const boxes = openBoxes(brief);
+  const steps = stepsOf(brief).filter((s) => !s.done);
   const problem = reportProblem(report);
   return [
     ...(boxes.length === 0 ? [] : [`boxes not ticked: ${boxes.join("; ")} (tick what you have seen work; a goal that changed is the user's)`]),
+    ...(steps.length === 0 ? [] : [`steps not ticked: ${steps.map((s) => s.text).join("; ")} (tick what is done, take out what isn't needed any more)`]),
     ...(unfilled(report).length === 0 ? [] : [`report.md still has open places: ${unfilled(report).join(", ")}`]),
     ...(problem === null ? [] : [`report.md ${problem}`]),
     ...checkBraids(root).errors.filter((e) => e.replaceAll("\\", "/").includes(`${item.folder}/`)),
@@ -643,7 +652,7 @@ async function tidy(root: string, t: ItemRef, opts: OwnerOptions): Promise<strin
 
 /** A plain yes to a merge request and nothing else: what the board writes, a short word, or the user's words recorded after "Merge it:". */
 const saysMerge = (answer: string): boolean =>
-  /^(?:[A-Z]\s*[:.)]\s*)?(?:merge(?: it)?|yes|ok|okay|go|go ahead)\s*[.!]?\s*(?:\([^()]*\))?$/i.test(answer.trim()) || /^(?:Merge #\d+ at [0-9a-f]{7,40}\b|Merge it:)/i.test(answer.trim());
+  /^(?:[A-Z]\s*[:.)]\s*)?(?:merge(?: it)?|yes|ok|okay|go|go ahead)\s*[.!]?\s*(?:\((?:recommended|the PM merges)\))?$/i.test(answer.trim()) || /^(?:Merge #\d+ at [0-9a-f]{7,40}(?:, from the board)?\.?$|Merge it:)/i.test(answer.trim());
 
 /** `--merge <commit>`: the user's or the PM's yes to exactly that commit. */
 async function mergeNow(root: string, t: ItemRef, commit: string, opts: OwnerOptions): Promise<OwnerResult> {
