@@ -93,7 +93,7 @@ One gap is left: a goal's braid brief, and a story's, are not on `main` before t
 - a preset file under `autonomy/` with an unknown front matter key or value, a name that doesn't match its file, a missing heading or table, wrong columns, an unknown case, or a case that is missing or repeated;
 - `BRAID.md` or a brief naming a preset that doesn't exist.
 
-It warns, without failing, about a preset that lets the agents decide `security`, `data` or `outward`: one whose row for them has anything but "never" under "Decide yourself when". Every row is yours to write, and a low-stakes project may delegate them; the warning makes sure it is meant. Project files are always checked for it; a shipped preset only when `BRAID.md` or a brief names it.
+It warns, without failing, about a preset that lets the agents decide `security`, `data` or `outward`: one whose row for them has "never" under "Ask me when". Every row is yours to write, and a low-stakes project may delegate them; the warning makes sure it is meant. Project files are always checked for it; a shipped preset only when `BRAID.md` or a brief names it.
 
 ## The shipped presets
 
@@ -122,16 +122,35 @@ You look at the result and at the big decisions.
 
 ### free
 
-The agents decide everything but security themselves and log it.
+The agents decide everything themselves and log it, except security and what can't be taken back.
 
 - `merge: all`, `continue: yes`.
 - `security`: always you, before the merge into `main`. For you it includes secrets and tokens, user rights, what a bot may merge, and credentials in logs or on command lines, on top of what the [stop case](../.agents/skills/braid/references/stop-cases.md) means.
 - `quality`: you, after two fix rounds.
-- Every other case: "always, and log it" and "never".
-
-`free` delegates `data` and `outward`, so `braid check` warns when the project or a braid uses it.
+- `data`: by themselves while nothing can be lost and no released version reads or writes it (test data, a format not released yet); changing, moving or deleting real data and changing a format that a released version uses go to you.
+- `outward`: by themselves what stays in the project (branches, pull requests, CI, its own test places); publishing, releasing, deploying and sending messages go to you.
+- `dependency`: by themselves while it costs nothing; what costs money goes to you.
+- `scope`: the way there, and work the goal needs, by themselves; a changed goal goes to you.
+- `process`: added or restructured tests and stricter checks by themselves; loosened, deleted or skipped tests or checks go to you.
+- `architecture`: "always, and log it" and "never".
 
 Print any of them in full with `braid autonomy <number>` on a braid that runs on it.
+
+## What the owner and the PM are told
+
+An owner (`braid take`) and a PM (`braid programme take`) read no table, only a few lines. Most of them are the same under every setting:
+
+- **Always yours:** security, changing or deleting real data, a format that a released version uses, anything that leaves the project, spending money, changing the goal, loosening tests or checks, and the first merge of a new programme.
+- **Always the agent's:** what is cheap to change later. It is decided and logged.
+
+The setting decides the rest:
+
+| | `steady` | `free`, a single braid | `free`, in a programme |
+| --- | --- | --- | --- |
+| Expensive to change later | you | the owner, logged | the owner, logged; the PM when it affects other braids |
+| The merge into `main` | you | the owner | the PM |
+
+It is set once. The braids of a programme follow the programme, and a braid's own `autonomy` only counts when it is stricter: a `steady` braid in a `free` programme. `careful` counts as `steady`. A project's own preset file is printed as it stands, below the first list. `braid autonomy <number>` and `braid accept --preset` work as described above.
 
 ### Impact boxes
 

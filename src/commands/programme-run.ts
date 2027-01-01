@@ -23,8 +23,8 @@ import { recordStatuses } from "./braids.js";
 import { repoSources, startAction } from "./board.js";
 import { parse, str } from "./edit.js";
 import { answer, answerThere, checkoutFor, commitFolder, commitOf, firstLineOf, freshMain, git, me, must, push, requestOptions, type OwnerOptions, type OwnerResult } from "./owner-common.js";
+import { pmMayDecide } from "./owner-autonomy.js";
 import { makeBraid, sameName, type MadeBraid } from "./owner.js";
-import { programmeCommand } from "./programme.js";
 import { queueCommand } from "./queue.js";
 import { UsageError } from "./usage-error.js";
 
@@ -217,7 +217,7 @@ async function takeProgramme(root: string, slug: string, opts: ProgrammeOptions)
       rows.length === 0 ? "\nNo braid is open." : `\nBraids (at most ${plan.limit ?? "any number"} at once):\n${rows.join("\n")}`,
       finishedRows.length === 0 ? null : `Done: ${finishedRows.join(", ")}`,
       yours.length === 0 ? null : `\nWaits for you:\n${yours.map((r) => `  ${handleOf(r)} (${r.id}): ${r.text}`).join("\n")}`,
-      `\nWhat you may decide and merge:\n${programmeCommand(root, ["autonomy", slug], (opts.now ?? (() => new Date()))()).trim()}`,
+      `\n${pmMayDecide(root, plan.autonomy, (opts.now ?? (() => new Date()))())}`,
     ],
     plan.rows.length === 0 ? `cut the goal into braids and ask the user; then braid programme log ${slug} --file <plan_file>`
     : yours.length > 0 ? "what waits for you, the oldest first (braid requests <request_name> prints one)"

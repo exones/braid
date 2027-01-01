@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { artifactsDir } from "../braids/artifacts.js";
-import { finished, stepsOf } from "../braids/brief.js";
+import { finished, parseBrief, stepsOf } from "../braids/brief.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { checkBraids } from "../braids/check.js";
 import { reportProblem } from "../braids/evidence.js";
@@ -28,6 +28,8 @@ import { runGh, type GhRunner } from "../board/github.js";
 import { t3Note } from "../board/t3.js";
 import { braidHome } from "../notify/config.js";
 import { autonomyCommand } from "./autonomy.js";
+import { ownerMayDecide } from "./owner-autonomy.js";
+import { dropScratch, scratchFolder, SCRATCH_RULE } from "./scratch.js";
 import { cleanCommand } from "./clean.js";
 import { read } from "./coordinate.js";
 import { acceptCommand, gh, openBoxes, retryingReads, view } from "./done.js";
@@ -135,6 +137,8 @@ export async function makeBraid(root: string, title: string, owner: boolean, opt
   }
 }
 
+const nowOf = (o: OwnerOptions): Date => (o.now ?? (() => new Date()))();
+
 async function takeNew(root: string, title: string, opts: OwnerOptions): Promise<OwnerResult> {
   const made = await makeBraid(root, title, true, opts);
   const { number } = made;
@@ -142,20 +146,18 @@ async function takeNew(root: string, title: string, opts: OwnerOptions): Promise
   // On the branch from the start, so every other command and session finds it.
   commitFolder(made.root, made.folder, `docs(braids): ${number} ${title}`);
   return answer(
-    [`${number} ${title}`, ...where(root, made.root, made.folder, number, title), ...mayDecide(made.root, number)],
+    [`${number} ${title}`, ...where(root, made.root, made.folder, { id: number, number, letter: null }, title, opts), ownerMayDecide(made.root, number, parseBrief(readFileSync(join(made.root, made.folder, "brief.md"), "utf8"), `${made.folder}/brief.md`, number), nowOf(opts))],
     `write ${made.folder}/brief.md (the form is in it) and commit it; ask the user what is expensive to change later; then braid request-place ${number}`,
     made.stderr,
   );
 }
 
-const where = (root: string, folder: string, item: string, id: string, title: string): string[] => [
+const where = (root: string, folder: string, item: string, t: Pick<ItemRef, "id" | "number" | "letter">, title: string, opts: OwnerOptions): string[] => [
   `Folder: ${folder} (work only there)`,
+  `Scratch folder: ${scratchFolder(root, folder, t, opts)} (${SCRATCH_RULE})`,
   `Brief: ${item}/brief.md`,
-  `Title of this thread: ${threadTitle(titleRepoName(root), id, "coordinator", title)} (in T3: t3_thread_update, unless it has it)`,
+  `Title of this thread: ${threadTitle(titleRepoName(root), t.id, "coordinator", title)} (in T3: t3_thread_update, unless it has it)`,
 ];
-
-/** The autonomy in its own words, without the head lines about where the text comes from. */
-const mayDecide = (root: string, number: string): string[] => [`\nWhat you may decide without asking (braid autonomy ${number}):`, autonomyCommand(root, [number]).replace(/^(?:Name from|Text from|Base): .*\n/gm, "")];
 
 /** The hand-off of the owner before; null when none was written. */
 function handoffOf(root: string, number: string): string | null {
@@ -211,15 +213,16 @@ async function takeExisting(root: string, t: ItemRef, opts: OwnerOptions): Promi
   return answer(
     [
       `${id} ${item.brief.title}`,
-      ...where(root, folder, item.folder, id, item.brief.title),
+      ...where(root, folder, item.folder, t, item.brief.title, opts),
       pr === undefined ? null : `Pull request: ${pr.url} (${pr.state})`,
       open.length === 0 ? null : `Open:\n${open.map((r) => `  ${handleOf(r)}: ${r.text} (${usersOwn(r) ? "the user's" : r.to === "pm" ? "the PM's" : "a wait"})`).join("\n")}`,
       steps.length === 0 ? null : `Steps done: ${steps.filter((s) => s.done).length} of ${steps.length}`,
       answerThere(text),
       `\n${text.trim()}`,
       added ? "\n(The brief lacked parts: their form is at its end.)" : null,
+      started && !existsSync(join(folder, item.folder, "report.md")) ? `\nThe report, ${item.folder}/report.md, when it works. ${ITS_FORM}` : null,
       handoffOf(root, number),
-      ...mayDecide(folder, number),
+      ownerMayDecide(folder, number, w.braid.brief, nowOf(opts)),
       programmeRunning(root, number) === null ? null : `\n${IN_A_PROGRAMME.replace("<braid_id>", id)}`,
     ],
     next,
@@ -304,7 +307,7 @@ export async function requestPlaceCommand(root: string, args: readonly string[],
     return no;
   }
   opts.trace?.(argv, Date.now());
-  return answer([`${id} may be built.`], `build it in ${at.root}, tick each box you have seen work, write ${item.folder}/report.md, commit; then braid request-review ${id}`, out.stderr);
+  return answer([`${id} may be built.`, `\nThe report, ${item.folder}/report.md, when it works. ${ITS_FORM}`], `build it in ${at.root}, tick each box you have seen work, write ${item.folder}/report.md, commit; then braid request-review ${id}`, out.stderr);
 }
 
 // ---------------------------------------------------------------- request-review
@@ -389,11 +392,14 @@ function makePr(run: GhRunner, root: string, base: string, branch: string, item:
   return pr;
 }
 
+/** The form as `take` and `request-place` show it, before the report is written, and a refusal for a report without its parts. */
+const ITS_FORM = `Its form:\n\n${REPORT_FORM}`;
+
 /** What a reviewer shouldn't have to find: boxes, report and form. */
 function notReadyYet(root: string, item: Item): string[] {
   const file = join(root, item.folder, "report.md");
   if (!existsSync(file)) {
-    return [`${item.folder}/report.md is missing. Its form:\n\n${REPORT_FORM}`];
+    return [`${item.folder}/report.md is missing. ${ITS_FORM}`];
   }
   const report = readFileSync(file, "utf8");
   const brief = readFileSync(join(root, item.folder, "brief.md"), "utf8");
@@ -404,7 +410,7 @@ function notReadyYet(root: string, item: Item): string[] {
     ...(boxes.length === 0 ? [] : [`boxes not ticked: ${boxes.join("; ")} (tick what you have seen work; a goal that changed is the user's)`]),
     ...(steps.length === 0 ? [] : [`steps not ticked: ${steps.map((s) => s.text).join("; ")} (tick what is done, take out what isn't needed any more)`]),
     ...(unfilled(report).length === 0 ? [] : [`report.md still has open places: ${unfilled(report).join(", ")}`]),
-    ...(problem === null ? [] : [`report.md ${problem}`]),
+    ...(problem === null ? [] : [`report.md ${problem}. ${ITS_FORM}`]),
     ...checkBraids(root).errors.filter((e) => e.replaceAll("\\", "/").includes(`${item.folder}/`)),
   ];
 }
@@ -469,7 +475,7 @@ export async function requestReviewCommand(root: string, args: readonly string[]
     ...(letter === null && braid.strands.length > 0 ? ["each strand was reviewed, so look at what they do together"] : []),
   ].join("; ");
   const argv = ["launch", id, "--role", "review", "--pr", String(pr.number), ...threadFlag(opts), ...(focus === "" ? [] : ["--focus", focus])];
-  const out = await launchCommand(here, argv.slice(1), launchOptions(opts));
+  const out = await launchCommand(here, argv.slice(1), { ...launchOptions(opts), scratch: `Scratch folder: ${scratchFolder(root, here, t, opts, true)} (${SCRATCH_RULE}).` });
   const no = refused(root, id, out, `braid request-review ${id}`, opts);
   if (no !== null) {
     return no;
@@ -644,7 +650,8 @@ async function tidy(root: string, t: ItemRef, opts: OwnerOptions): Promise<strin
   const argv = ["clean", t.number, "--yes"];
   try {
     await inner(opts, argv, () => cleanCommand(mainCheckout(root), argv.slice(1), { ...sources(opts), ...(opts.home === undefined ? {} : { home: opts.home }) }, opts.env ?? process.env, opts.now ?? (() => new Date())));
-    return "Cleaned up what the agents left.";
+    const open = dropScratch(root, t.number, opts);
+    return `Cleaned up what the agents left${open.length === 0 ? "" : `, except the scratch folder${open.length === 1 ? "" : "s"} ${open.join(", ")}: a program still has a file open there. Stop it if you started it`}.`;
   } catch (error) {
     return `The clean-up didn't finish (${firstLineOf(error)}); the merge stands.`;
   }

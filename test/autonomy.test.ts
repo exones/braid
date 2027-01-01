@@ -71,19 +71,22 @@ test("the three shipped presets are in the built package and pass the preset rul
   assert.deepEqual([...parsed.values()].map((p) => [p.merge, p.continue]), [["none", "no"], ["strands", "yes"], ["all", "yes"]]);
   assert.deepEqual(delegatedGuarded(parsed.get("careful")), []);
   assert.deepEqual(delegatedGuarded(parsed.get("steady")), []);
-  assert.deepEqual(delegatedGuarded(parsed.get("free")), ["data", "outward"]);
+  assert.deepEqual(delegatedGuarded(parsed.get("free")), [], "what can't be taken back comes to the user");
   assert.match(SHIPPED_PRESETS.get("careful"), /^Tier L items: always ask\.$/m);
   assert.match(SHIPPED_PRESETS.get("steady"), /^\| security, data, outward \| never \| always \|$/m);
 });
 
-test("free sends security to the user and decides every other case as before", () => {
+test("free sends security and what can't be taken back to the user, and decides every other case", () => {
   const free = parsePreset(SHIPPED_PRESETS.get("free"), "free", "free");
-  const own = (key: string) => [[key], "always, and log it", "never"];
-  assert.deepEqual(free.rows.map((row: { cases: string[]; decide: string; ask: string }) => [row.cases, row.decide, row.ask]), [
-    [["security"], "never", "always, before the merge into main"],
-    ...["dependency", "architecture", "data", "process", "outward", "scope"].map(own),
-    [["quality"], "never", "always, after two fix rounds"],
-  ]);
+  const row = (key: string) => free.rows.find((r: { cases: string[] }) => r.cases.includes(key)) as { decide: string; ask: string };
+  assert.deepEqual([row("architecture").decide, row("architecture").ask], ["always, and log it", "never"]);
+  assert.equal(row("dependency").ask, "it costs money");
+  assert.match(row("process").ask, /loosened, deleted or skipped/);
+  assert.equal(row("scope").ask, "the goal itself changes");
+  assert.deepEqual([row("security").decide, row("security").ask], ["never", "always, before the merge into main"]);
+  assert.deepEqual([row("quality").decide, row("quality").ask], ["never", "always, after two fix rounds"]);
+  assert.match(row("data").ask, /real data .*released version/);
+  assert.match(row("outward").ask, /^publishing, releasing, deploying, sending messages/);
 });
 
 test("braid autonomy: the built-in default, the BRAID.md default, the brief's own and a project file", () => {
@@ -216,7 +219,7 @@ test("braid check: preset file errors, missing presets, and a warning for delega
     rmSync(join(root, "autonomy", `${name}.md`));
   }
   put(root, "BRAID.md", `---\n${REQUIRED}autonomy: free\n---\n`);
-  put(root, "autonomy/daring.md", preset("daring", ROWS.replace("| data | never |", "| data | a test fixture |")));
+  put(root, "autonomy/daring.md", preset("daring", ROWS.replace("| data | never | always |", "| data | always | never |")));
   const warned = braid(root, "check");
   assert.equal(warned.status, 0);
   assert.equal(warned.stdout, "braids OK: 1 braids, 0 strands\n");
@@ -224,7 +227,6 @@ test("braid check: preset file errors, missing presets, and a warning for delega
     warned.stderr,
     [
       "warning: autonomy/daring.md: preset daring lets the agents decide data (allowed; make sure it is meant)",
-      "warning: shipped preset free: preset free lets the agents decide data, outward (allowed; make sure it is meant)",
       "",
     ].join("\n"),
   );

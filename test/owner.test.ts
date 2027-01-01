@@ -15,6 +15,8 @@ interface Out {
 }
 type Run = (root: string, args: string[], opts: object) => Promise<Out>;
 const owner = (await load("../../dist/commands/owner.js")) as { takeCommand: Run; requestPlaceCommand: Run; requestReviewCommand: Run; deliverCommand: (root: string, args: string[], cwd: string, opts: object) => Promise<Out>; contextOf: (s: string) => string };
+const { dropScratch, scratchFolder } = (await load("../../dist/commands/scratch.js")) as { dropScratch: (root: string, number: string, opts: object) => string[]; scratchFolder: (root: string, checkout: string, t: object, opts: object, reviewer?: boolean) => string };
+const { programmeCommand } = (await load("../../dist/commands/programme.js")) as { programmeCommand: (root: string, args: string[], now: Date) => string };
 const { programmeRunCommand } = (await load("../../dist/commands/programme-run.js")) as { programmeRunCommand: (root: string, args: string[], cwd: string, opts: object) => Promise<Out> };
 const { loadRequests } = (await load("../../dist/braids/requests.js")) as { loadRequests: (root: string) => { id: string; code: string; kind: string; to?: string; pm?: string; context?: string; head?: string; text: string }[] };
 const { loadLifecycle } = (await load("../../dist/braids/lifecycle.js")) as { loadLifecycle: (root: string) => Map<string, { events: { kind: string; review?: string }[] }> };
@@ -98,6 +100,10 @@ test("one braid from the goal to merged, with what today's commands record", asy
   const dir = folderOf(taken);
   assert.match(taken.stdout, /^0003 Export invoices\n/);
   assert.match(dir, /0003$/);
+  const scratchpad = /^Scratch folder: (.*?) \(/m.exec(taken.stdout)?.[1] ?? "";
+  assert.match(scratchpad, /[\\/]scratch[\\/][^\\/]+[\\/]0003$/);
+  writeFileSync(join(scratchpad, "try.log"), "x\n");
+  mkdirSync(join(dirname(scratchpad), "0004"));
   assert.equal(git(dir, "branch", "--show-current"), "braid/0003-export-invoices");
   assert.match(taken.stdout, /Title of this thread: 🧠 \S+ 0003 coordinator: Export invoices/);
   assert.match(taken.stdout, /What you may decide/);
@@ -111,7 +117,8 @@ test("one braid from the goal to merged, with what today's commands record", asy
   // Called from the main checkout it still works in the braid's own folder.
   const place = await owner.requestPlaceCommand(p.root, ["3"], p.opts);
   assert.equal(place.code, 0);
-  assert.match(place.stdout, /^0003 may be built\.\nNext: build it in /);
+  // The form of the report is shown before it is written: an owner who wrote it without read the command's source for it.
+  assert.match(place.stdout, /^0003 may be built\.\n\nThe report, braids\/0003-export-invoices\/report\.md, when it works\. Its form:\n[\s\S]*## Assumed or not checked[\s\S]*\nNext: build it in /);
   assert.deepEqual(events(p.root, "0003"), ["reserved", "started"]);
   assert.match(p.show("braid/0003-export-invoices", "braids/0003-export-invoices/brief.md"), /The invoice as PDF/);
   assert.equal((await owner.requestPlaceCommand(p.root, ["3"], p.opts)).code, 0);
@@ -123,6 +130,8 @@ test("one braid from the goal to merged, with what today's commands record", asy
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "feat: invoices as PDF");
   await assert.rejects(owner.requestReviewCommand(dir, ["3"], p.opts), /report\.md is missing/);
+  write(dir, "braids/0003-export-invoices/report.md", "Invoices can be exported.\n");
+  await assert.rejects(owner.requestReviewCommand(dir, ["3"], p.opts), /report\.md lacks [^]*Its form:[^]*## Verified/);
   write(dir, "braids/0003-export-invoices/report.md", REPORT);
   await assert.rejects(owner.requestReviewCommand(dir, ["3"], p.opts), /boxes not ticked: A button makes the PDF/);
   writeFileSync(brief, readFileSync(brief, "utf8").replace("- [ ]", "- [x]"));
@@ -137,6 +146,7 @@ test("one braid from the goal to merged, with what today's commands record", asy
   assert.match(p.bodies[0] ?? "", /^feat: invoices as PDF \(0003\)\nInvoices can be exported\.\n\nCloses #214\n/, "the text is the owner's own");
   assert.match(review.stdout, /Review 1 of at most 3/);
   const input = JSON.parse(/\{[\s\S]*\n\}/.exec(review.stdout)?.[0] ?? "") as { task: string; target: { model: string } };
+  assert.match(input.task, /\nScratch folder: .*0003-review \(/);
   assert.match(input.task, /braid reviewer for 0003\. Use the braid-reviewer skill/);
   assert.doesNotMatch(input.task, /Focus/);
   resetGithubMemory();
@@ -170,6 +180,8 @@ test("one braid from the goal to merged, with what today's commands record", asy
   assert.match(merged.stdout, /merged PR #21/);
   assert.ok(events(p.root, "0003").includes("done"));
   assert.match(merged.stdout, /that is the end\n$/);
+  assert.equal(existsSync(scratchpad), false, "what the agents made on the way goes with the merge");
+  assert.equal(existsSync(join(dirname(scratchpad), "0004")), true, "another braid's stays");
   resetGithubMemory();
   await assert.rejects(owner.takeCommand(p.root, ["3"], p.opts), /0003 is done; nothing was taken/);
 });
@@ -356,6 +368,23 @@ test("a programme: planned, started in order, delivered to its PM, the first bra
   assert.match(go.stdout, /^0003 First: the PDF: started\.\nskipped 0004: .*0003.*\n/);
   assert.match((await run("take", "invoice-export")).stdout, /0004 Second: Planned, place 1 in the line/);
 
+  // One setting for the programme and its braids: `careful` and no setting are the same as `steady`.
+  const mine = async () => (resetGithubMemory(), /What you may decide[^]*?main: .*$/m.exec((await owner.takeCommand(p.root, ["3"], p.opts)).stdout)?.[0] ?? "");
+  const pms = async () => /What you and the owners[^]*?main: .*$/m.exec((await run("take", "invoice-export")).stdout)?.[0] ?? "";
+  assert.match(await mine(), /^What you may decide \(autonomy steady, with the programme invoice-export\):\n- Always the user's[^]*\n- Expensive .*: ask the user\.\n- The merge into main: the user's/);
+  assert.match(await pms(), /\(autonomy steady\)[^]*: the user's\.\n- The merge into main: the user's/);
+  programmeCommand(p.root, ["autonomy", "invoice-export", "free", "--by", "user"], NOW);
+  assert.match(await mine(), /^What you may decide \(autonomy free, [^]*: yours too; log it, and tell the PM when it affects other braids\.\n- The merge into main: the PM's/);
+  assert.match(await pms(), /\(autonomy free\)[^]*main: yours, except the programme's first braid/);
+  const settings = join(folderOf(await owner.takeCommand(p.root, ["3"], p.opts)), "braids/0003-first-the-pdf/brief.md");
+  const before = readFileSync(settings, "utf8");
+  writeFileSync(settings, before.replace(/^delivery: .*$/m, "$&\nautonomy: steady"));
+  git(dirname(settings), "commit", "-qam", "docs: stricter");
+  assert.match(await mine(), /\(autonomy steady, /, "a braid's own setting may be stricter");
+  writeFileSync(settings, before);
+  git(dirname(settings), "commit", "-qam", "docs: as the programme");
+  programmeCommand(p.root, ["autonomy", "invoice-export", "none", "--by", "user"], NOW);
+
   // The owner, in its own thread: the brief from the PM, the form for the rest, and when to tell the PM.
   resetGithubMemory();
   const taken = await owner.takeCommand(p.root, ["3"], p.opts);
@@ -426,6 +455,28 @@ test("a braid that doesn't start goes back to the front of the line", async () =
   assert.equal(out.code, 1);
   assert.match(out.stdout, /didn't start \(T3 is not running\) and is first in the line again/);
   assert.match(p.show("pm/plan-b", "pm/plan-b.md"), /queue:\n {2}- 0003/);
+});
+
+test("scratch: in BRAID.md moves the agents' own files, and one inside the project is never committed", () => {
+  const p = project();
+  const t = { number: "0003", letter: "B" };
+  const say = (value: string) => writeFileSync(join(p.root, "BRAID.md"), `---\nscratch: ${value}\n---\n`);
+  const home = p.opts.home;
+  say("~/agents");
+  assert.match(scratchFolder(p.root, p.root, t, p.opts, true), /[\\/]agents[\\/][^\\/]+[\\/]0003-B-review$/);
+  say(join(home, "elsewhere"));
+  const folder = scratchFolder(p.root, p.root, t, p.opts);
+  assert.ok(folder.startsWith(join(home, "elsewhere")) && existsSync(folder));
+  assert.deepEqual([dropScratch(p.root, "0003", p.opts), existsSync(folder)], [[], false]);
+  say("temp");
+  const inside = scratchFolder(p.root, p.root, t, p.opts);
+  assert.equal(inside, join(p.root, "temp"));
+  writeFileSync(join(inside, "try.log"), "x\n");
+  assert.doesNotMatch(git(p.root, "status", "--porcelain"), /temp/);
+  for (const bad of [".", "../out", ".git/x"]) {
+    say(bad);
+    assert.throws(() => scratchFolder(p.root, p.root, t, p.opts), /no folder inside the project/, bad);
+  }
 });
 
 test("the page and the request's text from one summary", () => {

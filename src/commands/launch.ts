@@ -72,6 +72,8 @@ export interface LaunchOptions {
   readonly home?: string;
   /** `braid request-place`: the braid's owner builds it itself, so the limits and the place are those of its own model (`models.coordinator`), not a worker's. */
   readonly owner?: boolean;
+  /** `braid request-review`: the folder where the reviewer puts what it makes, as a line of its task. */
+  readonly scratch?: string;
   /** Why nothing may start here (`braid doctor`'s quick checks); none when absent. */
   readonly preflight?: (root: string) => Promise<readonly string[]>;
 }
@@ -252,6 +254,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     task = [
       `You are the braid reviewer for ${id}. Use the ${r.skill} skill (sibling folder of the braid skill).`,
       `PR: ${pr.url}, head ${pr.headRefOid.slice(0, 8)}.${str(values, "focus") === undefined ? "" : ` Focus: ${str(values, "focus")}.`}`,
+      ...(opts.scratch === undefined ? [] : [opts.scratch]),
     ].join("\n");
     // A branch that reads as the item's (`braid/<number>-<other slug>`) is its own PR to `accept`, so it is reviewed in full.
     if (note !== null && keyOfBranch(pr.headRefName) !== id) {
