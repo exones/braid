@@ -114,7 +114,7 @@ A target repository needs a `BRAID.md` at its root with the facts the skills rea
 
 `docs.update` says when docs change. With `on-demand`, only when a brief or you ask for it; with any other value (`braid` is the default, `strand` and `both` are older names for the same) every braid brings the docs its change makes untrue up to date.
 
-- With `on-demand`: docs change only when a brief or you ask for it. What you decided is still documented, in the doc that describes it and the decisions record.
+What you decided is still documented, in the doc that describes it and the decisions record.
 
 Docs that need your go (`AGENTS.md`, `CLAUDE.md`, `BRAID.md`, the skills) are proposed in the report, not edited, unless the brief allows it.
 
@@ -202,7 +202,7 @@ A preset is a short Markdown file that says what the coordinator merges by itsel
 
 Under a programme manager, a braid's preset still says what its coordinator decides and which strands it merges, and the programme's own autonomy says what the PM decides and who merges into `main` ([two layers](autonomy.md#which-preset-a-braid-runs-on)).
 
-Whatever the preset, a merge by the coordinator needs green CI (`ci` a list or `all`, not `none`), an independent review with nothing blocking, started with CI (with `reviewer-with-bots: L-only`, the review bots' resolved review for tier S and M), and the reviewed head commit or a newer one that needs no re-check: any code change since the review needs one, whatever its reason. Each decision it makes is logged as `Decided: <what>, because <why>, instead of <alternative>`; your answers, and the PM's with its reason, are on the request record (below). You read them together in the recap (`braid decisions <number>` lists them).
+Whatever the preset, a merge by the coordinator needs green CI (`ci` a list or `all`, not `none`), an independent review with nothing blocking, started with CI, and the reviewed head commit or a newer one that needs no re-check: any code change since the review needs one, whatever its reason. Each decision it makes is logged as `Decided: <what>, because <why>, instead of <alternative>`; your answers, and the PM's with its reason, are on the request record (below). You read them together in the recap (`braid decisions <number>` lists them).
 
 **For a project,** set `autonomy: <name>` in `BRAID.md`. Every braid without its own preset runs on it.
 
