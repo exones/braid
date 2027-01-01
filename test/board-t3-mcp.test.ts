@@ -155,7 +155,7 @@ test("a running turn's start time comes from the run T3 names as active, not the
     runs: [{ runId: "r-queued", startedAt: null }, { runId: "r-active", startedAt: "2026-11-28T10:00:00.000Z" }],
   };
   const { out } = await w.read();
-  assert.deepEqual(out.turns.get("t-work"), { run: "r-active", startedAt: "2026-11-28T10:00:00.000Z", pending: 0, link: was["link"] });
+  assert.deepEqual(out.turns.get("t-work"), { run: "r-active", startedAt: "2026-11-28T10:00:00.000Z", pending: 0, link: was["link"], activeAt: was["updatedAt"] });
 });
 
 test("the signed-in read builds the snapshot the CLI read builds, without a t3 process or a synchronous call", async () => {

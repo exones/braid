@@ -9,6 +9,9 @@ import type { T3 } from "./t3.js";
 /** How long one turn may run before it is marked. */
 export const LONG_MS = 60 * 60_000;
 
+/** How long a thread on a long turn must have done nothing visible before anyone is told: one that works is only marked on its card. */
+export const QUIET_MS = 15 * 60_000;
+
 /** A thread whose turn is long: what the card says, and what one push is keyed on (the thread and the run). */
 export interface LongTurn {
   readonly thread: string;
@@ -19,6 +22,8 @@ export interface LongTurn {
   readonly link: string | null;
   /** The declared time it ran past (ISO), when it declared one. */
   readonly past?: string;
+  /** True while the thread did something in the last `QUIET_MS`: the card marks the turn, and nobody is told. */
+  readonly working?: true;
   /** The card's line of the alarm's climb (src/board/climb.ts). */
   readonly told?: string;
   readonly alarm?: BrokeMark;
@@ -62,5 +67,6 @@ export function longTurnOf(thread: string, who: string, t3: T3, sig: LongSignals
     return null;
   }
   const past = mine === undefined ? "" : ` (past its declared run until ${clock(mine.until, sig.now)}${mine.what === "" ? "" : `: ${mine.what}`})`;
-  return { thread, run: turn.run, since, link: turn.link, ...(mine === undefined ? {} : { past: mine.until }), text: `Long turn: the ${who}, ${turnSpan(ran)} on one turn${past}` };
+  const working = turn.activeAt !== undefined && sig.now.getTime() - Date.parse(turn.activeAt) < QUIET_MS;
+  return { thread, run: turn.run, since, link: turn.link, ...(mine === undefined ? {} : { past: mine.until }), ...(working ? { working } : {}), text: `Long turn: the ${who}, ${turnSpan(ran)} on one turn${past}` };
 }

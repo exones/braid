@@ -409,8 +409,8 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     name: alarmName(`pm-${read.slug}`, "long"), key: `${stallKey} long`, who: read.slug, title: "Long turn", since: long.past ?? long.since, after: long.past === undefined ? LONG_MS : 0,
     wrong: long.text, todo: "", agents: [], slug: read.slug, thread: long.thread, run: long.run,
   };
-  raise(stallKey, "long", long !== null, longFault);
-  const longNeed: Need | null = long === null ? null : { kind: "long turn", text: long.text, verb: "for", age: age(long.since, sig.now), since: long.since, key: null, pr: null, who: null, more: 0, by: "pm", link: long.link ?? link, ...toldLine(sig, longFault) };
+  raise(stallKey, "long", long?.working === true ? null : long !== null, longFault);
+  const longNeed: Need | null = long === null ? null : { kind: "long turn", text: long.text, verb: "for", age: age(long.since, sig.now), since: long.since, key: null, pr: null, who: null, more: 0, by: "pm", link: long.link ?? link, ...(long.working === true ? {} : toldLine(sig, longFault)) };
   const t3Need = pmNeedsYou(theirs);
   const need = over ? null : (askedNow ?? t3Need ?? longNeed ?? stall);
   const pmWords = pmState === null ? "PM thread not known" : pmState === "unknown" ? "the PM thread is gone" : `PM thread ${pmState}`;

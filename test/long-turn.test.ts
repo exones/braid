@@ -157,6 +157,19 @@ test("the mark names the thread, how long and its link; it goes when the turn en
   assert.match(story(longWorker(), sig([], [], { longRuns: declared(ago(2)) }))().need.text, /\(past its declared run until \d\d:\d\d: the gate\)$/);
 });
 
+test("a long turn of a thread that works is marked and told to nobody; once it is quiet for 15 minutes it is", () => {
+  const of = (active: number) => story(longWorker({ turns: [turn("worker", 72, { activeAt: ago(active) })] }))();
+  const long = (card: any) => card.alarms.find((a: any) => a.reason === "long");
+  assert.deepEqual([of(14).need.kind, long(of(14)).holds], ["long turn", null], "works: marked only");
+  assert.deepEqual([of(15).need.kind, long(of(15)).holds], ["long turn", true], "quiet: told");
+  assert.equal(long(story(longWorker())()).holds, true, "T3 doesn't say");
+  const plans = [{ slug: "shop", branch: "pm/shop", error: null, plan: { title: "Shop", goal: "g", state: "running", thread: "pm", hold: null, next: null, digest: null, limit: null, rows: [{ braid: "0001", state: "running", title: "A" }] } }];
+  const pm = (active: number) => model.toBoard("shop", [braid()], gh(), t3({ turns: [turn("pm", 90, { activeAt: ago(active) })] }), sig([], [], { plans, ...usersTurn }));
+  assert.equal(pm(3).programmes[0].need.kind, "long turn");
+  assert.equal(message.pushesOf(pm(3)).filter((p: any) => p.item === "pm/shop").length, 0, "a working PM pushes nothing");
+  assert.equal(message.pushesOf(pm(20)).filter((p: any) => p.item === "pm/shop").length, 1);
+});
+
 test("without T3's start time the turn counts from the first refresh that saw its run", () => {
   const read = t3({ worker: "0001", turns: [turn("worker", null)] });
   const clock = signals.brokeClock({}, new Date(NOW.getTime() - 61 * 60_000));
@@ -170,10 +183,10 @@ test("without T3's start time the turn counts from the first refresh that saw it
 });
 
 test("a T3 read gives a running thread's turn only while T3 names an active run", async () => {
-  const where = (activeRun: string | null) => ({ status: "running", worktreePath: null, branch: null, pending: 0, relationshipToParent: null, parent: null, provider: null, link: link("a"), error: null, activeRun, runStartedAt: ago(5) });
+  const where = (activeRun: string | null) => ({ status: "running", worktreePath: null, branch: null, pending: 0, relationshipToParent: null, parent: null, provider: null, link: link("a"), error: null, activeRun, runStartedAt: ago(5), updatedAt: ago(2) });
   const read = async (activeRun: string | null) =>
     t3read.snapshotOf({ root: process.cwd(), named: [{ threadId: "a", status: "running", title: "x" }], show: async () => where(activeRun), ask: () => [], seen: () => {}, agents: join(tmpdir(), "no-agents"), reviews: [], now: NOW });
-  assert.deepEqual((await read("r1")).turns.get("a"), { run: "r1", startedAt: ago(5), pending: 0, link: link("a") });
+  assert.deepEqual((await read("r1")).turns.get("a"), { run: "r1", startedAt: ago(5), pending: 0, link: link("a"), activeAt: ago(2) });
   assert.equal((await read(null)).turns.size, 0);
 });
 
