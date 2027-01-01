@@ -80,11 +80,11 @@ const BASE_FILES: Readonly<Record<string, string>> = {
   "braids/0029-sample-date-format/brief.md": brief("0029", "Sample date format in exports", "In Progress", "labels:\n  - kind:story\n  - tier:S\n  - sprinter\n"),
   "braids/0030-sample-footer/brief.md": brief("0030", "Sample typo in the invoice footer", "Done", "labels:\n  - kind:story\n  - tier:S\n  - sprinter\n"),
   // Working with the waits badge (0145, 0162/D): started, nothing of them running, waiting on purpose: 0031 to 0033 for the PM's go (0033 past its until time), 0034 on the PM's live check.
-  "braids/0031-sample-settings-tabs/brief.md": brief("0031", "Sample settings tabs", "In Progress", "labels:\n  - tier:M\n"),
+  "braids/0031-sample-settings-tabs/brief.md": brief("0031", "Sample settings tabs", "In Progress", "labels:\n  - tier:M\n") + "\n## Steps\n\n- [x] Tabs for account, team and billing\n- [x] Each tab keeps what was typed\n- [ ] A link opens its tab\n- [ ] The phone layout\n- [ ] Help page with a picture\n",
   "braids/0032-sample-nightly-build/brief.md": brief("0032", "Sample nightly build", "In Progress", "labels:\n  - tier:M\n"),
   "braids/0032-sample-nightly-build/A-runner/brief.md": brief("0032/A", "Second runner", "Done", "order: 1\n"),
   "braids/0032-sample-nightly-build/B-schedule/brief.md": brief("0032/B", "Nightly schedule", "To Do", "order: 2\n"),
-  "braids/0033-sample-onboarding/brief.md": brief("0033", "Sample onboarding tour", "In Progress", "labels:\n  - tier:M\n") + "\n## Steps\n\n- [x] The tour opens on the first visit\n- [x] Three stops: list, filter, export\n- [ ] Skip, and never show it again\n- [ ] The phone layout\n- [ ] Help page with a picture\n",
+  "braids/0033-sample-onboarding/brief.md": brief("0033", "Sample onboarding tour", "In Progress", "labels:\n  - tier:M\n"),
   "braids/0034-sample-upload-retry/brief.md": brief("0034", "Sample upload retry", "In Progress", "labels:\n  - tier:S\n"),
   // The Queued lane (0162/D): working-product's line, 0035, 0036, then 0038 (held, so it shows in Held and returns to the line on release), then 0037. Plans approved, not started.
   "braids/0035-sample-saved-searches/brief.md": brief("0035", "Sample saved searches", "Planned", "labels:\n  - tier:M\n"),

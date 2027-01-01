@@ -1140,7 +1140,7 @@ export function Card({ braid, details, extra = null, working = null }: { braid: 
           </span>
         </div>
       )}
-      {step !== undefined && braid.lane === "In Progress" && !open && <div data-step className="mt-1 text-xs text-slate-600">Step {steps.indexOf(step) + 1}: {step.text}</div>}
+      {step !== undefined && braid.lane !== "Done" && !open && <div data-step className="mt-1 text-xs text-slate-600">Step {steps.indexOf(step) + 1}: {step.text}</div>}
       {total === 0 && working?.left != null && <div className="text-xs font-semibold text-slate-800">{working.left}</div>}
       {working?.line != null && <WorkLine line={working.line} />}
       {working?.goesBack === true && <GoesBackMark />}

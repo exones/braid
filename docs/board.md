@@ -72,6 +72,10 @@ One number counts what waits for you, the Questions panel's (`shownCount`): the 
 - **Steps.** A braid without strands whose brief has [Steps](braids-format.md#steps) shows them as its bar: "2/5" and "Step 3: <the first open one>", and with "▸ steps" open all of them, ticked or not. The board reads them from the braid's branch, so a tick shows once it is committed.
 - **Back to the queue** is on every Working card that can go there, whatever the rule; a braid stopping for a hold has none.
 
+![A card with its steps as a bar and the next one named](design/board-screenshots/212-steps.png)
+
+![The same card opened: the steps done are ticked](design/board-screenshots/213-steps-open.png)
+
 ![Working sorted by started first, with positions, counts and the mark that a braid goes back](design/board-screenshots/201-working-started-first.png) *Older lanes.*
 
 ![Working sorted by closest to done, with the strands each braid has left](design/board-screenshots/202-working-closest-to-done.png) *Older lanes.*
