@@ -87,7 +87,7 @@ CHANGED  the user tells you something new, at any moment
 
 **The brief** fits on a page, for someone who wasn't there. `take` gives you its form. The boxes under Completion are what the user gets, each with a line on how it will be shown to work. The steps are how you get there, in order, each leaving something that works; a small job has one or two. The board shows them ticked, so the user sees how far you are. If the plan changes, change them.
 
-**Decide or ask.** `take` prints what is always the user's and what your autonomy gives you. Decide what is cheap to change later, and log it. What is expensive to change (something others build on, a technology, a job that grows etc.) goes where your autonomy says. Ask, whatever it says, when the goal can be read in two ways that lead to different software, or when you can't show that it works.
+**Decide or ask.** `take` prints what you decide yourself and what is the user's. Ask as well, whatever it says, when the goal can be read in two ways that lead to different software, or when you can't show that it works.
 
 **Mockups** come before building, and the choice is the user's, whatever your autonomy says. A line of text or a small change on an existing page needs none: do it, and put a picture in the result.
 
