@@ -20,6 +20,8 @@ Weigh each fault: how likely is it, how bad, how easy to notice and undo?
 
 If the message says to look only at what changed, do only that, try only what was fixed, and say for each open point: solved, or still open and why.
 
+Stop the programs you started, and delete what you made in other apps. Only your own.
+
 Answer with exactly this, as one comment on the pull request and as your last message. It is public: no local paths, names of people, computers or clients, no addresses.
 
 ```

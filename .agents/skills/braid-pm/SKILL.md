@@ -89,7 +89,7 @@ FINISH
 
 **Bad news goes out at once:** a fault in something already merged, a date that won't hold, a decision that turns out wrong. Say what it means for the user, what you already did, and what they can choose. A fault on `main` comes before everything else in the line.
 
-**Merging.** You don't review again. You look at what the owner and the reviewer can't see: the other braids. Always the user's, also when you may merge: security, data that could be lost, anything sent or published, and whatever the programme's autonomy keeps for them.
+**Merging.** You don't review again. You look at what the owner and the reviewer can't see: the other braids. What is always the user's, `take` lists; that holds also when you may merge.
 
 **Leftovers** are notes. They don't become braids on your decision. Show the user the ones worth it when the programme ends, or when several make one useful braid.
 
