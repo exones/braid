@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "P111: the fifth run is being judged. 0227: the user merges, then an install. Skill drafts: the user answers"
+next: "0227: the user merges, then an install. New short skills and the test's clean-up: the user answers"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1772,3 +1772,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2027-01-01 07:16: P111: the fifth run ended by itself at 07:10; its judging runs. Installed main 2ee12c81 with 0226 (Reviews and proof go only as far as the harm); the two active PMs of the first other project are told of the new rules.
 - 2027-01-01 07:25: P111: the fifth run is measured and its verdict, by the rule set before it started, is "worse": far cheaper, but it knowingly left one serious fault the first run doesn't have. PM decision: one exploratory judge on two apps instead of two judges on three, and no planted faults, as nothing can change the verdict. The result goes to the user.
 - 2027-01-01 07:41: pacing: 16% used, 0.58% an hour over 24 hours, 0.55 lasts to the reset. The free third place goes to sfil-v5 (3 at work instead of 2), only where it helps a deadline; back to 2 if usage climbs.
+- 2027-01-01 08:50: P111 (ways to build the same app) is finished; one run of each way, one small app. Tokens: braid 50.7 M at its judged state, a bare chat 2.2 M, a bare chat with light advice 2.9 M, Agent Orchestrator 7.0 M, braid without a PM and with a page of corrections 5.6 M. All five meet 48 of 48 hidden points. Planted faults noticed by their own tests, first four: 27, 26, 25, 26 of 29. Judges' ten points, first four: 9.75, 8.75, 9.25, 9.0. Saving again after a lost answer enters an expense twice in both bare chats and in the fifth run, so the fifth run's verdict is "worse". Correction: that fault wasn't weighed and left; the worker listed it with its remedy, and neither the reviewer nor the coordinator judged it. Lesson for the new skills: every fault a worker lists gets a decision. The test's folders, copies and repositories stay until the user says.
