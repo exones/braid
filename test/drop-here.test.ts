@@ -59,9 +59,9 @@ test("outside the project: where to run it, by name from the braid's scratch fol
   const env = { BRAID_WORKTREES_DIR: join(top, "trees") };
   mkdirSync(at, { recursive: true });
   const lost = "git for-each-ref failed: fatal: not a git repository (or any of the parent directories): .git";
-  assert.equal(whereToRun(at, lost, home, env), "this folder (logs) is in no project; run it in the braid's folder; nothing changed");
+  assert.equal(whereToRun(at, lost, home, env), "this folder is in no project; run it in the braid's folder; nothing changed");
   mkdirSync(folder, { recursive: true });
-  assert.equal(whereToRun(at, "no braid 0007", home, env), `this folder (logs) is in no project; run it in the braid's folder: cd "${folder}"; nothing changed`);
+  assert.equal(whereToRun(at, "no braid 0007", home, env), `this folder is in no project; run it in the braid's folder: cd "${folder}"; nothing changed`);
   assert.equal(whereToRun(at, "--why must be one line", home, env), "--why must be one line");
   mkdirSync(join(folder, "braids"));
   assert.equal(whereToRun(folder, "no braid 0009", home, env), "no braid 0009");
