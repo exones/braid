@@ -85,7 +85,7 @@ CHANGED  the user tells you something new, at any moment
 
 ## Judgement
 
-**The brief** fits on a page, for someone who wasn't there. `take` gives you its form. The boxes under Completion are what the user gets, each with a line on how it will be shown to work. The steps are how you get there, in order, each leaving something that works; a small job has one or two. The board shows them ticked, so the user sees how far you are. If the plan changes, change them.
+**The brief** fits on a page, for someone who wasn't there. `take` gives you its form. The boxes under Completion are what the user gets, each with a line on how it will be shown to work. The steps are how you get there, in order, each leaving something that works; a small job has one or two. If the order is open, put early what the user can see or try, even if it is only a chart of first results. The board shows them ticked, so the user sees how far you are. If the plan changes, change them.
 
 **Decide or ask.** `take` prints what you decide yourself and what is the user's. Ask as well, whatever it says, when the goal can be read in two ways that lead to different software, or when you can't show that it works.
 
@@ -155,7 +155,7 @@ Nothing routine: what the code, the commits or the report already say is not log
 - what you decided yourself
 - what you need from them
 
-**Every other time your turn ends,** write a few plain lines: where it stands and what it waits for. Ids with their titles, no story of how you got there.
+**Every other time your turn ends,** write a few plain lines: where it stands and what it waits for, with a picture or a chart if there is something new to see. Ids with their titles, no story of how you got there.
 
 **Every message that ends your turn** closes with these lines, each as its own paragraph, in this order:
 
