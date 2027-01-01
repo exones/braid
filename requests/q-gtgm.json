@@ -24,6 +24,25 @@
       "at": "2027-01-01T02:36:49.453Z",
       "by": "pm",
       "text": "recommended: merge PR #879 at 3ae58912. Reviewed with nothing blocking, CI green; tried only on a demo board with made-up data, not on the real one. Installed after the fifth test run."
+    },
+    {
+      "event": "answered",
+      "at": "2027-01-01T09:16:24.209Z",
+      "by": "user",
+      "text": "Merge #879 at 3ae58912062947760a06d030a908f1fdc6ff54b0, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2027-01-01T09:16:24.209Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2027-01-01T09:16:24.209Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
