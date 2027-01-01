@@ -184,6 +184,26 @@ test("one braid from the goal to merged, with what today's commands record", asy
   await assert.rejects(owner.takeCommand(p.root, ["3"], p.opts), /0003 is done; nothing was taken/);
 });
 
+test("a pull request merged on GitHub itself is finished like any other", async () => {
+  const p = project();
+  const { dir, id } = await built(p);
+  await owner.requestReviewCommand(dir, [id], p.opts);
+  answered(p);
+  resetGithubMemory();
+  write(scratch, "gh.md", "Done.\n");
+  await owner.deliverCommand(dir, [id, "--file", join(scratch, "gh.md")], dir, p.opts);
+  const head = loadRequests(p.root).find((r) => r.id === id)?.head ?? "";
+  git(dir, "push", "-q", "origin", "HEAD:main");
+  for (const pr of p.prs) {
+    pr.state = "MERGED";
+  }
+  resetGithubMemory();
+  const out = await owner.deliverCommand(dir, [id, "--merge", head], dir, p.opts);
+  assert.equal(p.merges.length, 0, "nobody merges it again");
+  assert.match(out.stdout, /that is the end\n$/);
+  assert.ok(events(p.root, id).includes("done"));
+});
+
 test("a later review sees only what changed; texts need none; after three whoever merges is asked", async () => {
   const p = project();
   const b = await built(p);
@@ -383,6 +403,13 @@ test("a programme: planned, started in order, delivered to its PM, the first bra
   await run("log", "invoice-export", "--file", join(scratch, "plan.md"));
   await run("log", "invoice-export", "Only PDF, no XML");
   await run("log", "invoice-export", "Only PDF, no XML");
+  write(scratch, "whole.md", plan());
+  await assert.rejects(run("log", "invoice-export", "--file", join(scratch, "whole.md")), /whole plan file; --file replaces only/);
+  assert.match((await run("limit", "invoice-export", "3")).stdout, /^At most 3 of invoice-export run at once now/);
+  assert.match((await run("limit", "invoice-export", "3")).stdout, /that already/);
+  assert.match(plan(), /^limit: 3$/m);
+  await assert.rejects(run("limit", "invoice-export", "0"), /from 1 to 99/);
+  await run("limit", "invoice-export", "2");
   assert.match(plan(), /## Plan\n\n### Order\n\nFirst the PDF, needed by 12 January\.\n\n## Decisions\n\n- 2026-11-21: Only PDF, no XML/);
   assert.equal(plan().match(/Only PDF, no XML/g)?.length, 1, "said once");
 
@@ -495,13 +522,39 @@ test("a programme: planned, started in order, delivered to its PM, the first bra
   assert.deepEqual(newer.map((r) => [r.kind, r.to, r.head === head]), [["review", "pm", false]]);
   await assert.rejects(owner.deliverCommand(dir, ["3", "--merge", head], dir, p.opts));
   const head2 = newer[0]?.head ?? "";
+  // A braid of the programme finished before the record held such events: then this is no first merge, and the autonomy decides.
+  const aside = join(p.root, "..", "aside");
+  git(p.root, "fetch", "-q", "origin");
+  git(p.root, "worktree", "add", "-q", "--detach", aside, "origin/main");
+  write(aside, "braids/0090-older/brief.md", "---\nid: '0090'\ntitle: Older\nstatus: Done\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nOld.\n");
+  git(aside, "add", "-A");
+  git(aside, "commit", "-q", "-m", "docs(braids): older");
+  git(aside, "push", "-q", "origin", "HEAD:main");
+  git(aside, "checkout", "-q", "--detach", "origin/pm/invoice-export");
+  const planFile = join(aside, "pm/invoice-export.md");
+  writeFileSync(planFile, readFileSync(planFile, "utf8").replace(/^rows:\r?\n/m, "$&  - P90 | 0090 | Older | done\n"));
+  git(aside, "commit", "-q", "-am", "docs(pm): older");
+  git(aside, "push", "-q", "origin", "HEAD:pm/invoice-export");
+  git(p.root, "worktree", "remove", "--force", aside);
+  git(p.root, "fetch", "-q", "origin");
+  git(p.root, "merge", "-q", "--ff-only", "origin/main");
+  resetGithubMemory();
+  await assert.rejects(owner.deliverCommand(p.root, ["3", "--merge", head2], p.root, pm), /only merge: all lets the PM merge|runs on/);
   forwardCommand(p.root, ["3", "--note", "now with two"], pm);
   await assert.rejects(owner.deliverCommand(dir, ["3", "--merge", "abcdef1"], dir, p.opts), /was never delivered/);
-  await owner.deliverCommand(dir, ["3", "--merge", head2], dir, p.opts);
+  sends.length = 0;
+  await owner.deliverCommand(dir, ["3", "--merge", head2], dir, { ...p.opts, t3 });
   assert.equal(p.merges.length, 1);
-  assert.match((await run("take", "invoice-export")).stdout, /Done: 0003 First: the PDF/);
+  assert.deepEqual(sends, [[PM, "0003 First: the PDF is merged into main. Next: braid programme start-next invoice-export"]], "the PM hears of the free place");
+  assert.match((await run("take", "invoice-export")).stdout, /Done: 0090 Older, 0003 First: the PDF/);
   await run("start-next", "invoice-export");
   assert.deepEqual(started, ["0003", "0004"], "what waited for it starts after its merge");
+  // Its branch was made before that merge: take brings main in, once.
+  const fourth = (await owner.takeCommand(p.root, ["4"], p.opts)).stdout;
+  assert.match(fourth, /^Its branch was \d+ commits behind main; main is merged in now\.$/m);
+  assert.match(fourth, /^Planned today\. Came into main since then:\n[\s\S]*ask the PM \(braid ask 0004 [\s\S]*\nNext: check the brief against what came in since \(above\); then /m);
+  assert.ok(existsSync(join(/^Folder: (.+) \(work only there\)$/m.exec(fourth)?.[1] ?? "", "braids/0090-older/brief.md")));
+  assert.doesNotMatch((await owner.takeCommand(p.root, ["4"], p.opts)).stdout, /behind main/);
 });
 
 test("a braid that doesn't start goes back to the front of the line", async () => {
