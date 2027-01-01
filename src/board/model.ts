@@ -1105,12 +1105,14 @@ export function derive(word: Status, labels: readonly string[], key: string, gh:
   // A programme's braid tells its PM first; without a PM the user has it at once (no agent to tell, so the card says nothing of a climb).
   const programme = runByProgramme(sig.plans, key, sig.closed);
   const mergeAsked = pr !== null && asked.all.some((r) => forMerge(r, pr.number));
-  const unasked = waitsMerge && !mergeAsked;
+  // A merge put off on purpose (0227) shows nowhere; its clock is dropped, so the fault starts when the wait ends.
+  const planned = waitsMerge && !mergeAsked && mergePlanned(key, sig, t3);
+  const unasked = waitsMerge && !mergeAsked && !planned;
   const mergeFault: Fault | undefined = climbers === undefined || !unasked || pr === null ? undefined : {
     name: alarmName(key, "merge"), key: `${key} merge`, who: key, title: `PR #${pr.number} waits for its merge`, merge: true,
     wrong: `has PR #${pr.number} accepted and no request for its merge open`, todo: "Merge it, or ask for the merge.", agents: programme ? climbers.filter((a) => a.role === "pm") : [],
   };
-  raise(key, "merge", known ? waitsMerge : null, mergeFault, undefined, mergeAsked);
+  raise(key, "merge", known ? waitsMerge && !planned : null, mergeFault, undefined, mergeAsked);
   // The braid's running coordinator (`working()`, as in the braid-level stall) holds the stall off, a strand's too. It still isn't an agent of the card (D46).
   const coordinating = awake.coordinators?.has(key.slice(0, 4)) === true;
   // A started strand behind a sibling it depends on is parked, not stalled.
@@ -1126,7 +1128,7 @@ export function derive(word: Status, labels: readonly string[], key: string, gh:
     headline(asked.user) ??
     (question
         ? { reason: "question", need: { ...plain, kind: "question", text: "An agent asked a question: answer it in its thread", verb: "asked", age: null, since: null } }
-        : waitsMerge && pr !== null
+        : waitsMerge && !planned && pr !== null
           ? { reason: null, need: { ...plain, kind: "review", text: `Merge PR #${pr.number}`, verb: "asked", age: null, since: null, pr: pr.number, ...toldLine(sig, mergeFault) } }
           : failed !== null
             ? { reason: "checks failed", need: { ...plain, kind: "checks failed", text: `${what}; fix or retry`, verb: "for", age: age(failed, sig.now), since: failed, ...toldLine(sig, checksFault) } }
@@ -1572,6 +1574,23 @@ function expectedBy(key: string, names: readonly string[], sig: Signals): Reques
 
 /** The open waits of braid `number` and its strands: on another braid, a timed wait whose time is still to come, or a queued record (open until lifted, 0145). Each is the coordinator waiting on purpose. */
 const waits = (number: string, sig: Signals): Request[] => (sig.waits ?? []).filter((r) => braidOfId(r.id) === number && (!isTimedWait(r) || isQueued(r) || timeAhead(r, sig.now)));
+
+/**
+ * Whether the merge of item `key` is put off on purpose (0227): an open wait on it or on its braid, timed and still ahead, or on another
+ * braid and not broken (its estimate not passed, its addressee not gone). A queued record is the PM's go, not a wait for the merge.
+ */
+function mergePlanned(key: string, sig: Signals, t3: T3): boolean {
+  return (sig.waits ?? []).some((r) => {
+    if ((r.id !== key && r.id !== key.slice(0, 4)) || isQueued(r)) {
+      return false;
+    }
+    if (isTimedWait(r)) {
+      return timeAhead(r, sig.now);
+    }
+    const behindPause = sig.pauses?.has(braidOfId(r.id) ?? "") === true || sig.pauses?.has(r.to ?? "") === true;
+    return missedEta(r, sig.now) === null && (behindPause || addresseeOf(r, t3, sig.plans)?.to !== "gone");
+  });
+}
 
 /** Whether a live check of the PM's that names braid `number` runs now. */
 export const pmChecked = (number: string, t3: T3): boolean => (t3.pmChecks ?? []).some((text) => new RegExp(`(^|\\D)${number}(\\D|$)`).test(text));

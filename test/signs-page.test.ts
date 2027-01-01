@@ -137,11 +137,11 @@ test("each click on a mark or on a row's link brings the row or card into view, 
     return scrolled;
   };
   const kindOf = (name: string): string => window.document.querySelector(`[data-row="${name}"]`)?.getAttribute("data-row-kind");
-  // A folding row (an alarm) and one that doesn't (a merge), each by the first mark or link on a card that leads to one.
+  // A folding row (an alarm) and one that doesn't (a T3 wait), each by the first mark or link on a card that leads to one.
   const signs = (): any[] => [...all('[data-sign="broke"] button').filter((e) => /nobody acted/.test(e.textContent)), ...all('[data-sign="waits"]')];
   let last = "";
   let mark: any;
-  for (const kind of ["alarm", "merge"]) {
+  for (const kind of ["alarm", "t3"]) {
     let found: any;
     for (const each of signs()) {
       const [name] = await click(each);
@@ -155,35 +155,36 @@ test("each click on a mark or on a row's link brings the row or card into view, 
     mark = found;
   }
 
-  // A question's card: the second click on its mark scrolls to it again.
+  // A question's card: the second click on its mark scrolls to it again. One in a group, not pinned.
+  const cardOf = (handle: string): any => window.document.querySelector(`[data-question="${handle}"]`);
+  const headerOf = (handle: string): any => cardOf(handle)?.parentElement.previousElementSibling;
   let asks: any;
   let asked: string | undefined;
   for (const each of all('[data-sign="waits"]')) {
     await click(each);
-    if (cards.length > 0) {
+    if (cards.length > 0 && headerOf(cards[0] as string)?.getAttribute("aria-expanded") === "true") {
       [asks, asked] = [each, cards[0]];
       break;
     }
   }
-  assert.ok(asks !== undefined, "a mark scrolls to a question's card");
+  assert.ok(asks !== undefined && asked !== undefined, "a mark scrolls to a question's card");
   await click(asks);
   assert.deepEqual(cards, [asked], "again, with the card already open");
 
-  // Every group that holds the merge's row is folded: the click unfolds them.
-  await click(mark);
-  const drawnRow = (): any => window.document.querySelector(`[data-row="${last}"]`);
-  const header = drawnRow().parentElement.previousElementSibling;
+  // Every group that holds the question's card is folded: the click unfolds them. No mark leads to a row in a folding group.
+  const header = headerOf(asked);
   const outer = header.parentElement.parentElement.previousElementSibling;
-  assert.equal(header.getAttribute("aria-expanded"), "true");
   header.click();
   if (outer?.getAttribute("aria-expanded") === "true") {
     outer.click();
   }
-  await seen("the row folded away", () => drawnRow() === null);
+  await seen("the card folded away", () => cardOf(asked as string) === null);
   page.reload();
   await sleep(300);
-  assert.equal(drawnRow(), null, "a new read unfolds nothing");
-  assert.deepEqual(await click(mark), [last], "the click unfolds its groups");
+  assert.equal(cardOf(asked), null, "a new read unfolds nothing");
+  await click(asks);
+  assert.deepEqual([...new Set(cards)], [asked], "the click unfolds its groups");
+  await click(mark);
 
   // A new read with the row open, and then one that brings a row, move nothing.
   const row = read.rows.find((r: any) => r.name === last);

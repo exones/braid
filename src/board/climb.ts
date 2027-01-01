@@ -17,7 +17,7 @@ export interface Agent {
 /** How long after the coordinator the PM hears, and after the PM the user. */
 export const PM_STEP_MS = 10 * 60_000;
 export const USER_STEP_MS = 20 * 60_000;
-/** A merge with no request for it reaches the user this long after it began, as a handover does. */
+/** With a PM, a merge with no request for it reaches the user this long after it began, as a handover does. */
 export const MERGE_USER_MS = 60 * 60_000;
 
 /** The value of an `owed` key when no send is under way: it failed, or there was nobody to send to. */
@@ -123,7 +123,8 @@ export function climbOf(f: Fault, seen: Readonly<Record<string, string>>, now: D
   const next = avail.find((a) => told[a.role] === undefined);
   const userAt = ((): number => {
     if (f.merge === true) {
-      return listed("pm") ? (has("pm") ? start + MERGE_USER_MS : base) : start;
+      // Without a PM after the first ten minutes, so the moment between an acceptance and its handover raises no alarm.
+      return has("pm") ? start + MERGE_USER_MS : base;
     }
     if (has("pm")) {
       const pmAt = toldMs("pm", Math.max(due.pm, t));
@@ -151,8 +152,8 @@ const ROLE_WORDS: Readonly<Record<Role, string>> = { coordinator: "the coordinat
 
 /** The card's line: "Checks failed 25 min ago · the PM was told at 14:20 · comes to you at 14:40". */
 export function cardLine(f: Fault, c: Climb, now: Date): string | undefined {
-  // A merge of a braid with no PM is the user's from the start: there is no climb to say.
-  if (f.merge === true && f.agents.length === 0) {
+  // A merge of a braid with no PM has nobody to climb: nothing to say until it is the user's.
+  if (f.merge === true && f.agents.length === 0 && !c.user) {
     return undefined;
   }
   const at = (iso: string): string => clock(iso, now);

@@ -29,7 +29,7 @@ On 2026-12-31 a story in another project was accepted, and its merge was put off
 
 ## Already decided
 
-- By the user (2026-12-31, chat, "A"): both changes, now, as an exception to the feature stop. It changes the design approved in 0205 (No Needs you lane), where merge rows stood among the questions.
+- By the user (2027-01-01, chat, "A"): both changes, now, as an exception to the feature stop. It changes the design approved in 0205 (No Needs you lane), where merge rows stood among the questions.
 - By the PM: the texts above, the ten minutes without a PM, and no mockup round (small, easy to change back); a picture of the panel goes into the PR, on made-up data.
 - The rules of 0205/F and 0205/G for a snoozed question, a hold, a limit pause and a braid that isn't active stay, but for where the row stands and its words.
 - No change to what `braid wait` stores, nor to who may merge.
@@ -41,9 +41,9 @@ Tests first, beside the existing ones for the merge row, shown failing on today'
 
 ## Completion
 
-- [ ] An accepted PR with an open wait on its item or its braid shows no row, mark, push or message, and the climb starts afresh when the wait ends.
+- [x] An accepted PR with an open wait on its item or its braid shows no row, mark, push or message, and the climb starts afresh when the wait ends.
   Proof: tests that fail on today's code for a timed wait and a wait on another braid, before and after the end, with the PM told before the wait; a counter-test that a broken wait doesn't hide the merge.
-- [ ] A forgotten merge stands in "Something broke" with its words and buttons, isn't counted or filtered as a question, and "Leave it" works on it; a handover stays a question with Merge.
+- [x] A forgotten merge stands in "Something broke" with its words and buttons, isn't counted or filtered as a question, and "Leave it" works on it; a handover stays a question with Merge.
   Proof: tests of the row, the card's mark and the filters, with and without a PM; a screenshot of the panel in the PR on made-up data.
-- [ ] The docs describe the behaviour this braid built.
+- [x] The docs describe the behaviour this braid built.
   Proof: `docs/board.md` ("Alarms climb", "What broke", "The two marks") and a line in `docs/decisions.md` say it, with no text left that puts merge rows among the questions.

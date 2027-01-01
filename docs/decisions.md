@@ -421,3 +421,11 @@ The user answered one question in an agent's thread and on the board, and the pa
 - The answer recorded first keeps counting, and nothing is changed without a press.
 - "The same" is decided from the recorded answer, never from an error's words: the same option or text, ignoring case and outer spaces. Then the click ends by itself. "A BUT …" against "A" differs, because the words may matter.
 - A click that came second, after the user's or the PM's answer, is a note and not a failure: an answer is on the record and the agent has it.
+
+## A merge put off on purpose is no alarm, and a forgotten one is (0227)
+
+A PM put a merge off to the next morning with timed waits, and after an hour it stood among the user's questions as "Merge PR #n", with nothing to answer. The user, 2027-01-01, chose "A": both changes, now, as an exception to the feature stop. This changes the design approved in 0205, where merge rows stood among the questions.
+
+- While the accepted item or its braid has an open wait (timed and still ahead, or on another braid and not broken), the merge raises nothing; the fault starts when the wait ends.
+- A forgotten merge is a row of "Something broke" with Open PR, Open thread and Leave it. A handover, a request for the merge, stays a question with Merge.
+- Without a PM the row comes after ten minutes, no longer at once (the PM's choice, with the texts).
