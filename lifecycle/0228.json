@@ -12,6 +12,13 @@
       "at": "2027-01-01T10:58:50.857Z",
       "thread": "thread:delegated-task:command%3Amcp%3Ad34cd9be-54e9-44f2-adaf-b0ec37028ad1%3Adelegate-task%3A0104ceb8-0052-46a7-8b85-95bf88912535",
       "branch": "braid/0228-a-merged-pr-is-found-when-its-branch-has"
+    },
+    {
+      "kind": "accepted",
+      "at": "2027-01-01T11:50:30.348Z",
+      "head": "be896dc429d0761ae0cfb1a51e32dfdfc0e8845d",
+      "review": "https://github.com/exones/braid/pull/880#issuecomment-8279713153",
+      "thread": "thread:delegated-task:command%3Amcp%3Ad34cd9be-54e9-44f2-adaf-b0ec37028ad1%3Adelegate-task%3A0104ceb8-0052-46a7-8b85-95bf88912535"
     }
   ]
 }
