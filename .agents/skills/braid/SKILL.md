@@ -40,7 +40,8 @@ PLAN
 BUILD
   braid request-place <braid_id>
   IF no place is free:                 end your turn, you are woken when one is
-  build it, bring the docs up to date as BRAID.md says, tick each box you have seen work, write report.md, commit
+  FOR EACH step in brief.md:           build it, see it work, tick it, commit it with its tick
+  bring the docs up to date as BRAID.md says, tick each box under Completion you have seen work, write report.md, commit
 
 REVIEW
   braid request-review <braid_id>
@@ -76,7 +77,7 @@ CHANGED  the user tells you something new, at any moment
 
 ## Judgement
 
-**The brief** fits on a page, for someone who wasn't there. `take` gives you its form. The boxes under Completion are what the user gets, each with a line on how it will be shown to work.
+**The brief** fits on a page, for someone who wasn't there. `take` gives you its form. The boxes under Completion are what the user gets, each with a line on how it will be shown to work. The steps are how you get there, in order, each leaving something that works; a small job has one or two. The board shows them ticked, so the user sees how far you are. If the plan changes, change them.
 
 **Decide or ask.** Decide what is cheap to change later, and log it. Ask what is expensive to change: stored data, something others build on, a technology, the look of something new, and whatever your autonomy keeps for the user. Ask too when the goal can be read in two ways that lead to different software, or when you can't show that it works.
 
