@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2027-01-01T02:35:51.143Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2027-01-01T02:36:49.453Z",
+      "by": "pm",
+      "text": "recommended: merge PR #879 at 3ae58912. Reviewed with nothing blocking, CI green; tried only on a demo board with made-up data, not on the real one. Installed after the fifth test run."
     }
   ]
 }
