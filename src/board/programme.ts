@@ -13,6 +13,7 @@ import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type Braid
 import { clock, holdingOf, holdingSum, pauseView, switchHolder, usage, type Holding } from "./pause.js";
 import { LONG_MS, longTurnOf, type LongTurn } from "./long.js";
 import type { Fault } from "./climb.js";
+import { CUT_OFF, GO_ON } from "./climb.js";
 import { STATE_VERSION, alarmName, nudgedKey, reachable, toldLine } from "./alarms.js";
 import { GONE, routeOf, throughPm } from "./pm.js";
 import type { PlanRead } from "./plans.js";
@@ -390,7 +391,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const pmThread = thread !== null && pmState !== null && pmState !== "unknown" ? reachable(thread, t3, sig) : null;
   const fault: Fault | undefined = !t3ok ? undefined : {
     name: alarmName(`pm-${read.slug}`, "stall"), key: `${stallKey} stalled`, who: `the PM of ${read.slug}`, title: "Stalled", stall: true, selfPm: true, slug: read.slug, ...(thread === null ? {} : { thread }),
-    wrong: "looks idle: no braid running, no open request, no hold", todo: "Go on with the next step, or open a request or wait and end your turn.",
+    wrong: "looks idle: no braid running, no open request, no hold", todo: pmState === "interrupted" ? CUT_OFF : GO_ON,
     agents: [{ role: "pm", thread: pmThread }], marks: { pm: nudgedKey(stallKey) },
   };
   // What a nudge is re-armed by: a braid started, stopped or finished, a request or wait opened or ended, a hold, the plan's line or

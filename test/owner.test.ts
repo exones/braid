@@ -220,8 +220,21 @@ test("a pull request merged on GitHub itself is finished like any other", async 
 test("a later review sees only what changed; texts need none; after three whoever merges is asked", async () => {
   const p = project();
   const b = await built(p);
-  const first = git(b.dir, "rev-parse", "HEAD").slice(0, 8);
+  // Asked again before anyone answered: still the first review, and of everything.
   await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  write(b.dir, "docs/early.md", "early\n");
+  git(b.dir, "add", "-A");
+  git(b.dir, "commit", "-q", "-m", "docs: early");
+  resetGithubMemory();
+  assert.match((await owner.requestReviewCommand(b.dir, [b.id], p.opts)).stdout, /has no answer yet: it still counts[^]*only if that reviewer is gone: braid request-review/);
+  write(b.dir, "pdf.txt", "early\n");
+  git(b.dir, "commit", "-q", "-am", "fix: early");
+  resetGithubMemory();
+  const early = await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  assert.match(early.stdout, /has no answer, so it doesn't count[^]*Review 1 of at most 3/);
+  assert.doesNotMatch(early.stdout, /only what changed since/);
+  answered(p);
+  const first = git(b.dir, "rev-parse", "HEAD").slice(0, 8);
   const change = (path: string) => {
     write(b.dir, path, "");
     appendFileSync(join(b.dir, path), `${path} ${git(b.dir, "rev-parse", "HEAD")}\n`);
