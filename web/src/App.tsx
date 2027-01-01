@@ -1728,7 +1728,7 @@ function Detail({ item, tab }: { item: ItemDetail; tab: string }) {
       {!item.id.includes("/") && item.braid.coordinator?.warning != null && <Warn>{item.braid.coordinator.warning}{item.braid.coordinator.told !== undefined && <small className="mt-px block text-[11px]">{item.braid.coordinator.told}</small>}</Warn>}
       {banners.map((need) => (
         <div key={need.code ?? need.text} className={`my-3.5 max-w-[75ch] rounded-lg border-l-[3px] px-3.5 py-2.5 ${toneOf(need)}`}>
-          <b className="mb-0.5 block text-xs uppercase tracking-wide">{item.lane === "Held" ? "Held" : need.verb === "asked" ? "Waits for you" : "Something broke"}{ageText(need) === "" ? "" : ` · ${ageText(need)}`}</b>
+          <b className="mb-0.5 block text-xs uppercase tracking-wide">{item.lane === "Held" ? "Held" : need.verb === "asked" && !(need.kind === "review" && need.alarm?.user === true) ? "Waits for you" : "Something broke"}{ageText(need) === "" ? "" : ` · ${ageText(need)}`}</b>
           {need.held !== undefined && <HeldChip as={need.held.as} />}
           {need.code !== undefined && <><CodeChip code={need.handle ?? need.code} />{" "}<BlockLine blocks={need.blocks} act={need.act} /><br /></>}
           {need.text}

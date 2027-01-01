@@ -1,5 +1,5 @@
-// The Questions panel's rows that are no question (0205/C, src/board/rows.ts): a merge with no request for it, a T3 wait, an alarm
-// that is the user's, a weekly limit and a silent PM; and the alarms still with an agent.
+// The Questions panel's rows that are no question (0205/C, src/board/rows.ts): a T3 wait, an alarm that is the user's (a forgotten
+// merge among them), a weekly limit and a silent PM; and the alarms still with an agent.
 import { useState, type ReactNode } from "react";
 import type { TaggedAgentRow, TaggedRow } from "../../src/board/combined.ts";
 import { ownerCode } from "../../src/board/question-list.ts";
@@ -10,8 +10,8 @@ import { useGuard } from "./waits.ts";
 
 const waitText = (age: string): string => `${age.slice(0, -1)} ${age.endsWith("m") ? "min" : age.slice(-1)}`;
 
-const CHIP_TONE: Readonly<Record<TaggedRow["kind"], string>> = { merge: "bg-green-600", t3: "bg-sky-700", alarm: "bg-red-600", limit: "bg-sky-600", pm: "bg-red-600" };
-const EDGE_TONE: Readonly<Record<TaggedRow["kind"], string>> = { merge: "border-l-green-600", t3: "border-l-sky-700", alarm: "border-l-red-600", limit: "border-l-sky-600", pm: "border-l-red-600" };
+const CHIP_TONE: Readonly<Record<TaggedRow["kind"], string>> = { t3: "bg-sky-700", alarm: "bg-red-600", limit: "bg-sky-600", pm: "bg-red-600" };
+const EDGE_TONE: Readonly<Record<TaggedRow["kind"], string>> = { t3: "border-l-sky-700", alarm: "border-l-red-600", limit: "border-l-sky-600", pm: "border-l-red-600" };
 
 const BUTTON = "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md border bg-white px-2.5 py-0.5 text-xs font-semibold no-underline disabled:cursor-wait disabled:opacity-60 max-md:min-h-11 max-md:px-3.5 max-md:text-[13px]";
 const BLUE = `${BUTTON} border-blue-600 text-blue-700 hover:bg-blue-50`;
@@ -43,9 +43,9 @@ function LeaveButton({ row, refresh }: { row: TaggedRow; refresh: () => void }) 
 
 function Buttons({ row, refresh }: { row: TaggedRow; refresh: () => void }) {
   const app = row.link === null ? null : t3codeUrl(row.link);
-  const thread = app === null ? null : <a href={app} className={row.kind === "merge" ? PLAIN : BLUE}>Open thread</a>;
-  const pr = row.pr?.url == null ? null : <a href={row.pr.url} target="_blank" rel="noreferrer" className={row.kind === "merge" ? PLAIN : BLUE}>Open PR</a>;
-  const list: ReactNode[] = row.kind === "merge" ? [pr, thread] : row.kind === "limit" ? [] : row.kind === "alarm" ? [thread, pr, row.leave.length > 0 ? <LeaveButton row={row} refresh={refresh} /> : null] : [thread];
+  const thread = app === null ? null : <a href={app} className={BLUE}>Open thread</a>;
+  const pr = row.pr?.url == null ? null : <a href={row.pr.url} target="_blank" rel="noreferrer" className={BLUE}>Open PR</a>;
+  const list: ReactNode[] = row.kind === "limit" ? [] : row.kind === "alarm" ? [thread, pr, row.leave.length > 0 ? <LeaveButton row={row} refresh={refresh} /> : null] : [thread];
   return list.every((b) => b === null) ? null : <div className="mt-1.5 flex flex-wrap items-center gap-1.5">{list.map((b, i) => <span key={i} className="empty:hidden">{b}</span>)}</div>;
 }
 

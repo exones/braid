@@ -3,7 +3,7 @@
 // nothing shows twice (each case also with the mark its card carries, 0205/D), the notifier (also from a `notified.json` written before), "Leave it", and the demo board.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { load, scratch, world } from "./support/done-fixtures.ts";
@@ -123,7 +123,7 @@ const CASES: readonly Case[] = [
   { name: "a broken wait", scene: { braid: lone, extra: { waits: [{ id: "0007", code: "q-1", to: "0002", state: "open", at: iso(-5), eta: iso(0), doneWhen: "braid:0002", thread: CO, events: [], text: "w", kind: "question" }] } }, ended: fine, withPm: 40, without: 10, kind: "alarm", text: /waits on braid 0002/i, title: /^repo 0007: Wait broken$/ },
   { name: "an unreadable brief", scene: { braid: { ...lone, unreadable: { file: "brief.md", reason: "secret-line" } } }, ended: fine, withPm: 40, without: 10, kind: "alarm", text: /The brief can't be read/, title: /^repo 0007: Brief unreadable$/ },
   { name: "a coordinator on another model", scene: { braid: lone, who: { coordinator: "running", model: "wrong" } }, ended: { braid: lone, who: { coordinator: "running" } }, withPm: 40, without: 10, kind: "alarm", text: /wrong model/, title: /^repo 0007: Wrong model$/ },
-  { name: "an accepted PR with no request", scene: { braid: stranded, gh: pr("passing"), extra: { lifecycle: acceptedLife } }, ended: { braid: stranded, gh: pr("passing") }, withPm: 60, without: 0, kind: "merge", text: /^Merge PR #7: /, title: /^repo 0007\/A: Merge PR #7$/ },
+  { name: "an accepted PR with no request", scene: { braid: stranded, gh: pr("passing"), extra: { lifecycle: acceptedLife } }, ended: { braid: stranded, gh: pr("passing") }, withPm: 60, without: 10, kind: "alarm", text: /^Forgotten merge: PR #7 · \S/, title: /^repo 0007\/A: Forgotten merge: PR #7$/ },
   { name: "a failed pause", scene: { braid: lone, extra: { pauses: failedPause() } }, ended: fine, withPm: 40, without: 10, kind: "alarm", text: /./, title: /^repo codex: pause failed$/ },
   { name: "a weekly limit", scene: { braid: lone, extra: { pauses: weekly() } }, ended: { braid: lone }, withPm: 0, without: 0, kind: "limit", text: /Weekly limit used up/, title: /^repo codex: weekly limit$/ },
   { name: "a thread waiting in T3", scene: { braid: lone, who: { pending: 1 } }, ended: { braid: lone, who: { worker: true } }, withPm: 0, without: 0, kind: "t3", text: /A worker waits for you in T3/, title: /^repo 0007: Waits in T3$/ },
@@ -156,9 +156,9 @@ for (const c of CASES) {
       const pushes = rowPushes(shown, rows);
       assert.equal(pushes.length, 1);
       // No case is lost (0205/D): before its row an agent had it, and the card carries its mark.
-      assert.ok(agentHadIt || !pm || (first ?? 0) <= 10 || c.kind === "merge", "with a PM an agent had it before the user; without one its message goes with the row");
+      assert.ok(agentHadIt || !pm || (first ?? 0) <= 10, "with a PM an agent had it before the user; without one its message goes with the row");
       const signs = marked(shown);
-      assert.ok(c.kind === "merge" || c.kind === "t3" ? signs.waits !== null : signs.broke.length > 0, JSON.stringify(signs));
+      assert.ok(c.kind === "t3" ? signs.waits !== null : signs.broke.length > 0, JSON.stringify(signs));
       assert.match(pushes[0].title, c.title);
       assert.doesNotMatch(`${pushes[0].title}\n${pushes[0].body}`, /secret-line|\/Users\/|[A-Z]:\\/);
       over = true;
@@ -233,9 +233,9 @@ test("nothing shows twice: a request for the merge takes the row's place, a T3 r
   const w = world();
   const b = live(() => ({ braid: stranded, gh: pr("passing"), extra: { lifecycle: acceptedLife } }), false, w);
   await b.look(0);
-  assert.equal((await b.look(1)).rows.length, 1);
-  Rec.openRequest(w.root, { id: "0007/A", kind: "review", text: `review PR #7 at ${HEAD.slice(0, 7)}`, at: iso(1), thread: CO, pr: 7, head: HEAD });
-  const handed = await b.look(2);
+  assert.equal((await b.look(11)).rows.length, 1);
+  Rec.openRequest(w.root, { id: "0007/A", kind: "review", text: `review PR #7 at ${HEAD.slice(0, 7)}`, at: iso(11), thread: CO, pr: 7, head: HEAD });
+  const handed = await b.look(12);
   assert.deepEqual(handed.rows, []);
   assert.equal(handed.questions.filter((q: any) => q.id === "0007/A").length, 1);
 
@@ -559,7 +559,8 @@ test("braid board --demo shows every kind of row, and alarms with agents", async
   const src = board.demoRowsSources();
   const [braids, gh, t3, sig, p] = await Promise.all([src.braids(), src.github(), src.t3(), src.signals(), src.plans()]);
   const b = model.toBoard("demo", braids, gh, t3, { ...sig, plans: p }, demo.DEMO_START);
-  assert.deepEqual([...new Set(b.rows.map((r: any) => r.kind))].sort(), ["alarm", "limit", "merge", "pm", "t3"]);
+  assert.deepEqual([...new Set(b.rows.map((r: any) => r.kind))].sort(), ["alarm", "limit", "pm", "t3"]);
+  assert.equal(b.rows.filter((r: any) => /^Forgotten merge: PR #24 · \S/.test(r.text)).length, 1);
   assert.ok(b.withAgents.length > 0);
 });
 
@@ -591,7 +592,7 @@ function recording(scene: () => Scene, pm: boolean) {
   return { look, sent };
 }
 
-const mergeRows = (b: any): any[] => b.rows.filter((r: any) => r.kind === "merge");
+const mergeRows = (b: any): any[] => b.rows.filter((r: any) => r.chip === "merge");
 
 for (const [name, sceneOf] of Object.entries(QUIET_MERGE_GOES_ON)) {
   for (const pm of [true, false]) {
@@ -606,12 +607,16 @@ for (const [name, sceneOf] of Object.entries(QUIET_MERGE_GOES_ON)) {
         assert.deepEqual(mergeRows(shown), []);
         shown = await b.look(61);
       }
+      if (!pm) {
+        shown = await b.look(11);
+      }
       await b.look(70);
       assert.deepEqual(merges(b.sent), pm ? ["11 pm"] : []);
       assert.equal(mergeRows(shown).length, 1);
-      assert.equal(count(shown) - list.shownCount([...shown.questions, ...shown.rows.filter((r: any) => r.kind !== "merge")], list.NO_FILTER), 1, `counted: ${JSON.stringify(shown.rows.map((r: any) => r.text))}`);
+      assert.equal(count(shown) - list.shownCount([...shown.questions, ...shown.rows.filter((r: any) => r.chip !== "merge")], list.NO_FILTER), 1, `counted: ${JSON.stringify(shown.rows.map((r: any) => r.text))}`);
       assert.equal(rowPushes(shown, mergeRows(shown)).length, 1);
-      assert.match(JSON.stringify(marked(shown).waits), /Merge PR #7/);
+      assert.ok(!JSON.stringify(marked(shown).waits).includes("Merge PR #7"), JSON.stringify(marked(shown)));
+      assert.ok((marked(shown).broke as any[]).some((x) => x.row === mergeRows(shown)[0].name && x.red), JSON.stringify(marked(shown)));
     });
   }
 }
@@ -753,7 +758,7 @@ for (const [name, quiet] of Object.entries(NOTHING_SENT)) {
     let on = false;
     const b = recording(() => (on ? withExtra(quiet) : accepted), true);
     const p = phone(`merge ${name}`);
-    const title = "repo 0007/A: Merge PR #7";
+    const title = "repo 0007/A: Forgotten merge: PR #7";
     for (const m of [0, 11, 61, 62]) {
       await p.read(await b.look(m));
     }
@@ -833,14 +838,14 @@ for (const [name, { asks }] of Object.entries(MERGE_REQUESTS)) {
           const rows = mergeRows(shown);
           assert.equal(rows.length, asks ? 0 : 1, JSON.stringify(shown.rows.map((r: any) => r.text)));
           assert.deepEqual(merges(b.sent), asks || !pm ? [] : ["11 pm"]);
-          assert.equal(count(shown) - list.shownCount([...shown.questions, ...shown.rows.filter((r: any) => r.kind !== "merge")], list.NO_FILTER), asks ? 0 : 1);
+          assert.equal(count(shown) - list.shownCount([...shown.questions, ...shown.rows.filter((r: any) => r.chip !== "merge")], list.NO_FILTER), asks ? 0 : 1);
           const signs = marked(shown) as any;
           assert.deepEqual(signs.broke.filter((x: any) => x.title === "Merge PR #7"), []);
           if (asks) {
             assert.ok(state !== "snoozed" || signs.waits === null, JSON.stringify(signs.waits));
           } else {
-            assert.ok(signs.waits.codes.includes(rows[0].code), JSON.stringify(signs.waits));
-            assert.match(signs.waits.text, /merge|Merge PR #7|strands/i);
+            assert.ok(signs.waits?.codes.includes(rows[0].code) !== true, JSON.stringify(signs.waits));
+            assert.ok(signs.broke.some((x: any) => x.row === rows[0].name && x.red), JSON.stringify(signs));
           }
         });
       }
@@ -875,7 +880,7 @@ test("failing checks of an accepted PR beside a snoozed question of its item: th
   }
   const card = shown.braids.find((c: any) => c.id === "0007");
   assert.equal(mergeRows(shown).length, 1);
-  assert.match((marked(shown).waits as any).text, /Merge PR #7/);
+  assert.ok((marked(shown).broke as any[]).some((x) => x.row === mergeRows(shown)[0].name && x.red), JSON.stringify(marked(shown)));
   assert.ok(!needsOf(card).some((n) => n.kind === "checks failed"), JSON.stringify(needsOf(card)));
 });
 
@@ -891,4 +896,84 @@ test("failed checks a timed wait expects: no row, no count, no push and no mark"
     assert.deepEqual(rowPushes(shown), []);
     assert.deepEqual(marked(shown).broke, []);
   }
+});
+
+// 0227: a merge put off on purpose shows nowhere while its wait is open; the fault starts when the wait ends.
+const openWait = (id: string, to: string, doneWhen: string, eta: string | null): any => ({ id, code: "q-off", to, state: "open", at: iso(19), eta, doneWhen, thread: CO, events: [], text: "until the nightly run is green", kind: "question" });
+const PLANNED: Readonly<Record<string, { readonly wait: () => any; readonly pms: readonly boolean[] }>> = {
+  "a timed wait on the item": { wait: () => openWait("0007/A", "self", `time:${iso(300)}`, null), pms: [true, false] },
+  "a timed wait on its braid": { wait: () => openWait("0007", "self", `time:${iso(300)}`, null), pms: [true, false] },
+  // Without a PM the test's T3 knows no thread that braid 0002's wait could go to, so that wait is broken there.
+  "a wait on another braid": { wait: () => openWait("0007/A", "0002", "braid:0002", iso(500)), pms: [true] },
+};
+
+for (const [name, { wait, pms }] of Object.entries(PLANNED)) {
+  for (const pm of pms) {
+    test(`a merge put off by ${name}, ${pm ? "with" : "without"} a PM: nothing while the wait is open, then told and shown afresh`, async () => {
+      let waiting = false;
+      const b = recording(() => (waiting ? withExtra({ waits: [wait()] }) : accepted), pm);
+      await b.look(0);
+      await b.look(11);
+      assert.deepEqual(merges(b.sent), pm ? ["11 pm"] : []);
+      waiting = true;
+      for (const m of [20, 70, 200, 299]) {
+        const shown = await b.look(m);
+        assert.deepEqual(mergeRows(shown), [], `a row at ${m}`);
+        assert.deepEqual(rowPushes(shown, mergeRows(shown)), []);
+        assert.ok(!message.pushesOf(shown).some((p: any) => /PR #7/.test(p.title)), `a push at ${m}`);
+        assert.doesNotMatch(JSON.stringify(marked(shown)), /PR #7/);
+        assert.deepEqual(needsOf(shown.braids.find((c: any) => c.id === "0007")).filter((n) => /PR #7/.test(n.text)), []);
+        assert.deepEqual(shown.withAgents.filter((r: any) => /PR #7/.test(r.text)), []);
+      }
+      // A timed wait ends by its time; a wait on a braid by being met.
+      waiting = name !== "a wait on another braid";
+      for (const m of [300, 309]) {
+        assert.deepEqual(mergeRows(await b.look(m)), []);
+      }
+      assert.deepEqual(merges(b.sent), pm ? ["11 pm"] : [], "nothing sent anew yet");
+      if (pm) {
+        await b.look(311);
+        assert.deepEqual(merges(b.sent), ["11 pm", "311 pm"]);
+        assert.deepEqual(mergeRows(await b.look(359)), []);
+      }
+      const after = await b.look(pm ? 361 : 311);
+      assert.equal(mergeRows(after).length, 1, JSON.stringify(after.rows.map((r: any) => r.text)));
+      assert.match(mergeRows(after)[0].detail, /^Accepted \S.*, nobody asked for its merge\. .*Nobody acted\.$|^Accepted \S.*, nobody asked for its merge\. No agent could be told\.$/);
+    });
+  }
+}
+
+const BROKEN: Readonly<Record<string, () => any>> = {
+  "past its estimate": () => openWait("0007/A", "0002", "braid:0002", iso(0)),
+  "a timed wait whose time passed": () => openWait("0007/A", "self", `time:${iso(0)}`, null),
+};
+for (const [name, wait] of Object.entries(BROKEN)) {
+  test(`a wait ${name} doesn't hide the merge`, async () => {
+    const b = recording(() => withExtra({ waits: [wait()] }), true);
+    await b.look(0);
+    await b.look(11);
+    assert.deepEqual(merges(b.sent), ["11 pm"]);
+    assert.equal(mergeRows(await b.look(61)).length, 1);
+  });
+}
+
+test("a forgotten merge is a row of Something broke: its words and buttons, no question by Kind or Asked by, and Leave it works", async () => {
+  const b = live(() => accepted, true);
+  await b.look(0);
+  await b.look(11);
+  const shown = await b.look(61);
+  const [row] = mergeRows(shown);
+  assert.deepEqual([row.kind, row.act, row.chip, row.text, row.leave], ["alarm", "broke", "merge", `Forgotten merge: PR #7 · ${shown.braids.find((c: any) => c.id === "0007").strands[0].title}`, ["0007/A merge left"]]);
+  assert.equal(row.pr.number, 7);
+  assert.match(row.detail, /^Accepted [^,]+, nobody asked for its merge\. PM told [^.]+\. Nobody acted\.$/);
+  assert.deepEqual(list.filterQuestions(shown.rows, { ...list.NO_FILTER, kinds: ["merge"] }), []);
+  assert.deepEqual(list.filterQuestions(shown.rows, { ...list.NO_FILTER, askers: ["pm", "coordinator"] }), []);
+  const left = await (async () => {
+    const file = join(b.w.root, ".braid", "broke.json");
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), [row.leave[0]]: iso(62) }));
+    return b.look(63);
+  })();
+  assert.deepEqual(mergeRows(left), []);
+  assert.ok(!message.pushesOf(left).some((p: any) => p.key === row.push.key));
+  assert.deepEqual((marked(left).broke as any[]).filter((x) => /PR #7/.test(x.title)).map((x) => [x.red, /^you left it/.test(x.line)]), [[false, true]]);
 });

@@ -693,10 +693,10 @@ export function QuestionsPanel({ questions: read, rows = [], withAgents = [], ou
   const shown = filterQuestions(lists.active, f);
   const shownNotActive = filterQuestions(lists.notActive, f);
   const shownSnoozed = filterQuestions(lists.snoozed, f);
-  // Merges and T3 waits stand among the questions; what broke in its own group below them.
+  // T3 waits stand among the questions; what broke in its own group below them.
   const shownRows = filterQuestions(rows, f);
-  const amongRows = shownRows.filter((r) => r.kind === "merge" || r.kind === "t3");
-  const broke = shownRows.filter((r) => r.kind !== "merge" && r.kind !== "t3");
+  const amongRows = shownRows.filter((r) => r.kind === "t3");
+  const broke = shownRows.filter((r) => r.kind !== "t3");
   const [snoozedKept, keepSnoozed] = useRemembered(SNOOZED_KEY, "0");
   const snoozedOpen = snoozedKept === "1";
   const grouped = groupQuestions<Item>([...shown, ...amongRows], control.by);

@@ -1,5 +1,5 @@
-// The Questions panel's rows that aren't questions (0205/C, docs/board.md "What broke"): the alarms that are the user's, a merge with no
-// request, an agent waiting in T3 without one, a weekly limit and a silent PM; and the alarms still with an agent. Whether an alarm is
+// The Questions panel's rows that aren't questions (0205/C, docs/board.md "What broke"): the alarms that are the user's (a forgotten merge
+// among them), an agent waiting in T3 without one, a weekly limit and a silent PM; and the alarms still with an agent. Whether an alarm is
 // the user's is read from its climb (src/board/climb.ts), never worked out again. Pure; the pushes (src/notify/message.ts) read them.
 import { age, isT3Request } from "../braids/requests.js";
 import { finished } from "../braids/brief.js";
@@ -15,7 +15,7 @@ import type { Climb, Fault, Role } from "./climb.js";
 import type { Owner, Rank } from "./question-list.js";
 import type { T3 } from "./t3.js";
 
-export type RowKind = "merge" | "t3" | "alarm" | "limit" | "pm";
+export type RowKind = "t3" | "alarm" | "limit" | "pm";
 
 /** The push of a row: its key has the form of the one sent before it for the same thing, so an update pushes nothing twice. */
 export interface RowPush {
@@ -50,7 +50,7 @@ export interface PanelRow {
   /** What is wrong, and the line under it: since when, who was told. */
   readonly text: string;
   readonly detail: string;
-  readonly act: "merge" | "do" | "broke";
+  readonly act: "do" | "broke";
   readonly who: string;
   readonly owner: Owner;
   readonly asker: null;
@@ -188,7 +188,7 @@ export function rowsOf(alarms: readonly Alarm[], cards: readonly BraidCard[], pr
       continue;
     }
     const left = sig.left?.(f) === true;
-    // Nothing until the first agent would hear: a fault that short is no alarm (a merge row without a PM is the user's at once).
+    // Nothing until the first agent would hear: a fault that short is no alarm (a merge without a PM is the user's then, too).
     const early = !c.user && Object.keys(c.told).length === 0 && now.getTime() - Date.parse(c.since) < (f.after ?? BROKE_MS);
 
     if (f.slug !== undefined) {
@@ -225,25 +225,21 @@ export function rowsOf(alarms: readonly Alarm[], cards: readonly BraidCard[], pr
     const words = wordsOf(a.reason, f, item);
     const link = a.reason === "long" ? threadLink(t3, f.thread) : threadOf(item);
     const owner = ownerOf(item);
-    if (a.reason === "merge") {
-      const pr = prOf(item);
-      if (c.user && pr !== null) {
-        const told = toldWords(c, now);
-        rows.push({
-          ...base(f.name, item.id, item.id, c.since, owner, titleOf(item)), kind: "merge", chip: "merge", text: `Merge PR #${pr.number}: ${titleOf(item)}`, detail: `Accepted, not merged. No request for its merge is open.${told === null ? "" : ` ${told}`}`, act: "merge", t3: false, link, pr, leave: [],
-          push: { key: `${item.id}|Waiting|review|#${pr.number}`, item: f.name, subject: item.id, title: `Merge PR #${pr.number}`, head: titleOf(item), tag: "eyes", priority: "default" },
-        });
-        continue;
-      }
-    }
     if (c.user) {
       if (!left) {
         const told = toldWords(c, now);
+        const pr = prOf(item);
+        const forgotten = a.reason === "merge" && pr !== null ? `Forgotten merge: PR #${pr.number}` : null;
+        const accepted = forgotten === null ? undefined : sig.lifecycle?.get(item.id)?.events.findLast((e) => e.kind === "accepted")?.at;
+        const since = forgotten === null ? `${SINCE_WORDS[a.reason] ?? "Since"}${a.reason === "checks failed" ? " since" : ""} ${clock(c.since, now)}.` : `Accepted ${clock(accepted ?? c.since, now)}, nobody asked for its merge.`;
         rows.push({
-          ...base(f.name, item.id, item.id, c.since, owner, titleOf(item)), kind: "alarm", chip: words.chip, text: words.text,
-          detail: `${SINCE_WORDS[a.reason] ?? "Since"}${a.reason === "checks failed" ? " since" : ""} ${clock(c.since, now)}. ${told === null ? "No agent could be told." : `${told} Nobody acted.`}`,
-          act: "broke", t3: false, link, pr: prOf(item), leave: [`${f.key} left`],
-          push: { key: keyOf(a.reason, f, item.id, c.since), item: f.name, subject: item.id, title: words.short, head: titleOf(item), tag: words.tag, priority: PRIORITY_HIGH },
+          ...base(f.name, item.id, item.id, c.since, owner, titleOf(item)), kind: "alarm", chip: words.chip, text: forgotten === null ? words.text : `${forgotten} · ${titleOf(item)}`,
+          detail: `${since} ${told === null ? "No agent could be told." : `${told} Nobody acted.`}`,
+          act: "broke", t3: false, link, pr, leave: [`${f.key} left`],
+          // A forgotten merge keeps the push key of the merge row before it, so an update alone pushes nobody again.
+          push: forgotten === null || pr === null
+            ? { key: keyOf(a.reason, f, item.id, c.since), item: f.name, subject: item.id, title: words.short, head: titleOf(item), tag: words.tag, priority: PRIORITY_HIGH }
+            : { key: `${item.id}|Waiting|review|#${pr.number}`, item: f.name, subject: item.id, title: forgotten, head: titleOf(item), tag: words.tag, priority: "default" },
         });
       }
     } else if (!left && !early) {
@@ -284,7 +280,7 @@ export function rowsOf(alarms: readonly Alarm[], cards: readonly BraidCard[], pr
 
   rows.push(...limitRows(cards, tags, sig, base), ...t3Rows(cards, t3, sig, base, ownerOf));
 
-  const order: Readonly<Record<RowKind, number>> = { merge: 0, t3: 0, alarm: 1, limit: 2, pm: 3 };
+  const order: Readonly<Record<RowKind, number>> = { t3: 0, alarm: 1, limit: 2, pm: 3 };
   rows.sort((a, b) => order[a.kind] - order[b.kind] || a.since.localeCompare(b.since) || a.name.localeCompare(b.name));
   withAgents.sort((a, b) => b.since.localeCompare(a.since) || a.name.localeCompare(b.name));
   const unsure = t3.status.state !== "ok" ? [] : unsureOf(cards, tags, t3, sig);

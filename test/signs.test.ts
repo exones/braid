@@ -22,7 +22,7 @@ const waits = (c: any, questions: any[], rows: any[] = []): [string, string[]] |
 test("what waits: one merge by its number, else a count, of strands when two or more wait", () => {
   assert.equal(waits(card(), []), null);
   assert.deepEqual(waits(card(), [review("0001", "q-a", 9)]), ["Merge PR #9", ["q-a"]]);
-  assert.deepEqual(waits(card(), [], [row("merge", { pr: { number: 7 } })]), ["Merge PR #7", ["0001 merge"]]);
+  assert.equal(waits(card(), [], [row("alarm", { chip: "merge", pr: { number: 7 } })]), null, "a forgotten merge is no wait (0227)");
   assert.deepEqual(waits(card(), [q("0001", "q-a")]), ["Waits for you: 1 question", ["q-a"]]);
   assert.deepEqual(waits(card(), [review("0001", "q-a", 9), review("0001", "q-b", 10)]), ["Waits for you: 2 merges", ["q-a", "q-b"]]);
   assert.deepEqual(waits(card({ total: 3 }), [q("0001/A", "q-a"), q("0001/B", "q-b"), q("0001/B", "q-c")]), ["Waits for you: 2 of 3 strands", ["q-a", "q-b", "q-c"]]);
@@ -40,10 +40,12 @@ test("a Not active question doesn't wait: the card keeps its chip instead (0183/
   assert.deepEqual(waits(card(), [idle, q("0001", "q-b")]), ["Waits for you: 1 question", ["q-b"]]);
 });
 
-test("a merge in the panel hides its own item's merge alarm, not another strand's", () => {
-  const merge = (who: string, pr: number): any => ({ id: who, need: { kind: "review", text: "Merge", age: null, who, pr, alarm: alarm({ name: `${who} merge`, title: `PR #${pr} waits`, merge: true }) } });
+test("a forgotten merge's row is on the card as what broke, once, also when another need replaced the merge (0227)", () => {
+  const merge = (who: string, pr: number): any => ({ id: who, need: { kind: "review", text: "Merge", age: null, who, pr, alarm: alarm({ name: `${who} merge`, title: `PR #${pr} waits`, merge: true, user: true, line: null }) } });
+  const forgotten = (who: string, pr: number): any => row("alarm", { name: `${who} merge`, id: who, chip: "merge", text: `Forgotten merge: PR #${pr}`, pr: { number: pr } });
   const two = card({ total: 2, strands: [merge("0001/A", 7), merge("0001/B", 8)] });
-  assert.deepEqual(broke(two, [row("merge", { id: "0001/A", pr: { number: 7 } })]).map((b: any) => b[0]), ["PR #8 waits"]);
+  assert.deepEqual(broke(two, [forgotten("0001/A", 7)]), [["PR #7 waits", null, "0001/A merge", true], ["PR #8 waits", null, null, true]]);
+  assert.deepEqual(broke(card({ need: stalled({ kind: "question", code: "q-a" }) }), [forgotten("0001", 7)]), [["Forgotten merge: PR #7", null, "0001 merge", true]]);
 });
 
 const alarm = (extra: object = {}): any => ({ name: "0001 stalled", title: "Stalled 25 min ago", line: "coordinator told 10:10 · to you at 10:40", left: null, user: false, merge: false, ...extra });
@@ -57,7 +59,6 @@ test("what broke: who was told; grey once left; the panel's row once it is the u
   assert.deepEqual(broke(card({ need: stalled() })), [["Stalled 25 min ago", null, null, true]], "no clock: the plain words");
   assert.deepEqual(broke(card({ need: stalled({ kind: "question", code: "q-a" }) })), []);
   assert.deepEqual(broke(card({ need: stalled({ kind: "review", alarm: alarm({ merge: true }) }) })).map((b: any) => b[3]), [false], "a merge the PM still has is grey");
-  assert.deepEqual(broke(card({ need: stalled({ kind: "review", alarm: alarm({ merge: true }) }) }), [row("merge", { pr: { number: 7 } })]), [], "in the panel it waits, it isn't broken");
 });
 
 test("what broke: each strand's, the coordinator's model, and a limit's row on each of its braids", () => {

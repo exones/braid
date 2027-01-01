@@ -57,8 +57,8 @@ function waitsOf(card: Card, questions: readonly Question[], rows: readonly Pane
     .filter((q) => q.programme === null && q.id.slice(0, 4) === card.id && q.kind !== "look" && isActive(q))
     .map((q) => ({ code: q.code, item: q.id, merge: q.kind === "review" ? (q.pr?.number ?? null) : null, question: q.kind !== "review", since: q.since }));
   const rowed: Entry[] = rows
-    .filter((r) => (r.kind === "merge" || r.kind === "t3") && r.owner.braid === card.id)
-    .map((r) => ({ code: r.code, item: r.id, merge: r.kind === "merge" ? (r.pr?.number ?? null) : null, question: r.kind === "t3", since: r.since }));
+    .filter((r) => r.kind === "t3" && r.owner.braid === card.id)
+    .map((r) => ({ code: r.code, item: r.id, merge: null, question: true, since: r.since }));
   const all = [...asked, ...rowed];
   const first = all[0];
   if (first === undefined) {
@@ -85,8 +85,6 @@ function brokeOf(card: Card, rows: readonly PanelRow[]): BrokeSign[] {
     ...chain(card.ownNeed).map((need) => ({ need, who: null })),
     ...card.strands.flatMap((s: StrandCard) => chain(s.need).map((need) => ({ need, who: s.id }))),
   ];
-  // A merge in the panel is its row's mark; another item's merge of the braid keeps its own.
-  const merging = (need: Need, who: string | null): boolean => rows.some((r) => r.kind === "merge" && r.owner.braid === card.id && (r.id === (who ?? card.id) || (need.pr !== null && r.pr?.number === need.pr)));
   // A limit used up for the week, or a pause that failed: one row over several braids, which says it for the card too.
   const shared = rows.filter((r) => (r.kind === "limit" || r.chip === "pause") && r.braids?.includes(card.id) === true);
   const out: BrokeSign[] = [];
@@ -99,8 +97,8 @@ function brokeOf(card: Card, rows: readonly PanelRow[]): BrokeSign[] {
   };
   for (const { need, who } of found) {
     const alarm = need.alarm;
-    // A request and a T3 wait are questions; a merge in the panel is its row's.
-    if (need.code !== undefined || need.t3 === true || need.kind === "question" || (need.kind === "limit" && shared.length > 0) || (need.kind === "review" && (alarm === undefined || merging(need, who)))) {
+    // A request and a T3 wait are questions; a merge to make with no alarm yet is no mark.
+    if (need.code !== undefined || need.t3 === true || need.kind === "question" || (need.kind === "limit" && shared.length > 0) || (need.kind === "review" && alarm === undefined)) {
       continue;
     }
     const row = alarm === undefined || alarm.left !== null ? undefined : rows.find((r) => r.name === alarm.name);
@@ -126,9 +124,11 @@ function brokeOf(card: Card, rows: readonly PanelRow[]): BrokeSign[] {
     const row = model.left === null ? rows.find((r) => r.name === model.name) : undefined;
     add({ key: model.name, title: model.title, detail: card.coordinator?.warning ?? "", ...(card.coordinator?.warning == null ? {} : { text: card.coordinator.warning }), line: model.left !== null ? `you left it at ${model.left}` : row === undefined ? model.line : null, row: row?.name ?? null, red: model.left === null, who: null });
   }
-  for (const r of shared) {
+  // A forgotten merge whose need another one replaced (a question, a pause, a long turn) still marks the card.
+  const forgotten = rows.filter((r) => r.kind === "alarm" && r.chip === "merge" && r.owner.braid === card.id);
+  for (const r of [...shared, ...forgotten]) {
     if (!out.some((s) => s.row === r.name)) {
-      add({ key: r.name, title: r.text, detail: r.detail, line: null, row: r.name, red: true, who: null });
+      add({ key: r.name, title: r.text, detail: r.detail, line: null, row: r.name, red: true, who: r.chip === "merge" && r.id.includes("/") ? r.id : null });
     }
   }
   return out;
