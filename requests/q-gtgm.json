@@ -1,0 +1,23 @@
+{
+  "code": "q-gtgm",
+  "item": "0227",
+  "kind": "review",
+  "text": "review PR #879 at 3ae5891",
+  "context": "**Where:** project braid, fast-lane fix 0227 (A planned merge isn't shown as a forgotten one), pull request #879 into main.\n\n**What this is about:** the board put a merge that an agent had put off on purpose among the user's questions, although there was nothing to answer. Now a merge with an open wait on its item or braid isn't shown at all. When the wait ends, the PM is told first and the user's row comes 60 minutes later. A merge nobody asked for stands in \"Something broke\" as \"Forgotten merge: PR #n\", with Open thread, Open PR and Leave it. A handed-over pull request stays a question with its Merge button. Without a PM the alarm comes after ten minutes.\n\n**What was checked:**\n- An independent review of the final code: nothing blocking. Two small suggestions are noted as leftovers 2027-01-01-2car (the CLI still says \"waits for you\" for a forgotten merge) and 2027-01-01-lvrn (a wait the board never read doesn't restart the alarm).\n- CI: both verify checks (Windows and Ubuntu) are green on the same commit.\n- Not checked live: only a demo board with made-up data was used; its picture is in the pull request.\n\n**What your answer unblocks:** the fix reaches main. Nothing else waits for it.",
+  "words": "salty ladder",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A3366bb29-0049-4ba3-a418-96c779d9676a%3Adelegate-task%3A70ede798-0272-43d7-963e-e1fc31070d8e",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:879",
+  "pr": 879,
+  "head": "3ae58912062947760a06d030a908f1fdc6ff54b0",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2027-01-01T02:35:51.143Z",
+      "by": "coordinator"
+    }
+  ]
+}
