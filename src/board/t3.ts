@@ -37,6 +37,8 @@ export interface Turn {
   readonly startedAt: string | null;
   readonly pending: number;
   readonly link: string | null;
+  /** When the thread last did something T3 shows: a message, or a call begun or ended (ISO). Absent: T3 doesn't say. */
+  readonly activeAt?: string;
 }
 
 /** One question a thread waits on, as T3's `t3_pending_request` gives it (signed in only). */
@@ -901,7 +903,7 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   const turns = new Map<string, Turn>();
   const turnOf = (id: string, where: Where | null, link: string | null): void => {
     if (where?.activeRun != null) {
-      turns.set(id, { run: where.activeRun, startedAt: where.runStartedAt ?? null, pending: where.pending, link: where.link ?? link });
+      turns.set(id, { run: where.activeRun, startedAt: where.runStartedAt ?? null, pending: where.pending, link: where.link ?? link, ...(where.updatedAt == null ? {} : { activeAt: where.updatedAt }) });
     }
   };
   const ownerOf = (path: string | null) => itemAt(agents, path);

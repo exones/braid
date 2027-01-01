@@ -1021,9 +1021,10 @@ function longsOf(key: string, t3: T3, sig: Signals, out: Alarm[], done: boolean)
       agents: role === "coordinator" ? agents.filter((a) => a.role === "pm") : agents,
     };
     if (fault !== undefined) {
-      raise(turn, "long", true, fault);
+      // One that works is told to nobody; null keeps what was told of it before.
+      raise(turn, "long", long.working === true ? null : true, fault);
     }
-    return { ...long, ...toldLine(sig, fault) };
+    return { ...long, ...(long.working === true ? {} : toldLine(sig, fault)) };
   });
   return pausedBraid(key, sig) ? [] : shown;
 }

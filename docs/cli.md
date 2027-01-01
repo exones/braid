@@ -560,7 +560,7 @@ After `npm run build` (see [development](development.md)), run `node dist/cli.js
 
 ## Long runs
 
-The board marks a turn of 60 minutes or more as a Long turn and pushes once ([the board](board.md#long-turn)). A thread about to start a job that may run longer declares it first:
+The board marks a turn of 60 minutes or more as a Long turn, and tells of it once the thread has also done nothing for 15 minutes ([the board](board.md#long-turn)). A thread about to start a job that may run longer declares it first:
 
 `braid long 0086/J 3h "the full gate and its fixes" --thread <your thread id>`
 
