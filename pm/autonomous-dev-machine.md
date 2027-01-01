@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "0228 (fast lane) to its PR. New short skills and the clean-up after the test: the user answers"
+next: "0228: the user merges, then an install and word to the waiting coordinator. Clean-up after the test: the user"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1776,3 +1776,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2027-01-01 09:10: daily pacing check: 17% used (even pace 15%), 0.59% an hour over 24 hours, forecast 101% (95 to 107); the last 12 hours ran at 0.25, so the forecast will probably fall today. Method 3 and 3 places unchanged; looked at again at the next check, 2 January 09:00, or when the meter reports a change.
 - 2027-01-01 11:03: 0227 (A planned merge isn't shown as a forgotten one) merged by the user's click on the board (#879, 33c4a5e3), cleaned and installed (fifth try, other braid commands were running); main's CI is green. Not seen on the real board yet: it needs the next planned merge. Two clean-up faults reported by the first other project noted (2027-01-01-z7ig, 2027-01-01-dck6).
 - 2027-01-01 11:58: 0228 (A merged PR is found when its branch has another name) started on the fast lane: a fault, so the feature stop allows it. It keeps a finished braid of the first other project open (leftovers 2026-12-23-d6xx and qk8s). After its install, tell that braid's coordinator (the wait on 0021 there names the thread).
+- 2027-01-01 12:53: 0228 (A merged PR is found when its branch has another name), PR #880 at be896dc4: reviewed, CI green, code read by the PM and tried with the PR's build on the real case: the strand and its braid read Done, and a dry run of clean keeps the strand's own branch. Forwarded to the user (happy-window-a8x6). The rewrite of the skills is the user's with another thread; this programme writes no skill drafts.
