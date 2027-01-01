@@ -107,7 +107,9 @@ async function built(p: ReturnType<typeof project>, title = "Export invoices") {
   resetGithubMemory();
   return { dir, id, item, brief };
 }
-const answered = (p: ReturnType<typeof project>, text = "OK, ran it") => void p.reviews.push({ body: text, createdAt: NOW.toISOString(), url: "https://x/pr#c9" });
+/** The commit the newest pull request has, as its reviewer names it. */
+const pushed = (p: ReturnType<typeof project>) => git(p.root, "rev-parse", `origin/${p.prs.at(-1)?.branch ?? ""}`).trim().slice(0, 8);
+const answered = (p: ReturnType<typeof project>, text = `OK at ${pushed(p)}. Ran it`) => void p.reviews.push({ body: text, createdAt: NOW.toISOString(), url: "https://x/pr#c9" });
 
 test("one braid from the goal to merged, with what today's commands record", async () => {
   const p = project();
@@ -253,8 +255,10 @@ test("a later review sees only what changed; texts need none; after three whoeve
   const second = await owner.requestReviewCommand(b.dir, [b.id], p.opts);
   assert.match(second.stdout, /Review 2 of at most 3/);
   assert.ok(second.stdout.includes(`Focus: only what changed since ${first}, and the points still open in the last review.`), second.stdout);
+  answered(p);
   change("pdf.txt");
   assert.match((await owner.requestReviewCommand(b.dir, [b.id], p.opts)).stdout, /Review 3 of at most 3/);
+  answered(p);
   change("pdf.txt");
   const fourth = await owner.requestReviewCommand(b.dir, [b.id], p.opts);
   assert.equal(fourth.code, 1);
@@ -262,10 +266,40 @@ test("a later review sees only what changed; texts need none; after three whoeve
   // Code nobody has seen is never delivered.
   const summary = join(scratch, "s2.md");
   writeFileSync(summary, "Done.\n");
-  answered(p);
   git(b.dir, "push", "-q");
   await assert.rejects(owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts), /changed since the last review: pdf\.txt/);
   assert.equal((await owner.requestReviewCommand(b.dir, [b.id, "--again"], p.opts)).code, 0);
+});
+
+test("an answer counts only for the commit it names, so a late OK of the reviewer before lets no newer code through", async () => {
+  const p = project();
+  const b = await built(p);
+  const summary = join(scratch, "named.md");
+  writeFileSync(summary, "Done.\n");
+  const deliver = () => owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts);
+  const next = (path: string, text: string) => {
+    write(b.dir, path, text);
+    git(b.dir, "add", "-A");
+    git(b.dir, "commit", "-q", "-m", "fix: it");
+    resetGithubMemory();
+  };
+  const asked = await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  const old = pushed(p);
+  assert.match(asked.stdout, new RegExp(`Begin your answer with OK or CHANGES and the commit you checked, like \\W+OK at ${old}`));
+  next("pdf.txt", "two\n");
+  await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  const now = pushed(p);
+  assert.notEqual(now, old);
+  answered(p, `OK at ${old}. Ran it; ${now} came in since`);
+  answered(p, "OK, ran it");
+  resetGithubMemory();
+  await assert.rejects(deliver(), new RegExp(`doesn't name ${now}[^]*have it post its answer again`));
+  next("docs/late.md", "late\n");
+  assert.match((await owner.requestReviewCommand(b.dir, [b.id], p.opts)).stdout, /Only texts changed[^]*doesn't name[^]*wait for the reviewer/);
+  // Of a range its end counts; and the pull request may have got a text since.
+  answered(p, `OK. Looked only at ${old}..${now}.`);
+  resetGithubMemory();
+  assert.equal((await deliver()).code, 0);
 });
 
 test("a pull request is a draft until it is delivered, and again while work on it goes on; without drafts it is a plain one", async () => {
@@ -380,7 +414,7 @@ test("what the reviewer wants changed isn't merged without a look, a stranger's 
   p.reviews.push({ body: "OK, looks fine", createdAt: NOW.toISOString(), url: "https://x/pr#c1", authorAssociation: "NONE" } as never);
   resetGithubMemory();
   await assert.rejects(owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts), /reviewer hasn't answered/);
-  answered(p, `**Review of ${b.id} at abc** \u2014 blocking`);
+  answered(p, `**Review of ${b.id} at ${pushed(p)}** \u2014 blocking`);
   const out = await owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts);
   assert.equal(p.merges.length, 0, out.stdout);
   // The notice, which nobody acknowledged, blocked nothing and is still there.

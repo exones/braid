@@ -34,11 +34,11 @@ import { factsIn, holdsOf, NO_FACTS, openBraids, programmeHold, withHolds, type 
 import { knownPauses, type Pause } from "../braids/pauses.js";
 import type { PullRequest } from "./github.js";
 import { answerWoken, askerOf, cause, changed, closing, conditionEnding, DISMISSED, endings, endRequestAsync, handleOf, heard, heldBack, isT3Request, keptBack, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, overPm, owed, programmeOf, READERS, REASONS, toldAt, type Ending, type Reason, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
+import { ownerOf, saysMerge } from "../braids/owners.js";
 import { planOfBraid } from "../braids/sprinters.js";
 import { readPlans, type PlanRead } from "./plans.js";
 import { stayPut, type Read } from "./released.js";
 import type { Good } from "./feed.js";
-import { ownerOf } from "../commands/owners.js";
 import { prOf } from "./signals.js";
 import type { NoticeCheck, NoticeRunner } from "./notices.js";
 import type { T3, T3Result } from "./t3.js";
@@ -291,6 +291,15 @@ export function followerOf(r: Pick<Request, "id" | "by" | "pm" | "forwarded"> & 
   return startedBy((id) => id === r.id) ?? startedBy((id) => id === braid) ?? startedBy((id) => id.startsWith(`${braid}/`));
 }
 
+/**
+ * Whether `r` is a merge request the PM brought to the user, who said a plain yes, of a braid whose owner merges it (`braid take`): the
+ * PM has nothing to do until then, and that owner's `braid deliver --merge` tells it how it went. Older skills' PMs merge themselves.
+ */
+function ownerMerges(root: string, r: Request): boolean {
+  const e = closing(r);
+  return r.kind === "review" && r.forwarded !== undefined && r.thread !== null && r.state === "answered" && e?.by === "user" && saysMerge(e.text ?? "") && !overPm(r) && ownerOf(root, r.id.slice(0, 4)) === r.thread;
+}
+
 /** `followerOf`, with the PM's thread from the plan that runs the braid when the request doesn't name it; null: none found. */
 async function followerNow(root: string, r: Request, lifecycle: ReadonlyMap<string, Lifecycle>, t3?: Coordinators): Promise<string | null> {
   const known = followerOf(r, lifecycle, t3) ?? null;
@@ -426,6 +435,17 @@ async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, 
     if (delivered.has(answer)) {
       await mark();
       return { woken: true, why: null };
+    }
+    if (reader === "follower" && ownerMerges(root, now)) {
+      const asker = owed(now, "asker");
+      if (asker === null) {
+        await mark();
+        return { woken: true, why: null };
+      }
+      // Its owner hasn't heard the yes yet: the next refresh looks again. One that can't be reached won't merge, so the PM hears it.
+      if (asker.failed === null) {
+        return { woken: false, why: QUEUED };
+      }
     }
     const thread = reader === "asker" ? now.thread : (await followerNow(root, now, await loadLifecycleAsync(root), coordinators));
     // A follower found only now to be the asking thread has the answer from the asker's wake.

@@ -417,6 +417,19 @@ test("the limit clash (0080/E): a coordinator whose last run failed on a usage l
   assert.equal(s.sent.length, 1, "without the limit failure it is nudged as before");
 });
 
+test("no reminder while the thread works: it waits, and comes only if the stall is still there", async () => {
+  const w = world();
+  const s = sender();
+  let works = true;
+  const step = nudger(s.t3, () => Promise.resolve(works));
+  pmRefresh(w.root, at(0), "idle");
+  await step({ root: w.root, good: { sig: pmRefresh(w.root, at(10), "idle").sig } }, at(10), warn);
+  assert.equal(s.sent.length, 0, "its turn began since the board looked");
+  works = false;
+  await step({ root: w.root, good: { sig: pmRefresh(w.root, at(11), "idle").sig } }, at(11), warn);
+  assert.deepEqual(s.sent.map((x) => x.thread), [PM]);
+});
+
 test("a stall after an interrupted run says it was no stop by the user, to the coordinator and to the PM", async () => {
   const cutOff = /The last run was cut off\. That was not the user stopping this work: they would have put it on hold\. Check what is half done and go on\. Next: /;
   for (const b of [lone, braided]) {

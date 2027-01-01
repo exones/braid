@@ -43,7 +43,12 @@ export interface PauseOptions {
   readonly home?: string;
   /** The sign-in the T3 read tries first (0097/A); absent: the stored one, unless `t3` is given; null: none. */
   readonly signIn?: SignIn | null;
+  /** Where the calling thread's id is read; `process.env` unless given. */
+  readonly env?: NodeJS.ProcessEnv;
 }
+
+/** The thread this command runs in: what it does itself it isn't told again. */
+const caller = (options: PauseOptions): string | null => (options.env ?? process.env)["T3CODE_THREAD_ID"] || null;
 
 /** The T3 read of a pause command: over the sign-in first, then the `t3` command line. */
 const snapshot = (root: string, options: PauseOptions): Promise<T3> => readSnapshot(root, { ...(options.t3 === undefined ? {} : { run: options.t3 }), signIn: defaultSignIn(options.signIn, options.t3) });
@@ -346,7 +351,7 @@ async function goAllClaimed(root: string, options: PauseOptions, unclaim: () => 
   const gone = under.filter((p) => !still.has(p.braid));
   const planned = under.filter((p) => still.has(p.braid) && p.via === "programme").map((p) => p.braid);
   const stays = under.filter((p) => still.has(p.braid) && p.via !== "programme").map((p) => p.braid);
-  const out = await sendGo(run, root, gone, null, t3.status.state === "ok" ? t3 : undefined, null, null, [...planned, ...stays], still, options.gh, false, placed);
+  const out = await sendGo(run, root, gone, null, t3.status.state === "ok" ? t3 : undefined, null, null, [...planned, ...stays], still, options.gh, false, placed, caller(options));
   const free = out.braids;
   const lines = [
     `released: ${free.length === 0 ? "none" : free.join(", ")}`,
@@ -499,7 +504,7 @@ async function releaseClaimed(root: string, braid: string, only: boolean, option
   // T3 is read only when a hold went: the go texts also reach each braid's coordinator, as T3 names it (its read doesn't look at holds).
   const run = options.t3 ?? runT3;
   const t3 = await snapshot(root, options);
-  const sent = await sendGo(run, root, [gone], null, t3.status.state === "ok" ? t3 : undefined, null, null, [], stillHeld(root, [gone], readPlansSync(root), now), options.gh, false, only ? [] : placed);
+  const sent = await sendGo(run, root, [gone], null, t3.status.state === "ok" ? t3 : undefined, null, null, [], stillHeld(root, [gone], readPlansSync(root), now), options.gh, false, only ? [] : placed, caller(options));
   return noGo(sent, `${said}${sentLines(sent)}`);
 }
 
@@ -543,7 +548,7 @@ async function programmeReleased(root: string, slug: string, first: string | und
     return owedLine(root, `${slug}: not held; nothing changed\n`, null, options, unclaim);
   }
   const said = `${slug} released${out.gone.length === 0 ? "" : `: ${out.gone.map((p) => p.braid).join(", ")}`}; a braid's own hold stays\n`;
-  const sent = await sendGo(run, root, out.gone, slug, t3.status.state === "ok" ? t3 : undefined, null, out.pm, out.stays, new Set(out.stays), options.gh, false, out.line);
+  const sent = await sendGo(run, root, out.gone, slug, t3.status.state === "ok" ? t3 : undefined, null, out.pm, out.stays, new Set(out.stays), options.gh, false, out.line, caller(options));
   return noGo(sent, `${said}${sentLines(sent)}`);
 }
 

@@ -23,7 +23,7 @@ const { holdTargets, holdText, pmHoldText, goText, pmGoText }: any = await load(
 const { holdingOf, holdingSum, holdOnCard, pauseView }: any = await load("../dist/board/pause.js");
 const { holdAction, goAction, limitReaches }: any = await load("../dist/board/holding.js");
 const { readPlans }: any = await load("../dist/board/plans.js");
-const { resumeHoldCommand }: any = await load("../dist/commands/pauses.js");
+const { releaseCommand, resumeHoldCommand }: any = await load("../dist/commands/pauses.js");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-hold-go-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -313,6 +313,17 @@ test("a programme's Go releases a hold its PM wrote in the plan by hand; a braid
   await goAction(root, t3.run, () => snapshot(), () => NOW, noGh)({ programme: "p" }, board(root));
   assert.deepEqual(await heldNow(root), [], "released");
   assert.ok(t3.sends.some((s) => s.thread === PM), "the PM is told");
+});
+
+test("a release by the PM's own thread tells everyone but that PM", async () => {
+  for (const [thread, told] of [[PM, false], ["mcp:another-thread-9999", true]] as const) {
+    const root = project(planText(["state: held", "hold: 2026-11-30T11:00:00Z wait for the account"]));
+    const t3 = fakeT3();
+    const said = await releaseCommand(root, ["--programme", "p"], { t3: t3.run, gh: noGh, now: NOW, env: { T3CODE_THREAD_ID: thread } });
+    assert.match(said, /^p released/);
+    assert.deepEqual(await heldNow(root), []);
+    assert.equal(t3.sends.some((s) => s.thread === PM), told, said);
+  }
 });
 
 test("a braid held with its programme: `only` lets this braid run while the programme stays held (0180)", async () => {

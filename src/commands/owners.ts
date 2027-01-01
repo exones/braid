@@ -1,8 +1,7 @@
 // Which thread owns a braid (`braid take`), on this computer: `.braid/owners.json`. Only a question of such an owner to the PM wakes the
 // PM's thread (`wakePm`): coordinators of the older skills send the PM that message themselves, and would send it twice.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { mainCheckout } from "../braids/repo.js";
+import { existsSync, writeFileSync } from "node:fs";
+import { ownersFile, readOwners } from "../braids/owners.js";
 import { loadRequests } from "../braids/requests.js";
 import { locked, renameRetry } from "../braids/state.js";
 import { handleOf } from "../braids/words.js";
@@ -10,20 +9,6 @@ import { deliver } from "../board/deliver.js";
 import { runT3Slow } from "../board/t3.js";
 import { me, type OwnerOptions } from "./owner-common.js";
 import { pmOfBraid } from "./requests.js";
-
-const ownersFile = (root: string): string => join(mainCheckout(root), ".braid", "owners.json");
-
-function readOwners(file: string): Record<string, string> {
-  try {
-    const all: unknown = JSON.parse(readFileSync(file, "utf8"));
-    return typeof all === "object" && all !== null && !Array.isArray(all) ? Object.fromEntries(Object.entries(all).filter((e): e is [string, string] => typeof e[1] === "string")) : {};
-  } catch {
-    return {}; // nobody took a braid yet
-  }
-}
-
-/** The thread that took the braid on this computer; null for a braid of the older skills. */
-export const ownerOf = (root: string, number: string): string | null => readOwners(ownersFile(root))[number] ?? null;
 
 /** Records the calling thread as the owner of the braid. */
 export function noteOwner(root: string, number: string, opts: OwnerOptions): void {

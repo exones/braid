@@ -9,6 +9,7 @@ import { availablePresets, baseTree, DEFAULT_PRESET, parsePreset, projectDefault
 import { SHIPPED_PRESETS } from "../braids/presets.js";
 import { mainBranch } from "./start.js";
 import { autonomyText, effectiveAutonomy, effectiveText, type PlanAutonomy, type PlanRow } from "../braids/plan.js";
+import { sameThread } from "../braids/logs.js";
 import { autonomyOnOrigin, behindNote, editAutonomy, editAutonomyAsync, planBranch } from "../braids/planqueue.js";
 import { markNoChange } from "../trace/nochange.js";
 import { recordStatuses } from "./braids.js";
@@ -22,10 +23,10 @@ const USAGE =
   "   or: braid programme take|add-braid|start-next|limit|log  (the PM's commands: braid programme take --help)";
 
 /** `braid programme close <slug>` and `braid programme autonomy <slug> …`. */
-export function programmeCommand(root: string, args: readonly string[], now: Date = new Date()): string {
+export function programmeCommand(root: string, args: readonly string[], now: Date = new Date(), env: NodeJS.ProcessEnv = process.env): string {
   const { positionals, values } = parse("braid programme", args, { by: { type: "string" }, thread: { type: "string" }, until: { type: "string" }, then: { type: "string" } });
   if (positionals[0] === "autonomy") {
-    return autonomyCommand(root, positionals.slice(1), values, now);
+    return autonomyCommand(root, positionals.slice(1), values, now, env);
   }
   if (positionals[0] !== "close" || positionals.length !== 2 || values["until"] !== undefined || values["then"] !== undefined) {
     throw new UsageError(USAGE);
@@ -144,7 +145,7 @@ export function nextAutonomy(root: string, preset: string, until: string | undef
   return { preset, until: at, then: then ?? null };
 }
 
-function autonomyCommand(root: string, positionals: readonly string[], values: ReturnType<typeof parse>["values"], now: Date): string {
+function autonomyCommand(root: string, positionals: readonly string[], values: ReturnType<typeof parse>["values"], now: Date, env: NodeJS.ProcessEnv): string {
   const [given, preset, ...extra] = positionals;
   if (given === undefined || extra.length > 0) {
     throw new UsageError(USAGE);
@@ -171,7 +172,7 @@ function autonomyCommand(root: string, positionals: readonly string[], values: R
   }
   const next = nextAutonomy(root, preset, until, then, now);
   try {
-    const w = editAutonomy(root, slug, next, by, now);
+    const w = editAutonomy(root, slug, next, by, now, sameThread(env["T3CODE_THREAD_ID"], read.plan.thread));
     if (w.commit === null) {
       markNoChange();
       return `pm/${slug} autonomy is already ${next === null ? "none" : autonomyText(next)}; nothing changed\n${autonomyLines(slug, next, now, fallback)}`;
