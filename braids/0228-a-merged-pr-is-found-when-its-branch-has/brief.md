@@ -32,11 +32,15 @@ Seen in another project: a strand's PR merged on 2026-11-28 from a branch with a
 - Tests use made-up data, with no name of another project.
 - Leftovers 2026-12-23-d6xx (A finished strand reads Working when its old merged PR came from another branch name) and 2026-12-23-qk8s (its condition) are done here.
 
+## Plan
+
+A second ask in `accepted-prs.ts` (single, batched and board paths) after an answered miss; `clean` passes a PR's head only to that PR's own branch; tests in `test/head-branch-lookup.test.ts`.
+
 ## Completion
 
-- [ ] A started item whose only merged PR came from a branch with its id and another slug reads Done past the 500 newest PRs, and stays so from the kept answer.
+- [x] A started item whose only merged PR came from a branch with its id and another slug reads Done past the 500 newest PRs, and stays so from the kept answer.
   Proof: a test that fails on today's code; counter-tests for another item's branch (`braid/0021/BA-…` or `braid/00210-…` for `0021/B`), for a merge older than the item's last start, and for a first lookup that failed.
-- [ ] `braid clean` keeps such an item's own branch and worktree when the branch has commits that aren't in the base.
+- [x] `braid clean` keeps such an item's own branch and worktree when the branch has commits that aren't in the base.
   Proof: a test with an item Done through a PR from another head.
-- [ ] The docs say it where they describe the lookup.
+- [x] The docs say it where they describe the lookup.
   Proof: the line D0187.1 in `docs/decisions.md`, or a new one beside it.

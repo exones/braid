@@ -397,7 +397,7 @@ export function deleteBranchAt(root: string, branch: string, expected: string): 
 
 /**
  * Whether the branch tip `tip` is merged: in one of `bases` as `origin/<base>` after the caller's fetch (or the local `<base>`, whose
- * commits stay as well), never this checkout's HEAD, or the merged PR's head or an ancestor of it, which is how a squash-merged branch is told.
+ * commits stay as well), never this checkout's HEAD, or the merged PR's head or an ancestor of it (the caller passes it only for the PR's own branch), which is how a squash-merged branch is told.
  */
 function mergedTip(root: string, tip: string, bases: readonly string[], prHead: string | undefined): boolean {
   if (mergedMemo === null) {
@@ -1400,8 +1400,9 @@ async function cleanRun(root: string, args: readonly string[], src: CleanSources
           skip = "checked out in this checkout";
         } else if (held(tree?.path ?? null, ref.branch) !== null) {
           skip = held(tree?.path ?? null, ref.branch);
-        } else if (mergedPr !== null && !mergedTip(root, ref.commit, bases, mergedPr.head)) {
-          // `git branch -d` also accepts a branch merged into its upstream; that is not enough here.
+        } else if (mergedPr !== null && !mergedTip(root, ref.commit, bases, mergedPr.branch === ref.branch ? mergedPr.head : undefined)) {
+          // `git branch -d` also accepts a branch merged into its upstream; that is not enough here. A PR from another branch of
+          // the item (0228) says nothing about this one's commits: only the bases do.
           skip = notMerged(bases);
         } else if (mergedPr === null && !onOrigin(root, ref.commit)) {
           // A dropped item's or a closed PR's branch goes only when origin keeps its commits (0088/G).
