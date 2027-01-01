@@ -273,8 +273,10 @@ test("what the reviewer wants changed isn't merged without a look, a stranger's 
   assert.equal(p.merges.length, 0, out.stdout);
   const asked = loadRequests(p.root).find((x) => x.id === b.id);
   assert.match(asked?.context ?? "", /asked for changes:\*\* https:\/\/x\/pr#c9/);
-  answerCommand(p.root, p.root, [b.id, "Fix the button colour first, then merge it", "--from", "user"], p.opts);
-  await assert.rejects(owner.deliverCommand(b.dir, [b.id, "--merge", asked?.head ?? ""], b.dir, p.opts), /which is no plain yes/);
+  for (const [i, text] of ["Fix the button colour first, then merge it", "OK (but only after Monday)", `Merge #21 at ${asked?.head ?? ""} only after Monday`].entries()) {
+    answerCommand(p.root, p.root, [b.id, text, "--from", "user", ...(i === 0 ? [] : ["--change"])], p.opts);
+    await assert.rejects(owner.deliverCommand(b.dir, [b.id, "--merge", asked?.head ?? ""], b.dir, p.opts), /which is no plain yes/, text);
+  }
   assert.equal(p.merges.length, 0);
 });
 
@@ -292,6 +294,17 @@ test("a strand's pull request finds its braid's branch on GitHub", async () => {
   writeFileSync(brief, `${/^---\r?\n[\s\S]*?\n---\r?\n/.exec(readFileSync(brief, "utf8"))?.[0] ?? ""}${BODY}`);
   await owner.requestPlaceCommand(strand, ["3/A"], p.opts);
   assert.match(git(p.root, "ls-remote", "origin"), /refs\/heads\/braid\/0003-big-one\n[\s\S]*refs\/heads\/braid\/0003\/A-first-part/);
+
+  // A merged strand moves the braid's branch on GitHub past the local copy.
+  const merged = join(p.root, "..", "merged");
+  git(p.root, "worktree", "add", "-q", "--detach", merged, "origin/braid/0003-big-one");
+  write(merged, "other.txt", "one\n");
+  git(merged, "add", "-A");
+  git(merged, "commit", "-q", "-m", "Merge a strand");
+  git(merged, "push", "-q", "origin", "HEAD:refs/heads/braid/0003-big-one");
+  const tip = git(merged, "rev-parse", "HEAD");
+  assert.equal((await owner.requestPlaceCommand(strand, ["3/A"], p.opts)).code, 0);
+  assert.ok(git(p.root, "ls-remote", "origin", "refs/heads/braid/0003-big-one").startsWith(tip), "and stays as GitHub has it");
 });
 
 test("T3's own free checkout carries the braid; someone's checkout is left alone", async () => {

@@ -243,7 +243,10 @@ function pushItem(root: string, branch: string, t: ItemRef, braid: Braid): void 
   const added = must(root, "can't read the commits to push", "log", "-p", "--no-color", "--no-ext-diff", "--format=", "HEAD", ...(both ? [`refs/heads/${above}`] : []), "--not", "--remotes", "--", "braids")
     .split(/\r?\n/).filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1)).join("\n");
   checkPublicText(root, branch, [["a commit not pushed yet (rewording the file isn't enough: git commit --amend, or git reset --soft to the last pushed commit and commit again)", added]], "nothing was pushed");
-  if (both) {
+  // A merged strand moved it on GitHub: then GitHub has all of this copy, and there is nothing to push.
+  const remote = `refs/remotes/origin/${above}`;
+  const there = both && git(root, "fetch", "-q", "origin", `+refs/heads/${above}:${remote}`).status === 0 && git(root, "merge-base", "--is-ancestor", `refs/heads/${above}`, remote).status === 0;
+  if (both && !there) {
     must(root, `can't push ${above}`, "push", "-q", "origin", `refs/heads/${above}:refs/heads/${above}`);
   }
   push(root, branch);
@@ -649,7 +652,7 @@ async function tidy(root: string, t: ItemRef, opts: OwnerOptions): Promise<strin
 
 /** A plain yes to a merge request and nothing else: what the board writes, a short word, or the user's words recorded after "Merge it:". */
 const saysMerge = (answer: string): boolean =>
-  /^(?:[A-Z]\s*[:.)]\s*)?(?:merge(?: it)?|yes|ok|okay|go|go ahead)\s*[.!]?\s*(?:\([^()]*\))?$/i.test(answer.trim()) || /^(?:Merge #\d+ at [0-9a-f]{7,40}\b|Merge it:)/i.test(answer.trim());
+  /^(?:[A-Z]\s*[:.)]\s*)?(?:merge(?: it)?|yes|ok|okay|go|go ahead)\s*[.!]?\s*(?:\((?:recommended|the PM merges)\))?$/i.test(answer.trim()) || /^(?:Merge #\d+ at [0-9a-f]{7,40}(?:, from the board)?\.?$|Merge it:)/i.test(answer.trim());
 
 /** `--merge <commit>`: the user's or the PM's yes to exactly that commit. */
 async function mergeNow(root: string, t: ItemRef, commit: string, opts: OwnerOptions): Promise<OwnerResult> {
