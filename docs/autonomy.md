@@ -140,7 +140,7 @@ Print any of them in full with `braid autonomy <number>` on a braid that runs on
 
 An owner (`braid take`) and a PM (`braid programme take`) read no table, only a few lines. Most of them are the same under every setting:
 
-- **Always yours:** security, changing or deleting real data, a format that a released version uses, anything that leaves the project, spending money, changing the goal, loosening tests or checks, and the first merge of a new programme.
+- **Always yours:** security, changing or deleting real data, a format that a released version uses, anything outside the project (publishing, sending, settings or programs on your computer), spending money, changing the goal, loosening tests or checks, and the first merge of a new programme.
 - **Always the agent's:** what is cheap to change later. It is decided and logged.
 
 The setting decides the rest:

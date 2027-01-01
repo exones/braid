@@ -10,7 +10,7 @@ import { programmeRunning } from "./owner-common.js";
 import { mainBranch } from "./start.js";
 
 const ALWAYS_THE_USERS =
-  "- Always the user's, whatever the setting: security (at the latest before the merge into main), changing or deleting real data, a format that a released version uses, anything that leaves the project (publishing, releasing, deploying, sending), spending money, changing the goal, loosening tests or checks, the look of new screens (they choose from mockups, unless they said to go without).";
+  "- Always the user's, whatever the setting: security (at the latest before the merge into main), changing or deleting real data, a format that a released version uses, anything outside the project (publishing, releasing, deploying, sending, changing settings or programs on the user's computer), spending money, changing the goal, loosening tests or checks, the look of new screens (they choose from mockups, unless they said to go without).";
 const EXPENSIVE = "Expensive to change later (what others build on, a technology, a job that grows to at most twice its size)";
 
 const isShipped = (source: PresetSource | undefined): boolean => source === undefined || source.from === "shipped";
