@@ -147,6 +147,11 @@ export function world(preset = "", ci = "[verify]") {
       // `--head` and `--state merged` ask for a PR by its branch, as the head-branch lookup does (0187/A): hidden PRs still answer.
       const head = args.includes("--head") ? args[args.indexOf("--head") + 1] : undefined;
       const state = args.includes("--state") ? args[args.indexOf("--state") + 1] : undefined;
+      // `--search head:<start>` asks by the start of a branch name (0228).
+      const start = args.includes("--search") ? /head:(\S+)/.exec(args[args.indexOf("--search") + 1] ?? "")?.[1] : undefined;
+      if (start !== undefined) {
+        return ok(prs.filter((p) => p.branch.startsWith(start) && p.state === "MERGED").map((p) => ({ number: p.number, url: `u/${p.number}`, state: p.state, headRefName: p.branch, headRefOid: headOf(p.branch), mergedAt: "2026-12-01T00:00:00Z" })));
+      }
       if (head !== undefined) {
         headLists.push(head);
         return ok(prs.filter((p) => p.branch === head && (state === "all" || state === undefined || p.state === state.toUpperCase())).map((p) => ({ number: p.number, url: `u/${p.number}`, state: p.state, headRefName: p.branch, mergedAt: p.state === "MERGED" ? "2026-12-01T00:00:00Z" : null })));

@@ -42,7 +42,8 @@ function fake(state: "MERGED" | "OPEN" | "CLOSED" | "none" | "down") {
   const calls: string[] = [];
   const pr = (number: number, headRefName: string) => ({ number, url: `u/${number}`, state, headRefName, mergedAt: state === "MERGED" ? "2026-12-01T00:00:00Z" : null });
   const run: Run = (_root, args) => {
-    calls.push(args[1] === "view" ? `view ${args[2]}` : `head ${args[args.indexOf("--head") + 1]}`);
+    const asked = args.includes("--search") ? `search ${args[args.indexOf("--search") + 1]?.split(" ")[0]}` : `head ${args[args.indexOf("--head") + 1]}`;
+    calls.push(args[1] === "view" ? `view ${args[2]}` : asked);
     if (state === "down") {
       return { status: 1, stdout: "", stderr: "rate limit" };
     }
@@ -81,7 +82,8 @@ for (const state of ["OPEN", "CLOSED", "none", "down"] as const) {
     ask(root, fake(state));
     const later = fake(state);
     const read = ask(root, later);
-    assert.deepEqual(later.calls, ["view 5", "head braid/0002-story"]);
+    // A second question by the branch's start follows only an answered miss.
+    assert.deepEqual(later.calls, ["view 5", "head braid/0002-story", ...(state === "down" ? [] : ["search head:braid/0002-"])]);
     assert.equal(read.prs.size, 0);
   });
 }

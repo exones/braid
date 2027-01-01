@@ -12,12 +12,13 @@ const { recordEvent } = (await load("../../dist/braids/lifecycle.js")) as { reco
 const { resetAcceptedPrs } = (await load("../../dist/board/accepted-prs.js")) as { resetAcceptedPrs: () => void };
 const { editItem } = (await load("../../dist/commands/edit.js")) as { editItem: (root: string, args: readonly string[], gh: (r: string, a: readonly string[]) => object) => { stdout: string } };
 beforeEach(() => resetAcceptedPrs());
+const { cleanCommand } = (await load("../../dist/commands/clean.js")) as { cleanCommand: (root: string, args: readonly string[], src: object) => Promise<string> };
 
 type Gh = (r: string, a: readonly string[]) => { status: number; stdout: string; stderr: string };
 /** `gh` whose PR list comes back full (500 rows), so a PR can have left it (0187/G): the lookup by head branch runs only then. */
 const fullList = (gh: Gh): Gh => (r, a) => {
   const out = gh(r, a);
-  if (a[1] !== "list" || a.includes("--head") || a[a.indexOf("--state") + 1] === "open") {
+  if (a[1] !== "list" || a.includes("--head") || a.includes("--search") || a[a.indexOf("--state") + 1] === "open") {
     return out;
   }
   const rows = JSON.parse(out.stdout) as object[];
@@ -122,13 +123,14 @@ test("a miss is remembered across CLI runs for ten minutes", () => {
     assert.equal(r.status, 0, r.stderr);
     return r.stdout;
   };
-  assert.equal(run(), "1");
+  // Two calls a lookup: by the branch, then by its start.
+  assert.equal(run(), "2");
   assert.equal(run(), "0", "the second run reads the miss from .braid");
-  assert.equal(run("0"), "1", "--fresh asks again");
-  assert.equal(run("decides"), "1", "a command that decides never reads the file");
+  assert.equal(run("0"), "2", "--fresh asks again");
+  assert.equal(run("decides"), "2", "a command that decides never reads the file");
   const file = join(root, ".braid", "head-lookups.json");
   writeFileSync(file, readFileSync(file, "utf8").replace(/"at":\d+/, `"at":${Date.now() - 11 * 60_000}`));
-  assert.equal(run(), "1", "an old miss is asked again");
+  assert.equal(run(), "2", "an old miss is asked again");
 });
 
 test("braid status remembers a missed lookup for the next run", () => {
@@ -228,4 +230,96 @@ test("a kept final PR makes the braid Done with no call", () => {
   const p = left([4, 5, 9], [9, 5]);
   assert.match(listBraids(p.w.root, p.gh), /^0001 +Done/m);
   assert.deepEqual(p.asked, []);
+});
+
+// 0228: the merged PR came from a branch with the item's id and another slug.
+const Accepted = (await load("../../dist/board/accepted-prs.js")) as {
+  withAcceptedPrs: (root: string, gh: object, life: object, run: Gh) => { prs: Map<string, { number: number }> };
+  withAcceptedPrsAsync: (root: string, gh: object, life: object, run: Gh) => Promise<{ prs: Map<string, { number: number }> }>;
+};
+const startedAt = (branch: string, at = "2026-11-27T10:00:00Z") => ({ events: [{ kind: "started", at, thread: "t", branch }] });
+const fullGh = () => ({ status: { state: "ok" }, full: true, prs: new Map() });
+
+/** `gh` with one merged PR from `head`, unseen by the recorded branch's question; the search answers whatever the start, so the id decides. */
+function otherSlug(head: string, fails = false) {
+  const calls: string[] = [];
+  const run: Gh = (_r, a) => {
+    const search = a.includes("--search");
+    calls.push(search ? "search" : "head");
+    if (fails && !search) {
+      return { status: 1, stdout: "", stderr: "HTTP 502" };
+    }
+    return ok(search ? [{ number: 7, url: "u/7", state: "MERGED", headRefName: head, mergedAt: "2026-11-28T10:00:00Z" }] : []);
+  };
+  return { run, calls };
+}
+
+function lookedUp(head: string, o: { at?: string; fails?: boolean } = {}) {
+  const root = mkdtempSync(join(scratch, "slug-"));
+  git(root, "init", "-q");
+  mkdirSync(join(root, ".braid"));
+  const life = new Map([["0021/B", startedAt("braid/0021/B-mine", o.at)]]);
+  const f = otherSlug(head, o.fails);
+  const ask = () => (resetAcceptedPrs(), Accepted.withAcceptedPrs(root, fullGh(), life, f.run).prs.get("0021/B")?.number);
+  return { ask, calls: f.calls };
+}
+
+test("a merged PR from another slug of the item's branch is found, and stays from the kept answer", () => {
+  const l = lookedUp("braid/0021/B-other");
+  assert.equal(l.ask(), 7);
+  assert.equal(l.ask(), 7);
+  assert.deepEqual(l.calls, ["head", "search"]);
+});
+
+test("another item's PR, a merge before the last start and a failed first lookup find nothing", () => {
+  for (const head of ["braid/0021/BA-other", "braid/00210-other"]) {
+    assert.equal(lookedUp(head).ask(), undefined, head);
+  }
+  assert.equal(lookedUp("braid/0021/B-other", { at: "2026-11-29T10:00:00Z" }).ask(), undefined);
+  const down = lookedUp("braid/0021/B-other", { fails: true });
+  assert.equal(down.ask(), undefined);
+  assert.deepEqual(down.calls, ["head"]);
+});
+
+test("the board's read and a batched read ask the second question too", async () => {
+  const root = mkdtempSync(join(scratch, "batch-"));
+  const one = new Map([["0021/B", startedAt("braid/0021/B-mine")]]);
+  assert.equal((await Accepted.withAcceptedPrsAsync(root, fullGh(), one, otherSlug("braid/0021/B-other").run)).prs.get("0021/B")?.number, 7);
+
+  resetAcceptedPrs();
+  const many = new Map(Array.from({ length: 9 }, (_, i) => [`${31 + i}`.padStart(4, "0"), startedAt(`braid/00${31 + i}-mine`)] as const));
+  const queries: (readonly string[])[] = [];
+  const run: Gh = (_r, a) => {
+    queries.push(a);
+    const aliases = [...(a.at(-1) ?? "").matchAll(/(a\d+):(search|pullRequests)\(/g)];
+    const searched = aliases[0]?.[2] === "search";
+    const answers = Object.fromEntries(
+      aliases.map(([, alias], i) => {
+        const id = searched ? /head:braid\/(\d{4})-/.exec(a.find((x) => x.startsWith(`q${i}=`)) ?? "")?.[1] : undefined;
+        return [alias, { nodes: id === undefined ? [] : [{ number: Number(id), url: "u", state: "MERGED", headRefName: `braid/${id}-other`, mergedAt: "2026-11-28T10:00:00Z" }] }];
+      }),
+    );
+    return ok({ data: searched ? answers : { repository: answers } });
+  };
+  const found = Accepted.withAcceptedPrs(mkdtempSync(join(scratch, "batch-")), fullGh(), many, run).prs;
+  assert.deepEqual([...found.keys()].sort(), [...many.keys()].sort());
+  assert.equal(queries.length, 2);
+});
+
+test("braid clean keeps the item's own branch and worktree when its PR merged from another one", async () => {
+  const w = world();
+  // A squash merge of another branch that holds this one's commit and one more: the base has neither.
+  git(w.worker, "checkout", "-q", "-b", "braid/0001/A-other", "origin/braid/0001/A-first");
+  git(w.worker, "commit", "-q", "--allow-empty", "-m", "more");
+  git(w.worker, "push", "-q", "origin", "braid/0001/A-other");
+  git(w.root, "fetch", "-q", "origin");
+  git(w.root, "worktree", "add", "-q", "-b", "braid/0001/A-first", join(scratch, "worktrees", "proj", "0001-A"), "origin/braid/0001/A-first");
+  recordEvent(w.root, "0001/A", { kind: "started", at: "2026-11-27T10:00:00Z", thread: "mcp:t", branch: "braid/0001/A-first" });
+  w.prs[0]!.branch = "braid/0001/A-other";
+  w.prs[0]!.state = "MERGED";
+  w.hidden.add(5);
+  w.opts.gh = fullList(w.opts.gh);
+  resetGithubMemory();
+  const out = await cleanCommand(w.root, ["0001"], w.opts);
+  assert.match(out, /skip 0001\/A: worktree .* and branch braid\/0001\/A-first \(PR #5 merged\): merged on GitHub, but its commits are not in/);
 });
