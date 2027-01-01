@@ -429,3 +429,13 @@ A PM put a merge off to the next morning with timed waits, and after an hour it 
 - While the accepted item or its braid has an open wait (timed and still ahead, or on another braid and not broken), the merge raises nothing; the fault starts when the wait ends.
 - A forgotten merge is a row of "Something broke" with Open PR, Open thread and Leave it. A handover, a request for the merge, stays a question with Merge.
 - Without a PM the row comes after ten minutes, no longer at once (the PM's choice, with the texts).
+
+## Commands that say what the agent wants
+
+The user, 2027-01-01, wants the skills much shorter and the usage much lower while the board works as it does, and asked for the commands this needs, as an exception to the feature stop. The long skills mostly explain which of many commands to run in which order; that order is now in code.
+
+- Eight new commands: `take`, `request-place`, `request-review`, `deliver` for the owner of a braid, and `braid programme take|add-braid|start-next|log` for a PM ([the CLI](cli.md#one-owner-per-braid)). They run the old ones inside and write the same records, so nothing that exists changes and both ways can be used side by side, never on one braid.
+- One agent plans, builds and delivers a braid; the reviewer stays another one. Planning, building and coordinating in separate sessions made each of them read the same things again.
+- At most three reviews, later ones only of what changed, then whoever merges decides. Three reviews are not an approval. Code that changed after a review is never delivered without another.
+- The user merges the first braid of every programme, whatever its autonomy says: that is the cheapest moment to change its direction.
+- braid knows no issues, tickets or milestones. A brief carries `From: <link>`, the commands print it again at the start, at delivery and after the merge, and the agents use their own connectors.
