@@ -18,7 +18,7 @@ const owner = (await load("../../dist/commands/owner.js")) as { takeCommand: Run
 const { programmeRunCommand } = (await load("../../dist/commands/programme-run.js")) as { programmeRunCommand: (root: string, args: string[], cwd: string, opts: object) => Promise<Out> };
 const { loadRequests } = (await load("../../dist/braids/requests.js")) as { loadRequests: (root: string) => { id: string; code: string; kind: string; to?: string; pm?: string; context?: string; head?: string; text: string }[] };
 const { loadLifecycle } = (await load("../../dist/braids/lifecycle.js")) as { loadLifecycle: (root: string) => Map<string, { events: { kind: string; review?: string }[] }> };
-const { forwardCommand, answerCommand, answerOrChange } = (await load("../../dist/commands/requests.js")) as { forwardCommand: (root: string, args: string[], opts: object) => string; answerCommand: (root: string, cwd: string, args: string[], opts: object) => string; answerOrChange: (root: string, cwd: string, args: string[], opts: object) => Promise<string> };
+const { forwardCommand, answerOrChange } = (await load("../../dist/commands/requests.js")) as { forwardCommand: (root: string, args: string[], opts: object) => string; answerOrChange: (root: string, cwd: string, args: string[], opts: object) => Promise<string> };
 const { newStrand } = (await load("../../dist/commands/edit.js")) as { newStrand: (root: string, args: string[]) => unknown };
 const { htmlOf } = (await load("../../dist/commands/result-page.js")) as { htmlOf: (s: string, folder: string) => string };
 
