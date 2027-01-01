@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "Pacing check 2 January 09:00, with a look at main's CI for 0228. Clean-up after the test: the user"
+next: "Pacing check 2 January 09:00, with a look at main's CI for 0228 (A merged PR is found when its branch has another name)"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1778,3 +1778,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2027-01-01 11:58: 0228 (A merged PR is found when its branch has another name) started on the fast lane: a fault, so the feature stop allows it. It keeps a finished braid of the first other project open (leftovers 2026-12-23-d6xx and qk8s). After its install, tell that braid's coordinator (the wait on 0021 there names the thread).
 - 2027-01-01 12:53: 0228 (A merged PR is found when its branch has another name), PR #880 at be896dc4: reviewed, CI green, code read by the PM and tried with the PR's build on the real case: the strand and its braid read Done, and a dry run of clean keeps the strand's own branch. Forwarded to the user (happy-window-a8x6). The rewrite of the skills is the user's with another thread; this programme writes no skill drafts.
 - 2027-01-01 14:10: 0228 (A merged PR is found when its branch has another name) merged by the user's click on the board (#880, 6de0251b), cleaned by its sprinter and installed (first try). Checked with the installed braid on the real case: the strand and its braid read Done, and a dry run of clean keeps the strand's own branch. The waiting coordinator of the first other project is told it can close. main's CI on the merge was still running; looked at at the next wake.
+- 2027-01-01 23:35: the user's decision on the clean-up after P111 (ways to build the same app): "A", stop the page and the app copies, keep the folders and the five private repositories until the new skills are written. The experimenter does it and reports; deleting is asked for again then.
