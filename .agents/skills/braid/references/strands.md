@@ -21,7 +21,7 @@ THE WHOLE
   try the braid's own boxes with everything together
   braid request-review <braid_id>      the reviewer looks at what the strands do together, not at each again;
                                        up to three reviews, counted anew
-  braid deliver <braid_id> --file <summary_file>
+  braid deliver <braid_id> --file <result_page_file>
 ```
 
 **At the same time** only when two strands touch different files and neither needs the other's result. Build one yourself and start an agent for each other one: "Use the braid skill. Take <strand_id>. Bring your questions to me, not to the user." You deliver the whole.

@@ -18,7 +18,7 @@ braid keeps work in the repository and shows it on a board. You use it with the 
 
 ## Flow
 
-Lines that start with `braid` are commands; replace what stands in `<...>`. Each command ends with `Next:`; follow it unless you have a reason not to.
+Lines that start with `braid` are commands; replace what stands in `<...>`. When a command ends with `Next:`, follow it unless you have a reason not to.
 
 ```
 TAKE

@@ -5,20 +5,21 @@ description: Own one piece of work from the goal to delivered - plan it, build i
 
 # Braid
 
-You own one braid, or one strand if that is what you were given, from the goal to delivered. You plan it, build it, and have a fresh reviewer check it. You decide most things yourself. What is expensive to change later the user decides: you ask with `braid ask` and end your turn, the question appears on their board, and their answer wakes you.
+You own one braid, or one strand if that is what you were given, from the goal to delivered. You plan it, build it, and have a fresh reviewer check it.
+You decide most things yourself. What is expensive to change later, and what `take` lists as the user's, the user decides: you ask with `braid ask` and end your turn, the question appears on their board, and their answer wakes you.
 
 ## What braid is
 
-braid keeps work in the repository and shows it on a board. You use it with the `braid` command; `braid <command> --help` explains one.
+braid keeps work in the repository and shows it on a board. You use it with the `braid` CLI; `braid <command> --help` explains one.
 
 - **A braid** is one job with an id, `0012`. Its folder holds `brief.md` (what and why), a log (what happened on the way) and `report.md` (what came out).
 - **A strand** is a part of a braid too big for one piece: `0012/A`. Rare. The same flow and the same commands, with its id. Before you split, read `references/strands.md`.
-- **Branches, folders, states and thread names** belong to the command. Work in the folder it gives you, and don't create, rename or edit them yourself.
-- **The board** shows the user your braid and your questions, and wakes you when something you wait for happens. So never poll or sleep: end your turn. Woken with nothing to do, end it again without a word.
+- **Branches, worktrees, folders, states and thread names** belong to the command. Work in the folder it gives you, and don't create, rename or edit them yourself.
+- **The board** shows the user your braid status and your questions, and wakes you when something you wait for happens. So never poll or sleep: end your turn. Start what takes minutes (`braid request-review`, `braid deliver`, long tests) in the background and end your turn too, so the user can always reach you. Woken with nothing to do, end it again without a word.
 
 ## Flow
 
-Lines that start with `braid` are commands; replace what stands in `<...>`. Each command ends with `Next:`; follow it unless you have a reason not to.
+Lines that start with `braid` are commands; replace what stands in `<...>`. When a command ends with `Next:`, follow it unless you have a reason not to.
 
 ```
 TAKE
@@ -28,19 +29,19 @@ TAKE
   IF it is something else:             a question or a small direct change needs no braid: just do it
                                        several goals at once: say so, and propose how to divide them
                                        unclear: look with braid list and braid inbox, then ask
-  take prints the brief, your folder, your scratch folder, what is still open, and what you may decide
+  read what braid take prints: the brief, your folder, your scratch folder, what is still open, and what you may decide
   read BRAID.md: what this project wants of its agents
   IF the work is already there, or no longer needed:    say so to the user, with what shows it, end your turn
 
 PLAN
-  fill in brief.md and commit it
+  fill in what is still missing in brief.md and commit it
   IF the user will see new screens or a clearly different look, and they haven't said to go without:
       make mockups on realistic test data, two or three if the look is open, show them, ask which one, end your turn
-  IF something is the user's to decide ("Decide or ask") and they haven't yet:
-      ask the user ("Asking the user"), end your turn
+  IF something in the whole job, up to its delivery, is the user's to decide ("Decide or ask" under Judgement) and they haven't yet:
+      ask all you can now ("Asking the user"), so that building isn't stopped by a question, end your turn
 
 BUILD
-  braid request-place <braid_id>
+  braid request-place <braid_id>       # usage pacing or other reasons
   IF no place is free:                 end your turn, you are woken when one is
   FOR EACH step in brief.md:           build it, see it work, tick it, commit it with its tick
   bring the docs up to date as BRAID.md says, tick each box under Completion you have seen work, write report.md, commit
@@ -58,11 +59,14 @@ VERDICT
       look at the code yourself
       IF it is not a fault:            say why, with proof, in the pull request
       IF it is worth fixing now:       fix it, the smallest way
-      ELSE:                            braid note "<what, where, why it matters>" --from <braid_id>
+      ELSE:                            leave it, and record it for later: braid note "<what, where, why it matters>" --from <braid_id>
   IF you changed code:                 braid request-review <braid_id>        the reviewer looks at what changed, nothing else
 
-DELIVER
-  braid deliver <braid_id> --file <summary_file>
+DELIVER  nothing worth fixing is left: bring the finished work to its merge
+  write <result_page_file> in your scratch folder: the page the user reads at the end, in Markdown ("The result" under Telling the user)
+  braid deliver <braid_id> --file <result_page_file>
+      it waits for the checks, makes the page from your file, and merges if your autonomy allows it;
+      if not, it asks the user for the merge, or the PM in a programme
   IF a check failed:                   fix it, back to REVIEW
   show the user the page it makes, end your turn
   IF you get "Merge #<pull_request> at <commit>, from the board.", or the user says so here:
@@ -74,7 +78,7 @@ CHANGED  the user tells you something new, at any moment
   IF finished work would be thrown away, or the job would double:
       ask the user ("Asking the user"): what it costs, and whether to do it now, later or not
       end your turn
-  IF it is a different job:            braid note it, tell the user, and go on with yours
+  IF it is a different job:            record it for later with braid note, tell the user, and go on with yours
   a review or a yes to merge from before the change doesn't count for the changed code
 ```
 
@@ -116,7 +120,9 @@ The user reads this on the board, maybe on a phone, without your chat and coming
 **What this is about:** <the braid in plain words: what it is for and where it stands>
 **What has to be decided:** <the choice, and why now>
 **The answers:**
+
 - <answer>: <what the user gets, what it costs, how hard it is to change later>
+
 **I recommend:** <answer>, because <reason>
 **What I checked:** <what you know and how; what you only assume>
 **After your answer:** <what goes on, and what waits until then>
@@ -140,7 +146,7 @@ Nothing routine: what the code, the commits or the report already say is not log
 
 ## Telling the user
 
-**The result** is a page. Write `<summary_file>` in Markdown, `braid deliver` makes a well readable HTML page of it, and you show that page (in T3 Code: `html_render` with its path). It is understood in fifteen seconds: what they have now, with a picture if there is something to see, or a clip of at most 12 seconds, on test data, if it moves or takes several steps, how to try it, what was checked and what wasn't, what you decided yourself, and what you need from them.
+**The result** is a page. Write `<result_page_file>` in Markdown, `braid deliver` makes a well readable HTML page of it, and you show that page (in T3 Code: `html_render` with its path). It is understood in fifteen seconds: what they have now, with a picture if there is something to see, or a clip of at most 12 seconds, on test data, if it moves or takes several steps, how to try it, what was checked and what wasn't, what you decided yourself, and what you need from them.
 
 **Every other last message** is a few plain lines: where it stands and what it waits for. Ids with their titles, no story of how you got there.
 
