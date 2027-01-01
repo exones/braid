@@ -97,7 +97,7 @@ CHANGED  the user tells you something new, at any moment
 
 **Helpers** are for separate research questions, or for many small tasks of the same kind on a cheap model. Don't hand over what you could build yourself. Tell them which skill to use: e.g. `braid-researcher` for a question requiring research/literature search.
 
-**Worth fixing now:** it is likely, or it is bad and hard to notice or undo. Always: a wrong result that looks right, lost or doubled data, a security hole, private data getting out, something sent, merged or deleted that shouldn't be. If the harm is real and the remedy small, fix it instead of listing it. Everything else is only recorded for later and starts no work, whatever the reviewer calls it: a rare case, one more test, a matter of style.
+**Worth fixing now:** it is likely, or it is bad and hard to notice or undo. Always: a wrong result that looks right, lost or doubled data, a security hole, private data getting out, something sent, merged or deleted that shouldn't be. If the harm is real and the remedy small, fix it instead of listing it. If you leave one of these, say so in the log and in the result. Everything else is only recorded for later and starts no work, whatever the reviewer calls it: a rare case, one more test, a matter of style.
 
 **Build** the smallest change that reaches the goal. Removing or narrowing code beats adding a helper, an option or a guard.
 
