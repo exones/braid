@@ -110,7 +110,8 @@ test("one braid from the goal to merged, with what today's commands record", asy
   // Called from the main checkout it still works in the braid's own folder.
   const place = await owner.requestPlaceCommand(p.root, ["3"], p.opts);
   assert.equal(place.code, 0);
-  assert.match(place.stdout, /^0003 may be built\.\nNext: build it in /);
+  // The form of the report is shown before it is written: an owner who wrote it without read the command's source for it.
+  assert.match(place.stdout, /^0003 may be built\.\n\nThe report, braids\/0003-export-invoices\/report\.md, when it works\. Its form:\n[\s\S]*## Assumed or not checked[\s\S]*\nNext: build it in /);
   assert.deepEqual(events(p.root, "0003"), ["reserved", "started"]);
   assert.match(p.show("braid/0003-export-invoices", "braids/0003-export-invoices/brief.md"), /The invoice as PDF/);
   assert.equal((await owner.requestPlaceCommand(p.root, ["3"], p.opts)).code, 0);
@@ -122,6 +123,8 @@ test("one braid from the goal to merged, with what today's commands record", asy
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "feat: invoices as PDF");
   await assert.rejects(owner.requestReviewCommand(dir, ["3"], p.opts), /report\.md is missing/);
+  write(dir, "braids/0003-export-invoices/report.md", "Invoices can be exported.\n");
+  await assert.rejects(owner.requestReviewCommand(dir, ["3"], p.opts), /report\.md lacks [^]*Its form:[^]*## Verified/);
   write(dir, "braids/0003-export-invoices/report.md", REPORT);
   await assert.rejects(owner.requestReviewCommand(dir, ["3"], p.opts), /boxes not ticked: A button makes the PDF/);
   writeFileSync(brief, readFileSync(brief, "utf8").replace("- [ ]", "- [x]"));

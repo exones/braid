@@ -46,16 +46,16 @@ name: free
 merge: all
 continue: yes
 ---
-# free: decide everything but security yourself and log it
+# free: decide everything yourself and log it, except security and what can't be taken back
 
 | Case | Decide yourself when | Ask me when |
 | --- | --- | --- |
 | security | never | always, before the merge into main |
 | dependency | always, and log it | never |
 | architecture | always, and log it | never |
-| data | always, and log it | never |
+| data | nothing can be lost and no released version reads or writes it: test data, a format not released yet; log it | real data is changed, moved or deleted; a format that a released version uses changes |
 | process | always, and log it | never |
-| outward | always, and log it | never |
+| outward | it stays in the project: branches, pull requests, CI, its own test places; log it | publishing, releasing, deploying, sending messages, anything else outside that can't be taken back |
 | scope | always, and log it | never |
 | quality | never | always, after two fix rounds |
 

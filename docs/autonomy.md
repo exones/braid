@@ -93,7 +93,7 @@ One gap is left: a goal's braid brief, and a story's, are not on `main` before t
 - a preset file under `autonomy/` with an unknown front matter key or value, a name that doesn't match its file, a missing heading or table, wrong columns, an unknown case, or a case that is missing or repeated;
 - `BRAID.md` or a brief naming a preset that doesn't exist.
 
-It warns, without failing, about a preset that lets the agents decide `security`, `data` or `outward`: one whose row for them has anything but "never" under "Decide yourself when". Every row is yours to write, and a low-stakes project may delegate them; the warning makes sure it is meant. Project files are always checked for it; a shipped preset only when `BRAID.md` or a brief names it.
+It warns, without failing, about a preset that lets the agents decide `security`, `data` or `outward`: one whose row for them has "never" under "Ask me when". Every row is yours to write, and a low-stakes project may delegate them; the warning makes sure it is meant. Project files are always checked for it; a shipped preset only when `BRAID.md` or a brief names it.
 
 ## The shipped presets
 
@@ -122,14 +122,16 @@ You look at the result and at the big decisions.
 
 ### free
 
-The agents decide everything but security themselves and log it.
+The agents decide everything themselves and log it, except security and what can't be taken back.
 
 - `merge: all`, `continue: yes`.
 - `security`: always you, before the merge into `main`. For you it includes secrets and tokens, user rights, what a bot may merge, and credentials in logs or on command lines, on top of what the [stop case](../.agents/skills/braid/references/stop-cases.md) means.
 - `quality`: you, after two fix rounds.
+- `data`: by themselves while nothing can be lost and no released version reads or writes it (test data, a format not released yet); changing, moving or deleting real data and changing a format that a released version uses go to you.
+- `outward`: by themselves what stays in the project (branches, pull requests, CI, its own test places); publishing, releasing, deploying and sending messages go to you.
 - Every other case: "always, and log it" and "never".
 
-`free` delegates `data` and `outward`, so `braid check` warns when the project or a braid uses it.
+A braid of a programme hands its final pull request to the PM under every preset, `free` too: the programme's own autonomy says whether the PM merges it or brings it to you.
 
 Print any of them in full with `braid autonomy <number>` on a braid that runs on it.
 

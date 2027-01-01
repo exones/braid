@@ -154,8 +154,11 @@ const where = (root: string, folder: string, item: string, id: string, title: st
   `Title of this thread: ${threadTitle(titleRepoName(root), id, "coordinator", title)} (in T3: t3_thread_update, unless it has it)`,
 ];
 
-/** The autonomy in its own words, without the head lines about where the text comes from. */
-const mayDecide = (root: string, number: string): string[] => [`\nWhat you may decide without asking (braid autonomy ${number}):`, autonomyCommand(root, [number]).replace(/^(?:Name from|Text from|Base): .*\n/gm, "")];
+/** The autonomy in its own words, without the head lines about where the text comes from. In a programme the whole braid is merged by the PM or the user, whatever it says. */
+const mayDecide = (root: string, number: string): string[] => {
+  const text = autonomyCommand(root, [number]).replace(/^(?:Name from|Text from|Base): .*\n/gm, "");
+  return [`\nWhat you may decide without asking (braid autonomy ${number}):`, programmeRunning(root, number) === null ? text : text.replace(/^merge: all$/m, "merge: strands (the whole braid goes to the PM)")];
+};
 
 /** The hand-off of the owner before; null when none was written. */
 function handoffOf(root: string, number: string): string | null {
@@ -215,6 +218,7 @@ async function takeExisting(root: string, t: ItemRef, opts: OwnerOptions): Promi
       answerThere(text),
       `\n${text.trim()}`,
       added ? "\n(The brief lacked parts: their form is at its end.)" : null,
+      started && !existsSync(join(folder, item.folder, "report.md")) ? `\nThe report, ${item.folder}/report.md, when it works. ${ITS_FORM}` : null,
       handoffOf(root, number),
       ...mayDecide(folder, number),
       programmeRunning(root, number) === null ? null : `\n${IN_A_PROGRAMME.replace("<braid_id>", id)}`,
@@ -301,7 +305,7 @@ export async function requestPlaceCommand(root: string, args: readonly string[],
     return no;
   }
   opts.trace?.(argv, Date.now());
-  return answer([`${id} may be built.`], `build it in ${at.root}, tick each box you have seen work, write ${item.folder}/report.md, commit; then braid request-review ${id}`, out.stderr);
+  return answer([`${id} may be built.`, `\nThe report, ${item.folder}/report.md, when it works. ${ITS_FORM}`], `build it in ${at.root}, tick each box you have seen work, write ${item.folder}/report.md, commit; then braid request-review ${id}`, out.stderr);
 }
 
 // ---------------------------------------------------------------- request-review
@@ -386,11 +390,14 @@ function makePr(run: GhRunner, root: string, base: string, branch: string, item:
   return pr;
 }
 
+/** The form as `take` and `request-place` show it, before the report is written, and a refusal for a report without its parts. */
+const ITS_FORM = `Its form:\n\n${REPORT_FORM}`;
+
 /** What a reviewer shouldn't have to find: boxes, report and form. */
 function notReadyYet(root: string, item: Item): string[] {
   const file = join(root, item.folder, "report.md");
   if (!existsSync(file)) {
-    return [`${item.folder}/report.md is missing. Its form:\n\n${REPORT_FORM}`];
+    return [`${item.folder}/report.md is missing. ${ITS_FORM}`];
   }
   const report = readFileSync(file, "utf8");
   const boxes = openBoxes(readFileSync(join(root, item.folder, "brief.md"), "utf8"));
@@ -398,7 +405,7 @@ function notReadyYet(root: string, item: Item): string[] {
   return [
     ...(boxes.length === 0 ? [] : [`boxes not ticked: ${boxes.join("; ")} (tick what you have seen work; a goal that changed is the user's)`]),
     ...(unfilled(report).length === 0 ? [] : [`report.md still has open places: ${unfilled(report).join(", ")}`]),
-    ...(problem === null ? [] : [`report.md ${problem}`]),
+    ...(problem === null ? [] : [`report.md ${problem}. ${ITS_FORM}`]),
     ...checkBraids(root).errors.filter((e) => e.replaceAll("\\", "/").includes(`${item.folder}/`)),
   ];
 }
