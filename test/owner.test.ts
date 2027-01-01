@@ -250,8 +250,10 @@ test("a later review sees only what changed; texts need none; after three whoeve
   const second = await owner.requestReviewCommand(b.dir, [b.id], p.opts);
   assert.match(second.stdout, /Review 2 of at most 3/);
   assert.ok(second.stdout.includes(`Focus: only what changed since ${first}, and the points still open in the last review.`), second.stdout);
+  answered(p);
   change("pdf.txt");
   assert.match((await owner.requestReviewCommand(b.dir, [b.id], p.opts)).stdout, /Review 3 of at most 3/);
+  answered(p);
   change("pdf.txt");
   const fourth = await owner.requestReviewCommand(b.dir, [b.id], p.opts);
   assert.equal(fourth.code, 1);
@@ -259,7 +261,6 @@ test("a later review sees only what changed; texts need none; after three whoeve
   // Code nobody has seen is never delivered.
   const summary = join(scratch, "s2.md");
   writeFileSync(summary, "Done.\n");
-  answered(p);
   git(b.dir, "push", "-q");
   await assert.rejects(owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts), /changed since the last review: pdf\.txt/);
   assert.equal((await owner.requestReviewCommand(b.dir, [b.id, "--again"], p.opts)).code, 0);
