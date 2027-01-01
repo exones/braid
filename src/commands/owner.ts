@@ -12,7 +12,7 @@ import { checkBraids } from "../braids/check.js";
 import { reportProblem } from "../braids/evidence.js";
 import { lastMove, loadLifecycle } from "../braids/lifecycle.js";
 import { threadShort } from "../braids/logs.js";
-import { checkPublicText } from "../braids/private-text.js";
+import { checkPublicText, publicLines } from "../braids/private-text.js";
 import { mainCheckout, originRepoName } from "../braids/repo.js";
 import { closing, CONTEXT_MAX, loadRecord, loadRequests, REQUESTS_BRANCH, type Request } from "../braids/requests.js";
 import { loadReviews } from "../braids/reviews.js";
@@ -580,8 +580,11 @@ export async function requestReviewCommand(root: string, args: readonly string[]
     ...(previous === undefined ? [] : [`only what changed since ${previous.head.slice(0, 8)}, and the points still open in the last review`]),
     ...(letter === null && braid.strands.length > 0 ? ["each strand was reviewed, so look at what they do together"] : []),
   ].join("; ");
+  // What its owner let through as harmless: the reviewer looks at it too.
+  const called = publicLines(join(here, item.folder)).map((p) => p.line);
+  const judged = called.length === 0 ? "" : `\nThe owner says these are no private details, look whether that is true: ${called.join("; ")}.`;
   const argv = ["launch", id, "--role", "review", "--pr", String(pr.number), ...threadFlag(opts), ...(focus === "" ? [] : ["--focus", focus])];
-  const out = await launchCommand(here, argv.slice(1), { ...launchOptions(opts), head, scratch: `Scratch folder: ${scratchFolder(root, here, t, opts, true)} (${SCRATCH_RULE}).\nBegin your answer with OK or CHANGES and the commit you checked, like \`OK at ${head.slice(0, 8)}\`: it counts only for that commit.` });
+  const out = await launchCommand(here, argv.slice(1), { ...launchOptions(opts), head, scratch: `Scratch folder: ${scratchFolder(root, here, t, opts, true)} (${SCRATCH_RULE}).\nBegin your answer with OK or CHANGES and the commit you checked, like \`OK at ${head.slice(0, 8)}\`: it counts only for that commit.${judged}` });
   const no = refused(root, id, out, `braid request-review ${id}`, opts);
   if (no !== null) {
     return no;

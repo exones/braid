@@ -441,8 +441,8 @@ export interface HoldInput {
 }
 
 /** Refuses a hold whose words or waits-for would publish a private detail (`checkPublicText`: this machine's names only), before anything is written. */
-export function checkHoldText(root: string, h: Pick<HoldInput, "words" | "waitsFor">, names?: readonly string[], branch: string = REQUESTS_BRANCH): void {
-  checkPublicText(root, branch, [["the hold's words", h.words], ["what the hold waits for", h.waitsFor]], "nothing was held", names);
+export function checkHoldText(root: string, h: Pick<HoldInput, "words" | "waitsFor"> & { readonly who?: Holder }, names?: readonly string[], branch: string = REQUESTS_BRANCH): void {
+  checkPublicText(root, branch, [["the hold's words", h.words], ["what the hold waits for", h.waitsFor]], "nothing was held", names, h.who === "user");
 }
 
 /** The record of a hold. `by` stays in today's `PAUSERS` (the recording thread's kind), so an older `braid` still reads it as a hold. */

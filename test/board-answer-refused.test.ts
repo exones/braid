@@ -75,7 +75,7 @@ for (const options of [[], ["Now", "Later"]]) {
       assert.equal(await submit("demo", asked.handle, "text", typed, () => {}, typed), false);
       const html = card();
       assert.equal(boxOf(html), typed, html);
-      assert.match(html, /role="alert"[^>]*>Not sent: your answer would be published on braid-records and name this machine&#x27;s user or host name \(robinvale\) and an IP address \(10\.0\.0\.12\): write &quot;the user&quot; or &quot;the PC&quot; or &quot;a phone&quot; instead \(a version number: put the word &quot;version&quot; before it\); nothing was recorded/);
+      assert.match(html, /role="alert"[^>]*>Not sent: your answer would be published on braid-records and name this machine&#x27;s user or host name \(robinvale\) and an IP address \(10\.0\.0\.12\): write &quot;the user&quot; or &quot;the PC&quot; or &quot;a phone&quot; instead; nothing was recorded/);
       assert.deepEqual([recordOf().state, recordOf().events.length, Rec.loadRecord(w.root).requests.length], ["open", 1, tip], "nothing recorded");
       const changed = "Tomorrow, ask the user first";
       assert.equal(await submit("demo", asked.handle, "text", changed, () => {}, changed), true);

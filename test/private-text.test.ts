@@ -4,7 +4,8 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -34,7 +35,7 @@ const NAMED = [
   "a Tailscale name (box.tail1234.ts.net)",
   "an IP address (10.0.0.12)",
 ];
-const INSTEAD = 'write a path relative to the repository (~ for the home folder) or "the user" or "the PC" or "a phone" instead (a version number: put the word "version" before it); ';
+const INSTEAD = 'write a path relative to the repository (~ for the home folder) or "the user" or "the PC" or "a phone" instead; ';
 
 const words = (text: string, names = NAMES): string[] => Private.privateIn(text, ".", names).flatMap((f: any) => [`${f.kind}: ${f.words.join(" | ")}`]);
 
@@ -55,7 +56,41 @@ test("a four-part number passes only when the text says it is a version; the ref
   for (const text of ["Resolve 21.2.0.5", "the version on 203.0.113.7", "version 3 at 203.0.113.7", "conversion 203.0.113.7", "version 21.2.0.5 runs on 203.0.113.7", "version 21.2.0.5. 203.0.113.7"]) {
     assert.equal(words(text).length, 1, text);
   }
-  assert.throws(() => Private.checkPublicText(".", "b", [["the text", "Resolve 21.2.0.5"]], "nothing was pushed", NAMES), /a version number: put the word "version" before it/);
+  assert.throws(() => Private.checkPublicText(".", "b", [["the text", "Resolve 21.2.0.5"]], "nothing was pushed", NAMES), /21\.2\.0\.5 may be harmless.*braid log <braid_id> "Public: 21\.2\.0\.5, <what it is>"/);
+});
+
+test("what only looks private is judged once, in a log of any braid here; what is private stays refused", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "braid-public-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const log = join(root, "braids", "0001-first", "A-part");
+  mkdirSync(log, { recursive: true });
+  const check = (text: string, typed = false) => Private.checkPublicText(root, "b", [["the text", text]], "nothing was pushed", NAMES, typed);
+  const say = (...lines: string[]) => writeFileSync(join(log, "log-2027-01-01-c0001111.md"), `## 2027-01-01 10:00Z\n\n${lines.join("\n\n")}\n`);
+  const text = "Resolve 21.2.0.5, write to ana@firm.rs";
+  assert.throws(() => check(text), /21\.2\.0\.5, ana@firm\.rs may be harmless/);
+  // Without a word on what it is, nothing is judged.
+  say("Public: 21.2.0.5", "Decided: 21.2.0.5 stays, because it is the newest");
+  assert.throws(() => check(text), /an IP address \(21\.2\.0\.5\)/);
+  say("Public: 21.2.0.5, Resolve's version");
+  assert.throws(() => check(text), (e: Error) => /an email address \(ana@firm\.rs\)/.test(e.message) && !e.message.includes("21.2.0.5"));
+  say("Public: 21.2.0.5, Resolve's version", "Public: ana@firm.rs, made up for the form's test data");
+  check(text);
+  assert.deepEqual(Private.publicLines(log).map((p: any) => p.line), ["21.2.0.5, Resolve's version", "ana@firm.rs, made up for the form's test data"]);
+  // Another number is another question.
+  assert.throws(() => check("21.2.0.6"), /21\.2\.0\.6/);
+  for (const home of ["10.0.0.12", "192.168.1.20", "172.16.3.4", "100.101.5.6", "169.254.1.1", "fe80::1", "fd7a:115c:a1e0::1"]) {
+    say(`Public: ${home}, only a number`);
+    assert.throws(() => check(`at ${home}`), (e: Error) => e.message.includes(home) && !e.message.includes("braid log"), home);
+  }
+  // On the board the user reads the refusal: no log.
+  assert.throws(() => check("21.2.0.5", true), (e: Error) => e.message.includes('put the word "version" before it') && !e.message.includes("braid log"));
+});
+
+test("an email address that names nobody passes", () => {
+  for (const text of ["git@github.com:someone/tool.git", "noreply@anthropic.com", "no-reply@firm.rs", "ana@example.com", "bo@shop.example", "x@y.test", "12+me@users.noreply.github.com", "icon@2x.png", "actions/checkout@v4.2.1", "@scope/tool@1.2.3", "https://ana@firm.rs/x"]) {
+    assert.deepEqual(words(text), [], text);
+  }
+  assert.deepEqual(words("ask ana.b@firm.co.rs, or <ana@firm.rs>"), ["an email address: ana.b@firm.co.rs | ana@firm.rs"]);
 });
 
 test("a word GitHub has already passes; a new one beside it is refused alone", () => {
