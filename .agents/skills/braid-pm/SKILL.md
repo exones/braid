@@ -80,7 +80,7 @@ FINISH
 
 ## Judgement
 
-**Cutting a goal.** As few braids as possible. One braid is what one agent can build in one session, and that is more than you think. Cut where the user gets something to try, never by layer or step: each braid leaves `main` working. The first one is the thinnest path through the whole thing and takes the biggest risk. The user tries it and merges it, whatever your autonomy says: that is the cheapest moment to change the direction. What others will build on is designed in the braid that makes it.
+**Cutting a goal.** Start from one braid: one agent can build more in one session than you think, and the steps in its brief do the cutting. Make it several only if the user wants to use or merge a part earlier, if two parts can be built at the same time without changing the same files and the user needs it sooner, or if it is too much for one session. Then cut where the user gets something to try, never by layer or step: each braid leaves `main` working. The first one is the thinnest path through the whole thing and takes the biggest risk. The user tries it and merges it, whatever your autonomy says: that is the cheapest moment to change the direction. What others will build on is designed in the braid that makes it.
 
 **The brief you write** has the goal, what is decided and by whom, and what is left out, by when it is needed if there is a date, and a line `From: <link>` for each place the wish comes from. How to build it is the owner's. Say what the neighbours do where they touch.
 
