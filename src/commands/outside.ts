@@ -1,7 +1,7 @@
 // A braid command run outside the project (from a scratch folder, say) finds no repository, and answered with Git's own error or "no braid
 // 0018". Its message then says where to run it instead.
 import { existsSync } from "node:fs";
-import { basename, join, relative } from "node:path";
+import { join, relative } from "node:path";
 import { braidHome } from "../notify/config.js";
 import { findRoot } from "../braids/store.js";
 import { worktreesDir } from "../braids/worktrees.js";
@@ -25,5 +25,5 @@ export function whereToRun(cwd: string, message: string, home: string = braidHom
     return message;
   }
   const folder = folderOf(cwd, home, env);
-  return `this folder (${basename(cwd)}) is in no project; run it in the braid's folder${folder === null ? "" : `: cd "${folder}"`}; nothing changed`;
+  return `this folder is in no project; run it in the braid's folder${folder === null ? "" : `: cd "${folder}"`}; nothing changed`;
 }
