@@ -749,7 +749,7 @@ function programmeAllows(root: string, w: World, t: Target, at: Date): Programme
 }
 
 
-/** Accepts an item, closing what the user never saw (`userSees` says which); a request the user can see refuses the accept. */
+/** Accepts an item, closing what the user never saw (`userSees` says which); a request the user can see refuses the accept, but for an FYI, which stays open. */
 export async function acceptCommand(root: string, args: readonly string[], opts: DoneOptions = {}): Promise<string> {
   const seen: Seen = { holds: awaited };
   const out = await acceptItem(root, args, opts, seen);
@@ -839,7 +839,8 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   const paused = pausedOrHeld(root, number, readPlansSync(root));
   seen.holds = (r) => userSees(r, new Date(), w.t3, paused);
   const fetched = fetchBranch(root, REQUESTS);
-  const held = awaitedOn(root, t.id, seen.holds);
+  // An FYI blocks nothing: it stays open for the user, past the merge too.
+  const held = awaitedOn(root, t.id, seen.holds).filter((r) => r.kind !== "look");
   if (held.length > 0) {
     throw new UsageError(`${t.id} not accepted: ${held.length === 1 ? "a request is" : `${held.length} requests are`} still open for the user: ${held.map(heldLine).join(", ")}. Wait for the answer (record a clear reply with braid answer). A stale one is withdrawn with a reason, braid withdraw <name> --why <reason> (the PM's is the PM's to withdraw), so the user sees why; the user's Dismiss closes it too; nothing changed`);
   }

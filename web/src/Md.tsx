@@ -1,8 +1,17 @@
+import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
+import { gfmTable } from "micromark-extension-gfm-table";
 import Markdown from "react-markdown";
 import { BOLD } from "../../src/board/question-list.ts";
 
 /** A line break before a line that opens with a bold label. */
 const BEFORE_LABEL = new RegExp(`([^\\n])\\n(?=${BOLD})`, "g");
+
+/** Reads tables, and nothing else of GitHub's Markdown: its `~` would strike out text like "~5 min, ~10 files". */
+function tables(this: { data(): object }): undefined {
+  const data = this.data() as { micromarkExtensions?: unknown[]; fromMarkdownExtensions?: unknown[] };
+  (data.micromarkExtensions ??= []).push(gfmTable());
+  (data.fromMarkdownExtensions ??= []).push(gfmTableFromMarkdown());
+}
 
 /** Briefs, reports and logs are Markdown; raw HTML in them is not rendered as HTML. */
 export function Md({ text, empty }: { text: string | null; empty: string }) {
@@ -11,7 +20,7 @@ export function Md({ text, empty }: { text: string | null; empty: string }) {
   }
   return (
     <div className="md">
-      <Markdown>{text}</Markdown>
+      <Markdown remarkPlugins={[tables]}>{text}</Markdown>
     </div>
   );
 }

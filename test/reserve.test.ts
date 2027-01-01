@@ -413,7 +413,7 @@ test("a title or --slug naming a local path, a user or host name, a Tailscale na
     for (const extra of [[], ["--no-fetch"]]) {
       assert.throws(
         () => newBraid(w.alice, [...args, ...extra], names),
-        (e: Error) => e.message.includes(words) && /: write .* instead; nothing was reserved or created$/.test(e.message),
+        (e: Error) => e.message.includes(words) && /: write .* instead(?: \(a version number: [^)]*\))?; nothing was reserved or created$/.test(e.message),
         `${args.join(" ")} should name ${words}`,
       );
     }

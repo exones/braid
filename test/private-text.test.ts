@@ -34,7 +34,7 @@ const NAMED = [
   "a Tailscale name (box.tail1234.ts.net)",
   "an IP address (10.0.0.12)",
 ];
-const INSTEAD = 'write a path relative to the repository (~ for the home folder) or "the user" or "the PC" or "a phone" instead; ';
+const INSTEAD = 'write a path relative to the repository (~ for the home folder) or "the user" or "the PC" or "a phone" instead (a version number: put the word "version" before it); ';
 
 const words = (text: string, names = NAMES): string[] => Private.privateIn(text, ".", names).flatMap((f: any) => [`${f.kind}: ${f.words.join(" | ")}`]);
 
@@ -46,6 +46,22 @@ test("the check gives the kind and every word it found, each once", () => {
   // A name inside a path is named with the path, and what follows the path on its line is still read.
   assert.deepEqual(words("C:\\Users\\robinvale\\x on 10.0.0.12"), ["a local path: C:\\Users\\robinvale\\x", "an IP address: 10.0.0.12"]);
   assert.deepEqual(words("copied from build-box:/home/x"), ["a local path: build-box:/home/x"]);
+});
+
+test("a four-part number passes only when the text says it is a version; the refusal says how", () => {
+  for (const text of ["Resolve version 21.2.0.5", "versions 21.2.0.5 and 21.1.2.10", "Version: `21.2.0.5`, 21.1.2.10 or 20.0.0.1", "version number 10.0.26300.1"]) {
+    assert.deepEqual(words(text), [], text);
+  }
+  for (const text of ["Resolve 21.2.0.5", "the version on 203.0.113.7", "version 3 at 203.0.113.7", "conversion 203.0.113.7", "version 21.2.0.5 runs on 203.0.113.7", "version 21.2.0.5. 203.0.113.7"]) {
+    assert.equal(words(text).length, 1, text);
+  }
+  assert.throws(() => Private.checkPublicText(".", "b", [["the text", "Resolve 21.2.0.5"]], "nothing was pushed", NAMES), /a version number: put the word "version" before it/);
+});
+
+test("a word GitHub has already passes; a new one beside it is refused alone", () => {
+  const was = () => "at 203.0.113.7";
+  Private.checkPublicText(".", "b", [["the text", "still at 203.0.113.7", was]], "nothing was pushed", NAMES);
+  assert.throws(() => Private.checkPublicText(".", "b", [["the text", "at 203.0.113.7 and 203.0.113.8", was]], "nothing was pushed", NAMES), /an IP address \(203\.0\.113\.8\)/);
 });
 
 test("a name next to a hyphen is refused; inside a longer word it passes", () => {

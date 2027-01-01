@@ -2,7 +2,7 @@ import "./support/git-pin.ts";
 // The commands of a braid's owner (`take`, `request-place`, `request-review`, `deliver`) and of a programme's PM (`programme take|add-braid|
 // start-next|log`), run through on a real repository with a fake GitHub and T3: what they write is what the commands inside them write.
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -19,9 +19,10 @@ const { dropScratch, scratchFolder } = (await load("../../dist/commands/scratch.
 const { queueCommand } = (await load("../../dist/commands/queue.js")) as { queueCommand: (root: string, args: string[], opts: object) => unknown };
 const { programmeCommand } = (await load("../../dist/commands/programme.js")) as { programmeCommand: (root: string, args: string[], now: Date) => string };
 const { programmeRunCommand } = (await load("../../dist/commands/programme-run.js")) as { programmeRunCommand: (root: string, args: string[], cwd: string, opts: object) => Promise<Out> };
-const { loadRequests } = (await load("../../dist/braids/requests.js")) as { loadRequests: (root: string) => { id: string; code: string; kind: string; to?: string; pm?: string; context?: string; head?: string; text: string }[] };
+const { loadRequests, openRequest } = (await load("../../dist/braids/requests.js")) as { openRequest: (root: string, r: object) => unknown; loadRequests: (root: string) => { id: string; code: string; kind: string; to?: string; pm?: string; context?: string; head?: string; text: string }[] };
 const { loadLifecycle } = (await load("../../dist/braids/lifecycle.js")) as { loadLifecycle: (root: string) => Map<string, { events: { kind: string; review?: string }[] }> };
-const { forwardCommand, answerOrChange } = (await load("../../dist/commands/requests.js")) as { forwardCommand: (root: string, args: string[], opts: object) => string; answerOrChange: (root: string, cwd: string, args: string[], opts: object) => Promise<string> };
+const { wakePm } = (await load("../../dist/commands/owners.js")) as { wakePm: (root: string, args: string[], since: Date, opts: object) => Promise<string | null> };
+const { forwardCommand, answerOrChange, withdrawCommand } = (await load("../../dist/commands/requests.js")) as { withdrawCommand: (root: string, args: string[]) => string; forwardCommand: (root: string, args: string[], opts: object) => string; answerOrChange: (root: string, cwd: string, args: string[], opts: object) => Promise<string> };
 const { newStrand } = (await load("../../dist/commands/edit.js")) as { newStrand: (root: string, args: string[]) => unknown };
 const { htmlOf } = (await load("../../dist/commands/result-page.js")) as { htmlOf: (s: string, folder: string) => string };
 
@@ -149,6 +150,7 @@ test("one braid from the goal to merged, with what today's commands record", asy
   const input = JSON.parse(/\{[\s\S]*\n\}/.exec(review.stdout)?.[0] ?? "") as { task: string; target: { model: string } };
   assert.match(input.task, /\nScratch folder: .*0003-review \(/);
   assert.match(input.task, /braid reviewer for 0003\. Use the braid-reviewer skill/);
+  assert.match(input.task, new RegExp(`, head ${git(dir, "rev-parse", "HEAD").slice(0, 8)}\\.`), "the commit just pushed, whatever GitHub still says");
   assert.doesNotMatch(input.task, /Focus/);
   resetGithubMemory();
   const again = await owner.requestReviewCommand(dir, ["3"], p.opts);
@@ -263,17 +265,44 @@ test("a braid whose autonomy merges all is merged by its owner; another agent's 
   assert.match((await owner.takeCommand(p.root, ["2"], p.opts)).stdout, /0002 T 0002/, "taken again by the same agent");
 });
 
+test("braid programme pm finds the PM, also one that never said it is", async () => {
+  const p = project();
+  const pm = { ...p.opts, env: { ...process.env, T3CODE_THREAD_ID: PM } };
+  await programmeRunCommand(p.root, ["take", "--new", "Invoice export"], p.root, pm);
+  const title = `🧭 ${/Title of this thread: 🧭 (.+?) \(in T3/.exec((await programmeRunCommand(p.root, ["take", "invoice-export"], p.root, pm)).stdout)?.[1] ?? ""}`;
+  const find = (threads: object[], down = false) => {
+    const t3 = (_r: string, args: readonly string[]) => {
+      const one = (threads as { threadId: string }[]).find((t) => t.threadId === args[2]);
+      return Promise.resolve(down ? { status: 1, stdout: "", stderr: "down" } : args[1] === "list" ? ok({ threads }) : one === undefined ? { status: 1, stdout: "", stderr: "no such thread" } : ok({ thread: one }));
+    };
+    return programmeRunCommand(p.root, ["pm"], p.root, { ...p.opts, t3 });
+  };
+  const mine = { threadId: PM, title, link: "[PM](t3-thread://1)", status: "completed" };
+  const other = { threadId: "b", title, link: "[Other](t3-thread://2)", status: "completed" };
+  assert.match((await find([mine])).stdout, /Programme invoice-export: Invoice export\n {2}PM: \[PM\]\(t3-thread:\/\/1\), idle\nNext: nothing/);
+  assert.match((await find([{ ...mine, archived: true }, other])).stdout, /PM: gone\. [^]*is archived\.\n {2}Another thread has the PM's title: \[Other\]\(t3-thread:\/\/2\)\nNext: if that thread is the PM, it runs braid programme take invoice-export/);
+  assert.match((await find([{ ...other, title: "🧭 x pm: Something else" }])).stdout, /is not in T3\.\nNext: a new thread in the project's folder/);
+  const down = await find([mine], true);
+  assert.equal(down.code, 1);
+  assert.match(down.stdout, /T3 can't be read/);
+});
+
 test("what the reviewer wants changed isn't merged without a look, a stranger's comment is no review, and a no is no yes", async () => {
   const p = project("free");
   const b = await built(p);
   const report = join(b.dir, b.item, "report.md");
+  // A notice needs no answer, so an owner goes on; a question it waits for.
+  const asks = (kind: string) => openRequest(p.root, { id: b.id, kind, text: `a ${kind}`, context: "", at: NOW.toISOString(), thread: null });
+  asks("look");
+  assert.doesNotMatch((await owner.takeCommand(p.root, [b.id], p.opts)).stdout, /waits for an answer/);
   writeFileSync(report, REPORT.replace("pressed it", "ran C:\\Users\\someone\\x.exe"));
   git(b.dir, "commit", "-q", "-am", "docs: report");
   await assert.rejects(owner.requestReviewCommand(b.dir, [b.id], p.opts), /report\.md would be published/);
   assert.equal(p.bodies.length, 0);
   writeFileSync(report, REPORT);
   git(b.dir, "commit", "-q", "-am", "docs: report again");
-  await assert.rejects(owner.requestReviewCommand(b.dir, [b.id], p.opts), /a commit not pushed yet .*git commit --amend/, "the commit before still holds it");
+  await assert.rejects(owner.requestReviewCommand(b.dir, [b.id], p.opts), /report\.md in a commit of braid\/\S+ not pushed yet .*git commit --amend/, "the commit before still holds it");
+  assert.deepEqual(p.gates, [], "said before the gate runs");
   git(b.dir, "reset", "-q", "--soft", "HEAD~2");
   await owner.requestReviewCommand(b.dir, [b.id], p.opts);
   const summary = join(scratch, "s6.md");
@@ -284,6 +313,10 @@ test("what the reviewer wants changed isn't merged without a look, a stranger's 
   answered(p, `**Review of ${b.id} at abc** \u2014 blocking`);
   const out = await owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts);
   assert.equal(p.merges.length, 0, out.stdout);
+  // The notice, which nobody acknowledged, blocked nothing and is still there.
+  const notice = loadRequests(p.root).find((x) => x.id === b.id && x.kind === "look");
+  assert.ok(notice);
+  await answerOrChange(p.root, p.root, [notice.code, "--ack"], p.opts);
   const asked = loadRequests(p.root).find((x) => x.id === b.id);
   assert.match(asked?.context ?? "", /asked for changes:\*\* https:\/\/x\/pr#c9/);
   for (const [i, text] of ["Fix the button colour first, then merge it", "OK (but only after Monday)", `Merge #21 at ${asked?.head ?? ""} only after Monday`].entries()) {
@@ -305,6 +338,12 @@ test("a strand's pull request finds its braid's branch on GitHub", async () => {
   const strand = folderOf(taken);
   const brief = join(strand, /^Brief: (\S+)/m.exec(taken.stdout)?.[1] ?? "");
   writeFileSync(brief, `${/^---\r?\n[\s\S]*?\n---\r?\n/.exec(readFileSync(brief, "utf8"))?.[0] ?? ""}${BODY}`);
+  // The braid's branch is pushed with the strand's, so its commits are read too, and the refusal names it.
+  write(dir, "braids/0003-big-one/log-x.md", "seen on 203.0.113.7\n");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "docs(braids): log");
+  await assert.rejects(owner.requestPlaceCommand(strand, ["3/A"], p.opts), /log-x\.md in a commit of braid\/0003-big-one not pushed yet .*203\.0\.113\.7/);
+  git(dir, "reset", "-q", "--hard", "HEAD~1");
   await owner.requestPlaceCommand(strand, ["3/A"], p.opts);
   assert.match(git(p.root, "ls-remote", "origin"), /refs\/heads\/braid\/0003-big-one\n[\s\S]*refs\/heads\/braid\/0003\/A-first-part/);
 
@@ -404,16 +443,41 @@ test("a programme: planned, started in order, delivered to its PM, the first bra
   write(dir, `${item}/report.md`, REPORT);
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "feat: pdf");
+  // The brief still names a PM of before: the plan's is asked.
+  const withOld = join(dir, "braids", readdirSync(join(dir, "braids")).find((f) => f.startsWith("0003-")) ?? "", "brief.md");
+  appendFileSync(withOld, "\nPM-run (thread mcp:launch:cccccccc-2345-4678-9abc-def012345678): security always ask.\n");
+  git(dir, "commit", "-q", "-am", "docs: the PM of before");
   resetGithubMemory();
   await owner.requestReviewCommand(dir, ["3"], p.opts);
   answered(p);
   write(scratch, "s5.md", "Done.\n");
   resetGithubMemory();
-  const out = await owner.deliverCommand(dir, ["3", "--file", join(scratch, "s5.md")], dir, p.opts);
+  const sends: string[][] = [];
+  const t3 = (r: string, args: readonly string[], input?: string) => (args[1] === "send" ? Promise.resolve(ok(sends.push([args[2] ?? "", input ?? ""]))) : p.opts.t3(r, args));
+  const out = await owner.deliverCommand(dir, ["3", "--file", join(scratch, "s5.md")], dir, { ...p.opts, t3 });
+  assert.deepEqual(sends.map((s) => s[0]), [PM], "the PM is woken at once");
+  assert.match(sends[0]?.[1] ?? "", /^0003 .* is delivered and waits for you: \S+ braid programme take invoice-export says/);
   assert.match(out.stdout, /its PM merges it or brings it to the user/);
   const open = loadRequests(p.root).filter((r) => r.id === "0003");
   assert.deepEqual(open.map((r) => [r.kind, r.to, r.pm]), [["review", "pm", PM]], "the PM is found in the plan");
   assert.match((await run("take", "invoice-export")).stdout, /Waits for you:\n {2}\S+ \(0003\): review PR #21/);
+
+  // A question of the owner wakes the PM too; one of a thread that took no braid, or an FYI, doesn't.
+  sends.length = 0;
+  const ask = (kind: string, thread: string) => openRequest(p.root, { id: "0003", kind, text: "Which format?", context: "Why.", at: NOW.toISOString(), thread, to: "pm", pm: PM });
+  const wake = () => wakePm(dir, ["3", "x", "--to", "pm"], NOW, { ...p.opts, t3 });
+  ask("question", "someone");
+  ask("look", OWNER);
+  assert.equal(await wake(), null);
+  assert.deepEqual(sends, []);
+  ask("question", OWNER);
+  assert.equal(await wake(), null);
+  assert.deepEqual(sends.map((s) => s[0]), [PM]);
+  assert.match(sends[0]?.[1] ?? "", /^0003 asks you: Which format\? braid requests (\S+) prints it; answer with braid answer \1 "<your_answer>" --from pm\.$/);
+  assert.match((await wakePm(dir, ["--to", "pm"], NOW, { ...p.opts, t3: () => Promise.resolve({ status: 1, stdout: "", stderr: "down" }) })) ?? "", /can't be reached \(down\)/);
+  for (const r of loadRequests(p.root).filter((x) => x.text === "Which format?")) {
+    withdrawCommand(p.root, [r.code, "--why", "test"]);
+  }
 
   const head = open[0]?.head ?? "";
   resetGithubMemory();

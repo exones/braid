@@ -88,6 +88,7 @@ export function helpText(version: string): string {
     "  pause --all --hold \"<words>\"  Hold all in this repository: one switch (holds/all.json on braid-records) over every open braid, later ones too; a braid with a hold of its own, or its programme's, stays held by that after Go all; older versions of braid read it from a mark per braid (--waits-for, --thread: left untold, --by user|pm|coordinator); the running board sends the hold texts and counts the Held: replies",
     "  pause --programme <slug> --hold \"<words>\"  Hold a programme with one switch: the hold: line of its plan on pm/<slug>, one commit, over every open braid of it, later ones and its sprinters' too, with no record on any braid; started braids go to the front of its line; refused, nothing held, when the remote can't be reached; a braid's own hold stays (--waits-for, --by pm|user, --thread: the plan's PM thread unless given). The board, its limit pause, resume, nudges, reminders and wakes honour it like any hold",
     "  programme take <programme_name> | --new \"<short_title>\"  The PM's programme: prints the goal, the plan, the decisions, how each braid stands, what waits for the PM and what it may merge, and makes the calling thread its PM (refused while another one works); --new makes the plan on pm/<slug>",
+    "  programme pm [<programme_name>]  Where the PM of a programme is: its thread's link and whether it is at work; when that thread is gone, another thread with the PM's title, or how to start a new one",
     "  programme add-braid <programme_name> \"<short_title>\" --brief <brief_file> [--after <braid_id>]  Plans a braid on its own branch with that brief and puts it last in the programme's line; --after: it waits until that braid is merged",
     "  programme start-next <programme_name>  Starts braids of the line as the board's Start does, a started one is told to go on, or gets a new owner when its thread is gone, as many as the programme's limit and the places allow; or says why none",
     "  programme log <programme_name> \"<text>\" | --file <plan_file> | --hand-off <file>  Puts a decision, the plan, or the hand-off to the next PM session beside the programme's plan, with the command as its only writer",
@@ -195,7 +196,10 @@ async function dispatch(command: string, args: readonly string[], cwd: string, r
     case "inbox":
       return (await import("./commands/inbox.js")).inboxCommand(root, args);
     case "ask": {
-      const out = (await import("./commands/requests.js")).askCommand(root, args, { say: (text) => void process.stdout.write(text) });
+      const since = new Date();
+      const asked = (await import("./commands/requests.js")).askCommand(root, args, { say: (text) => void process.stdout.write(text) });
+      const unreached = await (await import("./commands/owners.js")).wakePm(root, args, since);
+      const out = unreached === null ? asked : `${asked}${unreached}\n`;
       // 0162/B: a wait on another braid and a timed wait are braid wait now; the old forms still work and name it.
       const note = (await import("./commands/waitfor.js")).oldAskWait(args);
       return note === null ? out : { stdout: out, stderr: `${note}\n` };
@@ -793,7 +797,7 @@ async function dispatchMain(given: readonly string[]): Promise<void> {
     }
     return;
   }
-  if (["take", "request-place", "request-review", "deliver"].includes(argv[0] ?? "") || (argv[0] === "programme" && ["take", "add-braid", "start-next", "log"].includes(argv[1] ?? ""))) {
+  if (["take", "request-place", "request-review", "deliver"].includes(argv[0] ?? "") || (argv[0] === "programme" && ["take", "pm", "add-braid", "start-next", "log"].includes(argv[1] ?? ""))) {
     await ownersCommand(argv);
     return;
   }

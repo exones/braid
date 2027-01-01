@@ -55,6 +55,8 @@ const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const TAILSCALE = /(?<![\w-])[\w-]+(?:\.[\w-]+)*\.ts\.net(?![\w-])/gi;
 /** An IPv4 address. */
 const IPV4 = /(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.]*\d)/g;
+/** What stands before a four-part version number (`version 21.2.0.5`, `versions 21.2.0.5 and 21.1.2.10`): the same shape as an address, and no address. */
+const VERSION_BEFORE = /(?<![\p{L}\p{N}_])versions?(?: number)?[\s:=`"'(]*(?:(?:\d{1,3}\.){3}\d{1,3}[`"')]*(?:\s*(?:,|\/)\s*(?:and |or )?|\s+(?:and|or|to)\s+)[`"'(]*)*$/iu;
 /** An IPv6 address: eight groups, or a shortened one with `::` (a `:19` alone is a line number). */
 const IPV6 = /(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:(?:[0-9a-f]{1,4}:)+|:):[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)(?![\w:])/gi;
 /** An address every machine has: loopback, or "any address" to bind to. It names nothing. */
@@ -110,21 +112,26 @@ export function privateIn(text: string, root: string, names: readonly string[] =
     ["this machine's user or host name", names.length === 0 ? [] : all(new RegExp(`(?<![\\p{L}\\p{N}_])(?:${whole})(?![\\p{L}\\p{N}_])`, "giu"))],
     ["a Tailscale name", all(TAILSCALE)],
     // A shortened IPv6 address needs a digit: `db::add` and `a::b` are code.
-    ["an IP address", all(IPV4, IPV6).filter((a) => !EVERYWHERE.test(a) && !(a.includes("::") && !/\d/.test(a)))],
+    ["an IP address", [...[...rest.matchAll(IPV4)].filter((m) => !VERSION_BEFORE.test(rest.slice(Math.max(0, m.index - 200), m.index))).map((m) => m[0]), ...all(IPV6)].filter((a) => !EVERYWHERE.test(a) && !(a.includes("::") && !/\d/.test(a)))],
   ];
   return found.flatMap(([kind, words]) => (words.length === 0 ? [] : [{ kind, words: [...new Set(words)] }]));
 }
 
-/** One text of a command: `what` names it in the refusal (`the answer`, `--why`). */
-export type PublicField = readonly [what: string, text: string | null | undefined];
+/** One text of a command: `what` names it in the refusal (`the answer`, `--why`). `already`: what GitHub has of it; a word in there is public, so it passes. */
+export type PublicField = readonly [what: string, text: string | null | undefined, already?: () => string];
 
 /**
  * Refuses texts that would publish on `branch` what `privateIn` finds, before anything is written: which field, each word found, what to
  * write instead, and `nothing` (what didn't happen).
  */
 export function checkPublicText(root: string, branch: string, fields: readonly PublicField[], nothing = "nothing was recorded", names: readonly string[] = machineNames()): void {
-  const bad = fields.flatMap(([what, text]) => {
-    const found = text == null ? [] : privateIn(text, root, names);
+  const bad = fields.flatMap(([what, text, already]) => {
+    const all = text == null ? [] : privateIn(text, root, names);
+    const there = all.length === 0 || already === undefined ? [] : privateIn(already(), root, names);
+    const found = all.flatMap((f) => {
+      const words = f.words.filter((w) => !there.some((t) => t.kind === f.kind && t.words.includes(w)));
+      return words.length === 0 ? [] : [{ kind: f.kind, words }];
+    });
     return found.length === 0 ? [] : [{ what, found }];
   });
   if (bad.length === 0) {
@@ -132,7 +139,8 @@ export function checkPublicText(root: string, branch: string, fields: readonly P
   }
   const said = bad.map(({ what, found }) => `${what} would be published on ${branch} and name ${found.map((f) => `${f.kind} (${f.words.join(", ")})`).join(" and ")}`).join("; ");
   const instead = [...new Set(bad.flatMap((b) => b.found.flatMap((f): readonly string[] => INSTEAD[f.kind])))].join(" or ");
-  throw new PublicTextError(`${said}: write ${instead} instead; ${nothing}`);
+  const version = bad.some((b) => b.found.some((f) => f.words.some((w) => /^[\d.]+$/.test(w)))) ? ' (a version number: put the word "version" before it)' : "";
+  throw new PublicTextError(`${said}: write ${instead} instead${version}; ${nothing}`);
 }
 
 /**
