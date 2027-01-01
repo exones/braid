@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "P111: speed tests on a quiet computer, then the fifth run; install 0226 after it. Skill drafts: the user answers"
+next: "P111: speed tests, then the fifth run; 0226 is installed after it. 0227 runs. Skill drafts: the user answers"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1766,3 +1766,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2026-12-31 23:20: P111: the last of the four runs ended by itself at 22:46, so the new skills may be installed once merged. The process review is done and with the user. The user decided on a fifth run (calm-garden-oatp, A): the same app with today's braid skills, without a PM, with a page of corrections on top. It starts after the speed tests, on the PM's word.
 - 2026-12-31 23:38: 0226 (Reviews and proof go only as far as the harm), PR #878 at a66d4319: reviewed, CI green, checked by the PM; its handover is forwarded to the user (ancient-kitten-zstu). Only skill texts and docs, not checked live. The install waits until P111's fifth run has ended.
 - 2027-01-01 00:50: 0226 (Reviews and proof go only as far as the harm) merged by the user's click on the board (#878, 2ee12c81) and cleaned. Not installed yet: the install and the skill news to the active PMs follow when P111's fifth run has ended.
+- 2027-01-01 02:01: 0227 (A planned merge isn't shown as a forgotten one) started on the fast lane, on the user's word (A, in chat), an exception to the feature stop: a merge put off with an open wait stays out of the user's questions, and a forgotten one stands in Something broke. PM decisions: ten minutes before it shows without a PM, no mockup round, installed after P111's fifth run.
