@@ -1,4 +1,4 @@
-// The PM's commands of a programme: `braid programme take`, `add-braid`, `start-next` and `log`. The plan (`pm/<slug>.md` on `pm/<slug>`) is
+// The PM's commands of a programme: `braid programme take`, `add-braid`, `start-next`, `limit` and `log`. The plan (`pm/<slug>.md` on `pm/<slug>`) is
 // written by them, never by hand, and braids start the way the board's Start does it. Like the owner's commands (src/commands/owner.ts) each
 // may be run again without a second effect and ends with `Next:`.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -47,6 +47,7 @@ const USAGE = `usage: braid programme take <programme_name>
        braid programme pm [<programme_name>]
        braid programme add-braid <programme_name> "<short_title>" --brief <brief_file> [--after <braid_id>]
        braid programme start-next <programme_name>
+       braid programme limit <programme_name> <number>
        braid programme log <programme_name> "<text>" | --file <plan_file> | --hand-off <file>`;
 
 export async function programmeRunCommand(root: string, args: readonly string[], cwd: string, opts: ProgrammeOptions = {}): Promise<OwnerResult> {
@@ -70,6 +71,9 @@ export async function programmeRunCommand(root: string, args: readonly string[],
   }
   if (sub === "start-next" && name !== undefined && text === undefined && only()) {
     return await startNext(root, slug, opts);
+  }
+  if (sub === "limit" && name !== undefined && text !== undefined && only()) {
+    return setLimit(root, slug, text);
   }
   if (sub === "log" && name !== undefined && text === undefined && handOff !== undefined && only("hand-off")) {
     return logHandOff(root, slug, resolve(cwd, handOff), opts);
@@ -159,7 +163,7 @@ queue:
   git(root, "branch", "--no-track", `pm/${slug}`, base);
   const out = writeBranch(root, planBranch(slug), () => ({ files: new Map([[path, text]]), message: `docs(pm): ${slug} new programme${BY_PM}` }), { checkedOut: "remote" });
   return answer(
-    [`Programme ${slug}: ${title}`, threadTitleOf(root, title), "Two braids run at once; the user changes that on the board."],
+    [`Programme ${slug}: ${title}`, threadTitleOf(root, title), `Two braids run at once; braid programme limit ${slug} <number> changes that.`],
     `cut the goal into braids and ask the user: braid ask pm/${slug} ...; after the yes: braid programme log ${slug} --file <plan_file>, then braid programme add-braid ${slug} "<short_title>" --brief <brief_file> for each`,
     out.warning === null ? "" : `warning: ${out.warning}\n`,
   );
@@ -289,6 +293,20 @@ function rowsOf(stdout: string): { readonly id: string; readonly title: string; 
   }
 }
 
+// ---------------------------------------------------------------- limit
+
+/** How many braids of the programme may run at once. A lower limit stops nothing that runs. */
+function setLimit(root: string, slug: string, given: string): OwnerResult {
+  if (!/^[1-9]\d?$/.test(given)) {
+    throw new UsageError(`the limit is a whole number of braids from 1 to 99; got: ${given}; nothing changed`);
+  }
+  planNow(root, slug);
+  const out = editPlan(root, slug, `limit ${given}`, (text, plan) =>
+    plan.limit === Number(given) ? null : /^limit:/m.test(text) ? text.replace(/^limit:.*$/m, `limit: ${given}`) : text.replace(/^state:/m, `limit: ${given}${text.includes("\r\n") ? "\r\n" : "\n"}state:`),
+  );
+  return answer([out.changed ? `At most ${given} of ${slug} run at once now. What runs goes on.` : "It is that already."], `braid programme start-next ${slug}`, out.warning);
+}
+
 // ---------------------------------------------------------------- log
 
 function logProgramme(root: string, slug: string, text: string | undefined, file: string | undefined, opts: ProgrammeOptions): OwnerResult {
@@ -298,7 +316,13 @@ function logProgramme(root: string, slug: string, text: string | undefined, file
       throw new UsageError(`can't read ${file}; nothing changed`);
     }
     // It becomes one section of the plan, so its own headings go one level down.
-    const plan = readFileSync(file, "utf8").replace(/^﻿/, "").replace(/\r\n/g, "\n").replace(/^#{1,2}\s+/gm, "### ").trim();
+    const given = readFileSync(file, "utf8").replace(/^﻿/, "").replace(/\r\n/g, "\n");
+    if (/^---\n[^]*?^programme:/m.test(given)) {
+      throw new UsageError(
+        'this is a whole plan file; --file replaces only the section "## Plan". The line, the limit and the decisions have their own commands: braid programme --help; nothing changed',
+      );
+    }
+    const plan = given.replace(/^#{1,2}\s+/gm, "### ").trim();
     publicText(root, slug, "the plan", plan);
     const out = editPlan(root, slug, "plan", (t) => setSection(t, "Plan", plan));
     return answer([out.changed ? `The plan of ${slug} is on record.` : "It says that already."], `braid programme add-braid ${slug} "<short_title>" --brief <brief_file> for each braid, in order`, out.warning);

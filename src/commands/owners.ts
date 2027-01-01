@@ -22,6 +22,9 @@ function readOwners(file: string): Record<string, string> {
   }
 }
 
+/** The thread that took the braid on this computer; null for a braid of the older skills. */
+export const ownerOf = (root: string, number: string): string | null => readOwners(ownersFile(root))[number] ?? null;
+
 /** Records the calling thread as the owner of the braid. */
 export function noteOwner(root: string, number: string, opts: OwnerOptions): void {
   const thread = me(opts);
@@ -41,13 +44,13 @@ export function noteOwner(root: string, number: string, opts: OwnerOptions): voi
 }
 
 /** Wakes the PM for something of this braid: the board would remind it only after an hour. Says so when the PM can't be reached. */
-export async function tellPm(root: string, id: string, text: string, opts: OwnerOptions): Promise<string | null> {
+export async function tellPm(root: string, id: string, text: string, opts: OwnerOptions, otherwise = "the board brings the request to the user"): Promise<string | null> {
   const pm = pmOfBraid(root, id);
   if (pm === null || pm === me(opts)) {
     return null;
   }
   const out = await deliver(opts.t3 ?? runT3Slow, root, pm, text);
-  return out.ok ? null : `The PM's thread ${pm} can't be reached (${out.reason}); the board brings the request to the user. braid programme pm finds the PM.`;
+  return out.ok ? null : `The PM's thread ${pm} can't be reached (${out.reason}); ${otherwise}. braid programme pm finds the PM.`;
 }
 
 /** After `braid ask`: the question an owner has just asked its PM (opened since `since`) wakes the PM. An FYI needs no answer, so it wakes nobody. */

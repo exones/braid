@@ -38,6 +38,7 @@ import { planOfBraid } from "../braids/sprinters.js";
 import { readPlans, type PlanRead } from "./plans.js";
 import { stayPut, type Read } from "./released.js";
 import type { Good } from "./feed.js";
+import { ownerOf } from "../commands/owners.js";
 import { prOf } from "./signals.js";
 import type { NoticeCheck, NoticeRunner } from "./notices.js";
 import type { T3, T3Result } from "./t3.js";
@@ -93,6 +94,11 @@ async function stayFor(root: string, r: Pick<Request, "id" | "by" | "forwarded">
     // braids that can't be read never stop a wake
     return null;
   }
+}
+
+/** What is left to do for a braid's owner (`braid take`) whose pull request was merged on GitHub itself; null for anyone else. */
+function finishFor(root: string, r: Pick<Request, "id" | "kind" | "thread" | "head">, e: Ending): string | null {
+  return e.state === "met" && r.kind === "review" && r.head !== undefined && r.thread !== null && ownerOf(root, r.id.slice(0, 4)) === r.thread ? `braid deliver ${r.id} --merge ${r.head.slice(0, 7)} does the rest.` : null;
 }
 
 /** What the asking thread is sent. */
@@ -607,7 +613,7 @@ export function waker(t3: NoticeRunner): Waker {
           if ((await loadRecordAsync(root)).requests.find((x) => x.code === r.code)?.state !== "open") {
             continue;
           }
-          if (!(await send(root, r, wakeMessage(r, e, await stayFor(root, r, "asker", braidsRead(good))), warn, end))) {
+          if (!(await send(root, r, wakeMessage(r, e, finishFor(root, r, e) ?? (await stayFor(root, r, "asker", braidsRead(good)))), warn, end))) {
             continue;
           }
         }

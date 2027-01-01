@@ -19,7 +19,7 @@ import { parse, str } from "./args.js";
 const USAGE =
   "usage: braid programme close <slug> [--by user|pm] [--thread <id>]  (records that the programme is closed: who and when, on the request record; answers the PM's open close question when there is one)\n" +
   "   or: braid programme autonomy <slug> [<preset>|none [--until <iso|16:30|2h> [--then <preset>]] [--by user|pm]]  (prints, or sets with one commit on pm/<slug>, the programme's autonomy)\n" +
-  "   or: braid programme take|add-braid|start-next|log  (the PM's commands: braid programme take --help)";
+  "   or: braid programme take|add-braid|start-next|limit|log  (the PM's commands: braid programme take --help)";
 
 /** `braid programme close <slug>` and `braid programme autonomy <slug> …`. */
 export function programmeCommand(root: string, args: readonly string[], now: Date = new Date()): string {

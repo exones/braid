@@ -3,7 +3,7 @@
 // write; never for a held or paused braid; and a board write racing a CLI write loses neither.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { brief, git, load, scratch, world } from "./support/done-fixtures.ts";
@@ -64,6 +64,21 @@ test("a time: wait is met once its time comes: one wake, recorded as met by the 
   assert.equal(recordOf(w.root, late).state, "open", "a time still to come stays open");
   await wake({ root: w.root, good: good() }, new Date(NOW.getTime() + 30_000), warn);
   assert.equal(s.sent.length, 1, "the second refresh sends nothing");
+});
+
+test("a braid's owner whose PR was merged on GitHub itself is told what finishes it", async () => {
+  const w = world();
+  const ask = (id: string) => Rec.openRequest(w.root, { id, kind: "review", text: "Merge PR 5", context: "Why.", at: NOW.toISOString(), thread: ASKER, pr: 5, head: "a".repeat(40) });
+  ask("0001");
+  mkdirSync(join(w.root, ".braid"), { recursive: true });
+  writeFileSync(join(w.root, ".braid", "owners.json"), JSON.stringify({ "0001": ASKER }));
+  ask("0002");
+  const s = sender();
+  await waker(s.t3)({ root: w.root, good: good({ prs: [{ number: 5, state: "MERGED" }] }) }, NOW, warn);
+  assert.deepEqual(s.sent.map((x) => x.text.replace(/^Wake: \S+ /, "")).sort(), [
+    "is met (PR #5 merged): Merge PR 5. Go on where you left off.",
+    "is met (PR #5 merged): Merge PR 5. braid deliver 0001 --merge aaaaaaa does the rest.",
+  ]);
 });
 
 test("a pr: wait is woken when its PR merges; one whose PR closed unmerged is withdrawn without a wake; a request with no thread is closed without one", async () => {

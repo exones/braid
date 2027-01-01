@@ -29,8 +29,10 @@ import { t3Note } from "../board/t3.js";
 import { braidHome } from "../notify/config.js";
 import { autonomyCommand } from "./autonomy.js";
 import { ownerMayDecide } from "./owner-autonomy.js";
-import { noteOwner, tellPm } from "./owners.js";
+import { noteOwner, ownerOf, tellPm } from "./owners.js";
+import { sincePlanned } from "./since-planned.js";
 import { dropScratch, scratchFolder, SCRATCH_RULE } from "./scratch.js";
+import { recordStatuses } from "./braids.js";
 import { cleanCommand } from "./clean.js";
 import { read } from "./coordinate.js";
 import { acceptCommand, gh, openBoxes, retryingReads, view } from "./done.js";
@@ -60,6 +62,7 @@ const IN_A_PROGRAMME = `This braid is part of a programme. Its PM decides what r
 - your plan touches something another running braid also changes, or that others build on,
 - the job grows past about twice what was planned, or should become several,
 - something outside your braid blocks you, and the PM can move it,
+- a brief planned a while ago no longer fits what is in main now: its goal, a decision in it, or all of it is there already,
 - the PM merges here without the user, and the third review still left something open:
 braid ask <braid_id> "<what>" --to pm --context-file <context_file>`;
 
@@ -170,6 +173,31 @@ function handoffOf(root: string, number: string): string | null {
   }
 }
 
+/** Whether the branch holds more than its plan; also true when Git can't tell. */
+function hasCode(folder: string, from: string): boolean {
+  const own = git(folder, "diff", "--name-only", `${from}...HEAD`);
+  return own.status !== 0 || own.stdout.split(/\r?\n/).some((f) => f !== "" && !f.startsWith("braids/"));
+}
+
+/**
+ * A braid may have waited in the line for weeks: while its branch holds only its plan (`braids/`), take brings it up to the branch it came
+ * from, so its owner doesn't plan on old code. Says what it did; null when there was nothing to do or something is built already.
+ */
+function bringUp(folder: string, from: string): string | null {
+  const behind = Number(git(folder, "rev-list", "--count", `HEAD..${from}`).stdout.trim() || "0");
+  const clean = git(folder, "status", "--porcelain", "--untracked-files=no").stdout.trim() === "";
+  if (behind === 0 || !clean || hasCode(folder, from)) {
+    return null;
+  }
+  const name = from.replace(/^origin\//, "");
+  const commits = `${behind} ${behind === 1 ? "commit" : "commits"}`;
+  if (git(folder, "merge", "-q", "-m", `chore: merge ${name}`, from).status === 0) {
+    return `Its branch was ${commits} behind ${name}; ${name} is merged in now.`;
+  }
+  git(folder, "merge", "--abort");
+  return `Its branch is ${commits} behind ${name}, and merging ${name} in conflicts: do that first.`;
+}
+
 async function takeExisting(root: string, t: ItemRef, opts: OwnerOptions): Promise<OwnerResult> {
   const { id, number, letter } = t;
   const base = freshMain(root);
@@ -187,6 +215,7 @@ async function takeExisting(root: string, t: ItemRef, opts: OwnerOptions): Promi
   if (other !== undefined) {
     throw new UsageError(`${id} is being worked on by another agent (thread ${other}); nothing was taken`);
   }
+  const known = ownerOf(root, number) === me(opts);
   noteOwner(root, number, opts);
   const own = tip(w.refs.filter((r) => r.number === number && r.letter === letter));
   const above = tip(w.refs.filter((r) => r.number === number && r.letter === null));
@@ -194,14 +223,20 @@ async function takeExisting(root: string, t: ItemRef, opts: OwnerOptions): Promi
     throw new UsageError(`braid ${number} has no branch yet: braid take ${number} first`);
   }
   const branch = own === undefined ? `braid/${letter === null ? item.folder.slice("braids/".length) : `${number}/${item.folder.slice(item.folder.lastIndexOf("/") + 1)}`}` : plain(own);
-  const folder = checkoutFor(root, workFolder(number, letter), branch, letter === null ? base : (above?.branch ?? base), opts.env ?? process.env);
+  const from = letter === null ? base : (above?.branch ?? base);
+  const folder = checkoutFor(root, workFolder(number, letter), branch, from, opts.env ?? process.env);
   const file = join(folder, item.folder, "brief.md");
   const started = lastMove(loadLifecycle(root).get(id))?.kind === "started";
   const pr = w.github.prs.get(id);
+  const brought = pr === undefined ? bringUp(folder, from) : null;
   const added = !started && pr === undefined && existsSync(file) && fillForm(file);
   const text = existsSync(file) ? readFileSync(file, "utf8").replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "") : item.brief.body;
   const steps = stepsOf(text);
   const step = steps.find((s) => !s.done);
+  // The one who built it knows what it was built on; a new owner doesn't.
+  const built = hasCode(folder, from);
+  const inProgramme = programmeRunning(root, number) !== null;
+  const since = letter !== null || pr !== undefined || (built && known) ? null : sincePlanned({ id, folder, brief: `${item.folder}/brief.md`, text, main: base, built, programme: inProgramme, now: nowOf(opts) });
   const open = openOn(root, id);
   const merge = open.find((r) => r.kind === "review");
   // An FYI (`look`) needs no answer, so nothing waits for it.
@@ -214,22 +249,25 @@ async function takeExisting(root: string, t: ItemRef, opts: OwnerOptions): Promi
     : letter === null && w.braid.strands.length > 0 ? `go on with its strands, one after the other (braid take ${id}/<letter>); then the whole: ${review}`
     : started ? `go on ${step === undefined ? "building" : `with the step "${step.text}"`}; then ${review}`
     : `${unfilled(text).length > 0 ? `complete ${item.folder}/brief.md and commit it; ask the user what is expensive to change later; then ` : ""}braid request-place ${id}`;
+  const first = since === null || merge !== undefined || asked !== undefined ? "" : "check the brief against what came in since (above); then ";
   return answer(
     [
       `${id} ${item.brief.title}`,
       ...where(root, folder, item.folder, t, item.brief.title, opts),
+      brought,
       pr === undefined ? null : `Pull request: ${pr.url} (${pr.state})`,
       open.length === 0 ? null : `Open:\n${open.map((r) => `  ${handleOf(r)}: ${r.text} (${usersOwn(r) ? "the user's" : r.to === "pm" ? "the PM's" : "a wait"})`).join("\n")}`,
       steps.length === 0 ? null : `Steps done: ${steps.filter((s) => s.done).length} of ${steps.length}`,
       answerThere(text),
       `\n${text.trim()}`,
+      since,
       added ? "\n(The brief lacked parts: their form is at its end.)" : null,
       started && !existsSync(join(folder, item.folder, "report.md")) ? `\nThe report, ${item.folder}/report.md, when it works. ${ITS_FORM}` : null,
       handoffOf(root, number),
       ownerMayDecide(folder, number, w.braid.brief, nowOf(opts)),
-      programmeRunning(root, number) === null ? null : `\n${IN_A_PROGRAMME.replace("<braid_id>", id)}`,
+      !inProgramme ? null : `\n${IN_A_PROGRAMME.replace("<braid_id>", id)}`,
     ],
-    next,
+    `${first}${next}`,
     t3Note(w.t3),
   );
 }
@@ -706,7 +744,29 @@ async function mergeNow(root: string, t: ItemRef, commit: string, opts: OwnerOpt
   if (!/^[0-9a-f]{7,40}$/i.test(commit)) {
     throw new UsageError(`--merge needs the commit the yes was for; got: ${commit}`);
   }
-  const request = loadRecord(root).requests.filter((r) => r.id === id && r.kind === "review" && r.head?.startsWith(commit.toLowerCase()) === true).at(-1);
+  const running = letter === null ? programmeRunning(root, number) : null;
+  const mine = me(opts);
+  const byPm = running !== null && mine !== null && threadShort(mine) === threadShort(running.plan.thread ?? undefined);
+  const { item } = itemAt(root, id, "braid deliver");
+  const finish = async (merged: string): Promise<OwnerResult> => {
+    const tidied = await tidy(root, t, opts);
+    // The user's Merge goes to the braid's owner, so the PM hears of the free place only from here.
+    const told =
+      running === null || byPm
+        ? null
+        : await tellPm(root, id, `${id} ${item.brief.title} is merged into main. Next: braid programme start-next ${running.slug}`, opts, "tell the user that the next braid waits for the PM");
+    return answer(
+      [merged, tidied, answerThere(item.brief.body), told],
+      byPm ? `braid programme start-next ${running?.slug ?? ""}` : letter === null ? "tell the user in one line that it is merged; that is the end" : `go on with the next strand of ${number}, or with the whole`,
+    );
+  };
+  const reviews = loadRecord(root).requests.filter((r) => r.id === id && r.kind === "review");
+  const pr = reviews.at(-1)?.pr;
+  // Merged on GitHub itself: nobody's yes is needed any more, only what follows a merge.
+  if (pr != null && view(retryingReads(opts.gh ?? runGh), root, pr).state === "MERGED") {
+    return await finish(await inner(opts, ["accept", id, ...threadFlag(opts)], () => acceptCommand(root, [id, ...threadFlag(opts)], acceptOptions(opts))));
+  }
+  const request = reviews.filter((r) => r.head?.startsWith(commit.toLowerCase()) === true).at(-1);
   if (request === undefined || request.state === "withdrawn") {
     throw new UsageError(`${id} not merged: ${commit.slice(0, 7)} ${request === undefined ? "was never delivered" : "is no longer asked for"}, so no yes can be for it: braid deliver ${id} --file <summary_file>; nothing changed`);
   }
@@ -718,22 +778,19 @@ async function mergeNow(root: string, t: ItemRef, commit: string, opts: OwnerOpt
   // A request to the PM stays the PM's until the user answered it: only the PM's own thread lets it in, by the programme's autonomy, which
   // `accept --programme` checks, and never a programme's first braid.
   const pms = request.to === "pm" && request.forwarded === undefined && said?.by !== "user";
-  const running = letter === null ? programmeRunning(root, number) : null;
-  const mine = me(opts);
-  const byPm = running !== null && mine !== null && threadShort(mine) === threadShort(running.plan.thread ?? undefined);
   if (pms && !byPm) {
     throw new UsageError(`${id} not merged: it is with the PM (${handleOf(request)}), who merges it or brings it to the user; ${ownYes}; nothing changed`);
   }
   if (pms && running !== null) {
-    const life = loadLifecycle(root);
-    if (!running.plan.rows.some((r) => r.braid !== null && r.braid !== number && life.get(r.braid)?.events.some((e) => e.kind === "done") === true)) {
+    // Also the braids finished before the record held a `done` event: their briefs say so.
+    const status = recordStatuses(root);
+    if (!running.plan.rows.some((r) => r.braid !== null && r.braid !== number && status.get(r.braid) === "Done")) {
       throw new UsageError(`${id} not merged: it is the first braid of pm/${running.slug}, and the user merges that one whatever the autonomy says: braid forward ${handleOf(request)} --note "<your_remark_in_one_line>"; ${ownYes}; nothing changed`);
     }
   }
   if (byPm && request.state === "open" && request.forwarded !== undefined) {
     throw new UsageError(`${id} not merged: it waits for the user (${handleOf(request)}), and the board brings their yes to its owner; ${ownYes}; nothing changed`);
   }
-  const { item } = itemAt(root, id, "braid deliver");
   const last = askedReviews(root, id).at(-1);
   const link = last === undefined ? undefined : reviewSince(retryingReads(opts.gh ?? runGh), root, last)?.url;
   if (request.state === "open" && request.forwarded !== undefined) {
@@ -743,8 +800,5 @@ async function mergeNow(root: string, t: ItemRef, commit: string, opts: OwnerOpt
   }
   const argv = ["accept", id, "--head", commit, "--merge", ...(pms ? ["--programme"] : []), ...(link === undefined ? [] : ["--review", link]), ...threadFlag(opts)];
   const merged = await inner(opts, argv, () => acceptCommand(root, argv.slice(1), acceptOptions(opts)));
-  return answer(
-    [merged, await tidy(root, t, opts), answerThere(item.brief.body)],
-    byPm ? `braid programme start-next ${running?.slug ?? ""}` : letter === null ? "tell the user in one line that it is merged; that is the end" : `go on with the next strand of ${number}, or with the whole`,
-  );
+  return await finish(merged);
 }
