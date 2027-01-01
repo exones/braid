@@ -29,7 +29,8 @@ import { t3Note } from "../board/t3.js";
 import { braidHome } from "../notify/config.js";
 import { autonomyCommand } from "./autonomy.js";
 import { ownerMayDecide } from "./owner-autonomy.js";
-import { noteOwner, ownerOf, tellPm } from "./owners.js";
+import { ownerOf, saysMerge } from "../braids/owners.js";
+import { noteOwner, tellPm } from "./owners.js";
 import { sincePlanned } from "./since-planned.js";
 import { dropScratch, scratchFolder, SCRATCH_RULE } from "./scratch.js";
 import { recordStatuses } from "./braids.js";
@@ -532,12 +533,17 @@ export async function requestReviewCommand(root: string, args: readonly string[]
   const last = asked.at(-1);
   const again = last?.head === head;
   // A request nobody answered was no review: this one takes its place and covers all it covered.
-  const unanswered = last !== undefined && !again && reviewSince(run, here, last) === null ? last : null;
+  const answers = last === undefined || again ? null : reviewSince(run, here, last);
+  const unanswered = last !== undefined && answers !== null && answers.said === null ? last : null;
+  const other = answers?.other ?? null;
   const before = unanswered === null ? asked : asked.slice(0, -1);
   const round = again ? before.length : before.length + 1;
   if (last !== undefined && !again) {
     if (toReview(here, last.head, head)?.length === 0 && !(unanswered !== null && values["again"] === true)) {
       pushItem(here, at.branch, t, braid);
+      if (unanswered !== null && other !== null) {
+        return answer([`Only texts changed since the review asked for at ${last.at}, and ${notNamed(other, last)}.`], `wait for the reviewer, or if it has finished, ${POST_AGAIN}; only if it is gone: braid request-review ${id} --again`);
+      }
       if (unanswered !== null) {
         return answer([`Only texts changed since the review asked for at ${last.at}, and that one has no answer yet: it still counts for this.`], `wait for it; only if that reviewer is gone: braid request-review ${id} --again`);
       }
@@ -575,7 +581,7 @@ export async function requestReviewCommand(root: string, args: readonly string[]
     ...(letter === null && braid.strands.length > 0 ? ["each strand was reviewed, so look at what they do together"] : []),
   ].join("; ");
   const argv = ["launch", id, "--role", "review", "--pr", String(pr.number), ...threadFlag(opts), ...(focus === "" ? [] : ["--focus", focus])];
-  const out = await launchCommand(here, argv.slice(1), { ...launchOptions(opts), head, scratch: `Scratch folder: ${scratchFolder(root, here, t, opts, true)} (${SCRATCH_RULE}).` });
+  const out = await launchCommand(here, argv.slice(1), { ...launchOptions(opts), head, scratch: `Scratch folder: ${scratchFolder(root, here, t, opts, true)} (${SCRATCH_RULE}).\nBegin your answer with OK or CHANGES and the commit you checked, like \`OK at ${head.slice(0, 8)}\`: it counts only for that commit.` });
   const no = refused(root, id, out, `braid request-review ${id}`, opts);
   if (no !== null) {
     return no;
@@ -586,7 +592,7 @@ export async function requestReviewCommand(root: string, args: readonly string[]
   }
   return answer(
     [`Pull request${found === null ? " made" : ""}: ${pr.url}`, again ? `Asked already at ${last.at} for this commit: start a reviewer only if that one is gone.` : null,
-      unanswered === null ? null : `The review asked for at ${unanswered.at} (${unanswered.head.slice(0, 8)}) has no answer, so it doesn't count, and this one covers what it covered. Stop that reviewer first if it still runs: its answer would be for the older commit.`, `Review ${round} of at most ${REVIEW_ROUNDS}. The input for delegate_task:`, out.stdout],
+      unanswered === null ? null : `The review asked for at ${unanswered.at} (${unanswered.head.slice(0, 8)}) has no answer${other === null ? "" : ` for that commit (${other.url} names another or none)`}, so it doesn't count, and this one covers what it covered. Stop that reviewer first if it still runs: its answer would be for the older commit.`, `Review ${round} of at most ${REVIEW_ROUNDS}. The input for delegate_task:`, out.stdout],
     `call delegate_task with it, then braid launch ${id} --role review --child <thread_id_it_gives>, and end your turn; the reviewer's answer wakes you`,
     out.stderr,
   );
@@ -603,12 +609,32 @@ interface Comment {
   readonly authorAssociation?: string;
 }
 
-/** The reviewer's answer since the review was asked for: the newest comment on the pull request that starts with OK or CHANGES. */
-function reviewSince(run: GhRunner, root: string, asked: Asked): Comment | null {
+interface Answers {
+  /** The newest answer for the commit asked about. */
+  readonly said: Comment | null;
+  /** Without one: the newest answer that names another commit or none, such as a late one of the reviewer before. */
+  readonly other: Comment | null;
+}
+
+/** The reviewers' answers since the review was asked for: comments on the pull request that start with OK or CHANGES. */
+function reviewSince(run: GhRunner, root: string, asked: Asked): Answers {
   const out = JSON.parse(gh(run, root, ["pr", "view", String(asked.pr), "--json", "comments"], `can't read the comments on #${asked.pr}`)) as { comments?: Comment[] };
   // A minute's grace: the two clocks are not the same.
-  return (out.comments ?? []).filter((c) => Date.parse(c.createdAt) >= Date.parse(asked.at) - 60_000 && !STRANGERS.has(c.authorAssociation ?? "") && verdictOf(c.body) !== null).at(-1) ?? null;
+  const all = (out.comments ?? []).filter((c) => Date.parse(c.createdAt) >= Date.parse(asked.at) - 60_000 && !STRANGERS.has(c.authorAssociation ?? "") && verdictOf(c.body) !== null);
+  // A commit with the same code will do: the owner may have pushed a text since.
+  const said = all.filter((c) => commitsNamed(c.body).some((n) => asked.head.startsWith(n) || toReview(root, asked.head, n)?.length === 0)).at(-1) ?? null;
+  return { said, other: said === null ? (all.at(-1) ?? null) : null };
 }
+
+/** The commit an answer is for, `OK at 1a2b3c4d`; without that form, those its first line names. Of a range it is the end. */
+function commitsNamed(body: string): string[] {
+  const line = body.trim().split(/\r?\n/)[0] ?? "";
+  const own = /^\W*(?:OK|CHANGES)\W+at\W+(?:[0-9a-f]{7,40}\.{2,3})?([0-9a-f]{7,40})\b/.exec(line)?.[1];
+  return own !== undefined ? [own] : [...line.matchAll(/\b(?:[0-9a-f]{7,40}\.{2,3})?([0-9a-f]{7,40})\b/g)].map((m) => m[1] ?? "");
+}
+
+const notNamed = (other: Comment, asked: Asked): string => `the answer ${other.url} doesn't name ${asked.head.slice(0, 8)}, the commit asked about, in its first line, so it may be for an older one`;
+const POST_AGAIN = "have it post its answer again with the commit it checked";
 
 /** Anyone may comment on a public pull request; the review is never theirs. */
 const STRANGERS: ReadonlySet<string> = new Set(["NONE", "FIRST_TIMER", "FIRST_TIME_CONTRIBUTOR", "CONTRIBUTOR", "MANNEQUIN"]);
@@ -684,7 +710,8 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
   if (unseen === null || unseen.length > 0) {
     fail(`changed since the last review: ${unseen?.join(", ") ?? "it can't be told what"}; ${review}`);
   }
-  const said = reviewSince(run, at.root, last) ?? fail(`the reviewer hasn't answered on ${ref.url} yet (a comment that starts with OK or CHANGES)`);
+  const { said: counted, other } = reviewSince(run, at.root, last);
+  const said = counted ?? fail(other === null ? `the reviewer hasn't answered on ${ref.url} yet (a comment that starts with OK or CHANGES)` : `${notNamed(other, last)}: wait for the newest reviewer, or if it has finished, ${POST_AGAIN}`);
 
   // What the reviewer still wants and the owner didn't do is never merged without a look.
   const agreed = verdictOf(said.body) === "ok";
@@ -763,10 +790,6 @@ async function tidy(root: string, t: ItemRef, opts: OwnerOptions): Promise<strin
   }
 }
 
-/** A plain yes to a merge request and nothing else: what the board writes, a short word, or the user's words recorded after "Merge it:". */
-const saysMerge = (answer: string): boolean =>
-  /^(?:[A-Z]\s*[:.)]\s*)?(?:merge(?: it)?|yes|ok|okay|go|go ahead)\s*[.!]?\s*(?:\((?:recommended|the PM merges)\))?$/i.test(answer.trim()) || /^(?:Merge #\d+ at [0-9a-f]{7,40}(?:, from the board)?\.?$|Merge it:)/i.test(answer.trim());
-
 /** `--merge <commit>`: the user's or the PM's yes to exactly that commit. */
 async function mergeNow(root: string, t: ItemRef, commit: string, opts: OwnerOptions): Promise<OwnerResult> {
   const { id, number, letter } = t;
@@ -821,13 +844,22 @@ async function mergeNow(root: string, t: ItemRef, commit: string, opts: OwnerOpt
     throw new UsageError(`${id} not merged: it waits for the user (${handleOf(request)}), and the board brings their yes to its owner; ${ownYes}; nothing changed`);
   }
   const last = askedReviews(root, id).at(-1);
-  const link = last === undefined ? undefined : reviewSince(retryingReads(opts.gh ?? runGh), root, last)?.url;
+  const link = last === undefined ? undefined : reviewSince(retryingReads(opts.gh ?? runGh), root, last).said?.url;
   if (request.state === "open" && request.forwarded !== undefined) {
     // What was brought to the user stays theirs until it is answered: this is the answer.
     const yes = ["answer", handleOf(request), `Merge #${request.pr ?? ""} at ${commit}`, "--from", "user", ...threadFlag(opts)];
     await inner(opts, yes, () => answerCommand(root, root, yes.slice(1), requestOptions(opts)));
   }
   const argv = ["accept", id, "--head", commit, "--merge", ...(pms ? ["--programme"] : []), ...(link === undefined ? [] : ["--review", link]), ...threadFlag(opts)];
-  const merged = await inner(opts, argv, () => acceptCommand(root, argv.slice(1), acceptOptions(opts)));
+  let merged: string;
+  try {
+    merged = await inner(opts, argv, () => acceptCommand(root, argv.slice(1), acceptOptions(opts)));
+  } catch (error) {
+    // The board tells the PM of a yes only by the merge that follows it, so one that doesn't follow is told here.
+    if (running !== null && !byPm) {
+      await tellPm(root, id, `${id} ${item.brief.title} isn't merged yet, though the user said yes: ${firstLineOf(error)}. Its owner is on it; you hear when it is merged`, opts);
+    }
+    throw error;
+  }
   return await finish(merged);
 }

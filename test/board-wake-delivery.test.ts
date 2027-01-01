@@ -98,6 +98,23 @@ test("forwarded, then the user's answer recorded with braid answer: one wake eac
   assert.ok(Rec.answerWoken(f.record(own)));
 });
 
+test("the user's plain yes to a merge its owner makes isn't told to the PM, who hears of the merge; anything else is", async () => {
+  const HEAD = "ab12cd34ab12cd34ab12cd34ab12cd34ab12cd34";
+  for (const [owner, text, told] of [[ASKER, `Merge #7 at ${HEAD}`, [ASKER]], [ASKER, "Not yet: change the title", [ASKER, PM]], ["another-thread-3333", `Merge #7 at ${HEAD}`, [ASKER, PM]]] as const) {
+    const f = setup();
+    mkdirSync(join(f.w.root, ".braid"), { recursive: true });
+    writeFileSync(join(f.w.root, ".braid", "owners.json"), JSON.stringify({ "0001": owner }));
+    const { handle } = Rec.openRequest(f.w.root, { id: "0001", kind: "review", text: "review PR #7", at: new Date().toISOString(), thread: ASKER, pr: 7, head: HEAD, context: "Why.", to: "pm", pm: PM });
+    const code = `q-${handle.split("-").at(-1)}`;
+    Cmd.forwardCommand(f.w.root, [code, "--note", "fine"]);
+    f.answer([code, text, "--from", "user"]);
+    await f.run();
+    await f.run();
+    assert.deepEqual(f.threads(), told, `${owner}: ${text}`);
+    assert.ok(Rec.answerWoken(f.record(code), "follower"), "nothing is owed to the PM");
+  }
+});
+
 test("Dismiss on a forwarded request wakes the asker and the PM; Acknowledge wakes the PM alone", async () => {
   const f = setup();
   const dismissed = f.forwarded();

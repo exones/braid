@@ -356,6 +356,17 @@ test("braid autonomy uses accept's programme lookup: a dropped row in a free pro
   assert.equal(lookup.idle.slug, "bbb");
 });
 
+test("the user's word that the PM's own thread records wakes that PM no more than its own change", () => {
+  const w = world("steady");
+  pushPlan(w, plan());
+  git(w.root, "fetch", "-q", "origin");
+  const subject = () => git(w.root, "--git-dir", w.remote, "log", "-1", "--format=%s", "pm/demo");
+  assert.match(Prog.programmeCommand(w.root, ["autonomy", "demo", "free", "--by", "user"], NOW, { T3CODE_THREAD_ID: PM }), /→ free, by the user/);
+  assert.equal(subject(), "docs(pm): demo autonomy free, the user's word (by the PM)");
+  Prog.programmeCommand(w.root, ["autonomy", "demo", "steady", "--by", "user"], NOW, { T3CODE_THREAD_ID: "mcp:another-thread-9999" });
+  assert.equal(subject(), "docs(pm): demo autonomy steady", "another thread's: the PM is told");
+});
+
 test("the refusal for ci: all or [] with no check reported names the fix, for accept and handover alike", async () => {
   const Done: any = await load("../../dist/commands/done.js");
   assert.equal(Done.checksRefusal("ci: all, but no check is reported on abc1234"), "ci: all, but no check is reported on abc1234 (ci: [] reads as all); if this PR gets no CI, name the checks to wait for in BRAID.md (ci: checks: [<names>])");

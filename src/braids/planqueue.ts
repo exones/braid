@@ -92,9 +92,10 @@ export interface AutonomyWrite extends WriteResult {
  * The commit of an autonomy change (0173/A), as `editQueue` writes the queue: on the plan as it is on the tip of `pm/<slug>` (made
  * again on a moved tip, so a concurrent queue write is kept), changing the `autonomy:` line and adding one change-log line
  * (`<day> autonomy: <old> → <new>, by <who>`). A value equal to the stored one writes nothing. `by` is `user` or `pm`; the PM's commit
- * subject ends with `BY_PM`, as its queue changes do. Exported apart from the write so the board can use the same change.
+ * subject ends with `BY_PM`, as its queue changes do, and so does the user's word that the PM's own thread records (`pmKnows`): the board
+ * tells the PM of every other change. Exported apart from the write so the board can use the same change.
  */
-export function autonomyChange(slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date): (text: string) => { readonly text: string | null; readonly message: string; readonly before: PlanAutonomy | null } {
+export function autonomyChange(slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date, pmKnows = false): (text: string) => { readonly text: string | null; readonly message: string; readonly before: PlanAutonomy | null } {
   const path = planPath(slug);
   return (text) => {
     const before = parsePlan(text, path).autonomy;
@@ -105,14 +106,14 @@ export function autonomyChange(slug: string, next: PlanAutonomy | null, by: "use
     const entry = `autonomy: ${shown(before)} → ${shown(next)}, by ${by === "pm" ? "the PM" : "the user"}`;
     const written = addChangeLog(setAutonomy(text, next), now.toISOString().slice(0, 10), entry);
     parsePlan(written, path);
-    return { text: written, message: `docs(pm): ${slug} autonomy ${shown(next)}${by === "pm" ? BY_PM : ""}`, before };
+    return { text: written, message: `docs(pm): ${slug} autonomy ${shown(next)}${by === "pm" ? BY_PM : pmKnows ? `, the user's word${BY_PM}` : ""}`, before };
   };
 }
 
 /** The one commit of an autonomy change as `writeBranch` takes it, and the value it replaced. */
-function autonomyWrite(slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date) {
+function autonomyWrite(slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date, pmKnows = false) {
   const path = planPath(slug);
-  const change = autonomyChange(slug, next, by, now);
+  const change = autonomyChange(slug, next, by, now, pmKnows);
   let before: PlanAutonomy | null = null;
   return {
     spec: { ...planBranch(slug), what: `the autonomy of pm/${slug}`, noun: "autonomy change" },
@@ -130,8 +131,8 @@ function autonomyWrite(slug: string, next: PlanAutonomy | null, by: "user" | "pm
 }
 
 /** Sets the programme's autonomy on `pm/<slug>` as one pushed commit (`autonomyChange`), leaving a worktree that has the branch checked out alone. */
-export function editAutonomy(root: string, slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date): AutonomyWrite {
-  const w = autonomyWrite(slug, next, by, now);
+export function editAutonomy(root: string, slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date, pmKnows = false): AutonomyWrite {
+  const w = autonomyWrite(slug, next, by, now, pmKnows);
   return w.result(writeBranch(root, w.spec, w.apply, { checkedOut: "remote" }));
 }
 
