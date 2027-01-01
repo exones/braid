@@ -10,12 +10,14 @@ import { recordEvent, type LifeEvent } from "../braids/lifecycle.js";
 import { REQUESTS, REQUESTS_BRANCH } from "../braids/requests.js";
 import { loadReviews } from "../braids/reviews.js";
 import { assertReadable, type Braid, type Item } from "../braids/store.js";
+import { gitSync } from "../braids/gitio.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { keyOfBranch, runGh, type GhRunner } from "../board/github.js";
 import { inScope, itemAt, notAskedWords, t3Note, threadsNamed } from "../board/t3.js";
 import { read, type Sources } from "./coordinate.js";
 import { parse, str, type Parsed } from "./args.js";
 import { live, liveDeciding } from "./braids.js";
+import { editItem, homeOf } from "./edit.js";
 import type { Said } from "./inbox.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 
@@ -58,6 +60,24 @@ function recorded(root: string, f: Found, event: LifeEvent, to: Status): Said {
     stdout: `${f.id}: ${f.status} → ${to}, recorded on ${REQUESTS_BRANCH}. The brief catches up at the next commit on its branch: braid edit ${f.id} --status ${to}\n`,
     stderr: warning,
   };
+}
+
+/**
+ * As `recorded`, and run in the folder that holds the item's brief (on its own branch, or for a strand not started its braid's), the brief
+ * there gets the status too. The board moves items from the user's checkout, which is never written.
+ */
+function recordedHere(root: string, f: Found, event: LifeEvent, to: Status, gh: GhRunner): Said {
+  const said = recorded(root, f, event, to);
+  const head = gitSync(root, ["symbolic-ref", "--quiet", "--short", "HEAD"]).stdout.trim();
+  if (head === "" || !homeOf(root, f.id).branches.includes(head)) {
+    return said;
+  }
+  try {
+    const edited = editItem(root, [f.id, "--status", to], gh);
+    return { stdout: `${f.id}: ${f.status} → ${to}, recorded on ${REQUESTS_BRANCH} and in its brief here: commit it\n`, stderr: `${said.stderr}${edited.stderr}` };
+  } catch {
+    return said; // the move is recorded; its line names the edit that is left
+  }
 }
 
 const threadOf = (values: Parsed["values"]): string | null => {
@@ -190,8 +210,8 @@ export function dropWhy(root: string, raw: string): string {
   return why;
 }
 
-/** `braid drop <id> --why "<reason>"`: any item not Done is dropped; `--undo` moves a dropped one back to the backlog. */
-export async function dropCommand(root: string, args: readonly string[], src: Sources = {}): Promise<Said> {
+/** `braid drop <id> --why "<reason>"`: any item not Done is dropped; `--undo` moves a dropped one back to the backlog. `here`: its brief too, when this is its folder. */
+export async function dropCommand(root: string, args: readonly string[], src: Sources = {}, here = false): Promise<Said> {
   const gh: GhRunner = src.gh ?? runGh;
   const { positionals, values } = parse("braid drop", args, { why: { type: "string" }, undo: { type: "boolean" }, force: { type: "boolean" }, thread: { type: "string" } });
   const why = str(values, "why");
@@ -203,11 +223,12 @@ export async function dropCommand(root: string, args: readonly string[], src: So
   const thread = threadOf(values);
   const f = findItem(root, positionals[0], DROP_USAGE, gh, live);
   const at = new Date().toISOString();
+  const record = (event: LifeEvent, to: Status): Said => (here ? recordedHere(root, f, event, to, gh) : recorded(root, f, event, to));
   if (undo) {
     if (f.status !== "Dropped") {
       throw new UsageError(`${f.id} is ${f.status}, not Dropped: there is no drop to undo; nothing was recorded`);
     }
-    return recorded(root, f, { kind: "backlog", at, thread }, "Backlog");
+    return record({ kind: "backlog", at, thread }, "Backlog");
   }
   const reason = dropWhy(root, why ?? "");
   if (f.status === "Done") {
@@ -227,6 +248,6 @@ export async function dropCommand(root: string, args: readonly string[], src: So
       throw new UsageError(`${f.id} can't be checked for work under way: ${unread.join("; ")}; try again${limited ? " once the T3 sign-in answers again" : ""}, or drop it anyway with --force; nothing was recorded`);
     }
   }
-  const said = recorded(root, f, { kind: "dropped", at, why: reason, thread }, "Dropped");
+  const said = record({ kind: "dropped", at, why: reason, thread }, "Dropped");
   return { ...said, stderr: `${said.stderr}${note}` };
 }
