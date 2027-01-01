@@ -129,11 +129,28 @@ The agents decide everything themselves and log it, except security and what can
 - `quality`: you, after two fix rounds.
 - `data`: by themselves while nothing can be lost and no released version reads or writes it (test data, a format not released yet); changing, moving or deleting real data and changing a format that a released version uses go to you.
 - `outward`: by themselves what stays in the project (branches, pull requests, CI, its own test places); publishing, releasing, deploying and sending messages go to you.
-- Every other case: "always, and log it" and "never".
-
-A braid of a programme hands its final pull request to the PM under every preset, `free` too: the programme's own autonomy says whether the PM merges it or brings it to you.
+- `dependency`: by themselves while it costs nothing; what costs money goes to you.
+- `scope`: the way there, and work the goal needs, by themselves; a changed goal goes to you.
+- `process`: added or restructured tests and stricter checks by themselves; loosened, deleted or skipped tests or checks go to you.
+- `architecture`: "always, and log it" and "never".
 
 Print any of them in full with `braid autonomy <number>` on a braid that runs on it.
+
+## What the owner and the PM are told
+
+An owner (`braid take`) and a PM (`braid programme take`) read no table, only a few lines. Most of them are the same under every setting:
+
+- **Always yours:** security, changing or deleting real data, a format that a released version uses, anything that leaves the project, spending money, changing the goal, loosening tests or checks, and the first merge of a new programme.
+- **Always the agent's:** what is cheap to change later. It is decided and logged.
+
+The setting decides the rest:
+
+| | `steady` | `free`, a single braid | `free`, in a programme |
+| --- | --- | --- | --- |
+| Expensive to change later | you | the owner, logged | the owner, logged; the PM when it affects other braids |
+| The merge into `main` | you | the owner | the PM |
+
+It is set once. The braids of a programme follow the programme, and a braid's own `autonomy` only counts when it is stricter: a `steady` braid in a `free` programme. `careful` counts as `steady`. A project's own preset file is printed as it stands, below the first list. `braid autonomy <number>` and `braid accept --preset` work as described above.
 
 ### Impact boxes
 

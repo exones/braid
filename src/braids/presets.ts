@@ -51,12 +51,12 @@ continue: yes
 | Case | Decide yourself when | Ask me when |
 | --- | --- | --- |
 | security | never | always, before the merge into main |
-| dependency | always, and log it | never |
+| dependency | it costs nothing; log it | it costs money |
 | architecture | always, and log it | never |
 | data | nothing can be lost and no released version reads or writes it: test data, a format not released yet; log it | real data is changed, moved or deleted; a format that a released version uses changes |
-| process | always, and log it | never |
+| process | tests added or restructured, checks made stricter; log it | tests or checks are loosened, deleted or skipped |
 | outward | it stays in the project: branches, pull requests, CI, its own test places; log it | publishing, releasing, deploying, sending messages, anything else outside that can't be taken back |
-| scope | always, and log it | never |
+| scope | the way there, and work the goal needs; log it | the goal itself changes |
 | quality | never | always, after two fix rounds |
 
 For me, security includes secrets and tokens, user rights, what a bot may merge, and credentials in logs or on command lines, on top of what the stop case already means.

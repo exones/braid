@@ -79,9 +79,10 @@ test("the three shipped presets are in the built package and pass the preset rul
 test("free sends security and what can't be taken back to the user, and decides every other case", () => {
   const free = parsePreset(SHIPPED_PRESETS.get("free"), "free", "free");
   const row = (key: string) => free.rows.find((r: { cases: string[] }) => r.cases.includes(key)) as { decide: string; ask: string };
-  for (const key of ["dependency", "architecture", "process", "scope"]) {
-    assert.deepEqual([row(key).decide, row(key).ask], ["always, and log it", "never"], key);
-  }
+  assert.deepEqual([row("architecture").decide, row("architecture").ask], ["always, and log it", "never"]);
+  assert.equal(row("dependency").ask, "it costs money");
+  assert.match(row("process").ask, /loosened, deleted or skipped/);
+  assert.equal(row("scope").ask, "the goal itself changes");
   assert.deepEqual([row("security").decide, row("security").ask], ["never", "always, before the merge into main"]);
   assert.deepEqual([row("quality").decide, row("quality").ask], ["never", "always, after two fix rounds"]);
   assert.match(row("data").ask, /real data .*released version/);
