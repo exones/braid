@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "P111: the fifth run is under way, nothing is installed until it ends. 0227: the user merges. Skill drafts: the user answers"
+next: "P111: the fifth run is under way, no install until it ends. 0227: the user merges. Skill drafts: the user answers"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
