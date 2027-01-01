@@ -20,7 +20,7 @@ These are the commands `braid help` lists, in its order.
 | `braid take <braid_id>` / `braid take --new "<short_title>"` | [One owner per braid](#one-owner-per-braid): this job is mine. Finds or makes the braid with its branch and a folder to work in, and prints the brief, what is open, the last hand-off and what may be decided without asking. |
 | `braid request-place <braid_id>` | [One owner per braid](#one-owner-per-braid): may I start building? Exit 4 without a free place, 3 at a usage limit. |
 | `braid request-review <braid_id> [--again]` | [One owner per braid](#one-owner-per-braid): look at it. Runs the gate, pushes, makes the pull request and prints the reviewer's `delegate_task` input. |
-| `braid deliver <braid_id> --file <summary_file>` / `--merge <commit>` | [One owner per braid](#one-owner-per-braid): it is finished, or the yes to merge that commit. |
+| `braid deliver <braid_id> --file <result_page_file>` / `--merge <commit>` | [One owner per braid](#one-owner-per-braid): it is finished, or the yes to merge that commit. |
 | `braid programme take <name>` / `take --new "<short_title>"` | [A programme's own commands](#a-programmes-own-commands): this programme is mine, as its PM. |
 | `braid programme pm [<name>]` | Where the PM is: its thread's link and whether it is at work. When the thread the plan names is gone, other threads with the PM's title, or how to start a new PM. |
 | `braid programme add-braid <name> "<short_title>" --brief <file> [--after <braid_id>]` | [A programme's own commands](#a-programmes-own-commands): plan a braid and put it last in the line. |

@@ -245,7 +245,7 @@ async function takeExisting(root: string, t: ItemRef, opts: OwnerOptions): Promi
   const next =
     merge !== undefined ? `end your turn: ${handleOf(merge)} waits for the merge`
     : asked !== undefined ? `end your turn: ${handleOf(asked)} waits for an answer, and the board wakes you`
-    : pr?.state === "open" ? `read the newest comments on ${pr.url}; fix what is worth it and ${review}, or braid deliver ${id} --file <summary_file>`
+    : pr?.state === "open" ? `read the newest comments on ${pr.url}; fix what is worth it and ${review}, or braid deliver ${id} --file <result_page_file>`
     : letter === null && w.braid.strands.length > 0 ? `go on with its strands, one after the other (braid take ${id}/<letter>); then the whole: ${review}`
     : started ? `go on building; then ${review}`
     : `${unfilled(text).length > 0 ? `complete ${item.folder}/brief.md and commit it; ask the user what is expensive to change later; then ` : ""}braid request-place ${id}`;
@@ -547,7 +547,7 @@ export async function requestReviewCommand(root: string, args: readonly string[]
       if (unanswered !== null) {
         return answer([`Only texts changed since the review asked for at ${last.at}, and that one has no answer yet: it still counts for this.`], `wait for it; only if that reviewer is gone: braid request-review ${id} --again`);
       }
-      return answer(["Since the last review only texts changed, so none is needed."], `braid deliver ${id} --file <summary_file>`);
+      return answer(["Since the last review only texts changed, so none is needed."], `braid deliver ${id} --file <result_page_file>`);
     }
     if (round > REVIEW_ROUNDS && values["again"] !== true) {
       return answer(
@@ -600,7 +600,7 @@ export async function requestReviewCommand(root: string, args: readonly string[]
 
 // ---------------------------------------------------------------- deliver
 
-const DELIVER_USAGE = "usage: braid deliver <braid_id> --file <summary_file>  or, after the yes, braid deliver <braid_id> --merge <commit>";
+const DELIVER_USAGE = "usage: braid deliver <braid_id> --file <result_page_file>  or, after the yes, braid deliver <braid_id> --merge <commit>";
 
 interface Comment {
   readonly body: string;
@@ -820,12 +820,12 @@ async function mergeNow(root: string, t: ItemRef, commit: string, opts: OwnerOpt
   }
   const request = reviews.filter((r) => r.head?.startsWith(commit.toLowerCase()) === true).at(-1);
   if (request === undefined || request.state === "withdrawn") {
-    throw new UsageError(`${id} not merged: ${commit.slice(0, 7)} ${request === undefined ? "was never delivered" : "is no longer asked for"}, so no yes can be for it: braid deliver ${id} --file <summary_file>; nothing changed`);
+    throw new UsageError(`${id} not merged: ${commit.slice(0, 7)} ${request === undefined ? "was never delivered" : "is no longer asked for"}, so no yes can be for it: braid deliver ${id} --file <result_page_file>; nothing changed`);
   }
   const ownYes = `a yes of the user's (the board's Merge, or their words here) is recorded first: braid answer ${handleOf(request)} "Merge it: <their_words>" --from user, then this again`;
   const said = request.state === "answered" ? closing(request) : null;
   if (said !== null && !saysMerge(said.text ?? "")) {
-    throw new UsageError(`${id} not merged: the answer to ${handleOf(request)} was "${firstLineOf(said.text ?? "")}", which is no plain yes. If it asks for a change, make it, and braid deliver ${id} --file <summary_file> asks again; if it is a yes: braid answer ${handleOf(request)} "Merge it: <their_words>" --change --from user; nothing changed`);
+    throw new UsageError(`${id} not merged: the answer to ${handleOf(request)} was "${firstLineOf(said.text ?? "")}", which is no plain yes. If it asks for a change, make it, and braid deliver ${id} --file <result_page_file> asks again; if it is a yes: braid answer ${handleOf(request)} "Merge it: <their_words>" --change --from user; nothing changed`);
   }
   // A request to the PM stays the PM's until the user answered it: only the PM's own thread lets it in, by the programme's autonomy, which
   // `accept --programme` checks, and never a programme's first braid.
