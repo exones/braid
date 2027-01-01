@@ -314,7 +314,7 @@ test("finding 3: a late go T3 refuses twice shows as an FYI on the board", async
   assert.equal(tries, 2);
   const fyi = loadRequests(root).filter((r: any) => r.kind === "look");
   assert.equal(fyi.length, 1);
-  assert.match(fyi[0].context, /0011 coordinator thread co-0011 couldn't be reached \(the send failed twice\)/);
+  assert.match(fyi[0].context, /0011 coordinator \(thread co-0011\)[\s\S]*\*\*What to do:\*\* open the/);
   await b.tick();
   assert.equal(tries, 2, "reported once, not tried again");
 });

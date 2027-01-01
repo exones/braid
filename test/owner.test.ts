@@ -16,6 +16,7 @@ interface Out {
 type Run = (root: string, args: string[], opts: object) => Promise<Out>;
 const owner = (await load("../../dist/commands/owner.js")) as { takeCommand: Run; requestPlaceCommand: Run; requestReviewCommand: Run; deliverCommand: (root: string, args: string[], cwd: string, opts: object) => Promise<Out>; contextOf: (s: string) => string };
 const { dropScratch, scratchFolder } = (await load("../../dist/commands/scratch.js")) as { dropScratch: (root: string, number: string, opts: object) => string[]; scratchFolder: (root: string, checkout: string, t: object, opts: object, reviewer?: boolean) => string };
+const { queueCommand } = (await load("../../dist/commands/queue.js")) as { queueCommand: (root: string, args: string[], opts: object) => unknown };
 const { programmeCommand } = (await load("../../dist/commands/programme.js")) as { programmeCommand: (root: string, args: string[], now: Date) => string };
 const { programmeRunCommand } = (await load("../../dist/commands/programme-run.js")) as { programmeRunCommand: (root: string, args: string[], cwd: string, opts: object) => Promise<Out> };
 const { loadRequests } = (await load("../../dist/braids/requests.js")) as { loadRequests: (root: string) => { id: string; code: string; kind: string; to?: string; pm?: string; context?: string; head?: string; text: string }[] };
@@ -332,7 +333,8 @@ test("a programme: planned, started in order, delivered to its PM, the first bra
   const p = project();
   const pm = { ...p.opts, env: { ...process.env, T3CODE_THREAD_ID: PM } };
   const started: string[] = [];
-  const starter = { free: () => Promise.resolve(2 - started.length), start: (n: string) => Promise.resolve({ link: null, warning: null, n: started.push(n) }), tell: () => Promise.resolve(false) };
+  const starter = { free: () => Promise.resolve(2 - started.length), start: (n: string) => Promise.resolve({ link: null, warning: null, n: started.push(n) }), takeOver: (n: string) => Promise.resolve({ link: null, warning: null, n: takenOver.push(n) }), tell: () => Promise.resolve(false) };
+  const takenOver: string[] = [];
   const run = (...args: string[]) => programmeRunCommand(p.root, args, p.root, { ...pm, starter });
   const plan = () => p.show("pm/invoice-export", "pm/invoice-export.md");
 
@@ -389,6 +391,10 @@ test("a programme: planned, started in order, delivered to its PM, the first bra
   const brief = join(dir, item, "brief.md");
   writeFileSync(brief, `${/^---\r?\n[\s\S]*?\n---\r?\n/.exec(readFileSync(brief, "utf8"))?.[0] ?? ""}${BODY.replace("- [ ]", "- [x]")}`);
   await owner.requestPlaceCommand(dir, ["3"], p.opts);
+  // Back in the line after it has started, and its thread is gone: a new owner goes on with it.
+  queueCommand(p.root, ["3", "--at", "1", "--programme", "invoice-export"], pm);
+  assert.match((await run("start-next", "invoice-export")).stdout, /^0003 First: the PDF: goes on with a new owner, its thread was gone\./);
+  assert.deepEqual([started, takenOver], [["0003"], ["0003"]]);
   write(dir, "pdf.txt", "one\n");
   write(dir, `${item}/report.md`, REPORT);
   git(dir, "add", "-A");

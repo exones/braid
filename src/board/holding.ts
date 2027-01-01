@@ -16,7 +16,7 @@ import { askAgain, askWhich, finishRelease, holdProgramme, idleBraids, letOnly, 
 import { claimOwed, knownPauses, oweGo, owedGoes, reasonOf, settleOwed, type Owed, type Pause, type PauseTarget } from "../braids/pauses.js";
 import { openRequest } from "../braids/requests.js";
 import { holderOf } from "./pause.js";
-import { limitReaches, releasedText, reportUnreached } from "./released.js";
+import { ARCHIVED, limitReaches, releasedText, reportUnreached } from "./released.js";
 import { deliver } from "./deliver.js";
 import { runningOf } from "./holdall.js";
 import type { BoardData } from "./model.js";
@@ -299,8 +299,8 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
       failed.push({ ...t, reason: "the hold file is unreadable" });
       return false;
     }
-    // One retry inside `deliver`; a thread that still can't be reached (an archived one never can) is reported, never silently dropped.
-    const out = await deliver(t3, root, t.thread, words);
+    // One retry inside `deliver`; a thread that still can't be reached is reported, never silently dropped. An archived one never can be, so nothing is sent.
+    const out = snapshot?.states?.get(t.thread) === "archived" ? { ok: false as const, reason: ARCHIVED } : await deliver(t3, root, t.thread, words);
     if (out.ok) {
       told.push(t);
     } else {
@@ -367,7 +367,7 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
     const missed = new Set(freed.flatMap((p) => (p.replies?.failed ?? []).map((thread) => `${p.braid} ${thread}`)));
     settleOwed(root, freed.map((p) => p.braid), null, false, (o) => missed.has(`${o.braid} ${o.thread}`));
   }
-  const fyi = reportUnreached(root, { failed, viaCoordinator: via });
+  const fyi = reportUnreached(root, { failed, viaCoordinator: via }, [...pms].find(([, braids]) => braids.includes(failed[0]?.item.slice(0, 4) ?? ""))?.[0] ?? pmOfProgramme);
   const say = over.map((b) => `${b} is ${idle.get(b) === "dropped" ? "dropped" : "done"}: its hold is cleared, nothing to start`).join(" · ");
   const said = [
     ...(say === "" ? [] : [say]),
