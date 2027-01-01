@@ -33,7 +33,7 @@ function project(preset = "") {
   const main = join(w.root, "..", "maincopy");
   git(w.root, "worktree", "add", "-q", "--detach", main, "origin/main");
   const md = join(main, "BRAID.md");
-  writeFileSync(md, readFileSync(md, "utf8").replace(/\n---\n/, "\nmodels:\n  coordinator: claude_ok / claude-opus-5-5 / effort=medium\n  worker: claude_ok / claude-sonnet-5-5 / effort=medium\n  reviewer: claude_ok / claude-sonnet-5-5 / effort=medium; skill braid-reviewer\n---\n"));
+  writeFileSync(md, readFileSync(md, "utf8").replaceAll("\r\n", "\n").replace(/\n---\n/, "\nmodels:\n  coordinator: claude_ok / claude-opus-5-5 / effort=medium\n  worker: claude_ok / claude-sonnet-5-5 / effort=medium\n  reviewer: claude_ok / claude-sonnet-5-5 / effort=medium; skill braid-reviewer\n---\n"));
   git(main, "commit", "-q", "-am", "models");
   git(main, "push", "-q", "origin", "HEAD:main");
   git(w.root, "fetch", "-q", "origin");
@@ -79,7 +79,7 @@ async function built(p: ReturnType<typeof project>, title = "Export invoices") {
   const id = /^(\d{4}) /.exec(taken.stdout)?.[1] ?? "";
   const item = /^Brief: (\S+)\/brief\.md/m.exec(taken.stdout)?.[1] ?? "";
   const brief = join(dir, item, "brief.md");
-  writeFileSync(brief, `${/^---\n[\s\S]*?\n---\n/.exec(readFileSync(brief, "utf8"))?.[0] ?? ""}${BODY}`);
+  writeFileSync(brief, `${/^---\r?\n[\s\S]*?\n---\r?\n/.exec(readFileSync(brief, "utf8"))?.[0] ?? ""}${BODY}`);
   resetGithubMemory();
   await owner.requestPlaceCommand(dir, [id], p.opts);
   write(dir, "pdf.txt", "one\n");
@@ -106,7 +106,7 @@ test("one braid from the goal to merged, with what today's commands record", asy
   await assert.rejects(owner.requestPlaceCommand(p.root, ["3"], p.opts), /still has open places: <what the user gets/);
 
   const brief = join(dir, "braids/0003-export-invoices/brief.md");
-  writeFileSync(brief, `${/^---\n[\s\S]*?\n---\n/.exec(readFileSync(brief, "utf8"))?.[0] ?? ""}${BODY}`);
+  writeFileSync(brief, `${/^---\r?\n[\s\S]*?\n---\r?\n/.exec(readFileSync(brief, "utf8"))?.[0] ?? ""}${BODY}`);
   // Called from the main checkout it still works in the braid's own folder.
   const place = await owner.requestPlaceCommand(p.root, ["3"], p.opts);
   assert.equal(place.code, 0);
@@ -284,7 +284,7 @@ test("a strand's pull request finds its braid's branch on GitHub", async () => {
   const taken = await owner.takeCommand(p.root, ["3/A"], p.opts);
   const strand = folderOf(taken);
   const brief = join(strand, /^Brief: (\S+)/m.exec(taken.stdout)?.[1] ?? "");
-  writeFileSync(brief, `${/^---\n[\s\S]*?\n---\n/.exec(readFileSync(brief, "utf8"))?.[0] ?? ""}${BODY}`);
+  writeFileSync(brief, `${/^---\r?\n[\s\S]*?\n---\r?\n/.exec(readFileSync(brief, "utf8"))?.[0] ?? ""}${BODY}`);
   await owner.requestPlaceCommand(strand, ["3/A"], p.opts);
   assert.match(git(p.root, "ls-remote", "origin"), /refs\/heads\/braid\/0003-big-one\n[\s\S]*refs\/heads\/braid\/0003\/A-first-part/);
 });
@@ -345,7 +345,7 @@ test("a programme: planned, started in order, delivered to its PM, the first bra
   const dir = folderOf(taken);
   const item = "braids/0003-first-the-pdf";
   const brief = join(dir, item, "brief.md");
-  writeFileSync(brief, `${/^---\n[\s\S]*?\n---\n/.exec(readFileSync(brief, "utf8"))?.[0] ?? ""}${BODY.replace("- [ ]", "- [x]")}`);
+  writeFileSync(brief, `${/^---\r?\n[\s\S]*?\n---\r?\n/.exec(readFileSync(brief, "utf8"))?.[0] ?? ""}${BODY.replace("- [ ]", "- [x]")}`);
   await owner.requestPlaceCommand(dir, ["3"], p.opts);
   write(dir, "pdf.txt", "one\n");
   write(dir, `${item}/report.md`, REPORT);
