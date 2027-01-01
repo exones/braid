@@ -13,6 +13,7 @@ import { loadRequests, type Request } from "../braids/requests.js";
 import { planRuns } from "../braids/sprinters.js";
 import { titleRepoName } from "../braids/title.js";
 import { handleOf } from "../braids/words.js";
+import { workFolder } from "../braids/worktrees.js";
 import { setSection, slugify } from "../braids/write.js";
 import { readInputs } from "../board/inputs.js";
 import { deriveBoard } from "../board/model.js";
@@ -21,8 +22,8 @@ import { runT3Slow, showThread } from "../board/t3.js";
 import { recordStatuses } from "./braids.js";
 import { repoSources, startAction } from "./board.js";
 import { parse, str } from "./edit.js";
-import { answer, answerThere, commitFolder, commitOf, firstLineOf, freshMain, git, me, must, push, requestOptions, type OwnerOptions, type OwnerResult } from "./owner-common.js";
-import { makeBraid } from "./owner.js";
+import { answer, answerThere, checkoutFor, commitFolder, commitOf, firstLineOf, freshMain, git, me, must, push, requestOptions, type OwnerOptions, type OwnerResult } from "./owner-common.js";
+import { makeBraid, sameName, type MadeBraid } from "./owner.js";
 import { programmeCommand } from "./programme.js";
 import { queueCommand } from "./queue.js";
 import { UsageError } from "./usage-error.js";
@@ -177,7 +178,11 @@ async function takeProgramme(root: string, slug: string, opts: ProgrammeOptions)
   let warning = "";
   if (mine !== null && plan.thread !== mine) {
     // One PM per programme: the board wakes the thread the plan names.
-    const before = plan.thread === null ? null : await showThread(opts.t3 ?? runT3Slow, root, plan.thread);
+    const t3 = opts.t3 ?? runT3Slow;
+    const before = plan.thread === null ? null : await showThread(t3, root, plan.thread);
+    if (plan.thread !== null && before === null && (await showThread(t3, root, mine)) === null) {
+      throw new UsageError(`T3 can't be read, so it isn't known whether the PM of ${slug} (thread ${plan.thread}) is at work; nothing was taken`);
+    }
     if (before?.status === "running" || before?.status === "working") {
       throw new UsageError(`programme ${slug} has a PM at work (thread ${plan.thread ?? ""}); nothing was taken`);
     }
@@ -283,6 +288,22 @@ function logHandOff(root: string, slug: string, file: string, opts: ProgrammeOpt
 
 // ---------------------------------------------------------------- add-braid
 
+/** The braid an earlier try made and couldn't push or put into the plan: same name, same brief, in no plan. Null when there is none. */
+function madeBefore(root: string, title: string, given: string, opts: ProgrammeOptions): MadeBraid | null {
+  const slug = slugify(title, "braid");
+  const number = sameName(root, slug);
+  if (number === null || readPlansSync(root).some((p) => p.plan?.rows.some((r) => r.braid === number) === true)) {
+    return null;
+  }
+  const folder = `braids/${number}-${slug}`;
+  const branch = `braid/${number}-${slug}`;
+  const ref = [branch, `origin/${branch}`].find((r) => commitOf(root, r) !== null);
+  if (ref === undefined || !git(root, "show", `${ref}:${folder}/brief.md`).stdout.replace(/\r\n/g, "\n").includes(given)) {
+    return null;
+  }
+  return { number, folder, branch, root: checkoutFor(root, workFolder(number, null), branch, ref, opts.env ?? process.env), stderr: "" };
+}
+
 async function addBraid(root: string, slug: string, title: string, file: string, after: string | undefined, opts: ProgrammeOptions): Promise<OwnerResult> {
   const plan = planNow(root, slug);
   if (!existsSync(file)) {
@@ -303,11 +324,12 @@ async function addBraid(root: string, slug: string, title: string, file: string,
     throw new UsageError(`--after ${after ?? ""}: no such braid in pm/${slug}; nothing changed`);
   }
 
-  const made = await makeBraid(root, title, false, opts);
+  const before = madeBefore(root, title, given, opts);
+  const made = before ?? (await makeBraid(root, title, false, opts));
   const path = join(made.root, made.folder, "brief.md");
   const brief = /^##\s+Goal\s*$/m.test(given) ? given : `## Goal\n\n${given}`;
   const head = readFileSync(path, "utf8").trimEnd();
-  const text = `${first === null ? head : head.replace(/^dependencies: .*$/m, `dependencies: ['${first}']`)}\n\n${brief}\n`;
+  const text = `${first === null ? head : head.replace(/^dependencies: .*$/m, `dependencies: ['${first}']`)}${before === null ? `\n\n${brief}` : ""}\n`;
   parseBrief(text, `${made.folder}/brief.md`, made.number);
   writeFileSync(path, text);
   commitFolder(made.root, made.folder, `docs(braids): plan ${made.number}`);
@@ -321,7 +343,8 @@ async function addBraid(root: string, slug: string, title: string, file: string,
     if (p.rows.some((r) => r.braid === made.number)) {
       return null;
     }
-    const row = `P${Math.max(0, ...p.rows.map((r) => Number(r.row.slice(1)))) + 1}`;
+    // An older plan may hold its place already, as a row without a braid.
+    const row = p.rows.find((r) => r.braid === null && r.state !== "dropped" && r.title === title.replaceAll("|", "/"))?.row ?? `P${Math.max(0, ...p.rows.map((r) => Number(r.row.slice(1)))) + 1}`;
     return addRow(t, { row, braid: made.number, title, state: "planned" }, [...p.queue, { braid: made.number, since }]);
   });
   return answer([`${made.number} ${title} is planned and last in the line of ${slug}${first === null ? "" : `; it waits until ${first} is merged`}.`, answerThere(brief)], next, `${made.stderr}${out.warning}`);

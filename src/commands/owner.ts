@@ -14,7 +14,7 @@ import { lastMove, loadLifecycle } from "../braids/lifecycle.js";
 import { threadShort } from "../braids/logs.js";
 import { checkPublicText } from "../braids/private-text.js";
 import { mainCheckout, originRepoName } from "../braids/repo.js";
-import { CONTEXT_MAX, loadRecord, loadRequests, REQUESTS_BRANCH, type Request } from "../braids/requests.js";
+import { closing, CONTEXT_MAX, loadRecord, loadRequests, REQUESTS_BRANCH, type Request } from "../braids/requests.js";
 import { loadReviews } from "../braids/reviews.js";
 import { sprinterLinks } from "../braids/sprinters.js";
 import { locked, renameRetry } from "../braids/state.js";
@@ -86,7 +86,7 @@ export async function takeCommand(root: string, args: readonly string[], opts: O
 }
 
 /** The open braid of the same name, if there is one; it may so far be only a branch in a worktree. */
-function sameName(root: string, slug: string): string | null {
+export function sameName(root: string, slug: string): string | null {
   const known = loadKnownBraids(root).find((b) => b.folder.endsWith(`-${slug}`) && b.folder.length === "braids/0000-".length + slug.length && !finished(b.brief.status));
   return known?.number ?? worktrees(root).flatMap((w) => new RegExp(`^braid/(\\d{4})-${slug}$`).exec(w.branch ?? "")?.[1] ?? [])[0] ?? null;
 }
@@ -139,6 +139,8 @@ async function takeNew(root: string, title: string, opts: OwnerOptions): Promise
   const made = await makeBraid(root, title, true, opts);
   const { number } = made;
   fillForm(join(made.root, made.folder, "brief.md"));
+  // On the branch from the start, so every other command and session finds it.
+  commitFolder(made.root, made.folder, `docs(braids): ${number} ${title}`);
   return answer(
     [`${number} ${title}`, ...where(root, made.root, made.folder, number, title), ...mayDecide(made.root, number)],
     `write ${made.folder}/brief.md (the form is in it) and commit it; ask the user what is expensive to change later; then braid request-place ${number}`,
@@ -224,6 +226,19 @@ async function takeExisting(root: string, t: ItemRef, opts: OwnerOptions): Promi
 
 // ---------------------------------------------------------------- request-place
 
+/** Brief and report are public with the branch and the pull request: no local paths, no names of people or computers. */
+function publishable(root: string, branch: string, item: Item, ...files: string[]): void {
+  checkPublicText(root, branch, files.map((f) => [`${item.folder}/${f}`, readFileSync(join(root, item.folder, f), "utf8")] as const), "nothing was pushed");
+}
+
+/** A strand's pull request goes into its braid's branch, so GitHub has to have that one. */
+function pushBraid(root: string, t: ItemRef, braid: Braid): void {
+  const branch = `braid/${braid.folder.slice("braids/".length)}`;
+  if (t.letter !== null && commitOf(root, `refs/heads/${branch}`) !== null) {
+    must(root, `can't push ${branch}`, "push", "-q", "origin", `refs/heads/${branch}:refs/heads/${branch}`);
+  }
+}
+
 const launchOptions = (o: OwnerOptions): LaunchOptions => ({
   ...clock(o),
   src: sources(o),
@@ -265,7 +280,9 @@ export async function requestPlaceCommand(root: string, args: readonly string[],
   if (gaps.length > 0) {
     throw new UsageError(`${item.folder}/brief.md still has open places: ${gaps.join(", ")}; fill them in or take the line out, then run this again`);
   }
+  publishable(at.root, at.branch, item, "brief.md");
   commitFolder(at.root, item.folder, `docs(braids): plan ${id}`);
+  pushBraid(at.root, t, braid);
   push(at.root, at.branch);
   const argv = ["launch", id, "--role", "worker", ...threadFlag(opts)];
   // `launch` prints the input for a worker's agent; the owner builds it itself, so that stays unsaid.
@@ -316,7 +333,7 @@ function recordAsked(root: string, asked: Asked): void {
 }
 
 /** Files nobody has to look at again: the braid's own folder, and texts that instruct no agent. */
-const isText = (path: string): boolean => path.startsWith("braids/") || (/\.md$/i.test(path) && !/(?:^|\/)(?:\.agents\/|\.claude\/|(?:AGENTS|CLAUDE|BRAID|SKILL)\.md$)/i.test(path));
+const isText = (path: string): boolean => path.startsWith("braids/") || (/\.md$/i.test(path) && !/(?:^|\/)(?:\.agents\/|\.claude\/|autonomy\/|(?:AGENTS|CLAUDE|BRAID|SKILL)\.md$)/i.test(path));
 
 /** The files changed between two commits that need a look; null when it can't be told. */
 function toReview(root: string, from: string, to: string): string[] | null {
@@ -393,6 +410,7 @@ export async function requestReviewCommand(root: string, args: readonly string[]
   if (wrong.length > 0) {
     throw new UsageError(`${id} isn't ready for a review:\n${wrong.map((l) => `- ${l}`).join("\n")}`);
   }
+  publishable(here, at.branch, item, "brief.md", "report.md");
   commitFolder(here, item.folder, `docs(braids): report for ${id}`);
 
   // The same commit again is the same question, not a new round.
@@ -427,6 +445,7 @@ export async function requestReviewCommand(root: string, args: readonly string[]
   if (found !== null && found.state !== "OPEN") {
     throw new UsageError(`pull request #${found.number} of ${id} is ${found.state.toLowerCase()}; nothing was asked`);
   }
+  pushBraid(here, t, braid);
   push(here, at.branch);
   const pr = found ?? makePr(run, here, letter === null ? mainBranch(here) : `braid/${braid.folder.slice("braids/".length)}`, at.branch, item, readFileSync(join(here, item.folder, "report.md"), "utf8"));
 
@@ -446,7 +465,7 @@ export async function requestReviewCommand(root: string, args: readonly string[]
     recordAsked(root, { id, head, pr: pr.number, at: (opts.now ?? (() => new Date()))().toISOString() });
   }
   return answer(
-    [`Pull request${found === null ? " made" : ""}: ${pr.url}`, `Review ${round} of at most ${REVIEW_ROUNDS}. The input for delegate_task:`, out.stdout],
+    [`Pull request${found === null ? " made" : ""}: ${pr.url}`, again ? `Asked already at ${last.at} for this commit: start a reviewer only if that one is gone.` : null, `Review ${round} of at most ${REVIEW_ROUNDS}. The input for delegate_task:`, out.stdout],
     `call delegate_task with it, then braid launch ${id} --role review --child <thread_id_it_gives>, and end your turn; the reviewer's answer wakes you`,
     out.stderr,
   );
@@ -460,17 +479,27 @@ interface Comment {
   readonly body: string;
   readonly createdAt: string;
   readonly url: string;
+  readonly authorAssociation?: string;
 }
 
 /** The reviewer's answer since the review was asked for: the newest comment on the pull request that starts with OK or CHANGES. */
 function reviewSince(run: GhRunner, root: string, asked: Asked): Comment | null {
   const out = JSON.parse(gh(run, root, ["pr", "view", String(asked.pr), "--json", "comments"], `can't read the comments on #${asked.pr}`)) as { comments?: Comment[] };
   // A minute's grace: the two clocks are not the same.
-  return (out.comments ?? []).filter((c) => Date.parse(c.createdAt) >= Date.parse(asked.at) - 60_000 && /^\W*(?:OK|CHANGES)\b/.test(c.body)).at(-1) ?? null;
+  return (out.comments ?? []).filter((c) => Date.parse(c.createdAt) >= Date.parse(asked.at) - 60_000 && !STRANGERS.has(c.authorAssociation ?? "") && verdictOf(c.body) !== null).at(-1) ?? null;
+}
+
+/** Anyone may comment on a public pull request; the review is never theirs. */
+const STRANGERS: ReadonlySet<string> = new Set(["NONE", "FIRST_TIMER", "FIRST_TIME_CONTRIBUTOR", "CONTRIBUTOR", "MANNEQUIN"]);
+
+/** What a comment says as a review: its first word, or the heading of the older reviewer skill. */
+function verdictOf(body: string): "ok" | "changes" | null {
+  const older = /^\W*Review of .+?\u2014\s*(not blocking|blocking)/.exec(body)?.[1];
+  return /^\W*OK\b/.test(body) || older === "not blocking" ? "ok" : /^\W*CHANGES\b/.test(body) || older === "blocking" ? "changes" : null;
 }
 
 /** The summary as the merge request's context: in labelled parts, not too long. Pictures stay on the page. */
-export function contextOf(summary: string): string {
+export function contextOf(summary: string, end = ""): string {
   const text = summary
     .replace(/^﻿/, "")
     .replace(/\r\n/g, "\n")
@@ -479,10 +508,11 @@ export function contextOf(summary: string): string {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   const labelled = /^\s*(?:[-*]\s+)?\*\*[^*]+\*\*/m.test(text) ? text : `**What you have now:** ${text}`;
-  if (labelled.length <= CONTEXT_MAX) {
-    return labelled;
+  const last = end === "" ? "" : `\n\n${end}`;
+  if (labelled.length + last.length <= CONTEXT_MAX) {
+    return `${labelled}${last}`;
   }
-  const more = "\n\n**More:** on the result page in the chat.";
+  const more = `\n\n**More:** on the result page in the chat.${last}`;
   const cut = labelled.slice(0, CONTEXT_MAX - more.length);
   return `${cut.slice(0, Math.max(cut.lastIndexOf("\n"), CONTEXT_MAX / 2))}${more}`;
 }
@@ -510,9 +540,9 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
     throw new UsageError(`can't read the summary ${file}; nothing changed`);
   }
   const summary = readFileSync(file, "utf8");
-  const context = contextOf(summary);
+  const plainContext = contextOf(summary);
   // Before anything is recorded: the request it goes into is public.
-  checkPublicText(root, REQUESTS_BRANCH, [["the summary", context]], "nothing changed");
+  checkPublicText(root, REQUESTS_BRANCH, [["the summary", plainContext]], "nothing changed");
   const at = workRoot(root, t);
   const { item } = itemAt(at.root, id, "braid deliver");
   const review = `braid request-review ${id}`;
@@ -534,6 +564,10 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
     fail(`changed since the last review: ${unseen?.join(", ") ?? "it can't be told what"}; ${review}`);
   }
   const said = reviewSince(run, at.root, last) ?? fail(`the reviewer hasn't answered on ${ref.url} yet (a comment that starts with OK or CHANGES)`);
+
+  // What the reviewer still wants and the owner didn't do is never merged without a look.
+  const agreed = verdictOf(said.body) === "ok";
+  const context = agreed ? plainContext : contextOf(summary, `**The reviewer asked for changes:** ${said.url}. What was done about it is above or answered there.`);
 
   const page = (foot: string): string => {
     const out = join(artifactsDir(opts.home ?? braidHome()), originRepoName(root), number, letter === null ? "result.html" : `result-${letter}.html`);
@@ -558,7 +592,7 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
   const programme = letter === null ? programmeRunning(root, number) : null;
   const accept = ["accept", id, "--head", head, "--review", said.url, ...threadFlag(opts)];
   const from = answerThere(item.brief.body);
-  if (programme === null && mergesItself(at.root, number, letter)) {
+  if (programme === null && agreed && mergesItself(at.root, number, letter)) {
     const argv = [...accept, "--merge", "--preset"];
     const merged = await inner(opts, argv, () => acceptCommand(at.root, argv.slice(1), acceptOptions(opts)));
     return answer(
@@ -597,6 +631,9 @@ async function tidy(root: string, t: ItemRef, opts: OwnerOptions): Promise<strin
   }
 }
 
+/** Whether an answer to a merge request is a yes: it starts with "Merge", or speaks of merging without a no. */
+const saysMerge = (answer: string): boolean => /^\W*merge\b/i.test(answer) || (/\bmerge\b/i.test(answer) && !/\b(?:no|not|don['\u2019]?t|never|later|wait)\b/i.test(answer));
+
 /** `--merge <commit>`: the user's or the PM's yes to exactly that commit. */
 async function mergeNow(root: string, t: ItemRef, commit: string, opts: OwnerOptions): Promise<OwnerResult> {
   const { id, number, letter } = t;
@@ -607,16 +644,25 @@ async function mergeNow(root: string, t: ItemRef, commit: string, opts: OwnerOpt
   if (request === undefined || request.state === "withdrawn") {
     throw new UsageError(`${id} not merged: ${commit.slice(0, 7)} ${request === undefined ? "was never delivered" : "is no longer asked for"}, so no yes can be for it: braid deliver ${id} --file <summary_file>; nothing changed`);
   }
-  const mine = me(opts);
+  const answerOf = request.state === "answered" ? closing(request) : null;
+  if (answerOf?.by === "user" && !saysMerge(answerOf.text ?? "")) {
+    throw new UsageError(`${id} not merged: the user's answer to ${handleOf(request)} was "${firstLineOf(answerOf.text ?? "")}", which is no yes to a merge; do what it asks, then braid deliver ${id} --file <summary_file> asks again; nothing changed`);
+  }
+  // A request to the PM stays the PM's until the user answered it, whoever runs this: only the programme's autonomy lets it in, which
+  // `accept --programme` checks, and never a programme's first braid.
+  const pms = request.to === "pm" && request.forwarded === undefined && answerOf?.by !== "user";
   const running = letter === null ? programmeRunning(root, number) : null;
-  const programme = running !== null && (mine === null || threadShort(mine) === threadShort(running.plan.thread ?? undefined)) ? running : null;
-  // The PM on its own: the merge stands on the programme's autonomy, which `accept --programme` checks. In every other case on the user's yes.
-  const pms = programme !== null && request.state === "open" && request.to === "pm" && request.forwarded === undefined;
-  if (pms) {
+  const mine = me(opts);
+  const byPm = running !== null && mine !== null && threadShort(mine) === threadShort(running.plan.thread ?? undefined);
+  const ownYes = `a yes the user gave in this chat: braid answer ${handleOf(request)} "Merge it: <their_words>" --from user, then this again`;
+  if (pms && running !== null) {
     const life = loadLifecycle(root);
-    if (!programme.plan.rows.some((r) => r.braid !== null && r.braid !== number && life.get(r.braid)?.events.some((e) => e.kind === "done") === true)) {
-      throw new UsageError(`${id} not merged: it is the first braid of pm/${programme.slug}, and the user merges that one whatever the autonomy says: braid forward ${handleOf(request)} --note "<your_remark_in_one_line>"; nothing changed`);
+    if (!running.plan.rows.some((r) => r.braid !== null && r.braid !== number && life.get(r.braid)?.events.some((e) => e.kind === "done") === true)) {
+      throw new UsageError(`${id} not merged: it is the first braid of pm/${running.slug}, and the user merges that one whatever the autonomy says: ${byPm ? `braid forward ${handleOf(request)} --note "<your_remark_in_one_line>"` : "its PM brings it to them"}; ${ownYes}; nothing changed`);
     }
+  }
+  if (byPm && request.state === "open" && request.forwarded !== undefined) {
+    throw new UsageError(`${id} not merged: it waits for the user (${handleOf(request)}), and the board brings their yes to its owner; ${ownYes}; nothing changed`);
   }
   const { item } = itemAt(root, id, "braid deliver");
   const last = askedReviews(root, id).at(-1);
@@ -630,6 +676,6 @@ async function mergeNow(root: string, t: ItemRef, commit: string, opts: OwnerOpt
   const merged = await inner(opts, argv, () => acceptCommand(root, argv.slice(1), acceptOptions(opts)));
   return answer(
     [merged, await tidy(root, t, opts), answerThere(item.brief.body)],
-    programme !== null ? `braid programme start-next ${programme.slug}` : letter === null ? "tell the user in one line that it is merged; that is the end" : `go on with the next strand of ${number}, or with the whole`,
+    byPm ? `braid programme start-next ${running?.slug ?? ""}` : letter === null ? "tell the user in one line that it is merged; that is the end" : `go on with the next strand of ${number}, or with the whole`,
   );
 }
