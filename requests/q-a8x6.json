@@ -1,0 +1,23 @@
+{
+  "code": "q-a8x6",
+  "item": "0228",
+  "kind": "review",
+  "text": "review PR #880 at be896dc",
+  "context": "**Where:** the braid project (the `braid` CLI and board), a fast-lane fix, PR #880 into `main`.\n\n**What this is about:** braid looked up a started item's merged PR by its recorded branch name only, once the PR had left GitHub's 500 newest. A PR merged from a branch with the item's id but another slug was not found, so the item and its braid read Working for good. Now braid asks GitHub once more, by the start of the branch name. `braid clean` keeps the item's own branch when the merged PR came from another branch and the commits aren't in the base.\n\n**What was checked:**\n- Independent review: nothing blocking.\n- CI is green at the head on Windows and Ubuntu.\n- On the old code the new lookup, board and clean tests fail; on the PR they pass.\n- Not checked live.\n\n**Left open:**\n- A merge older than the item's last start still counts when it is found by the recorded branch, as before (leftover 2027-01-01-bp98).\n- No test covers a second lookup that fails (leftover 2027-01-01-41yk).\n- The PR is about 250 changed lines, against 80 expected; most of the extra is tests and the batched lookup.\n\n**What your answer unblocks:** merging #880 closes this braid. Items stuck the same way then read Done.",
+  "words": "happy window",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Ad34cd9be-54e9-44f2-adaf-b0ec37028ad1%3Adelegate-task%3A0104ceb8-0052-46a7-8b85-95bf88912535",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:880",
+  "pr": 880,
+  "head": "be896dc429d0761ae0cfb1a51e32dfdfc0e8845d",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2027-01-01T11:51:47.208Z",
+      "by": "coordinator"
+    }
+  ]
+}
