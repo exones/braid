@@ -271,6 +271,18 @@ test("a later review sees only what changed; texts need none; after three whoeve
   assert.equal((await owner.requestReviewCommand(b.dir, [b.id, "--again"], p.opts)).code, 0);
 });
 
+test("a word its owner calls harmless in the log goes out, and the reviewer is told to look at it", async () => {
+  const p = project();
+  const b = await built(p);
+  const report = join(b.dir, b.item, "report.md");
+  writeFileSync(report, `${readFileSync(report, "utf8")}\nTried with Resolve 21.2.0.5.\n`);
+  await assert.rejects(owner.requestReviewCommand(b.dir, [b.id], p.opts), /21\.2\.0\.5 may be harmless/);
+  writeFileSync(join(b.dir, b.item, "log-2027-01-01-c0001111.md"), "## 2027-01-01 10:00Z\n\nPublic: 21.2.0.5, Resolve's version\n");
+  const asked = await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  assert.equal(asked.code, 0);
+  assert.match(asked.stdout, /no private details, look whether that is true: 21\.2\.0\.5, Resolve's version/);
+});
+
 test("an answer counts only for the commit it names, so a late OK of the reviewer before lets no newer code through", async () => {
   const p = project();
   const b = await built(p);
