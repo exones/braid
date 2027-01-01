@@ -64,6 +64,14 @@ DELIVER
   IF you get "Merge #<pull_request> at <commit>, from the board.", or the user says so here:
       braid deliver <braid_id> --merge <commit>
   tell the user in one line that it is merged. Stop.
+
+CHANGED  the user tells you something new, at any moment
+  IF it is small:                      put it into brief.md, log it, go on from where it belongs
+  IF finished work would be thrown away, or the job would double:
+      ask the user ("Asking the user"): what it costs, and whether to do it now, later or not
+      end your turn
+  IF it is a different job:            braid note it, tell the user, and go on with yours
+  a review or a yes to merge from before the change doesn't count for the changed code
 ```
 
 ## Judgement
