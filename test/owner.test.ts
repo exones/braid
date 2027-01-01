@@ -283,6 +283,11 @@ test("a programme: planned, started in order, delivered to its PM, the first bra
   await assert.rejects(add("Third", "--after", "9"), /no such braid/);
   assert.match(plan(), /rows:\n {2}- "P1 \| 0003 \| First: the PDF \| planned"\n {2}- P2 \| 0004 \| Second \| planned\nqueue:\n {2}- 0003 \S+\n {2}- 0004 /);
 
+  write(scratch, "hand.md", "Waiting for the PDF.\n");
+  await run("log", "invoice-export", "--hand-off", join(scratch, "hand.md"));
+  assert.match((await run("log", "invoice-export", "--hand-off", join(scratch, "hand.md"))).stdout, /already/);
+  assert.match((await run("take", "invoice-export")).stdout, /Hand-off of the PM before you \(2026-11-21T180500Z-limit\.md\):\nWaiting for the PDF\./);
+
   const go = await run("start-next", "invoice-export");
   assert.deepEqual(started, ["0003"], go.stdout);
   assert.match(go.stdout, /^0003 First: the PDF: started\.\nskipped 0004: .*0003.*\n/);

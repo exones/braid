@@ -43,15 +43,16 @@ const USAGE = `usage: braid programme take <programme_name>
        braid programme take --new "<short_title>"
        braid programme add-braid <programme_name> "<short_title>" --brief <brief_file> [--after <braid_id>]
        braid programme start-next <programme_name>
-       braid programme log <programme_name> "<text>" | --file <plan_file>`;
+       braid programme log <programme_name> "<text>" | --file <plan_file> | --hand-off <file>`;
 
 export async function programmeRunCommand(root: string, args: readonly string[], cwd: string, opts: ProgrammeOptions = {}): Promise<OwnerResult> {
-  const { positionals, values } = parse("braid programme", args, { new: { type: "string" }, brief: { type: "string" }, after: { type: "string" }, file: { type: "string" } });
+  const { positionals, values } = parse("braid programme", args, { new: { type: "string" }, brief: { type: "string" }, after: { type: "string" }, file: { type: "string" }, "hand-off": { type: "string" } });
   const [sub, name, text, ...more] = positionals;
   const title = str(values, "new");
   const brief = str(values, "brief");
   const after = str(values, "after");
   const file = str(values, "file");
+  const handOff = str(values, "hand-off");
   const only = (...allowed: string[]): boolean => more.length === 0 && Object.keys(values).every((k) => allowed.includes(k));
   const slug = (name ?? "").replace(/^pm\//, "");
   if (sub === "take" && text === undefined && only("new") && (name === undefined) !== (title === undefined)) {
@@ -62,6 +63,9 @@ export async function programmeRunCommand(root: string, args: readonly string[],
   }
   if (sub === "start-next" && name !== undefined && text === undefined && only()) {
     return await startNext(root, slug, opts);
+  }
+  if (sub === "log" && name !== undefined && text === undefined && handOff !== undefined && only("hand-off")) {
+    return logHandOff(root, slug, resolve(cwd, handOff), opts);
   }
   if (sub === "log" && name !== undefined && (text === undefined) !== (file === undefined) && only("file")) {
     return logProgramme(root, slug, text, file === undefined ? undefined : resolve(cwd, file), opts);
@@ -179,7 +183,8 @@ async function takeProgramme(root: string, slug: string, opts: ProgrammeOptions)
     }
     warning = editPlan(root, slug, "another PM thread", (text) => text.replace(/^thread:.*$/m, `thread: ${mine}`)).warning;
   }
-  const text = git(root, "show", `${commitOf(root, `origin/pm/${slug}`) === null ? "" : "origin/"}pm/${slug}:${planPath(slug)}`).stdout;
+  const ref = `${commitOf(root, `origin/pm/${slug}`) === null ? "" : "origin/"}pm/${slug}`;
+  const text = git(root, "show", `${ref}:${planPath(slug)}`).stdout;
   const status = recordStatuses(root);
   const requests = loadRequests(root);
   const here = plan.rows.filter((r) => r.state !== "dropped" && (r.braid === null || status.get(r.braid) !== "Dropped"));
@@ -202,6 +207,7 @@ async function takeProgramme(root: string, slug: string, opts: ProgrammeOptions)
       section(text, "Goal"),
       section(text, "Plan"),
       section(text, "Decisions"),
+      newestHandOff(root, slug, ref),
       plan.hold === null ? null : `\nHeld since ${plan.hold.since}: ${plan.hold.words}`,
       rows.length === 0 ? "\nNo braid is open." : `\nBraids (at most ${plan.limit ?? "any number"} at once):\n${rows.join("\n")}`,
       finishedRows.length === 0 ? null : `Done: ${finishedRows.join(", ")}`,
@@ -240,6 +246,39 @@ function logProgramme(root: string, slug: string, text: string | undefined, file
   const item = `- ${day}: ${line}`;
   const out = editPlan(root, slug, "decision", (t) => (t.split(/\r?\n/).includes(item) ? null : addItem(t, "Decisions", item)));
   return answer([out.changed ? "On record." : "It says that already."], "go on", out.warning);
+}
+
+const handOffs = (slug: string): string => `pm/${slug}/handoffs`;
+
+/** The newest hand-off of the PMs before, with its age in its name; null when none was written. */
+function newestHandOff(root: string, slug: string, ref: string): string | null {
+  const names = git(root, "ls-tree", "--name-only", `${ref}:${handOffs(slug)}`);
+  const name = names.status !== 0 ? undefined : names.stdout.split(/\r?\n/).filter((n) => n.endsWith(".md")).sort().at(-1);
+  return name === undefined ? null : `\nHand-off of the PM before you (${name}):\n${git(root, "show", `${ref}:${handOffs(slug)}/${name}`).stdout.trim()}`;
+}
+
+/** The hand-off the board asks for before it starts a fresh session: a file beside the plan, where the board looks for it. */
+function logHandOff(root: string, slug: string, file: string, opts: ProgrammeOptions): OwnerResult {
+  planNow(root, slug);
+  if (!existsSync(file)) {
+    throw new UsageError(`can't read ${file}; nothing changed`);
+  }
+  const text = readFileSync(file, "utf8").replace(/^﻿/, "").replace(/\r\n/g, "\n").trim();
+  if (text === "") {
+    throw new UsageError(`${file} is empty; nothing changed`);
+  }
+  publicText(root, slug, "the hand-off", text);
+  const name = `${(opts.now ?? (() => new Date()))().toISOString().slice(0, 19).replaceAll(":", "")}Z-limit.md`;
+  const out = writeBranch(
+    root,
+    planBranch(slug),
+    (view) => {
+      const last = view.paths().filter((p) => p.startsWith(`${handOffs(slug)}/`)).sort().at(-1);
+      return last !== undefined && view.read(last)?.trim() === text ? { files: new Map(), message: "" } : { files: new Map([[`${handOffs(slug)}/${name}`, `${text}\n`]]), message: `docs(pm): ${slug} hand-off${BY_PM}` };
+    },
+    { checkedOut: "remote" },
+  );
+  return answer([out.commit === null ? "It says that already." : "On record; the next session gets it with braid programme take."], "end your turn", out.warning === null ? "" : `warning: ${out.warning}\n`);
 }
 
 // ---------------------------------------------------------------- add-braid
