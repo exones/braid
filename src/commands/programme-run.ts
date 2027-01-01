@@ -18,7 +18,7 @@ import { setSection, slugify } from "../braids/write.js";
 import { readInputs } from "../board/inputs.js";
 import { deriveBoard } from "../board/model.js";
 import { readPlansSync } from "../board/plans.js";
-import { runT3Slow, showThread } from "../board/t3.js";
+import { runT3Slow, showThread, statusOf } from "../board/t3.js";
 import { recordStatuses } from "./braids.js";
 import { repoSources, startAction, startOwner } from "./board.js";
 import { parse, str } from "./edit.js";
@@ -44,6 +44,7 @@ export type ProgrammeOptions = OwnerOptions & { readonly starter?: Starter };
 
 const USAGE = `usage: braid programme take <programme_name>
        braid programme take --new "<short_title>"
+       braid programme pm [<programme_name>]
        braid programme add-braid <programme_name> "<short_title>" --brief <brief_file> [--after <braid_id>]
        braid programme start-next <programme_name>
        braid programme log <programme_name> "<text>" | --file <plan_file> | --hand-off <file>`;
@@ -60,6 +61,9 @@ export async function programmeRunCommand(root: string, args: readonly string[],
   const slug = (name ?? "").replace(/^pm\//, "");
   if (sub === "take" && text === undefined && only("new") && (name === undefined) !== (title === undefined)) {
     return title === undefined ? await takeProgramme(root, slug, opts) : newProgramme(root, title, opts);
+  }
+  if (sub === "pm" && text === undefined && only()) {
+    return await findPm(root, name === undefined ? null : slug, opts);
   }
   if (sub === "add-braid" && name !== undefined && text !== undefined && brief !== undefined && only("brief", "after")) {
     return await addBraid(root, slug, text, resolve(cwd, brief), after, opts);
@@ -228,6 +232,61 @@ async function takeProgramme(root: string, slug: string, opts: ProgrammeOptions)
     : "all its braids are done: let a helper try the whole goal on main as a user would",
     warning,
   );
+}
+
+// ---------------------------------------------------------------- pm
+
+/** The PM's title without the programme's: every PM thread of the project starts with it. */
+const pmTitle = (root: string): string => `🧭 ${titleRepoName(root)} pm: `;
+
+/** `braid programme pm`: where the PM of each running programme is. The plan names its thread; when that one is gone, a thread with the PM's title may be a PM that never ran `take`. */
+async function findPm(root: string, slug: string | null, opts: ProgrammeOptions): Promise<OwnerResult> {
+  const plans = slug === null ? readPlansSync(root).flatMap((p) => (planRuns(p.plan) ? [{ slug: p.slug, plan: planNow(root, p.slug) }] : [])) : [{ slug, plan: planNow(root, slug) }];
+  if (plans.length === 0) {
+    return answer(["No programme runs here."], 'braid programme take --new "<short_title>" starts one');
+  }
+  const t3 = opts.t3 ?? runT3Slow;
+  const listed = await t3(root, ["thread", "list", "--project", mainCheckout(root), "--json"]);
+  const rows = listed.error === undefined && listed.status === 0 ? rowsOf(listed.stdout) : null;
+  if (rows === null) {
+    return answer([...plans.map((p) => `${p.slug}: thread ${p.plan.thread ?? "not recorded"}, as its plan says`), "T3 can't be read, so it isn't known whether it is still there."], "the same again when T3 answers", "", 1);
+  }
+  const lines: string[] = [];
+  const todo: string[] = [];
+  for (const { slug: name, plan } of plans) {
+    const own = plan.thread === null ? null : await showThread(t3, root, plan.thread);
+    const there = own !== null && own.status !== "archived";
+    const link = (id: string, title: string, url: string | null): string => url ?? `${title} (thread ${id})`;
+    lines.push(`Programme ${name}: ${plan.title}`);
+    lines.push(
+      there ? `  PM: ${link(plan.thread ?? "", "", own.link)}, ${own.status === "running" ? "at work" : "idle"}`
+      : plan.thread === null ? "  PM: none recorded"
+      : `  PM: gone. The plan names thread ${plan.thread}, which is ${own === null ? "not in T3" : "archived"}.`,
+    );
+    // Only the programme's own title, so another programme's PM is never offered.
+    const others = rows.filter((r) => r.id !== plan.thread && r.title === `${pmTitle(root)}${plan.title}`);
+    lines.push(...others.map((r) => `  Another thread has the PM's title: ${link(r.id, r.title, r.link)}`));
+    if (!there) {
+      todo.push(others.length > 0 ? `if that thread is the PM, it runs braid programme take ${name}` : `a new thread in the project's folder with "Use the braid-pm skill for the programme ${name}" becomes its PM`);
+    } else if (others.length > 0) {
+      todo.push(`${name} has one PM, the first thread; to move it to the other, that one runs braid programme take ${name}`);
+    }
+  }
+  return answer(lines, todo.length === 0 ? "nothing, the PM is there" : todo.join("; "));
+}
+
+/** The threads `t3 thread list --json` names that aren't archived; null when it can't be read. */
+function rowsOf(stdout: string): { readonly id: string; readonly title: string; readonly link: string | null }[] | null {
+  try {
+    const raw: unknown = JSON.parse(stdout);
+    const list: unknown = Array.isArray(raw) ? raw : (raw as { threads?: unknown } | null)?.threads;
+    return (Array.isArray(list) ? (list as Record<string, unknown>[]) : []).flatMap((t) => {
+      const id = t["threadId"] ?? t["id"];
+      return typeof id !== "string" || typeof t["title"] !== "string" || statusOf(t) === "archived" ? [] : [{ id, title: t["title"], link: typeof t["link"] === "string" ? t["link"] : null }];
+    });
+  } catch {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------- log

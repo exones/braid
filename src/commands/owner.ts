@@ -29,6 +29,7 @@ import { t3Note } from "../board/t3.js";
 import { braidHome } from "../notify/config.js";
 import { autonomyCommand } from "./autonomy.js";
 import { ownerMayDecide } from "./owner-autonomy.js";
+import { noteOwner, tellPm } from "./owners.js";
 import { dropScratch, scratchFolder, SCRATCH_RULE } from "./scratch.js";
 import { cleanCommand } from "./clean.js";
 import { read } from "./coordinate.js";
@@ -142,6 +143,7 @@ const nowOf = (o: OwnerOptions): Date => (o.now ?? (() => new Date()))();
 async function takeNew(root: string, title: string, opts: OwnerOptions): Promise<OwnerResult> {
   const made = await makeBraid(root, title, true, opts);
   const { number } = made;
+  noteOwner(root, number, opts);
   fillForm(join(made.root, made.folder, "brief.md"));
   // On the branch from the start, so every other command and session finds it.
   commitFolder(made.root, made.folder, `docs(braids): ${number} ${title}`);
@@ -185,6 +187,7 @@ async function takeExisting(root: string, t: ItemRef, opts: OwnerOptions): Promi
   if (other !== undefined) {
     throw new UsageError(`${id} is being worked on by another agent (thread ${other}); nothing was taken`);
   }
+  noteOwner(root, number, opts);
   const own = tip(w.refs.filter((r) => r.number === number && r.letter === letter));
   const above = tip(w.refs.filter((r) => r.number === number && r.letter === null));
   if (letter !== null && above === undefined) {
@@ -199,7 +202,8 @@ async function takeExisting(root: string, t: ItemRef, opts: OwnerOptions): Promi
   const text = existsSync(file) ? readFileSync(file, "utf8").replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "") : item.brief.body;
   const open = openOn(root, id);
   const merge = open.find((r) => r.kind === "review");
-  const asked = open.find((r) => usersOwn(r) || r.to === "pm");
+  // An FYI (`look`) needs no answer, so nothing waits for it.
+  const asked = open.find((r) => r.kind !== "look" && (usersOwn(r) || r.to === "pm"));
   const review = `braid request-review ${id}`;
   const next =
     merge !== undefined ? `end your turn: ${handleOf(merge)} waits for the merge`
@@ -232,17 +236,49 @@ async function takeExisting(root: string, t: ItemRef, opts: OwnerOptions): Promi
 /** Brief, report and logs are public with the branch and the pull request: no local paths, no names of people or computers. */
 function publishable(root: string, branch: string, item: Item): void {
   const files = readdirSync(join(root, item.folder)).filter((f) => f.endsWith(".md"));
-  checkPublicText(root, branch, files.map((f) => [`${item.folder}/${f}`, readFileSync(join(root, item.folder, f), "utf8")] as const), "nothing was pushed");
+  checkPublicText(root, branch, files.map((f) => [`${item.folder}/${f}`, readFileSync(join(root, item.folder, f), "utf8"), () => onGithub(root, [branch], `${item.folder}/${f}`)] as const), "nothing was pushed");
+}
+
+/** What GitHub has of a file, as last fetched: on these branches and on main. */
+const onGithub = (root: string, branches: readonly string[], path: string): string =>
+  [...branches, mainBranch(root)].map((b) => git(root, "show", `refs/remotes/origin/${b}:${path}`)).filter((r) => r.status === 0).map((r) => r.stdout).join("\n");
+
+/** The branches a push of this item publishes: its own, and for a strand its braid's, which GitHub needs as the base of the pull request. */
+function branchesOf(root: string, branch: string, t: ItemRef, braid: Braid): readonly string[] {
+  const above = `braid/${braid.folder.slice("braids/".length)}`;
+  return t.letter !== null && commitOf(root, `refs/heads/${above}`) !== null ? [above, branch] : [branch];
+}
+
+/** Refuses private words in the commits a push would publish: every commit counts, also what a later one took out again. */
+function pushable(root: string, branches: readonly string[]): void {
+  for (const [i, branch] of branches.entries()) {
+    const log = must(root, "can't read the commits to push", "-c", "core.quotePath=false", "log", "-p", "--no-color", "--no-ext-diff", "--no-renames", "--format=", `refs/heads/${branch}`, "--not", "--remotes", ...branches.slice(0, i).map((b) => `refs/heads/${b}`), "--", "braids");
+    const files = new Map<string, string[]>();
+    let lines: string[] = [];
+    let header = false;
+    for (const l of log.split(/\r?\n/)) {
+      if (l.startsWith("diff --git ")) {
+        header = true;
+      } else if (header && l.startsWith("+++ ")) {
+        const path = l.slice("+++ b/".length);
+        files.set(path, (lines = files.get(path) ?? []));
+      } else if (l.startsWith("@@ ")) {
+        header = false;
+      } else if (!header && l.startsWith("+")) {
+        lines.push(l.slice(1));
+      }
+    }
+    const what = (path: string): string => `${path} in a commit of ${branch} not pushed yet (rewording the file isn't enough: git commit --amend, or git reset --soft to the last pushed commit and commit again)`;
+    checkPublicText(root, branch, [...files].map(([path, added]) => [what(path), added.join("\n"), () => onGithub(root, branches, path)] as const), "nothing was pushed");
+  }
 }
 
 /** Pushes the item's branch; for a strand its braid's too, which GitHub needs as the base of the pull request. */
 function pushItem(root: string, branch: string, t: ItemRef, braid: Braid): void {
+  const branches = branchesOf(root, branch, t, braid);
   const above = `braid/${braid.folder.slice("braids/".length)}`;
-  const both = t.letter !== null && commitOf(root, `refs/heads/${above}`) !== null;
-  // A push publishes every commit, also what a later one took out again.
-  const added = must(root, "can't read the commits to push", "log", "-p", "--no-color", "--no-ext-diff", "--format=", "HEAD", ...(both ? [`refs/heads/${above}`] : []), "--not", "--remotes", "--", "braids")
-    .split(/\r?\n/).filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1)).join("\n");
-  checkPublicText(root, branch, [["a commit not pushed yet (rewording the file isn't enough: git commit --amend, or git reset --soft to the last pushed commit and commit again)", added]], "nothing was pushed");
+  const both = branches.length === 2;
+  pushable(root, branches);
   // A merged strand moved it on GitHub: then GitHub has all of this copy, and there is nothing to push.
   const remote = `refs/remotes/origin/${above}`;
   const there = both && git(root, "fetch", "-q", "origin", `+refs/heads/${above}:${remote}`).status === 0 && git(root, "merge-base", "--is-ancestor", `refs/heads/${above}`, remote).status === 0;
@@ -427,6 +463,8 @@ export async function requestReviewCommand(root: string, args: readonly string[]
   }
   publishable(here, at.branch, item);
   commitFolder(here, item.folder, `docs(braids): report for ${id}`);
+  // Before the gate, which takes minutes: what the push at the end would refuse.
+  pushable(here, branchesOf(here, at.branch, t, braid));
 
   // The same commit again is the same question, not a new round.
   const head = must(here, "can't read the branch", "rev-parse", "HEAD");
@@ -469,7 +507,7 @@ export async function requestReviewCommand(root: string, args: readonly string[]
     ...(letter === null && braid.strands.length > 0 ? ["each strand was reviewed, so look at what they do together"] : []),
   ].join("; ");
   const argv = ["launch", id, "--role", "review", "--pr", String(pr.number), ...threadFlag(opts), ...(focus === "" ? [] : ["--focus", focus])];
-  const out = await launchCommand(here, argv.slice(1), { ...launchOptions(opts), scratch: `Scratch folder: ${scratchFolder(root, here, t, opts, true)} (${SCRATCH_RULE}).` });
+  const out = await launchCommand(here, argv.slice(1), { ...launchOptions(opts), head, scratch: `Scratch folder: ${scratchFolder(root, here, t, opts, true)} (${SCRATCH_RULE}).` });
   const no = refused(root, id, out, `braid request-review ${id}`, opts);
   if (no !== null) {
     return no;
@@ -623,9 +661,10 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
   const accepted = letter !== null ? null : await inner(opts, accept, () => acceptCommand(at.root, accept.slice(1), acceptOptions(opts)));
   const hand = ["handover", id, "--head", head, "--context", context, ...(programme === null ? [] : ["--to", "pm"]), ...threadFlag(opts)];
   const handed = await inner(opts, hand, () => handoverCommand(at.root, hand.slice(1), requestOptions(opts)));
+  const told = programme === null ? null : await tellPm(at.root, id, `${id} ${item.brief.title} is delivered and waits for you: ${ref.url}. braid programme take ${programme.slug} says what you may merge.`, opts);
   // The recap `handover` prints below its own lines is for the coordinator's message, which the page replaces.
   return answer(
-    [accepted, handed.split("\n\n")[0] ?? "", from],
+    [accepted, handed.split("\n\n")[0] ?? "", told, from],
     `${show(page(programme === null ? `Waits for your merge on the board: ${ref.url}` : `The programme merges it: ${ref.url}`))} and end your turn; ${programme === null ? "the board wakes you with the yes" : "its PM merges it or brings it to the user"}`,
   );
 }
