@@ -107,6 +107,11 @@ function checksOf(rollup: readonly Rollup[]): Check[] {
   });
 }
 
+/** The checks that were skipped, by their newest runs; GitHub shows them as passed. */
+export function skippedChecks(rollup: readonly object[]): string[] {
+  return checksOf(rollup).filter((c) => c.shown === "skipped").map((c) => c.name);
+}
+
 /** The view `gh` gave, or null when it isn't the shape the wait reads. */
 function viewOf(text: string): View | null {
   let v: unknown;

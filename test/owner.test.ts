@@ -2,7 +2,7 @@ import "./support/git-pin.ts";
 // The commands of a braid's owner (`take`, `request-place`, `request-review`, `deliver`) and of a programme's PM (`programme take|add-braid|
 // start-next|log`), run through on a real repository with a fake GitHub and T3: what they write is what the commands inside them write.
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -366,6 +366,42 @@ test("where a workflow skips drafts the pull request is a plain one, and a draft
   assert.deepEqual([p.merges.length, p.drafts.size], [1, 0]);
 });
 
+test("where a workflow skips drafts, a pull request marked ready by hand with its checks skipped is merged by the user only", async () => {
+  const p = project("free");
+  const b = await built(p);
+  const summary = join(scratch, "skipped.md");
+  writeFileSync(summary, "Done.\n");
+  write(b.dir, ".github/workflows/ci.yml", "on: pull_request\njobs:\n  test:\n    if: ${{ !github.event.pull_request.draft }}\n");
+  git(b.dir, "add", "-A");
+  git(b.dir, "commit", "-q", "-m", "ci: skip drafts");
+  await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  Object.assign(p.prs.at(-1) ?? {}, { checks: "SKIPPED" });
+  answered(p);
+  resetGithubMemory();
+  const out = await owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts);
+  assert.match(out.stdout, /^These checks were skipped, so the user merges it: verify\.$/m);
+  assert.equal(p.merges.length, 0);
+  const asked = loadRequests(p.root).filter((r) => r.id === b.id && r.kind === "review");
+  assert.deepEqual(asked.map((r) => r.to ?? "user"), ["user"]);
+  assert.match(asked[0]?.context ?? "", /\*\*These checks were skipped:\*\* verify\./);
+  // Their yes merges it.
+  resetGithubMemory();
+  const head = asked[0]?.head ?? "";
+  await answerOrChange(p.root, p.root, [asked[0]?.code ?? "", "Merge it", "--from", "user"], p.opts);
+  await owner.deliverCommand(b.dir, [b.id, "--merge", head], b.dir, p.opts);
+  assert.equal(p.merges.length, 1);
+
+  // Without such a workflow a skipped check is the project's own choice.
+  const q = project("free");
+  const c = await built(q);
+  await owner.requestReviewCommand(c.dir, [c.id], q.opts);
+  Object.assign(q.prs.at(-1) ?? {}, { checks: "SKIPPED" });
+  answered(q);
+  resetGithubMemory();
+  await owner.deliverCommand(c.dir, [c.id, "--file", summary], c.dir, q.opts);
+  assert.equal(q.merges.length, 1);
+});
+
 test("a braid's owner is the thread that took it, until T3 says it is gone or archived", async () => {
   const p = project();
   await built(p);
@@ -682,6 +718,12 @@ test("a programme: planned, started in order, delivered to its PM, the first bra
   git(p.root, "merge", "-q", "--ff-only", "origin/main");
   resetGithubMemory();
   await assert.rejects(owner.deliverCommand(p.root, ["3", "--merge", head2], p.root, pm), /only merge: all lets the PM merge|runs on/);
+  // Checks that a workflow skips for drafts never ran: that is the user's merge too.
+  write(dir, ".github/workflows/ci.yml", "if: ${{ !github.event.pull_request.draft }}\n");
+  Object.assign(p.prs.at(-1) ?? {}, { checks: "SKIPPED" });
+  await assert.rejects(owner.deliverCommand(p.root, ["3", "--merge", head2], p.root, pm), /these checks were skipped: verify, and then the user merges: braid forward/);
+  Object.assign(p.prs.at(-1) ?? {}, { checks: "SUCCESS" });
+  rmSync(join(dir, ".github"), { recursive: true });
   forwardCommand(p.root, ["3", "--note", "now with two"], pm);
   await assert.rejects(owner.deliverCommand(dir, ["3", "--merge", "abcdef1"], dir, p.opts), /was never delivered/);
   sends.length = 0;
