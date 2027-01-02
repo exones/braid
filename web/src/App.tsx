@@ -1136,11 +1136,11 @@ export function Card({ braid, details, extra = null, working = null }: { braid: 
           </div>
           <span className="text-xs text-slate-500">
             {done}/{total}
-            {working?.left != null && <> · <b className="text-slate-800">{working.left}</b></>}
+            {braid.total > 0 && working?.left != null && <> · <b className="text-slate-800">{working.left}</b></>}
           </span>
         </div>
       )}
-      {step !== undefined && braid.lane !== "Done" && !open && <div data-step className="mt-1 text-xs text-slate-600">Step {steps.indexOf(step) + 1}: {step.text}</div>}
+      {step !== undefined && braid.lane !== "Done" && !open && <div data-step className="mt-1 break-words text-xs text-slate-600">Step {steps.indexOf(step) + 1}: {step.text}</div>}
       {total === 0 && working?.left != null && <div className="text-xs font-semibold text-slate-800">{working.left}</div>}
       {working?.line != null && <WorkLine line={working.line} />}
       {working?.goesBack === true && <GoesBackMark />}
@@ -1174,7 +1174,7 @@ export function Card({ braid, details, extra = null, working = null }: { braid: 
           {steps.map((s, i) => (
             <div key={i} data-step-row className={`flex gap-1.5 py-0.5 text-[13px] ${s === step ? "font-semibold" : s.done ? "text-slate-500" : ""}`}>
               <span aria-label={s.done ? "done" : "open"} className={`w-4 flex-none ${s.done ? "text-green-700" : "text-slate-400"}`}>{s.done ? "✓" : "○"}</span>
-              <span className="flex-1">{s.text}</span>
+              <span className="min-w-0 flex-1 break-words">{s.text}</span>
             </div>
           ))}
           {braid.strands.map((s) => (
