@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "2 January 10:00: the two usage-saving trials judged. Pacing check 3 January 09:00"
+next: "The user: a lean start for agents (crunchy-cloud-9sul). Pacing check 3 January 09:00"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1781,3 +1781,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2027-01-01 23:35: the user's decision on the clean-up after P111 (ways to build the same app): "A", stop the page and the app copies, keep the folders and the five private repositories until the new skills are written. The experimenter does it and reports; deleting is asked for again then.
 - 2027-01-01 23:39: the experimenter reports the clean-up after P111 (ways to build the same app) done: page and app copies stopped, nothing deleted. Seven private repositories are kept, not five: two more came from runs 6 and 7. Run 7 (the same app with the new skills) goes on; the skills rewrite's thread ordered it on the user's yes, so it is left alone.
 - 2027-01-02 09:10: daily pacing check: 26% used (even pace 28%), 0.38% an hour over 24 hours, forecast 70% (65 to 75); yesterday's forecast was 4 points too high for today. Method 3 unchanged. By hand: sfil-v5 may have 4 at work from now and through 8 January; xva-mc-performance told that the pace no longer needs its hold until 7 January (one item at most). main's CI for 0228 (A merged PR is found when its branch has another name) is green.
+- 2027-01-02 10:30: the two trials judged (decide inside your braid, fewer messages; 25 December to 1 January). Per merged piece against the week before: messages between PM and coordinators 6.8 to 3.1, questions the PM answered 0.50 to 0.16, coordinators' usage -38%, the PM's +95%, together -5%; the first other project without the trials: messages -13%, coordinators -2%. No harm noted; cause not proven (half the work, other work). Both rules stay in this programme's Gos until the new skills replace them; no skill change of their own, as the rewrite goes further. Page of savings shown to the user, one question open: crunchy-cloud-9sul (a lean start for agents).
