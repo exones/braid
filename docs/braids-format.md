@@ -83,7 +83,7 @@ That check, and [`braid accept`'s on the report](#reportmd), apply to braids num
 
 ### Steps
 
-An optional `## Steps` section lists how the one agent of an item builds it, lines `- [ ] ` in the order of work, each ticked (`- [x] `) in the commit that finishes it. `braid take` says how many are done and names the next, the [board](board.md#working) shows them on the card, and `braid request-review` refuses while one is open. They are not what the user gets (that is Completion), need no `Proof:` line, and `braid accept` doesn't read them.
+An optional `## Steps` section lists how the one agent of an item builds it, lines `- [ ] ` in the order of work, each ticked (`- [x] `) in the commit that finishes it; an indented line right below goes on with the text, and what stands in an HTML comment is no step. `braid take` says how many are done and names the next, the [board](board.md#working) shows them on the card, and `braid request-review` refuses while one is open. They are not what the user gets (that is Completion), need no `Proof:` line, and `braid accept` doesn't read them.
 
 ## report.md
 
