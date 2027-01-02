@@ -20,6 +20,18 @@
       "event": "opened",
       "at": "2027-01-02T09:05:33.719Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2027-01-02T10:55:29.363Z",
+      "by": "user",
+      "text": "Clarify is it related to the new light braids"
+    },
+    {
+      "event": "reminded",
+      "at": "2027-01-02T10:55:29.363Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
