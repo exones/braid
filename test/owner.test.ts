@@ -721,7 +721,7 @@ test("a programme: planned, started in order, delivered to its PM, the first bra
   // Checks that a workflow skips for drafts never ran: that is the user's merge too.
   write(dir, ".github/workflows/ci.yml", "if: ${{ !github.event.pull_request.draft }}\n");
   Object.assign(p.prs.at(-1) ?? {}, { checks: "SKIPPED" });
-  await assert.rejects(owner.deliverCommand(p.root, ["3", "--merge", head2], p.root, pm), /these checks were skipped: verify, and then the user merges: braid forward/);
+  await assert.rejects(owner.deliverCommand(p.root, ["3", "--merge", head2], p.root, pm), /these checks were skipped: verify, so the user merges it \(a PM brings it to them: braid forward 0003 /);
   Object.assign(p.prs.at(-1) ?? {}, { checks: "SUCCESS" });
   rmSync(join(dir, ".github"), { recursive: true });
   forwardCommand(p.root, ["3", "--note", "now with two"], pm);

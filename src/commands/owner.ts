@@ -46,7 +46,7 @@ import {
   answer, answerThere, checkoutFor, clock, commitFolder, commitOf, fillForm, firstLineOf, freeHere, freshMain, git, inner, itemOf, me, must, programmeRunning, push, REPORT_FORM, requestOptions, sources,
   threadFlag, unfilled, workRoot, type ItemRef, type OwnerOptions, type OwnerResult,
 } from "./owner-common.js";
-import { prWaitCommand, skippedChecks } from "./pr-wait.js";
+import { draftSkippers, prWaitCommand, skippedChecks } from "./pr-wait.js";
 import { answerCommand, handoverCommand, withdrawCommand } from "./requests.js";
 import { resultPage } from "./result-page.js";
 import { mainBranch, plain, tip, worktrees } from "./start.js";
@@ -492,24 +492,6 @@ function backToDraft(run: GhRunner, root: string, pr: PrRef): void {
   }
 }
 
-/**
- * The workflows that skip drafts. There a pull request is never a draft: nothing would be checked until it is marked ready, and a check that
- * was skipped looks like one that passed.
- */
-function draftSkippers(root: string): readonly string[] {
-  const dir = join(root, ".github", "workflows");
-  return existsSync(dir) ? readdirSync(dir).filter((f) => /\.ya?ml$/i.test(f) && /\bpull_request\.draft\b/.test(readFileSync(join(dir, f), "utf8"))) : [];
-}
-
-/**
- * The checks of this pull request that were skipped, where a workflow skips drafts: marked ready by hand, it looks checked and isn't. Nobody
- * but the user merges it then. Elsewhere a skipped check is the project's own choice.
- */
-function skippedFor(run: GhRunner, root: string, pr: number): string | null {
-  const names = draftSkippers(root).length === 0 ? [] : skippedChecks(view(run, root, pr).statusCheckRollup ?? []);
-  return names.length === 0 ? null : `${names.slice(0, 10).join(", ")}${names.length > 10 ? ` and ${names.length - 10} more` : ""}`;
-}
-
 /** The form as `take` and `request-place` show it, before the report is written, and a refusal for a report without its parts. */
 const ITS_FORM = `Its form:\n\n${REPORT_FORM}`;
 
@@ -774,7 +756,7 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
     gh(run, at.root, ["pr", "ready", String(ref.number)], `can't mark pull request #${ref.number} as ready`);
   }
 
-  const skipped = skippedFor(run, at.root, ref.number);
+  const skipped = skippedChecks(at.root, view(run, at.root, ref.number).statusCheckRollup ?? []);
   const context = contextOf(summary, [...wanted, ...(skipped === null ? [] : [`**These checks were skipped:** ${skipped}.`])].join("\n\n"));
 
   // A merge asked for an older commit is void now; while it is open nothing new could be asked.
@@ -801,7 +783,7 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
   // The recap `handover` prints below its own lines is for the coordinator's message, which the page replaces.
   return answer(
     [accepted, handed.split("\n\n")[0] ?? "", skipped === null ? null : `These checks were skipped, so the user merges it: ${skipped}.`, told, from],
-    `${show(page(programme === null ? `Waits for your merge on the board: ${ref.url}` : `The programme merges it: ${ref.url}`))} and end your turn; ${programme === null ? "the board wakes you with the yes" : "its PM merges it or brings it to the user"}`,
+    `${show(page(programme === null ? `Waits for your merge on the board: ${ref.url}` : skipped === null ? `The programme merges it: ${ref.url}` : `Waits for your merge, which the programme brings to you: ${ref.url}`))} and end your turn; ${programme === null ? "the board wakes you with the yes" : skipped === null ? "its PM merges it or brings it to the user" : "its PM brings it to the user"}`,
   );
 }
 
@@ -823,15 +805,6 @@ async function tidy(root: string, t: ItemRef, opts: OwnerOptions): Promise<strin
     return `Cleaned up what the agents left${open.length === 0 ? "" : `, except the scratch folder${open.length === 1 ? "" : "s"} ${open.join(", ")}: a program still has a file open there. Stop it if you started it`}.`;
   } catch (error) {
     return `The clean-up didn't finish (${firstLineOf(error)}); the merge stands.`;
-  }
-}
-
-/** The item's own checkout, or this one where it has none. */
-function checkoutOf(root: string, t: ItemRef): string {
-  try {
-    return workRoot(root, t).root;
-  } catch {
-    return root;
   }
 }
 
@@ -879,10 +852,6 @@ async function mergeNow(root: string, t: ItemRef, commit: string, opts: OwnerOpt
     throw new UsageError(`${id} not merged: it is with the PM (${handleOf(request)}), who merges it or brings it to the user; ${ownYes}; nothing changed`);
   }
   if (pms && running !== null) {
-    const skipped = request.pr == null ? null : skippedFor(retryingReads(opts.gh ?? runGh), checkoutOf(root, t), request.pr);
-    if (skipped !== null) {
-      throw new UsageError(`${id} not merged: these checks were skipped: ${skipped}, and then the user merges: braid forward ${handleOf(request)} --note "<your_remark_in_one_line>"; ${ownYes}; nothing changed`);
-    }
     // Also the braids finished before the record held a `done` event: their briefs say so.
     const status = recordStatuses(root);
     if (!running.plan.rows.some((r) => r.braid !== null && r.braid !== number && status.get(r.braid) === "Done")) {
