@@ -1,0 +1,25 @@
+{
+  "code": "q-rewh",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Agents start without tools they never use: do it now? It is separate from the new light braids",
+  "context": "**Where**\nProject braid, programme Autonomous dev machine. This replaces crunchy-cloud-9sul, where you asked whether it is related to the new light braids.\n\n**Is it related?**\nNo, it is a separate change, and either works without the other. They only share the aim of using less.\n\n- **New light braids** change how agents work: one owner per braid, fewer messages and reviews. They come after 7 January, on your word.\n- **Lean start** changes what an agent loads before it does anything: tools and connectors it never uses. It is a settings file per project, no skill text.\n\n**What was checked**\n- In the project dctl-studio, where the new skills are being tried, the lean start is already on: a first message needs 25,000 tokens instead of 48,500.\n- The gain over all usage is an estimate: 7 to 10 percent.\n- It stays useful after the switch, as the new agents load the same tools at their start.\n\n**What it costs**\nYour own new chats in the same project folder also lose those tools (Jira, Microsoft 365, artifacts, workflows). Agents that work in their own folders don't get the setting yet; that small part is to be built.\n\n**What your answer unblocks**\nOne small job. Nothing else waits for it.",
+  "options": [
+    "Yes, in the braid project (recommended)",
+    "Yes, in braid and the everix project",
+    "Not now, together with the new skills"
+  ],
+  "words": "busy chair",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2027-01-02T10:55:55.042Z",
+      "by": "pm"
+    }
+  ]
+}
