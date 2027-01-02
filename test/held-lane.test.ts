@@ -21,8 +21,8 @@ const limit = (extra: object = {}): any => ({ braid: "0001", provider: "claude",
 const braid = (status = "In Progress", strands: string[] = []): any => ({
   number: "0001",
   folder: "braids/0001-a",
-  brief: { id: "0001", title: "A", status, labels: [], dependencies: [] },
-  strands: strands.map((s, i) => ({ letter: String.fromCharCode(65 + i), folder: `braids/0001-a/${i}`, brief: { id: `0001/${String.fromCharCode(65 + i)}`, title: "S", status: s, labels: [], dependencies: [] } })),
+  brief: { id: "0001", title: "A", status, labels: [], dependencies: [], body: "" },
+  strands: strands.map((s, i) => ({ letter: String.fromCharCode(65 + i), folder: `braids/0001-a/${i}`, brief: { id: `0001/${String.fromCharCode(65 + i)}`, title: "S", status: s, labels: [], dependencies: [], body: "" } })),
 });
 const gh = (prs: [string, object][] = []): any => ({ status: { state: "ok" }, prs: new Map(prs) });
 const t3 = (): any => ({ status: { state: "ok" }, threads: new Map(), states: new Map([["pm", "idle"]]) });

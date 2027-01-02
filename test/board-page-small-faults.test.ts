@@ -27,8 +27,8 @@ const sig = (requests: any[]): any => ({ now: NOW, open: requests, requests: new
 const braid: any = {
   number: "0001",
   folder: "braids/0001-a",
-  brief: { id: "0001", title: "A", status: "In Progress", labels: [], dependencies: [] },
-  strands: [{ letter: "A", folder: "braids/0001-a/A", brief: { id: "0001/A", title: "S", status: "In Progress", labels: [], dependencies: [] } }],
+  brief: { id: "0001", title: "A", status: "In Progress", labels: [], dependencies: [], body: "" },
+  strands: [{ letter: "A", folder: "braids/0001-a/A", brief: { id: "0001/A", title: "S", status: "In Progress", labels: [], dependencies: [], body: "" } }],
 };
 
 test("the board's URL with a token is the board, not an item", () => {
