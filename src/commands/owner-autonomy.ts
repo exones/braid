@@ -9,8 +9,10 @@ import { effectiveAutonomy, type PlanAutonomy } from "../braids/plan.js";
 import { programmeRunning } from "./owner-common.js";
 import { mainBranch } from "./start.js";
 
-const ALWAYS_THE_USERS =
-  "- Always the user's, whatever the setting: security (at the latest before the merge into main), changing or deleting real data, a format that a released version uses, anything outside the project (publishing, releasing, deploying, sending, changing settings or programs on the user's computer), spending money, changing the goal, loosening tests or checks, the look of new screens (they choose from mockups, unless they said to go without).";
+/** What is always the user's: printed to the owner and the PM, and to the reviewer, who looks whether one was overlooked. */
+export const ALWAYS_THE_USERS =
+  "security (at the latest before the merge into main), changing or deleting real data, a format that a released version uses, anything outside the project (publishing, releasing, deploying, sending, changing settings or programs on the user's computer), spending money, changing the goal, loosening tests or checks, the look of new screens (they choose from mockups, unless they said to go without)";
+const ALWAYS_LINE = `- Always the user's, whatever the setting: ${ALWAYS_THE_USERS}.`;
 const EXPENSIVE = "Expensive to change later (what others build on, a technology, a job that grows to at most twice its size)";
 
 const isShipped = (source: PresetSource | undefined): boolean => source === undefined || source.from === "shipped";
@@ -43,12 +45,12 @@ export function ownerMayDecide(root: string, number: string, brief: Brief, now: 
   const { name, source, programme } = settingOf(root, number, brief, now);
   const from = programme === null ? "" : `, with the programme ${programme}`;
   if (source !== undefined && !isShipped(source)) {
-    return `\nWhat you may decide (autonomy ${name}${from}):\n${ALWAYS_THE_USERS}\n\n${own(source)}${programme === null ? "" : "\n\nThe merge into main: the PM's or the user's."}`;
+    return `\nWhat you may decide (autonomy ${name}${from}):\n${ALWAYS_LINE}\n\n${own(source)}${programme === null ? "" : "\n\nThe merge into main: the PM's or the user's."}`;
   }
   const free = name === "free";
   return [
     `\nWhat you may decide (autonomy ${name}${from}):`,
-    ALWAYS_THE_USERS,
+    ALWAYS_LINE,
     "- Yours: what is cheap to change later. Decide it and log it.",
     `- ${EXPENSIVE}: ${!free ? "ask the user" : programme === null ? "yours too; log it" : "yours too; log it, and tell the PM when it affects other braids"}.`,
     `- The merge into main: ${programme !== null ? (free ? "the PM's" : "the user's; it goes through the PM") : free ? "yours, after the review" : "the user's"}.`,
@@ -63,12 +65,12 @@ export function pmMayDecide(root: string, autonomy: PlanAutonomy | null, now: Da
   const source = availablePresets(root, tree).get(name);
   const head = `What you and the owners may decide (autonomy ${setting(name)}${inForce.changesAt === null ? "" : ` until ${inForce.changesAt}, then ${setting(inForce.next ?? "")}`}):`;
   if (source !== undefined && !isShipped(source)) {
-    return `${head}\n${ALWAYS_THE_USERS}\n\n${own(source)}`;
+    return `${head}\n${ALWAYS_LINE}\n\n${own(source)}`;
   }
   const free = name === "free";
   return [
     head,
-    ALWAYS_THE_USERS,
+    ALWAYS_LINE,
     `- ${EXPENSIVE}: ${free ? "the owner's; yours where it affects other braids. Log it" : "the user's"}.`,
     `- The merge into main: ${free ? "yours, except the programme's first braid and what is always the user's" : "the user's (braid forward)"}.`,
   ].join("\n");

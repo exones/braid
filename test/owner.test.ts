@@ -159,6 +159,7 @@ test("one braid from the goal to merged, with what today's commands record", asy
   assert.match(review.stdout, /Review 1 of at most 3/);
   const input = JSON.parse(/\{[\s\S]*\n\}/.exec(review.stdout)?.[0] ?? "") as { task: string; target: { model: string } };
   assert.match(input.task, /\nScratch folder: .*0003-review \(/);
+  assert.match(input.task, /\nAlways the user's: security .*loosening tests.*that is BLOCKING\./);
   assert.match(input.task, /braid reviewer for 0003\. Use the braid-reviewer skill/);
   assert.match(input.task, new RegExp(`, head ${git(dir, "rev-parse", "HEAD").slice(0, 8)}\\.`), "the commit just pushed, whatever GitHub still says");
   assert.doesNotMatch(input.task, /Focus/);

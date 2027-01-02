@@ -28,7 +28,7 @@ import { runGh, type GhRunner } from "../board/github.js";
 import { t3Note } from "../board/t3.js";
 import { braidHome } from "../notify/config.js";
 import { autonomyCommand } from "./autonomy.js";
-import { ownerMayDecide } from "./owner-autonomy.js";
+import { ALWAYS_THE_USERS, ownerMayDecide } from "./owner-autonomy.js";
 import { ownerOf, saysMerge } from "../braids/owners.js";
 import { noteOwner, tellPm } from "./owners.js";
 import { sincePlanned } from "./since-planned.js";
@@ -584,7 +584,7 @@ export async function requestReviewCommand(root: string, args: readonly string[]
   const called = publicLines(join(here, item.folder)).map((p) => p.line);
   const judged = called.length === 0 ? "" : `\nThe owner says these are no private details, look whether that is true: ${called.join("; ")}.`;
   const argv = ["launch", id, "--role", "review", "--pr", String(pr.number), ...threadFlag(opts), ...(focus === "" ? [] : ["--focus", focus])];
-  const out = await launchCommand(here, argv.slice(1), { ...launchOptions(opts), head, scratch: `Scratch folder: ${scratchFolder(root, here, t, opts, true)} (${SCRATCH_RULE}).\nBegin your answer with OK or CHANGES and the commit you checked, like \`OK at ${head.slice(0, 8)}\`: it counts only for that commit.${judged}` });
+  const out = await launchCommand(here, argv.slice(1), { ...launchOptions(opts), head, scratch: `Scratch folder: ${scratchFolder(root, here, t, opts, true)} (${SCRATCH_RULE}).\nBegin your answer with OK or CHANGES and the commit you checked, like \`OK at ${head.slice(0, 8)}\`: it counts only for that commit.${judged}\nAlways the user's: ${ALWAYS_THE_USERS}. If the change does one of these, and the report says neither that they agreed nor that they will be asked, that is BLOCKING.` });
   const no = refused(root, id, out, `braid request-review ${id}`, opts);
   if (no !== null) {
     return no;
