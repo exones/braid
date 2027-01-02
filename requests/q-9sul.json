@@ -1,0 +1,25 @@
+{
+  "code": "q-9sul",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Save usage: give agents a lean start now?",
+  "context": "**Where:** project braid, programme Autonomous dev machine.\n\n**What this is about:** you asked for one page of ways to use less of the weekly Claude allowance, once two trials had ended.\n\n**The trials (one week, this programme only):**\n- Coordinators decide small things themselves, and PM and coordinators send fewer messages.\n- Per merged piece of work: messages down 55%, coordinators' usage down 38%. Another programme without the trials: 13% and 2%.\n- PM and coordinators together saved only 5%, because the PM used more. Probably that was the app test and the pacing; this isn't measured.\n- Both stay until the new skills replace them.\n\n**The next saving proposed: a lean start.** Every agent starts with tools, connectors and skills it never uses.\n- **Measured** in one project: 25,000 tokens at the start instead of 48,500.\n- **Estimated:** 7 to 10% of all usage.\n- **Price:** your own new chats in that project's folder also lose those tools (Jira, Microsoft 365, workflows, artifacts).\n\n**What was looked at and is not proposed now:** fresh sessions earlier (gain unclear), checks done by code (after the new skills), shorter command output (about 1%).\n\n**What your answer unblocks:** A or B starts one small job. C starts nothing.",
+  "options": [
+    "Yes, in the braid project (recommended)",
+    "Yes, in the braid project and in the everix project",
+    "Not now, wait for the new skills"
+  ],
+  "words": "crunchy cloud",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2027-01-02T09:05:33.719Z",
+      "by": "pm"
+    }
+  ]
+}
