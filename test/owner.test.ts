@@ -155,7 +155,7 @@ test("one braid from the goal to merged, with what today's commands record", asy
   const review = await owner.requestReviewCommand(dir, ["3"], p.opts);
   assert.equal(p.gates.length, 1);
   assert.equal(p.bodies.length, 1);
-  assert.match(p.bodies[0] ?? "", /^feat: invoices as PDF \(0003\)\nInvoices can be exported\.\n\nCloses #214\n/, "the text is the owner's own");
+  assert.match(p.bodies[0] ?? "", /^Export invoices \(0003\)\nInvoices can be exported\.\n\nCloses #214\n/, "the text is the owner's own");
   assert.match(review.stdout, /Review 1 of at most 3/);
   const input = JSON.parse(/\{[\s\S]*\n\}/.exec(review.stdout)?.[0] ?? "") as { task: string; target: { model: string } };
   assert.match(input.task, /\nScratch folder: .*0003-review \(/);
@@ -441,9 +441,20 @@ test("a braid whose autonomy merges all is merged by its owner; another agent's 
   answered(p);
   const summary = join(scratch, "s4.md");
   writeFileSync(summary, "Done.\n");
+  // What came after the review: code stops it; a line in the braid's own log, committed or not, goes along.
+  const log = readdirSync(join(b.dir, "braids")).filter((f) => f.startsWith(`${b.id}-`)).map((f) => `braids/${f}/log-2026-11-21-late.md`)[0] ?? "";
+  write(b.dir, log, "Decided: one.\n");
+  write(b.dir, "late.txt", "code\n");
+  resetGithubMemory();
+  await assert.rejects(owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts), /your folder isn't what the pull request has/);
+  rmSync(join(b.dir, "late.txt"));
+  git(b.dir, "add", "-A");
+  git(b.dir, "commit", "-q", "-m", "docs: log");
+  write(b.dir, log, "Decided: one.\nDecided: two.\n");
   resetGithubMemory();
   const out = await owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts);
   assert.equal(p.merges.length, 1, out.stdout);
+  assert.match(p.show("main", log), /Decided: two\./);
   assert.deepEqual(loadRequests(p.root).filter((r) => r.id === b.id), []);
   assert.match(out.stdout, /that is the end/);
 

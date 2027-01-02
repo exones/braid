@@ -14,7 +14,7 @@ import { askWhich, holdProgramme, letOnly, releaseProgramme, switchesOver } from
 import { claimOwed, clearPause, HOLDERS, loadPauses, markResumed, PAUSERS, readablePauses, reasonOf, setPause, takeHoldWarnings, type Holder, type Pause, type Pauser } from "../braids/pauses.js";
 import { runGh, type GhRunner } from "../board/github.js";
 import { lineFirst, sendGo, type GoReply } from "../board/holding.js";
-import { sendOwed } from "../board/released.js";
+import { ARCHIVED, sendOwed } from "../board/released.js";
 import { readInputs, readStartContext } from "../board/inputs.js";
 import { deriveBoard } from "../board/model.js";
 import { readPlans, readPlansSync } from "../board/plans.js";
@@ -596,12 +596,19 @@ function unreachedLines(reply: Pick<GoReply, "failed" | "viaCoordinator" | "fyi"
   ];
 }
 
-/** The command's output; refused (exit 1, the text on standard error) only when no thread got the go. */
-function noGo(reply: { readonly told: readonly unknown[]; readonly failed: readonly unknown[] }, text: string): string {
-  if (reply.told.length === 0 && reply.failed.length > 0) {
-    throw new UsageError(`no thread got the go text:\n${text.trimEnd()}`);
+/**
+ * The command's output; refused (exit 1, the text on standard error) only when no thread got the go. Threads known to be archived are no
+ * failure: nobody works there, and whoever goes on with the braid starts anew.
+ */
+function noGo(reply: { readonly told: readonly unknown[]; readonly failed: readonly { readonly reason: string }[] }, text: string): string {
+  if (reply.told.length > 0 || reply.failed.length === 0) {
+    return text;
   }
-  return text;
+  // ARCHIVED where the board knew it, T3's own sentence where the send found out.
+  if (reply.failed.every((f) => f.reason === ARCHIVED || /^Thread \S+ is archived\b/.test(f.reason))) {
+    return `${text}Nobody works there any more; a new agent goes on with it.\n`;
+  }
+  throw new UsageError(`no thread got the go text:\n${text.trimEnd()}`);
 }
 
 const HOLD_USAGE = 'usage: braid hold <number> "<words>" --thread <id> [--waits-for "<what>"] [--by user|pm|coordinator]  (holds a braid: it stops where it is and goes back there on braid release)\n   or: braid hold --programme <slug> "<words>" [--waits-for "<what>"] [--thread <id>] [--by pm|user]  (the programme\'s one hold, over every open braid of it, later ones too)\n   or: braid hold --all "<words>" [--waits-for "<what>"] [--thread <id>] [--by user|pm|coordinator]  (Hold all in this repository)\n  The words are public (braid-records, pm/<slug>): a local path, this machine\'s user or host name, a Tailscale name or an IP address is refused.';

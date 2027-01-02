@@ -1,5 +1,6 @@
 // `braid notify`: set up ntfy pushes once per machine, send a test or the PM's own line, turn them off, or show the state.
 import { runT3, showThread, type T3Runner } from "../board/t3.js";
+import { readPlansSync } from "../board/plans.js";
 import { t3codeUrl } from "../board/marks.js";
 import { findRoot } from "../braids/store.js";
 import { titleRepoName } from "../braids/title.js";
@@ -24,18 +25,18 @@ export interface NotifyDeps {
 export const SEND_MAX = 200;
 
 /**
- * `braid notify send "<line>" --thread <id> [--programme <slug>]`: the PM's own push with no board item (its digest, "nothing can
+ * `braid notify send "<line>" --thread <id>|--programme <slug>`: the PM's own push with no board item (its digest, "nothing can
  * run until you act"), sent at once without the board: `<repo> pm/<slug>: the PM`, the line, 🧭, high, with a Thread button for the thread. One
  * sequence ID per programme, so a newer line replaces the older. Off, not set up or a failed send print why and return: a PM never
  * fails on it. The output names the server's host, never the topic or the token.
  */
 async function sendLine(args: readonly string[], home: string, env: NodeJS.ProcessEnv, deps: NotifyDeps): Promise<string> {
-  const thread = option(args, "--thread");
+  const named = option(args, "--thread");
   const slug = option(args, "--programme");
-  const known = new Set(["--thread", "--programme", thread, slug]);
+  const known = new Set(["--thread", "--programme", named, slug]);
   const words = args.filter((a) => !known.has(a));
-  const usage = 'usage: braid notify send "<one line>" --thread <thread id> [--programme <slug>]';
-  if (thread === undefined || words.length !== 1 || words[0]?.startsWith("--") === true) {
+  const usage = 'usage: braid notify send "<one line>" --thread <thread id>|--programme <slug>  (the programme\'s PM thread comes from its plan)';
+  if ((named === undefined && slug === undefined) || words.length !== 1 || words[0]?.startsWith("--") === true) {
     throw new UsageError(usage);
   }
   const line = (words[0] ?? "").replace(/\s+/g, " ").trim();
@@ -51,6 +52,10 @@ async function sendLine(args: readonly string[], home: string, env: NodeJS.Proce
   }
   const root = deps.root ?? findRoot(process.cwd());
   const repo = titleRepoName(root);
+  const thread = named ?? readPlansSync(root).find((p) => p.slug === slug)?.plan?.thread;
+  if (thread == null) {
+    throw new UsageError(`no plan pm/${slug ?? ""} that names its PM's thread; ${usage}`);
+  }
   const where = await showThread(deps.t3 ?? runT3, root, thread);
   const open = where?.link == null ? null : t3codeUrl(where.link);
   const cut = line.length > SEND_MAX ? `${line.slice(0, SEND_MAX - 1)}…` : line;

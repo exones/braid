@@ -846,8 +846,10 @@ test("0156: a go that fails once is retried; a thread that stays unreachable (ar
 test("0156: a queued go counts as delivered, and resume fails (exit 1) only when no thread got the go", async () => {
   const queued = await goWith(() => ({ status: 1, stderr: "queued", queued: true }));
   assert.match(await queued.call(), /sent the go text to 3 threads\n$/, "queued is delivered, not a failure");
-  const none = await goWith(() => ARCHIVED);
+  const none = await goWith(() => ({ status: 1, stderr: "connect ECONNREFUSED" }));
   await assert.rejects(none.call(), /no thread got the go text:[\s\S]*not told: /);
+  const left = await goWith(() => ARCHIVED);
+  assert.match(await left.call(), /not told: 0061 coordinator \(co-a\)[\s\S]*\nNobody works there any more; a new agent goes on with it\.\n$/, "an archived thread is the normal end of an older agent, no failure");
   const co = await goWith((t) => (t === "co-a" ? ARCHIVED : null));
   const out = await co.call();
   assert.match(out, /not told: 0061 coordinator \(co-a\)/);

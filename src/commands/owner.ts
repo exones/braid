@@ -443,13 +443,6 @@ function prOf(run: GhRunner, root: string, branch: string): PrRef | null {
   return found.find((p) => p.state === "OPEN") ?? found.sort((a, b) => b.number - a.number)[0] ?? null;
 }
 
-/** The subject of the newest commit that changed more than the braid's folder, else the item's name; always with the id. */
-function prTitle(root: string, base: string, item: Item): string {
-  const r = git(root, "log", "-1", "--no-merges", "--format=%s", `origin/${base}..HEAD`, "--", ".", ":(exclude)braids");
-  const title = (r.status === 0 ? r.stdout.trim() : "") || item.brief.title;
-  return title.includes(item.brief.id) ? title : `${title} (${item.brief.id})`;
-}
-
 /**
  * Makes the pull request with the owner's report as its text; a later call never rewrites what stands there. It is a draft, so GitHub
  * lets nobody merge it, until `deliver` says it is ready; a plain one where workflows skip drafts. GitHub has no drafts for private projects of a free account: there it is a plain one.
@@ -459,7 +452,7 @@ function makePr(run: GhRunner, root: string, base: string, branch: string, item:
   try {
     const body = join(folder, "body.md");
     writeFileSync(body, text);
-    const create = ["pr", "create", "--base", base, "--head", branch, "--title", prTitle(root, base, item), "--body-file", body];
+    const create = ["pr", "create", "--base", base, "--head", branch, "--title", `${item.brief.title} (${item.brief.id})`, "--body-file", body];
     try {
       gh(run, root, draftSkippers(root).length > 0 ? create : [...create, "--draft"], "can't make the pull request");
     } catch (error) {
@@ -610,6 +603,19 @@ export async function requestReviewCommand(root: string, args: readonly string[]
 
 // ---------------------------------------------------------------- deliver
 
+/** Whether this folder holds more than the pull request at `head`: false no, true only texts of the item's own folder, null anything else. */
+function onlyItsTexts(root: string, folder: string, head: string): boolean | null {
+  const loose = git(root, "-c", "core.quotePath=false", "status", "--porcelain", "--untracked-files=all").stdout.split(/\r?\n/).filter((l) => l !== "").map((l) => l.slice(3).replace(/^"|"$/g, ""));
+  const ahead = commitOf(root, "HEAD") !== head;
+  if (!ahead && loose.length === 0) {
+    return false;
+  }
+  const since = ahead ? git(root, "diff", "--name-only", head, "HEAD") : null;
+  const files = [...loose, ...(since?.stdout.split(/\r?\n/).filter((f) => f !== "") ?? [])];
+  const grown = !ahead || git(root, "merge-base", "--is-ancestor", head, "HEAD").status === 0;
+  return grown && (since === null || since.status === 0) && files.every((f) => f.startsWith(`${folder}/`) && f.endsWith(".md")) ? true : null;
+}
+
 const DELIVER_USAGE = "usage: braid deliver <braid_id> --file <result_page_file>  or, after the yes, braid deliver <braid_id> --merge <commit>";
 
 interface Comment {
@@ -701,7 +707,7 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
   // Before anything is recorded: the request it goes into is public.
   checkPublicText(root, REQUESTS_BRANCH, [["the summary", plainContext]], "nothing changed");
   const at = workRoot(root, t);
-  const { item } = itemAt(at.root, id, "braid deliver");
+  const { item, braid } = itemAt(at.root, id, "braid deliver");
   const review = `braid request-review ${id}`;
   const fail = (why: string): never => {
     throw new UsageError(`${id} not delivered: ${why}; nothing changed`);
@@ -712,8 +718,10 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
   if (ref.state !== "OPEN") {
     fail(`pull request #${ref.number} is ${ref.state.toLowerCase()}${ref.state === "MERGED" ? ` (braid accept ${id} puts that on record)` : ""}`);
   }
-  const head = view(run, at.root, ref.number).headRefOid;
-  if (commitOf(at.root, "HEAD") !== head || git(at.root, "status", "--porcelain").stdout.trim() !== "") {
+  let head = view(run, at.root, ref.number).headRefOid;
+  // A line in the log since the review needs none, and goes out below.
+  const late = onlyItsTexts(at.root, item.folder, head);
+  if (late === null) {
     fail(`your folder isn't what the pull request has (${head.slice(0, 7)}): commit, then ${review}`);
   }
   const unseen = toReview(at.root, last.head, head);
@@ -756,6 +764,17 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
     gh(run, at.root, ["pr", "ready", String(ref.number)], `can't mark pull request #${ref.number} as ready`);
   }
 
+  if (late === true) {
+    publishable(at.root, at.branch, item);
+    commitFolder(at.root, item.folder, `docs(braids): log of ${id}`);
+    pushItem(at.root, at.branch, t, braid);
+    const now = must(at.root, "can't read the branch", "rev-parse", "HEAD");
+    // GitHub shows a push a moment later.
+    for (let i = 0; i < 10 && view(run, at.root, ref.number).headRefOid !== now; i++) {
+      await (opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))))(2000);
+    }
+    head = now;
+  }
   const skipped = skippedChecks(at.root, view(run, at.root, ref.number).statusCheckRollup ?? []);
   const context = contextOf(summary, [...wanted, ...(skipped === null ? [] : [`**These checks were skipped:** ${skipped}.`])].join("\n\n"));
 
