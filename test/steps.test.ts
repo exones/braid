@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 // The steps of a braid without strands, read from the boxes under `## Steps` of its brief (src/braids/brief.ts).
 import assert from "node:assert/strict";
 import { test } from "node:test";
