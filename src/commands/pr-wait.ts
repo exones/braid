@@ -5,6 +5,8 @@
 // merged PR, a `gh` error that asking again can't cure, five failed reads in a row, a `ci` check that never reported
 // within 5 minutes), 3 still running, or GitHub not read, at the timeout, 4 the PR's head moved away from the one
 // waited on.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { runGh, type GhResult, type GhRunner } from "../board/github.js";
 import { noGithub, rateLimited } from "../board/ghfailure.js";
 import { normaliseId, UsageError } from "./usage-error.js";
@@ -105,6 +107,24 @@ function checksOf(rollup: readonly Rollup[]): Check[] {
     const c = (r.conclusion ?? "").toUpperCase();
     return { name, url, shown: c.toLowerCase(), result: PASSED.has(c) ? "passing" : "failing" } as Check;
   });
+}
+
+/**
+ * The workflows that skip drafts. There a pull request is never a draft: nothing would be checked until it is marked ready, and a check that
+ * was skipped looks like one that passed.
+ */
+export function draftSkippers(root: string): readonly string[] {
+  const dir = join(root, ".github", "workflows");
+  return existsSync(dir) ? readdirSync(dir).filter((f) => /\.ya?ml$/i.test(f) && /\bpull_request\.draft\b/.test(readFileSync(join(dir, f), "utf8"))) : [];
+}
+
+/**
+ * The checks of a pull request that were skipped, by their newest runs, where a workflow skips drafts: marked ready by hand, it looks
+ * checked and isn't. Nobody but the user merges it then. Elsewhere a skipped check is the project's own choice: null.
+ */
+export function skippedChecks(root: string, rollup: readonly object[]): string | null {
+  const names = draftSkippers(root).length === 0 ? [] : checksOf(rollup).filter((c) => c.shown === "skipped").map((c) => c.name);
+  return names.length === 0 ? null : `${names.slice(0, 10).join(", ")}${names.length > 10 ? ` and ${names.length - 10} more` : ""}`;
 }
 
 /** The view `gh` gave, or null when it isn't the shape the wait reads. */

@@ -46,7 +46,7 @@ import {
   answer, answerThere, checkoutFor, clock, commitFolder, commitOf, fillForm, firstLineOf, freeHere, freshMain, git, inner, itemOf, me, must, programmeRunning, push, REPORT_FORM, requestOptions, sources,
   threadFlag, unfilled, workRoot, type ItemRef, type OwnerOptions, type OwnerResult,
 } from "./owner-common.js";
-import { prWaitCommand } from "./pr-wait.js";
+import { draftSkippers, prWaitCommand, skippedChecks } from "./pr-wait.js";
 import { answerCommand, handoverCommand, withdrawCommand } from "./requests.js";
 import { resultPage } from "./result-page.js";
 import { mainBranch, plain, tip, worktrees } from "./start.js";
@@ -446,13 +446,6 @@ function prOf(run: GhRunner, root: string, branch: string): PrRef | null {
   return found.find((p) => p.state === "OPEN") ?? found.sort((a, b) => b.number - a.number)[0] ?? null;
 }
 
-/** The subject of the newest commit that changed more than the braid's folder, else the item's name; always with the id. */
-function prTitle(root: string, base: string, item: Item): string {
-  const r = git(root, "log", "-1", "--no-merges", "--format=%s", `origin/${base}..HEAD`, "--", ".", ":(exclude)braids");
-  const title = (r.status === 0 ? r.stdout.trim() : "") || item.brief.title;
-  return title.includes(item.brief.id) ? title : `${title} (${item.brief.id})`;
-}
-
 /**
  * Makes the pull request with the owner's report as its text; a later call never rewrites what stands there. It is a draft, so GitHub
  * lets nobody merge it, until `deliver` says it is ready; a plain one where workflows skip drafts. GitHub has no drafts for private projects of a free account: there it is a plain one.
@@ -462,7 +455,7 @@ function makePr(run: GhRunner, root: string, base: string, branch: string, item:
   try {
     const body = join(folder, "body.md");
     writeFileSync(body, text);
-    const create = ["pr", "create", "--base", base, "--head", branch, "--title", prTitle(root, base, item), "--body-file", body];
+    const create = ["pr", "create", "--base", base, "--head", branch, "--title", `${item.brief.title} (${item.brief.id})`, "--body-file", body];
     try {
       gh(run, root, draftSkippers(root).length > 0 ? create : [...create, "--draft"], "can't make the pull request");
     } catch (error) {
@@ -493,15 +486,6 @@ function backToDraft(run: GhRunner, root: string, pr: PrRef): void {
   if (pr.isDraft !== true) {
     run(root, ["pr", "ready", String(pr.number), "--undo"]);
   }
-}
-
-/**
- * The workflows that skip drafts. There a pull request is never a draft: nothing would be checked until it is marked ready, and a check that
- * was skipped looks like one that passed.
- */
-function draftSkippers(root: string): readonly string[] {
-  const dir = join(root, ".github", "workflows");
-  return existsSync(dir) ? readdirSync(dir).filter((f) => /\.ya?ml$/i.test(f) && /\bpull_request\.draft\b/.test(readFileSync(join(dir, f), "utf8"))) : [];
 }
 
 /** The form as `take` and `request-place` show it, before the report is written, and a refusal for a report without its parts. */
@@ -625,6 +609,19 @@ export async function requestReviewCommand(root: string, args: readonly string[]
 
 // ---------------------------------------------------------------- deliver
 
+/** Whether this folder holds more than the pull request at `head`: false no, true only texts of the item's own folder, null anything else. */
+function onlyItsTexts(root: string, folder: string, head: string): boolean | null {
+  const loose = git(root, "-c", "core.quotePath=false", "status", "--porcelain", "--untracked-files=all").stdout.split(/\r?\n/).filter((l) => l !== "").map((l) => l.slice(3).replace(/^"|"$/g, ""));
+  const ahead = commitOf(root, "HEAD") !== head;
+  if (!ahead && loose.length === 0) {
+    return false;
+  }
+  const since = ahead ? git(root, "diff", "--name-only", head, "HEAD") : null;
+  const files = [...loose, ...(since?.stdout.split(/\r?\n/).filter((f) => f !== "") ?? [])];
+  const grown = !ahead || git(root, "merge-base", "--is-ancestor", head, "HEAD").status === 0;
+  return grown && (since === null || since.status === 0) && files.every((f) => f.startsWith(`${folder}/`) && f.endsWith(".md")) ? true : null;
+}
+
 const DELIVER_USAGE = "usage: braid deliver <braid_id> --file <result_page_file>  or, after the yes, braid deliver <braid_id> --merge <commit>";
 
 interface Comment {
@@ -716,7 +713,7 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
   // Before anything is recorded: the request it goes into is public.
   checkPublicText(root, REQUESTS_BRANCH, [["the summary", plainContext]], "nothing changed");
   const at = workRoot(root, t);
-  const { item } = itemAt(at.root, id, "braid deliver");
+  const { item, braid } = itemAt(at.root, id, "braid deliver");
   const review = `braid request-review ${id}`;
   const fail = (why: string): never => {
     throw new UsageError(`${id} not delivered: ${why}; nothing changed`);
@@ -727,8 +724,10 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
   if (ref.state !== "OPEN") {
     fail(`pull request #${ref.number} is ${ref.state.toLowerCase()}${ref.state === "MERGED" ? ` (braid accept ${id} puts that on record)` : ""}`);
   }
-  const head = view(run, at.root, ref.number).headRefOid;
-  if (commitOf(at.root, "HEAD") !== head || git(at.root, "status", "--porcelain").stdout.trim() !== "") {
+  let head = view(run, at.root, ref.number).headRefOid;
+  // A line in the log since the review needs none, and goes out below.
+  const late = onlyItsTexts(at.root, item.folder, head);
+  if (late === null) {
     fail(`your folder isn't what the pull request has (${head.slice(0, 7)}): commit, then ${review}`);
   }
   const unseen = toReview(at.root, last.head, head);
@@ -740,7 +739,7 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
 
   // What the reviewer still wants and the owner didn't do is never merged without a look.
   const agreed = verdictOf(said.body) === "ok";
-  const context = agreed ? plainContext : contextOf(summary, `**The reviewer asked for changes:** ${said.url}. What was done about it is above or answered there.`);
+  const wanted = agreed ? [] : [`**The reviewer asked for changes:** ${said.url}. What was done about it is above or answered there.`];
 
   const page = (foot: string): string => {
     const out = join(artifactsDir(opts.home ?? braidHome()), originRepoName(root), number, letter === null ? "result.html" : `result-${letter}.html`);
@@ -771,6 +770,20 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
     gh(run, at.root, ["pr", "ready", String(ref.number)], `can't mark pull request #${ref.number} as ready`);
   }
 
+  if (late === true) {
+    publishable(at.root, at.branch, item);
+    commitFolder(at.root, item.folder, `docs(braids): log of ${id}`);
+    pushItem(at.root, at.branch, t, braid);
+    const now = must(at.root, "can't read the branch", "rev-parse", "HEAD");
+    // GitHub shows a push a moment later.
+    for (let i = 0; i < 10 && view(run, at.root, ref.number).headRefOid !== now; i++) {
+      await (opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))))(2000);
+    }
+    head = now;
+  }
+  const skipped = skippedChecks(at.root, view(run, at.root, ref.number).statusCheckRollup ?? []);
+  const context = contextOf(summary, [...wanted, ...(skipped === null ? [] : [`**These checks were skipped:** ${skipped}.`])].join("\n\n"));
+
   // A merge asked for an older commit is void now; while it is open nothing new could be asked.
   for (const old of openOn(root, id).filter((r) => r.kind === "review")) {
     const argv = ["withdraw", handleOf(old), "--why", `changed since; asked again at ${head.slice(0, 7)}`];
@@ -779,7 +792,7 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
   const programme = letter === null ? programmeRunning(root, number) : null;
   const accept = ["accept", id, "--head", head, "--review", said.url, ...threadFlag(opts)];
   const from = answerThere(item.brief.body);
-  if (programme === null && agreed && mergesItself(at.root, number, letter)) {
+  if (programme === null && agreed && skipped === null && mergesItself(at.root, number, letter)) {
     const argv = [...accept, "--merge", "--preset"];
     const merged = await inner(opts, argv, () => acceptCommand(at.root, argv.slice(1), acceptOptions(opts)));
     return answer(
@@ -791,11 +804,11 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
   const accepted = letter !== null ? null : await inner(opts, accept, () => acceptCommand(at.root, accept.slice(1), acceptOptions(opts)));
   const hand = ["handover", id, "--head", head, "--context", context, ...(programme === null ? [] : ["--to", "pm"]), ...threadFlag(opts)];
   const handed = await inner(opts, hand, () => handoverCommand(at.root, hand.slice(1), requestOptions(opts)));
-  const told = programme === null ? null : await tellPm(at.root, id, `${id} ${item.brief.title} is delivered and waits for you: ${ref.url}. braid programme take ${programme.slug} says what you may merge.`, opts);
+  const told = programme === null ? null : await tellPm(at.root, id, `${id} ${item.brief.title} is delivered and waits for you: ${ref.url}. braid programme take ${programme.slug} says what you may merge.${skipped === null ? "" : ` These checks were skipped, so the user merges it: ${skipped}.`}`, opts);
   // The recap `handover` prints below its own lines is for the coordinator's message, which the page replaces.
   return answer(
-    [accepted, handed.split("\n\n")[0] ?? "", told, from],
-    `${show(page(programme === null ? `Waits for your merge on the board: ${ref.url}` : `The programme merges it: ${ref.url}`))} and end your turn; ${programme === null ? "the board wakes you with the yes" : "its PM merges it or brings it to the user"}`,
+    [accepted, handed.split("\n\n")[0] ?? "", skipped === null ? null : `These checks were skipped, so the user merges it: ${skipped}.`, told, from],
+    `${show(page(programme === null ? `Waits for your merge on the board: ${ref.url}` : skipped === null ? `The programme merges it: ${ref.url}` : `Waits for your merge, which the programme brings to you: ${ref.url}`))} and end your turn; ${programme === null ? "the board wakes you with the yes" : skipped === null ? "its PM merges it or brings it to the user" : "its PM brings it to the user"}`,
   );
 }
 
