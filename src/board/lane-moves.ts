@@ -147,7 +147,7 @@ export function laneMoveActions(root: string, src: Sources = {}, held?: HeldSeam
       return guarded("Drop", async () => {
         const id = idOf(b, "Drop");
         // Checked here first, so the page names its own field and not the command's flag.
-        checkPublicText(root, REQUESTS_BRANCH, [["the reason", why]]);
+        checkPublicText(root, REQUESTS_BRANCH, [["the reason", why]], undefined, undefined, true);
         return said(await dropCommand(root, [id, "--why", why, ...(b["force"] === true ? ["--force"] : [])], src));
       });
     },

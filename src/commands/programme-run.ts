@@ -1,4 +1,4 @@
-// The PM's commands of a programme: `braid programme take`, `add-braid`, `start-next` and `log`. The plan (`pm/<slug>.md` on `pm/<slug>`) is
+// The PM's commands of a programme: `braid programme take`, `add-braid`, `start-next`, `limit` and `log`. The plan (`pm/<slug>.md` on `pm/<slug>`) is
 // written by them, never by hand, and braids start the way the board's Start does it. Like the owner's commands (src/commands/owner.ts) each
 // may be run again without a second effect and ends with `Next:`.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -8,6 +8,7 @@ import { fetchBranch, writeBranch } from "../braids/gitbranch.js";
 import { addItem, addRow, parsePlan, planPath, type Plan } from "../braids/plan.js";
 import { BY_PM, planBranch } from "../braids/planqueue.js";
 import { checkPublicText } from "../braids/private-text.js";
+import { ownerOf } from "../braids/owners.js";
 import { mainCheckout } from "../braids/repo.js";
 import { loadRequests, type Request } from "../braids/requests.js";
 import { planRuns } from "../braids/sprinters.js";
@@ -18,13 +19,13 @@ import { setSection, slugify } from "../braids/write.js";
 import { readInputs } from "../board/inputs.js";
 import { deriveBoard } from "../board/model.js";
 import { readPlansSync } from "../board/plans.js";
-import { runT3Slow, showThread } from "../board/t3.js";
+import { runT3Slow, showAnswered, showThread, statusOf, type T3Runner } from "../board/t3.js";
 import { recordStatuses } from "./braids.js";
-import { repoSources, startAction } from "./board.js";
+import { repoSources, startAction, startOwner } from "./board.js";
 import { parse, str } from "./edit.js";
 import { answer, answerThere, checkoutFor, commitFolder, commitOf, firstLineOf, freshMain, git, me, must, push, requestOptions, type OwnerOptions, type OwnerResult } from "./owner-common.js";
+import { pmMayDecide } from "./owner-autonomy.js";
 import { makeBraid, sameName, type MadeBraid } from "./owner.js";
-import { programmeCommand } from "./programme.js";
 import { queueCommand } from "./queue.js";
 import { UsageError } from "./usage-error.js";
 
@@ -34,6 +35,8 @@ export interface Starter {
   free(slug: string): Promise<number | null>;
   /** A new thread for the braid, as the board's Start makes it; its link, and a warning when it runs on another model than BRAID.md's. */
   start(number: string): Promise<{ readonly link: string | null; readonly warning: string | null }>;
+  /** A new owner for a started braid whose own thread is gone. */
+  takeOver(number: string): Promise<{ readonly link: string | null; readonly warning: string | null }>;
   /** Sends the text to the braid's own thread; false when it has none. */
   tell(number: string, text: string): Promise<boolean>;
 }
@@ -42,8 +45,10 @@ export type ProgrammeOptions = OwnerOptions & { readonly starter?: Starter };
 
 const USAGE = `usage: braid programme take <programme_name>
        braid programme take --new "<short_title>"
+       braid programme pm [<programme_name>]
        braid programme add-braid <programme_name> "<short_title>" --brief <brief_file> [--after <braid_id>]
        braid programme start-next <programme_name>
+       braid programme limit <programme_name> <number>
        braid programme log <programme_name> "<text>" | --file <plan_file> | --hand-off <file>`;
 
 export async function programmeRunCommand(root: string, args: readonly string[], cwd: string, opts: ProgrammeOptions = {}): Promise<OwnerResult> {
@@ -59,11 +64,17 @@ export async function programmeRunCommand(root: string, args: readonly string[],
   if (sub === "take" && text === undefined && only("new") && (name === undefined) !== (title === undefined)) {
     return title === undefined ? await takeProgramme(root, slug, opts) : newProgramme(root, title, opts);
   }
+  if (sub === "pm" && text === undefined && only()) {
+    return await findPm(root, name === undefined ? null : slug, opts);
+  }
   if (sub === "add-braid" && name !== undefined && text !== undefined && brief !== undefined && only("brief", "after")) {
     return await addBraid(root, slug, text, resolve(cwd, brief), after, opts);
   }
   if (sub === "start-next" && name !== undefined && text === undefined && only()) {
     return await startNext(root, slug, opts);
+  }
+  if (sub === "limit" && name !== undefined && text !== undefined && only()) {
+    return setLimit(root, slug, text);
   }
   if (sub === "log" && name !== undefined && text === undefined && handOff !== undefined && only("hand-off")) {
     return logHandOff(root, slug, resolve(cwd, handOff), opts);
@@ -153,7 +164,7 @@ queue:
   git(root, "branch", "--no-track", `pm/${slug}`, base);
   const out = writeBranch(root, planBranch(slug), () => ({ files: new Map([[path, text]]), message: `docs(pm): ${slug} new programme${BY_PM}` }), { checkedOut: "remote" });
   return answer(
-    [`Programme ${slug}: ${title}`, threadTitleOf(root, title), "Two braids run at once; the user changes that on the board."],
+    [`Programme ${slug}: ${title}`, threadTitleOf(root, title), `Two braids run at once; braid programme limit ${slug} <number> changes that.`],
     `cut the goal into braids and ask the user: braid ask pm/${slug} ...; after the yes: braid programme log ${slug} --file <plan_file>, then braid programme add-braid ${slug} "<short_title>" --brief <brief_file> for each`,
     out.warning === null ? "" : `warning: ${out.warning}\n`,
   );
@@ -217,7 +228,7 @@ async function takeProgramme(root: string, slug: string, opts: ProgrammeOptions)
       rows.length === 0 ? "\nNo braid is open." : `\nBraids (at most ${plan.limit ?? "any number"} at once):\n${rows.join("\n")}`,
       finishedRows.length === 0 ? null : `Done: ${finishedRows.join(", ")}`,
       yours.length === 0 ? null : `\nWaits for you:\n${yours.map((r) => `  ${handleOf(r)} (${r.id}): ${r.text}`).join("\n")}`,
-      `\nWhat you may decide and merge:\n${programmeCommand(root, ["autonomy", slug], (opts.now ?? (() => new Date()))()).trim()}`,
+      `\n${pmMayDecide(root, plan.autonomy, (opts.now ?? (() => new Date()))())}`,
     ],
     plan.rows.length === 0 ? `cut the goal into braids and ask the user; then braid programme log ${slug} --file <plan_file>`
     : yours.length > 0 ? "what waits for you, the oldest first (braid requests <request_name> prints one)"
@@ -226,6 +237,75 @@ async function takeProgramme(root: string, slug: string, opts: ProgrammeOptions)
     : "all its braids are done: let a helper try the whole goal on main as a user would",
     warning,
   );
+}
+
+// ---------------------------------------------------------------- pm
+
+/** The PM's title without the programme's: every PM thread of the project starts with it. */
+const pmTitle = (root: string): string => `🧭 ${titleRepoName(root)} pm: `;
+
+/** `braid programme pm`: where the PM of each running programme is. The plan names its thread; when that one is gone, a thread with the PM's title may be a PM that never ran `take`. */
+async function findPm(root: string, slug: string | null, opts: ProgrammeOptions): Promise<OwnerResult> {
+  const plans = slug === null ? readPlansSync(root).flatMap((p) => (planRuns(p.plan) ? [{ slug: p.slug, plan: planNow(root, p.slug) }] : [])) : [{ slug, plan: planNow(root, slug) }];
+  if (plans.length === 0) {
+    return answer(["No programme runs here."], 'braid programme take --new "<short_title>" starts one');
+  }
+  const t3 = opts.t3 ?? runT3Slow;
+  const listed = await t3(root, ["thread", "list", "--project", mainCheckout(root), "--json"]);
+  const rows = listed.error === undefined && listed.status === 0 ? rowsOf(listed.stdout) : null;
+  if (rows === null) {
+    return answer([...plans.map((p) => `${p.slug}: thread ${p.plan.thread ?? "not recorded"}, as its plan says`), "T3 can't be read, so it isn't known whether it is still there."], "the same again when T3 answers", "", 1);
+  }
+  const lines: string[] = [];
+  const todo: string[] = [];
+  for (const { slug: name, plan } of plans) {
+    const own = plan.thread === null ? null : await showThread(t3, root, plan.thread);
+    const there = own !== null && own.status !== "archived";
+    const link = (id: string, title: string, url: string | null): string => url ?? `${title} (thread ${id})`;
+    lines.push(`Programme ${name}: ${plan.title}`);
+    lines.push(
+      there ? `  PM: ${link(plan.thread ?? "", "", own.link)}, ${own.status === "running" ? "at work" : "idle"}`
+      : plan.thread === null ? "  PM: none recorded"
+      : `  PM: gone. The plan names thread ${plan.thread}, which is ${own === null ? "not in T3" : "archived"}.`,
+    );
+    // Only the programme's own title, so another programme's PM is never offered.
+    const others = rows.filter((r) => r.id !== plan.thread && r.title === `${pmTitle(root)}${plan.title}`);
+    lines.push(...others.map((r) => `  Another thread has the PM's title: ${link(r.id, r.title, r.link)}`));
+    if (!there) {
+      todo.push(others.length > 0 ? `if that thread is the PM, it runs braid programme take ${name}` : `a new thread in the project's folder with "Use the braid-pm skill for the programme ${name}" becomes its PM`);
+    } else if (others.length > 0) {
+      todo.push(`${name} has one PM, the first thread; to move it to the other, that one runs braid programme take ${name}`);
+    }
+  }
+  return answer(lines, todo.length === 0 ? "nothing, the PM is there" : todo.join("; "));
+}
+
+/** The threads `t3 thread list --json` names that aren't archived; null when it can't be read. */
+function rowsOf(stdout: string): { readonly id: string; readonly title: string; readonly link: string | null }[] | null {
+  try {
+    const raw: unknown = JSON.parse(stdout);
+    const list: unknown = Array.isArray(raw) ? raw : (raw as { threads?: unknown } | null)?.threads;
+    return (Array.isArray(list) ? (list as Record<string, unknown>[]) : []).flatMap((t) => {
+      const id = t["threadId"] ?? t["id"];
+      return typeof id !== "string" || typeof t["title"] !== "string" || statusOf(t) === "archived" ? [] : [{ id, title: t["title"], link: typeof t["link"] === "string" ? t["link"] : null }];
+    });
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------- limit
+
+/** How many braids of the programme may run at once. A lower limit stops nothing that runs. */
+function setLimit(root: string, slug: string, given: string): OwnerResult {
+  if (!/^[1-9]\d?$/.test(given)) {
+    throw new UsageError(`the limit is a whole number of braids from 1 to 99; got: ${given}; nothing changed`);
+  }
+  planNow(root, slug);
+  const out = editPlan(root, slug, `limit ${given}`, (text, plan) =>
+    plan.limit === Number(given) ? null : /^limit:/m.test(text) ? text.replace(/^limit:.*$/m, `limit: ${given}`) : text.replace(/^state:/m, `limit: ${given}${text.includes("\r\n") ? "\r\n" : "\n"}state:`),
+  );
+  return answer([out.changed ? `At most ${given} of ${slug} run at once now. What runs goes on.` : "It is that already."], `braid programme start-next ${slug}`, out.warning);
 }
 
 // ---------------------------------------------------------------- log
@@ -237,7 +317,13 @@ function logProgramme(root: string, slug: string, text: string | undefined, file
       throw new UsageError(`can't read ${file}; nothing changed`);
     }
     // It becomes one section of the plan, so its own headings go one level down.
-    const plan = readFileSync(file, "utf8").replace(/^﻿/, "").replace(/\r\n/g, "\n").replace(/^#{1,2}\s+/gm, "### ").trim();
+    const given = readFileSync(file, "utf8").replace(/^﻿/, "").replace(/\r\n/g, "\n");
+    if (/^---\n[^]*?^programme:/m.test(given)) {
+      throw new UsageError(
+        'this is a whole plan file; --file replaces only the section "## Plan". The line, the limit and the decisions have their own commands: braid programme --help; nothing changed',
+      );
+    }
+    const plan = given.replace(/^#{1,2}\s+/gm, "### ").trim();
     publicText(root, slug, "the plan", plan);
     const out = editPlan(root, slug, "plan", (t) => setSection(t, "Plan", plan));
     return answer([out.changed ? `The plan of ${slug} is on record.` : "It says that already."], `braid programme add-braid ${slug} "<short_title>" --brief <brief_file> for each braid, in order`, out.warning);
@@ -352,14 +438,36 @@ async function addBraid(root: string, slug: string, title: string, file: string,
 
 // ---------------------------------------------------------------- start-next
 
+/**
+ * The thread that took the braid, while T3 still has it. The thread list finds an owner by its title only, and one that took the braid in
+ * a thread of another name would get a second owner beside it.
+ */
+export async function standingOwner(root: string, t3: T3Runner, number: string): Promise<string | undefined> {
+  const thread = ownerOf(root, number);
+  if (thread === null) {
+    return undefined;
+  }
+  const r = await t3(root, ["thread", "show", thread, "--json"]);
+  if (!showAnswered(r)) {
+    throw new UsageError(`T3 doesn't say whether the thread of ${number} is still there: ${r.stderr.trim().split("\n")[0] || r.error?.message || "no answer"}`);
+  }
+  if (r.status !== 0) {
+    return undefined; // T3 has no such thread any more
+  }
+  const shown = JSON.parse(r.stdout) as Record<string, unknown>;
+  return statusOf((shown["thread"] ?? shown) as Record<string, unknown>) === "archived" ? undefined : thread;
+}
+
 /** The real starter: one read of the board's inputs for the slots, and the board's own Start. */
 function boardStarter(root: string, opts: ProgrammeOptions): Starter {
   const t3 = opts.t3 ?? runT3Slow;
   const src = repoSources(root, undefined, t3);
   let coordinators: (number: string) => string | undefined = () => undefined;
+  let unread: string | null = null;
   return {
     async free(slug) {
       const { braids, github, t3: read, sig, start } = await readInputs(src);
+      unread = read.status.state === "ok" ? null : read.status.reason;
       coordinators = (n) => (read.coordinators?.get(n) ?? read.idleCoordinators?.get(n))?.id;
       const card = deriveBoard(src.repo, braids, github, read, sig, start).board.programmes.find((p) => p.slug === slug);
       return card === undefined || card.held !== null || card.paused ? 0 : card.limit === null ? null : Math.max(0, card.limit - card.running);
@@ -368,8 +476,12 @@ function boardStarter(root: string, opts: ProgrammeOptions): Starter {
       const out = (await startAction(src, root, t3)({ id: number })) as { link: string | null; warning: string | null };
       return { link: out.link, warning: out.warning };
     },
+    takeOver: (number) => startOwner(src, root, t3, number),
     async tell(number, text) {
-      const thread = coordinators(number);
+      if (unread !== null) {
+        throw new UsageError(`T3's threads can't be read: ${unread}`);
+      }
+      const thread = coordinators(number) ?? (await standingOwner(root, t3, number));
       if (thread === undefined) {
         return false;
       }
@@ -410,13 +522,13 @@ async function startNext(root: string, slug: string, opts: ProgrammeOptions): Pr
     const title = plan.rows.find((r) => r.braid === number)?.title ?? "";
     const go = /send its coordinator "([^]*)"\n/.exec(taken.stderr)?.[1];
     try {
-      const goesOn = /^continue /m.test(taken.stderr) && go !== undefined && (await starter.tell(number, go));
-      if (goesOn) {
+      const begun = /^continue /m.test(taken.stderr);
+      if (begun && go !== undefined && (await starter.tell(number, go))) {
         lines.push(`${number} ${title}: told to go on.`);
         continue;
       }
-      const out = await starter.start(number);
-      lines.push(`${number} ${title}: started${out.link === null ? "" : `, ${out.link}`}.`);
+      const out = await (begun ? starter.takeOver(number) : starter.start(number));
+      lines.push(`${number} ${title}: ${begun ? "goes on with a new owner, its thread was gone" : "started"}${out.link === null ? "" : `, ${out.link}`}.`);
       stderr += out.warning === null ? "" : `warning: ${number}: ${out.warning}\n`;
     } catch (error) {
       queueCommand(root, [number, "--at", "1", "--programme", slug], requestOptions(opts));

@@ -74,3 +74,7 @@ export function writeReport(dir: string, text: string, append: boolean): "wrote"
   writeFileSync(path, `${text}\n`);
   return "wrote";
 }
+
+/** Whether two thread ids name the same thread, also when one has lost its prefix. */
+export const sameThread = (a: string | null | undefined, b: string | null | undefined): boolean =>
+  a != null && b != null && a !== "" && (a === b || (threadShort(a) !== null && threadShort(a) === threadShort(b)));

@@ -13,6 +13,7 @@ import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type Braid
 import { clock, holdingOf, holdingSum, pauseView, switchHolder, usage, type Holding } from "./pause.js";
 import { LONG_MS, longTurnOf, type LongTurn } from "./long.js";
 import type { Fault } from "./climb.js";
+import { CUT_OFF, GO_ON } from "./climb.js";
 import { STATE_VERSION, alarmName, nudgedKey, reachable, toldLine } from "./alarms.js";
 import { GONE, routeOf, throughPm } from "./pm.js";
 import type { PlanRead } from "./plans.js";
@@ -390,7 +391,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const pmThread = thread !== null && pmState !== null && pmState !== "unknown" ? reachable(thread, t3, sig) : null;
   const fault: Fault | undefined = !t3ok ? undefined : {
     name: alarmName(`pm-${read.slug}`, "stall"), key: `${stallKey} stalled`, who: `the PM of ${read.slug}`, title: "Stalled", stall: true, selfPm: true, slug: read.slug, ...(thread === null ? {} : { thread }),
-    wrong: "looks idle: no braid running, no open request, no hold", todo: "Go on with the next step, or open a request or wait and end your turn.",
+    wrong: "looks idle: no braid running, no open request, no hold", todo: pmState === "interrupted" ? CUT_OFF : GO_ON,
     agents: [{ role: "pm", thread: pmThread }], marks: { pm: nudgedKey(stallKey) },
   };
   // What a nudge is re-armed by: a braid started, stopped or finished, a request or wait opened or ended, a hold, the plan's line or
@@ -409,8 +410,8 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     name: alarmName(`pm-${read.slug}`, "long"), key: `${stallKey} long`, who: read.slug, title: "Long turn", since: long.past ?? long.since, after: long.past === undefined ? LONG_MS : 0,
     wrong: long.text, todo: "", agents: [], slug: read.slug, thread: long.thread, run: long.run,
   };
-  raise(stallKey, "long", long !== null, longFault);
-  const longNeed: Need | null = long === null ? null : { kind: "long turn", text: long.text, verb: "for", age: age(long.since, sig.now), since: long.since, key: null, pr: null, who: null, more: 0, by: "pm", link: long.link ?? link, ...toldLine(sig, longFault) };
+  raise(stallKey, "long", long?.working === true ? null : long !== null, longFault);
+  const longNeed: Need | null = long === null ? null : { kind: "long turn", text: long.text, verb: "for", age: age(long.since, sig.now), since: long.since, key: null, pr: null, who: null, more: 0, by: "pm", link: long.link ?? link, ...(long.working === true ? {} : toldLine(sig, longFault)) };
   const t3Need = pmNeedsYou(theirs);
   const need = over ? null : (askedNow ?? t3Need ?? longNeed ?? stall);
   const pmWords = pmState === null ? "PM thread not known" : pmState === "unknown" ? "the PM thread is gone" : `PM thread ${pmState}`;

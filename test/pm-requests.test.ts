@@ -131,8 +131,8 @@ test("a paused or held braid never escalates a request to the PM", () => {
 const braidOf = (strands: boolean): any => ({
   number: "0001",
   folder: "braids/0001-a",
-  brief: { id: "0001", title: "A", status: "In Progress", labels: [], dependencies: [] },
-  strands: strands ? [{ letter: "A", folder: "braids/0001-a/A", brief: { id: "0001/A", title: "S", status: "In Progress", labels: [], dependencies: [] } }] : [],
+  brief: { id: "0001", title: "A", status: "In Progress", labels: [], dependencies: [], body: "" },
+  strands: strands ? [{ letter: "A", folder: "braids/0001-a/A", brief: { id: "0001/A", title: "S", status: "In Progress", labels: [], dependencies: [], body: "" } }] : [],
 });
 
 test("a braid card shows its strand's PM line; the braid's own request to the PM leaves the card's lane alone", () => {
@@ -471,7 +471,7 @@ test("0069/A: a story accepted with its PR open and a review forwarded by the PM
 
 test("0075/B fix round: a strand stamped Done by an older CLI whose PR the lookup missed keeps its forwarded review: To Review, as before 0075 (0068, 0069/A)", () => {
   const forwarded = request("review", 5, { pr: 7, to: "user", forwarded: ago(1), note: "live check passed · merge PR #7" });
-  const braid = { number: "0001", folder: "braids/0001-x", source: null, brief: { id: "0001", title: "T", status: "In Progress", labels: [], dependencies: [], related: [], order: null, delivery: "epic", autonomy: null, sections: [] }, strands: [{ letter: "A", folder: "braids/0001-x/A-a", source: null, brief: { id: "0001/A", title: "A", status: "Done", labels: [], dependencies: [], related: [], order: 1, delivery: "epic", autonomy: null, sections: [] } }] };
+  const braid = { number: "0001", folder: "braids/0001-x", source: null, brief: { id: "0001", title: "T", status: "In Progress", labels: [], dependencies: [], body: "", related: [], order: null, delivery: "epic", autonomy: null, sections: [] }, strands: [{ letter: "A", folder: "braids/0001-x/A-a", source: null, brief: { id: "0001/A", title: "A", status: "Done", labels: [], dependencies: [], body: "", related: [], order: 1, delivery: "epic", autonomy: null, sections: [] } }] };
   const card = model.toCard(braid, gh(), t3(), sig([forwarded]));
   assert.deepEqual([card.strands[0].status, card.strands[0].lane], ["Planned", "To Do"]);
   // Without the request, the stored Done reads Done, as before.
@@ -479,7 +479,7 @@ test("0075/B fix round: a strand stamped Done by an older CLI whose PR the looku
 });
 
 test("0078/G: a stored Done whose PR the lookup missed, its review with the PM or forwarded under a programme: a braid with strands reads Working, a story To Do", () => {
-  const brief = (id: string, status: string) => ({ id, title: "T", status, labels: [], dependencies: [], related: [], order: 1, delivery: "epic", autonomy: null, sections: [] });
+  const brief = (id: string, status: string) => ({ id, title: "T", status, labels: [], dependencies: [], body: "", related: [], order: 1, delivery: "epic", autonomy: null, sections: [] });
   const goal: any = { number: "0001", folder: "braids/0001-x", source: null, brief: brief("0001", "Done"), strands: [{ letter: "A", folder: "braids/0001-x/A-a", source: null, brief: brief("0001/A", "Done") }] };
   const story: any = { ...goal, strands: [] };
   const withPm = request("review", 5, { id: "0001", pr: 7 });

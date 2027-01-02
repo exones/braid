@@ -122,16 +122,15 @@ function braidHere(root: string, number: string): Braid | undefined {
   }
 }
 
-/** The PM's thread: named by the braid's brief (`PM-run (thread <id>)`), its sprinter's launch, or the running programme it is a row of; null without one. */
+/** The PM's thread: the one the running programme's plan names, as the PM may have moved to another since the brief was written; else the one of the braid's brief (`PM-run (thread <id>)`) or of its sprinter's launch; null without one. */
 export function pmOfBraid(root: string, id: string): string | null {
   const braid = braidOf(root, id.slice(0, 4));
   if (braid === undefined) {
     return null;
   }
-  // The brief's line wins; else the PM a sprinter of the braid was launched under (0134), the newest launch when several.
-  const named = PM_RUN.exec(braid.brief.body)?.[1] ?? sprinterLinks(loadReviews(root)).get(braid.number)?.pm;
-  // Neither says it: the running programme whose rows hold the braid, as the board ties it (`braid take` writes no such line).
-  return named ?? readPlansSync(root).find((p) => planRuns(p.plan) && p.plan.rows.some((r) => r.braid === braid.number && r.state !== "dropped"))?.plan?.thread ?? null;
+  const now = readPlansSync(root).find((p) => planRuns(p.plan) && p.plan.rows.some((r) => r.braid === braid.number && r.state !== "dropped"))?.plan?.thread;
+  // No plan says it: the brief's line, else the PM a sprinter of the braid was launched under (0134), the newest launch when several.
+  return now || (PM_RUN.exec(braid.brief.body)?.[1] ?? sprinterLinks(loadReviews(root)).get(braid.number)?.pm ?? null);
 }
 
 /**

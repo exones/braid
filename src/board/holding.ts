@@ -14,9 +14,10 @@ import { clickMade, clickStep, onClick } from "../braids/gitbranch.js";
 import { factsIn, goAll, goBraid, holdAll, holdBraid, holdsOf, openBraids, stillHeld, type HoldInput } from "../braids/holds.js";
 import { askAgain, askWhich, finishRelease, holdProgramme, idleBraids, letOnly, releaseProgramme, switchesBut, switchesOver, type Idle } from "./switch.js";
 import { claimOwed, knownPauses, oweGo, owedGoes, reasonOf, settleOwed, type Owed, type Pause, type PauseTarget } from "../braids/pauses.js";
+import { sameThread } from "../braids/logs.js";
 import { openRequest } from "../braids/requests.js";
 import { holderOf } from "./pause.js";
-import { limitReaches, releasedText, reportUnreached } from "./released.js";
+import { ARCHIVED, limitReaches, releasedText, reportUnreached } from "./released.js";
 import { deliver } from "./deliver.js";
 import { runningOf } from "./holdall.js";
 import type { BoardData } from "./model.js";
@@ -272,9 +273,10 @@ export function oweAll(root: string, held: readonly Pause[], snapshot: T3 | unde
 
 /**
  * The go texts of these released holds (0086/E), sent through the seam: each counted thread that was told of the hold (not one whose
- * send failed) and the braid's coordinator get theirs; each PM, the programme's or the one whose plan lists the braid, one text.
+ * send failed) and the braid's coordinator get theirs; each PM, the programme's or the one whose plan lists the braid, one text, unless
+ * it is the PM's own thread that releases them (`caller`): the command's output says the same.
  */
-export async function sendGo(t3: T3Runner, root: string, released: readonly Pause[], programme: string | null, snapshot: T3 | undefined, data: BoardData | null, pmOfProgramme: string | null, stays: readonly string[] = [], held: ReadonlySet<string> = new Set(), gh?: GhRunner, backlog: false | { readonly who: "user" | null } = false, placed?: readonly GoPlace[]): Promise<GoReply> {
+export async function sendGo(t3: T3Runner, root: string, released: readonly Pause[], programme: string | null, snapshot: T3 | undefined, data: BoardData | null, pmOfProgramme: string | null, stays: readonly string[] = [], held: ReadonlySet<string> = new Set(), gh?: GhRunner, backlog: false | { readonly who: "user" | null } = false, placed?: readonly GoPlace[], caller: string | null = null): Promise<GoReply> {
   // A braid another hold still holds (its programme's, Hold all's) stays held, so nobody is told they are free (0086/F).
   const holds = (p: Pause): boolean => held.has(p.braid);
   // Any release tells a never started braid to start nothing, and wakes nobody for a Done or Dropped one (0182, 0097/M, 0190/N).
@@ -299,8 +301,8 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
       failed.push({ ...t, reason: "the hold file is unreadable" });
       return false;
     }
-    // One retry inside `deliver`; a thread that still can't be reached (an archived one never can) is reported, never silently dropped.
-    const out = await deliver(t3, root, t.thread, words);
+    // One retry inside `deliver`; a thread that still can't be reached is reported, never silently dropped. An archived one never can be, so nothing is sent.
+    const out = snapshot?.states?.get(t.thread) === "archived" ? { ok: false as const, reason: ARCHIVED } : await deliver(t3, root, t.thread, words);
     if (out.ok) {
       told.push(t);
     } else {
@@ -357,6 +359,10 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
   }
   for (const [pm, braids] of pms) {
     const all = [...new Set(braids)].sort();
+    if (sameThread(pm, caller)) {
+      settleOwed(root, all, pm);
+      continue;
+    }
     const limited = gone.flatMap((p) => (all.includes(p.braid) && p.limit?.provider != null ? [{ braid: p.braid, provider: p.limit.provider }] : []));
     await send({ item: braids.join(",") || `pm/${programme ?? ""}`, kind: "pm", thread: pm }, backlog ? pmBacklogText(all, backlog.who) : pmGoText(all, programme, "user", limited, line.filter((l) => all.includes(l.braid))), all);
   }
@@ -367,7 +373,7 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
     const missed = new Set(freed.flatMap((p) => (p.replies?.failed ?? []).map((thread) => `${p.braid} ${thread}`)));
     settleOwed(root, freed.map((p) => p.braid), null, false, (o) => missed.has(`${o.braid} ${o.thread}`));
   }
-  const fyi = reportUnreached(root, { failed, viaCoordinator: via });
+  const fyi = reportUnreached(root, { failed, viaCoordinator: via }, [...pms].find(([, braids]) => braids.includes(failed[0]?.item.slice(0, 4) ?? ""))?.[0] ?? pmOfProgramme);
   const say = over.map((b) => `${b} is ${idle.get(b) === "dropped" ? "dropped" : "done"}: its hold is cleared, nothing to start`).join(" · ");
   const said = [
     ...(say === "" ? [] : [say]),

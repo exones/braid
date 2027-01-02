@@ -75,8 +75,8 @@ test("an older braid reads a queued record as a timed wait: no request to the us
 // The PM's eight cases of 2026-12-07, on made-up braids: two running, one on the PM, four for the PM's go, one held.
 const NOW = new Date("2026-12-07T16:40:00Z");
 const ago = (m: number) => new Date(NOW.getTime() - m * 60_000).toISOString();
-const story = (number: string, status = "In Progress"): any => ({ number, folder: `braids/${number}-x`, brief: { id: number, title: `T ${number}`, status, labels: [], dependencies: [] }, strands: [] });
-const goal = (number: string, statuses: string[]): any => ({ ...story(number), strands: statuses.map((s, i) => ({ letter: String.fromCharCode(65 + i), folder: `braids/${number}-x/${i}`, brief: { id: `${number}/${String.fromCharCode(65 + i)}`, title: "S", status: s, labels: [], dependencies: [] } })) });
+const story = (number: string, status = "In Progress"): any => ({ number, folder: `braids/${number}-x`, brief: { id: number, title: `T ${number}`, status, labels: [], dependencies: [], body: "" }, strands: [] });
+const goal = (number: string, statuses: string[]): any => ({ ...story(number), strands: statuses.map((s, i) => ({ letter: String.fromCharCode(65 + i), folder: `braids/${number}-x/${i}`, brief: { id: `${number}/${String.fromCharCode(65 + i)}`, title: "S", status: s, labels: [], dependencies: [], body: "" } })) });
 const pr = (number: number, checks = "passing"): any => ({ number, url: "u", state: "open", checks, head: "abc", base: "main" });
 const queued = (id: string, minutes: number, until: string | null, text: string): any => Rec.newRecord({ id, kind: "question", text, at: ago(minutes), thread: `co-${id}`, to: "self", doneWhen: until === null ? "queued" : `time:${until}`, queue: { for: "pm", until }, code: `q-q${id}` });
 const hold: any = { braid: "0308", reason: "hold", words: "postpone until after the release", provider: null, window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, thread: "t", by: "pm", who: "user", waitsFor: null, at: ago(2 * 1440) };

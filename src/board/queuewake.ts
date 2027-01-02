@@ -106,7 +106,7 @@ export function waitersOf(projects: readonly { readonly name: string; readonly r
 
 /** The message of a free place, to the PM of the programme whose turn it is. */
 export const placeMessage = (t: { readonly provider: string; readonly programme: string; readonly braid: string; readonly started: boolean }): string =>
-  `Queue: a place is free on ${t.provider}; the next is ${t.braid} of pm/${t.programme} (${t.started ? "already started" : "new"}): braid queue --take --programme ${t.programme}. It is kept for 30 minutes, then another programme may get it.`;
+  `Queue: a place is free on ${t.provider}; the next is ${t.braid} of pm/${t.programme} (${t.started ? "already started" : "new"}): braid programme start-next ${t.programme}. It is kept for 30 minutes, then another programme may get it.`;
 
 export function queueWaker(t3: T3Runner, limited: (root: string) => boolean = coordinatorLimited, gate: Omit<GateOptions, "now"> = {}): Waker {
   /** The last line seen per programme in this run. */

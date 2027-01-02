@@ -839,13 +839,17 @@ test("0156: a go that fails once is retried; a thread that stays unreachable (ar
   const note = gone.sends.filter((s) => s.thread === "co-a" && s.input.includes("work-a"));
   assert.equal(note.length, 1);
   assert.match(note[0]?.input ?? "", /^Go from the user: braid 0061's hold is released, but the go text could not reach 0061\/A \(thread work-a\)/);
+  assert.doesNotMatch(out, /the board shows it as an FYI/, "nobody works in an archived thread, so the user is told nothing");
+  assert.deepEqual(loadRequests(gone.root).filter((r: any) => r.kind === "look"), []);
 });
 
 test("0156: a queued go counts as delivered, and resume fails (exit 1) only when no thread got the go", async () => {
   const queued = await goWith(() => ({ status: 1, stderr: "queued", queued: true }));
   assert.match(await queued.call(), /sent the go text to 3 threads\n$/, "queued is delivered, not a failure");
-  const none = await goWith(() => ARCHIVED);
+  const none = await goWith(() => ({ status: 1, stderr: "connect ECONNREFUSED" }));
   await assert.rejects(none.call(), /no thread got the go text:[\s\S]*not told: /);
+  const left = await goWith(() => ARCHIVED);
+  assert.match(await left.call(), /not told: 0061 coordinator \(co-a\)[\s\S]*\nNobody works there any more; a new agent goes on with it\.\n$/, "an archived thread is the normal end of an older agent, no failure");
   const co = await goWith((t) => (t === "co-a" ? ARCHIVED : null));
   const out = await co.call();
   assert.match(out, /not told: 0061 coordinator \(co-a\)/);
@@ -863,7 +867,7 @@ test("0156: an unreachable thread shows on the board as an FYI with ids and fixe
   assert.equal(fyi.length, 1, "one FYI request was opened (it would be 0 had openRequest failed silently)");
   assert.equal(handleOf(fyi[0]), handle);
   const said = `${fyi[0].text}\n${fyi[0].context}`;
-  assert.match(said, /0061\/A worker thread work-a couldn't be reached \(the send failed twice\); the coordinator thread co-a was told instead/);
+  assert.match(said, /0061\/A worker \(thread work-a\): its coordinator was told instead \(thread co-a\)[\s\S]*\*\*What to do:\*\* nothing/);
   assert.doesNotMatch(said, /Users|someone|tailnet|host-box|failed at/, "no path or host name from T3's reason reaches the public request");
 });
 

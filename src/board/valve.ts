@@ -341,17 +341,17 @@ export function handoffMessage(w: Watched, trigger: Trigger, lim: ValveLimits, c
     trigger === "size"
       ? `your thread is past ${thousands(lim.items)} items, so every wake re-reads a long history`
       : `your context is over ${tokens(lim.context)} tokens and idle for ${minutes(lim.idleMs)} minutes; once its prompt cache expires, an hour after the last activity, the next wake re-reads all of it uncached`;
-  const where = w.kind === "pm" ? `a new file in pm/${w.who}/handoffs/ on the branch pm/${w.who}, named in the plan Resuming note, committed and pushed` : `in one call, braid handoff ${w.who} --moment limit --file - with the text on standard input, which writes and pushes it; commit no file`;
+  const where = w.kind === "pm" ? `braid programme log ${w.who} --hand-off with a file, which writes and pushes it` : `in one call, braid handoff ${w.who} --moment limit --file - with the text on standard input, which writes and pushes it; commit no file`;
   const then = canRestart
     ? "The board starts your fresh session once the hand-off is on record, so open no fresh-session request for it; tell the PM, if any, only that it was written."
-    : "The board cannot start a fresh session here (not signed in to T3), so open the fresh-session request as the reference says.";
-  return `From the board: ${why}. Write your hand-off now, as the hand-off reference of the braid skill says (${where}), then end your turn. ${then}`;
+    : "The board cannot start a fresh session here (not signed in to T3), so ask the user with braid ask to start one.";
+  return `From the board: ${why}. Write your hand-off now, as Resuming in your skill says (${where}), then end your turn. ${then}`;
 }
 
 /** The fresh session's first message: the hand-off reference's resume text. */
 export function resumeMessage(w: Watched, handoff: string | null): string {
   if (w.kind === "pm") {
-    return `Fresh session for programme ${w.who}. Reread your skills (braid-pm), check out the branch pm/${w.who} in a worktree and do "Resuming" from its plan file and pm/${w.who}/handoffs/${handoff ?? "<newest>"} (only that one); continue from its Next; don't redo finished work.`;
+    return `Fresh session for programme ${w.who}. Reread your skills (braid-pm), run braid programme take ${w.who} (prints the plan and the newest hand-off, ${handoff ?? "the newest file"}) and continue from there; don't redo finished work.`;
   }
   const ask = w.programme === null ? "ask the user" : "ask the PM";
   return `Fresh session for braid ${w.who}. Reread your skills (braid), run braid view ${w.who} and braid handoff ${w.who} (prints the newest hand-off, ${handoff ?? "the newest file"}, from wherever the braid lives, so it works on the main checkout; only that one, not the older ones); continue from its next step; don't redo finished work; ${ask} if anything is unclear.`;

@@ -414,7 +414,7 @@ test("while the places are known no message says a slot is free; the PM whose tu
   wake = Qw.queueWaker(t.run, () => false, { home });
   await refresh(p, wake);
   await refresh(p, wake);
-  assert.deepEqual(t.sent, [["thread", "send", PM, `Queue: a place is free on ${PROVIDER}; the next is 0003 of pm/demo (new): braid queue --take --programme demo. It is kept for 30 minutes, then another programme may get it.`]]);
+  assert.deepEqual(t.sent, [["thread", "send", PM, `Queue: a place is free on ${PROVIDER}; the next is 0003 of pm/demo (new): braid programme start-next demo. It is kept for 30 minutes, then another programme may get it.`]]);
   assert.deepEqual(turnsIn(home), [["0003", "told"], ["0003", "new"]], "the other project's turn is its own waker's");
   State.updatePace((pace: any) => ({ pace: { ...pace, mode: "shadow" }, result: undefined }), home);
   Q.queueCommand(p.w.root, ["4"], p.opts);

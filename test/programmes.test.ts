@@ -322,7 +322,7 @@ test("a held plan holds its braids: they wait in Queued, held with their program
   assert.deepEqual([...pauses.keys()], ["0001"], "a done row isn't held");
   assert.equal(pauses.get("0001").reason, "hold");
   assert.equal(pauses.get("0001").words, "wait for the account");
-  const braid = { number: "0001", folder: "braids/0001-a", brief: { id: "0001", title: "A", status: "In Progress", labels: [], dependencies: [] }, strands: [] };
+  const braid = { number: "0001", folder: "braids/0001-a", brief: { id: "0001", title: "A", status: "In Progress", labels: [], dependencies: [], body: "" }, strands: [] };
   const sig = { now: NOW, requests: new Map(), alarm: signals.brokeClock({ "0001 stalled": ago(30) }, NOW).alarm, plans, pauses };
   const board = model.toBoard("agento", [braid], gh(), t3("idle"), sig);
   const c = board.braids[0];
@@ -370,7 +370,7 @@ test("the filter keeps ?projects= and the route opens a programme's details", ()
 
 test("a programme's request is pushed from the panel; a braid it runs sends no Done push", () => {
   const sig = { now: NOW, requests: new Map(), programmes: [{ id: "pm/working-product", kind: "action", by: "pm", text: "protect main", at: ago(1), thread: PM }], alarm: () => null, plans: [read()] };
-  const braid = (n: string) => ({ number: n, folder: `braids/${n}-a`, brief: { id: n, title: `B${n}`, status: "Done", labels: [], dependencies: [] }, strands: [] });
+  const braid = (n: string) => ({ number: n, folder: `braids/${n}-a`, brief: { id: n, title: `B${n}`, status: "Done", labels: [], dependencies: [], body: "" }, strands: [] });
   const board = model.toBoard("agento", [braid("0001"), braid("0009")], gh(), t3("idle"), sig);
   const pushes = message.pushesOf(board);
   const ask = pushes.find((p: any) => p.item === "pm/working-product");
@@ -380,7 +380,7 @@ test("a programme's request is pushed from the panel; a braid it runs sends no D
 });
 
 test("a PM ask next to a coordinator's handover: the card waits for you, with the review and Merge still there", () => {
-  const braid = { number: "0001", folder: "braids/0001-a", brief: { id: "0001", title: "A", status: "In Progress", labels: [], dependencies: [] }, strands: [] };
+  const braid = { number: "0001", folder: "braids/0001-a", brief: { id: "0001", title: "A", status: "In Progress", labels: [], dependencies: [], body: "" }, strands: [] };
   const head = "a".repeat(40);
   const github = { status: { state: "ok" }, prs: new Map([["0001", { number: 7, url: "u", state: "open", checks: "passing", base: "main", branch: "braid/0001-a", head }]]) };
   const review = { id: "0001", kind: "review", text: "review PR #7", at: ago(30), thread: "coord", pr: 7, head };

@@ -28,7 +28,8 @@ import { UsageError } from "./usage-error.js";
 import { ciAll, ciChecks, read, type Sources, type World } from "./coordinate.js";
 import { parse, readText, str } from "./edit.js";
 import { runMergeGate } from "./mergegate.js";
-import { mainBranch } from "./start.js";
+import { draftSkippers, skippedChecks } from "./pr-wait.js";
+import { mainBranch, worktrees } from "./start.js";
 
 const REMOTE = "origin";
 
@@ -671,6 +672,18 @@ function presetAllows(root: string, w: World, t: Target): void {
   needsCi(root, t, `preset ${name}`);
 }
 
+/** A merge nobody asked the user about needs checks that ran: where a workflow skips drafts, a skipped one looks passed. */
+function checksRan(run: GhRunner, root: string, t: Target, pr: { readonly number: number; readonly state: string; readonly branch?: string } | undefined): void {
+  if (pr?.state !== "open") {
+    return;
+  }
+  const at = worktrees(root).find((x) => pr.branch !== undefined && x.branch === pr.branch)?.path ?? root;
+  const skipped = draftSkippers(at).length === 0 ? null : skippedChecks(at, view(run, root, pr.number).statusCheckRollup ?? []);
+  if (skipped !== null) {
+    throw new UsageError(`${t.id} not merged: these checks were skipped: ${skipped}, so the user merges it (a PM brings it to them: braid forward ${t.id} --note "<your_remark_in_one_line>"); nothing changed`);
+  }
+}
+
 /** The refusal of a merge under a preset when BRAID.md names no CI to wait for; it names the fix. */
 function needsCi(root: string, t: Target, what: string): void {
   if (ciChecks(root).length === 0 && !ciAll(root)) {
@@ -749,7 +762,7 @@ function programmeAllows(root: string, w: World, t: Target, at: Date): Programme
 }
 
 
-/** Accepts an item, closing what the user never saw (`userSees` says which); a request the user can see refuses the accept. */
+/** Accepts an item, closing what the user never saw (`userSees` says which); a request the user can see refuses the accept, but for an FYI, which stays open. */
 export async function acceptCommand(root: string, args: readonly string[], opts: DoneOptions = {}): Promise<string> {
   const seen: Seen = { holds: awaited };
   const out = await acceptItem(root, args, opts, seen);
@@ -839,13 +852,17 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   const paused = pausedOrHeld(root, number, readPlansSync(root));
   seen.holds = (r) => userSees(r, new Date(), w.t3, paused);
   const fetched = fetchBranch(root, REQUESTS);
-  const held = awaitedOn(root, t.id, seen.holds);
+  // An FYI blocks nothing: it stays open for the user, past the merge too.
+  const held = awaitedOn(root, t.id, seen.holds).filter((r) => r.kind !== "look");
   if (held.length > 0) {
     throw new UsageError(`${t.id} not accepted: ${held.length === 1 ? "a request is" : `${held.length} requests are`} still open for the user: ${held.map(heldLine).join(", ")}. Wait for the answer (record a clear reply with braid answer). A stale one is withdrawn with a reason, braid withdraw <name> --why <reason> (the PM's is the PM's to withdraw), so the user sees why; the user's Dismiss closes it too; nothing changed`);
   }
   if (merge) {
     // The same fetch: nothing happens between the two checks.
     answersHeard(root, t, fetched);
+  }
+  if (values["preset"] === true || values["programme"] === true) {
+    checksRan(run, root, t, w.github.prs.get(t.key));
   }
   if (values["preset"] === true) {
     presetAllows(root, w, t);

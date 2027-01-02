@@ -26,12 +26,12 @@ ECC is a Claude Code plugin, now running on 7 harnesses, that bundles agents, sk
 | [braid/SKILL.md](../../.agents/skills/braid/SKILL.md) (coordinator) | 6,537 |
 | [braid-pm/SKILL.md](../../.agents/skills/braid-pm/SKILL.md) | 3,193 |
 | [braid-worker/SKILL.md](../../.agents/skills/braid-worker/SKILL.md) | 2,439 |
-| [braid/references/workflow.md](../../.agents/skills/braid/references/workflow.md) | 1,938 |
-| [braid/assets/brief.md](../../.agents/skills/braid/assets/brief.md) | 1,382 |
+| [braid/references/workflow.md](../../docs/workflow.md) | 1,938 |
+| [braid/assets/brief.md](../../docs/braids-format.md) | 1,382 |
 | [braid-researcher/SKILL.md](../../.agents/skills/braid-researcher/SKILL.md) | 952 |
-| [braid/references/autonomy.md](../../.agents/skills/braid/references/autonomy.md) | 819 |
+| braid/references/autonomy.md | 819 |
 | [braid-reviewer/SKILL.md](../../.agents/skills/braid-reviewer/SKILL.md) | 776 |
-| [braid/references/limits.md](../../.agents/skills/braid/references/limits.md) | 549 |
+| braid/references/limits.md | 549 |
 | [braid/references/stop-cases.md](../../.agents/skills/braid/references/stop-cases.md) | 503 |
 
 - **The coordinator skill** grew from 1,903 words on 2026-11-11 to about 6,500 on 2026-11-30 (git history), which looks like a rule added per incident [I]. It is larger than ECC's largest skill (6,379) and 6.3 times ECC's median.
@@ -88,7 +88,7 @@ ECC is a Claude Code plugin, now running on 7 harnesses, that bundles agents, sk
    - Effort: M, item by item.
 3. **A light path for small items.**
    - ECC: [LANE-RULES.md](https://github.com/affaan-m/ECC/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/docs/LANE-RULES.md).
-   - braid: [braid-worker/SKILL.md](../../.agents/skills/braid-worker/SKILL.md) plus [brief.md](../../.agents/skills/braid/assets/brief.md) and [stop-cases.md](../../.agents/skills/braid/references/stop-cases.md) come to about 4,300 words.
+   - braid: [braid-worker/SKILL.md](../../.agents/skills/braid-worker/SKILL.md) plus [brief.md](../../docs/braids-format.md) and [stop-cases.md](../../.agents/skills/braid/references/stop-cases.md) come to about 4,300 words.
    - Change: for tier S, the gate plus a report of under 300 words, and log entries only for surprises.
    - Effort: S.
 4. **Reviewer rules against invented findings.**
@@ -98,7 +98,7 @@ ECC is a Claude Code plugin, now running on 7 harnesses, that bundles agents, sk
    - Effort: S.
 5. **One tier table that decides the ceremony.**
    - ECC: [orch-pipeline](https://github.com/affaan-m/ECC/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/orch-pipeline/SKILL.md).
-   - braid: tiers live in [workflow.md](../../.agents/skills/braid/references/workflow.md), but proof designs, the docs box, logs and capture rules are spread over several files.
+   - braid: tiers live in [workflow.md](../../docs/workflow.md), but proof designs, the docs box, logs and capture rules are spread over several files.
    - Effort: S–M.
 6. **A length check in the gate.**
    - ECC's CI checks references ([skill-references.js](https://github.com/affaan-m/ECC/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/scripts/ci/skill-references.js)) but not length, so this would be stricter than ECC.

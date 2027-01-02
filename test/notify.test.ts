@@ -1,7 +1,7 @@
 // braid notify and the board's notifier: a temporary home and a fake sender, never the network or the real ~/.braid.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
@@ -265,6 +265,19 @@ test("braid notify send pushes the PM's line opening its thread, and never print
   const push = ok.f.sent[0]?.push as PushIn;
   assert.deepEqual(push, { title: "agento pm/dev-machine: the PM", body: "Digest: 2 done, 1 running; 3 merges wait for you", tags: ["compass"], priority: "high", thread: `t3code://threads/env-1/${pm}`, sequence: "braid-agento-pm-dev-machine-send" });
   assert.deepEqual(sender.ntfyBody(CFG, push), { topic: CFG.topic, title: push.title, message: push.body, tags: ["compass"], priority: 4, actions: [{ action: "view", label: "Thread", url: push.thread }], sequence_id: "braid-agento-pm-dev-machine-send" });
+
+  // The programme alone is enough: its plan names the PM's thread.
+  await assert.rejects(send(["Digest", "--programme", "dev-machine"]), /no plan pm\/dev-machine that names its PM's thread/);
+  const git = (...a: string[]) => execFileSync("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a]);
+  git("init", "-q");
+  git("checkout", "-q", "-b", "pm/dev-machine");
+  mkdirSync(join(root, "pm"));
+  writeFileSync(join(root, "pm/dev-machine.md"), `---\nprogramme: dev-machine\ntitle: Dev machine\ngoal: G\nthread: ${pm}\nstate: running\nrows:\n  - P1 | - | Later | planned\n---\n`);
+  git("add", "-A");
+  git("commit", "-q", "-m", "docs(pm): plan");
+  const byName = await send(["Digest", "--programme", "dev-machine"]);
+  assert.equal(byName.out, "Sent to ntfy.example.\n");
+  assert.equal(byName.f.sent[0]?.push.thread, `t3code://threads/env-1/${pm}`);
 
   const plain = await send(["x".repeat(250), "--thread", "unknown-thread"]);
   const p2 = plain.f.sent[0]?.push as PushIn;

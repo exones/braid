@@ -1,13 +1,13 @@
 ---
 name: braid-experimenter
-description: Make a measurement or comparison trustworthy - like-for-like setup, a checked quiet machine, the noise measured first as an A/A run, equivalence checks that compare something, a verdict that may be "can't decide", and a record someone else can repeat. Use alongside braid-worker or braid-reviewer on a braid item labelled experiment (performance, memory, output equivalence, before/after); not for ordinary code items.
+description: Make a measurement or comparison trustworthy - like-for-like setup, a checked quiet machine, the noise measured first as an A/A run, equivalence checks that compare something, a verdict that may be "can't decide", and a record someone else can repeat. Use alongside braid or braid-reviewer when a braid measures or compares (performance, memory, output equivalence, before/after); not for ordinary code.
 ---
 
 # Braid experimenter
 
-Rules for an item that measures or compares: performance, memory, "are the outputs identical", before and after. Load it with [braid-worker](../braid-worker/SKILL.md) to run the experiment, or with [braid-reviewer](../braid-reviewer/SKILL.md) to judge one; it adds to them and replaces nothing.
+Rules for an item that measures or compares: performance, memory, "are the outputs identical", before and after. Load it with [braid](../braid/SKILL.md) to run the experiment, or with [braid-reviewer](../braid-reviewer/SKILL.md) to judge one; it adds to them and replaces nothing.
 
-The worker skill's Evidence rule still applies: measured or `assumed:`/`inferred:`, a readiness table before each run with matching tables on both sides, a check that fails on a known bad case. These rules go beyond it. Each ends with its sources: `[U<n>]` the user's rules, `[S<n>]` and `[M1]` the research, `[L<n>]` field lessons, all listed in [references/sources.md](references/sources.md).
+Say of every claim whether it was measured, `assumed:` or `inferred:`. Before each run write down what has to be equal on both sides, and check it. A check counts only if it fails on a known bad case. Each ends with its sources: `[U<n>]` the user's rules, `[S<n>]` and `[M1]` the research, `[L<n>]` field lessons, all listed in [references/sources.md](references/sources.md).
 
 These rules assume whole-program runs of seconds to hours. To time code that runs in micro- or nanoseconds, let a harness (JMH, BenchmarkDotNet, Criterion, pyperf) do the timing; the run counts below are far too low for it. [S14, S17]
 

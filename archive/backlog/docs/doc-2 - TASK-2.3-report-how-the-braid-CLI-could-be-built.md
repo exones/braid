@@ -144,7 +144,7 @@ repository today has about 2,100 product lines (`src/`) and 4,300 test lines (`t
 | T3 automation, `runs/` records, checkpoints, resuming | 1,000–2,000 | Goal 5; depends on T3's API, the most uncertain |
 | Reports, several agents, running a task from the board | 1,000–2,000 | Goal 6; rough, planned after goal 5 |
 
-In goals (tiers as in [the workflow](../../../.agents/skills/braid/references/workflow.md)): six
+In goals (tiers as in [the workflow](../../../docs/workflow.md)): six
 goals, five of them tier L and one tier M, listed under "Follow-up goals" below.
 
 **Riskiest parts**, in order:

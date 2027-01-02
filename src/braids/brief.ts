@@ -115,6 +115,37 @@ export function parseSections(body: string): Section[] {
   return sections.map(({ title, lines }) => ({ title, text: lines.join("\n").trim() }));
 }
 
+export interface Step {
+  readonly text: string;
+  readonly done: boolean;
+}
+
+/**
+ * The boxes under `## Steps`: how the one agent of an item builds it, ticked as it goes. An indented line right below a box goes on with its
+ * text. What stands in an HTML comment that opens a line (one in a line may be code), and the form's own `<…>`, is no step.
+ */
+export function stepsOf(body: string): Step[] {
+  const steps: { text: string; readonly done: boolean }[] = [];
+  let last: { text: string } | null = null;
+  for (const l of sectionLines(body.replace(/^[ \t]*<!--[\s\S]*?-->/gm, (c) => c.replace(/[^\n]/g, "")))) {
+    if (l.fenced || l.section?.toLowerCase() !== "steps") {
+      last = null;
+      continue;
+    }
+    const box = /^[-*]\s+\[([ xX])\]\s+(.*?)\s*$/.exec(l.text);
+    if (box !== null) {
+      const step = { text: box[2] ?? "", done: box[1] !== " " };
+      steps.push(step);
+      last = step;
+    } else if (last !== null && /^\s+(?![-*+]\s|\d+[.)]\s)\S/.test(l.text)) {
+      last.text += ` ${l.text.trim()}`;
+    } else {
+      last = null;
+    }
+  }
+  return steps.filter((s) => !/^<[^<>]*>$/.test(s.text));
+}
+
 /**
  * Parses a brief.md. `expectedId` is the id the folder implies; the front matter must
  * match it. Every error names `file`.
