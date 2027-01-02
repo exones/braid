@@ -38,8 +38,8 @@ function sig(requests: any[], asks: any[] = [], programmes: any[] = []): any {
 const braidOf = (strands: boolean): any => ({
   number: "0001",
   folder: "braids/0001-a",
-  brief: { id: "0001", title: "A", status: "In Progress", labels: [], dependencies: [] },
-  strands: strands ? [{ letter: "A", folder: "braids/0001-a/A", brief: { id: "0001/A", title: "S", status: "In Progress", labels: [], dependencies: [] } }] : [],
+  brief: { id: "0001", title: "A", status: "In Progress", labels: [], dependencies: [], body: "" },
+  strands: strands ? [{ letter: "A", folder: "braids/0001-a/A", brief: { id: "0001/A", title: "S", status: "In Progress", labels: [], dependencies: [], body: "" } }] : [],
 });
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-pm-asks-"));

@@ -19,8 +19,8 @@ const PM = "pm";
 const braid = (status: string, strands: string[] = [], extra: object = {}): any => ({
   number: "0001",
   folder: "braids/0001-a",
-  brief: { id: "0001", title: "A", status, labels: [], dependencies: [] },
-  strands: strands.map((s, i) => ({ letter: String.fromCharCode(65 + i), folder: `braids/0001-a/${i}`, brief: { id: `0001/${String.fromCharCode(65 + i)}`, title: "S", status: s, labels: [], dependencies: [] } })),
+  brief: { id: "0001", title: "A", status, labels: [], dependencies: [], body: "" },
+  strands: strands.map((s, i) => ({ letter: String.fromCharCode(65 + i), folder: `braids/0001-a/${i}`, brief: { id: `0001/${String.fromCharCode(65 + i)}`, title: "S", status: s, labels: [], dependencies: [], body: "" } })),
   ...extra,
 });
 const pr = (checks = "passing"): any => ({ number: 7, url: "u", state: "open", checks, head: HEAD, base: "main", failed: ["verify"] });

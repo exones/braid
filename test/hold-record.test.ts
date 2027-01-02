@@ -88,7 +88,7 @@ test("a hold by braid hold, braid pause --hold, the board's Hold or Hold all is 
 });
 
 const ago = (m: number) => new Date(NOW.getTime() - m * 60_000).toISOString();
-const story = (status: string): any => ({ number: "0001", folder: "braids/0001-alpha", brief: { id: "0001", title: "Alpha", status, labels: [], dependencies: [] }, strands: [] });
+const story = (status: string): any => ({ number: "0001", folder: "braids/0001-alpha", brief: { id: "0001", title: "Alpha", status, labels: [], dependencies: [], body: "" }, strands: [] });
 const GH = { status: { state: "ok" }, prs: new Map() };
 const T3 = { status: { state: "ok" }, threads: new Map(), coordinators: new Map(), idleCoordinators: new Map([["0001", { id: CO, link: null }]]), states: new Map([[PM, "idle"]]) };
 const plans = [{ slug: "p", branch: "pm/p", error: null, plan: { title: "P", goal: "g", state: "running", thread: PM, hold: null, next: null, digest: null, limit: 3, rows: [{ row: "P1", braid: "0001", title: "Alpha", state: "running" }] }, sprinters: [] }];
