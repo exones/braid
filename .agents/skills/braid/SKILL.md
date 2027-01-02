@@ -85,7 +85,7 @@ CHANGED  the user tells you something new, at any moment
 
 ## Judgement
 
-**The brief** fits on a page, for someone who wasn't there. `take` gives you its form. The boxes under Completion are what the user gets, each with a line on how it will be shown to work. The steps are how you get there, in order, each leaving something that works; a small job has one or two. If the order is open, put early what the user can see or try, even if it is only a chart of first results. The board shows them ticked, so the user sees how far you are. If the plan changes, change them.
+**The brief** fits on a page, for someone who wasn't there. `take` gives you its form. The boxes under Completion are what the user gets, each with a line on how it will be shown to work. The steps are how you get there, in order, each leaving something that works; a job you would write in one go needs none. If the order is open, put early what the user can see or try, even if it is only a chart of first results. The board shows them ticked, so the user sees how far you are. If the plan changes, change them.
 
 **Decide or ask.** `take` prints what you decide yourself and what is the user's. Ask as well, whatever it says, when the goal can be read in two ways that lead to different software, or when you can't show that it works.
 
