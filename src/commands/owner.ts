@@ -12,7 +12,7 @@ import { checkBraids } from "../braids/check.js";
 import { reportProblem } from "../braids/evidence.js";
 import { lastMove, loadLifecycle } from "../braids/lifecycle.js";
 import { threadShort } from "../braids/logs.js";
-import { checkPublicText, publicLines } from "../braids/private-text.js";
+import { checkPublicText, publicLinesFor } from "../braids/private-text.js";
 import { mainCheckout, originRepoName } from "../braids/repo.js";
 import { closing, CONTEXT_MAX, loadRecord, loadRequests, REQUESTS_BRANCH, type Request } from "../braids/requests.js";
 import { loadReviews } from "../braids/reviews.js";
@@ -485,6 +485,36 @@ function backToDraft(run: GhRunner, root: string, pr: PrRef): void {
   }
 }
 
+/** The workflows that skip a draft: what they say about one is no result. `deaf`: those that marking it ready doesn't start. */
+function draftSkippers(root: string): { readonly all: readonly string[]; readonly deaf: readonly string[] } {
+  const dir = join(root, ".github", "workflows");
+  const files = existsSync(dir) ? readdirSync(dir).filter((f) => /\.ya?ml$/i.test(f)).map((f) => ({ f, text: readFileSync(join(dir, f), "utf8") })) : [];
+  const skip = files.filter(({ text }) => /\bpull_request\.draft\b/.test(text));
+  return { all: skip.map(({ f }) => f), deaf: skip.filter(({ text }) => !/\bready_for_review\b/.test(text)).map(({ f }) => f) };
+}
+
+/** How often, and how many seconds apart, a pull request just marked ready is asked whether its checks have started. */
+const READY_POLLS = 30;
+const READY_POLL_SECONDS = 10;
+
+/** Marks a draft ready and waits until the checks that skipped it have started anew; false, and a draft again, when none does. */
+async function readyAndStarted(run: GhRunner, root: string, pr: PrRef, sleep: (ms: number) => Promise<void>): Promise<boolean> {
+  const runs = (): readonly string[] => {
+    const out = JSON.parse(gh(run, root, ["pr", "view", String(pr.number), "--json", "statusCheckRollup"], `can't read the checks of pull request #${pr.number}`)) as { statusCheckRollup?: readonly { name?: string; context?: string; startedAt?: string; detailsUrl?: string }[] | null };
+    return (out.statusCheckRollup ?? []).map((c) => [c.name ?? c.context, c.startedAt, c.detailsUrl].join(" "));
+  };
+  const before = new Set(runs());
+  gh(run, root, ["pr", "ready", String(pr.number)], `can't mark pull request #${pr.number} as ready`);
+  for (let i = 0; i < READY_POLLS; i++) {
+    await sleep(READY_POLL_SECONDS * 1000);
+    if (runs().some((r) => !before.has(r))) {
+      return true;
+    }
+  }
+  run(root, ["pr", "ready", String(pr.number), "--undo"]);
+  return false;
+}
+
 /** The form as `take` and `request-place` show it, before the report is written, and a refusal for a report without its parts. */
 const ITS_FORM = `Its form:\n\n${REPORT_FORM}`;
 
@@ -580,9 +610,9 @@ export async function requestReviewCommand(root: string, args: readonly string[]
     ...(previous === undefined ? [] : [`only what changed since ${previous.head.slice(0, 8)}, and the points still open in the last review`]),
     ...(letter === null && braid.strands.length > 0 ? ["each strand was reviewed, so look at what they do together"] : []),
   ].join("; ");
-  // What its owner let through as harmless: the reviewer looks at it too.
-  const called = publicLines(join(here, item.folder)).map((p) => p.line);
-  const judged = called.length === 0 ? "" : `\nThe owner says these are no private details, look whether that is true: ${called.join("; ")}.`;
+  // What was let through as harmless, by its owner or in another braid's log: the reviewer looks at it too.
+  const called = publicLinesFor(here, join(here, item.folder));
+  const judged = called.length === 0 ? "" : `\nThe logs say these are no private details, look whether that is true: ${called.join("; ")}.`;
   const argv = ["launch", id, "--role", "review", "--pr", String(pr.number), ...threadFlag(opts), ...(focus === "" ? [] : ["--focus", focus])];
   const out = await launchCommand(here, argv.slice(1), { ...launchOptions(opts), head, scratch: `Scratch folder: ${scratchFolder(root, here, t, opts, true)} (${SCRATCH_RULE}).\nBegin your answer with OK or CHANGES and the commit you checked, like \`OK at ${head.slice(0, 8)}\`: it counts only for that commit.${judged}\nAlways the user's: ${ALWAYS_THE_USERS}. If the change does one of these, and the report says neither that they agreed nor that they will be asked, that is BLOCKING.` });
   const no = refused(root, id, out, `braid request-review ${id}`, opts);
@@ -732,15 +762,28 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
     return answer([`${id} is delivered already: ${handleOf(open)} waits for the merge.`], `${show(page(`Waits for the merge: ${ref.url}`))}, unless you did; end your turn`);
   }
 
+  // Checks that skip drafts have checked nothing yet: they start when it is marked ready, so that comes before the wait.
+  const skippers = ref.isDraft === true ? draftSkippers(at.root) : { all: [], deaf: [] };
+  if (skippers.deaf.length > 0) {
+    fail(`.github/workflows/${skippers.deaf.join(", ")} skips drafts and doesn't start when one is marked ready, so nothing would be checked: add ready_for_review to the types of its pull_request trigger, then ${review}`);
+  }
+  const early = skippers.all.length > 0;
+  if (early && !(await readyAndStarted(run, at.root, ref, opts.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms)))))) {
+    return answer([`${id} not delivered: ${skippers.all.join(", ")} skips drafts, and no check started in ${(READY_POLLS * READY_POLL_SECONDS) / 60} minutes after ${ref.url} was marked ready. It is a draft again.`], "look at the project's checks on GitHub, then run the same braid deliver again", "", 3);
+  }
+
   opts.say?.("waiting for the checks on GitHub");
   const wait = ["pr", "wait", String(ref.number), "--item", id, "--head", head, "--timeout", CHECKS_MINUTES];
   const checks = await inner(opts, wait, () => prWaitCommand(at.root, wait.slice(2), { gh: run, ...(opts.sleep === undefined ? {} : { sleep: opts.sleep }) }));
   if (checks.code !== 0) {
+    if (early && checks.code === 1) {
+      run(at.root, ["pr", "ready", String(ref.number), "--undo"]);
+    }
     const next = checks.code === 3 ? "run the same braid deliver again; it goes on waiting" : checks.code === 1 ? `find out why, fix it, then ${review}` : `look at ${ref.url}, then run the same braid deliver again`;
     return answer([checks.stdout], next, "", checks.code);
   }
 
-  if (ref.isDraft === true) {
+  if (ref.isDraft === true && !early) {
     gh(run, at.root, ["pr", "ready", String(ref.number)], `can't mark pull request #${ref.number} as ready`);
   }
 

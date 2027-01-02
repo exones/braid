@@ -8,6 +8,7 @@ import { fetchBranch, writeBranch } from "../braids/gitbranch.js";
 import { addItem, addRow, parsePlan, planPath, type Plan } from "../braids/plan.js";
 import { BY_PM, planBranch } from "../braids/planqueue.js";
 import { checkPublicText } from "../braids/private-text.js";
+import { ownerOf } from "../braids/owners.js";
 import { mainCheckout } from "../braids/repo.js";
 import { loadRequests, type Request } from "../braids/requests.js";
 import { planRuns } from "../braids/sprinters.js";
@@ -18,7 +19,7 @@ import { setSection, slugify } from "../braids/write.js";
 import { readInputs } from "../board/inputs.js";
 import { deriveBoard } from "../board/model.js";
 import { readPlansSync } from "../board/plans.js";
-import { runT3Slow, showThread, statusOf } from "../board/t3.js";
+import { runT3Slow, showAnswered, showThread, statusOf, type T3Runner } from "../board/t3.js";
 import { recordStatuses } from "./braids.js";
 import { repoSources, startAction, startOwner } from "./board.js";
 import { parse, str } from "./edit.js";
@@ -437,14 +438,36 @@ async function addBraid(root: string, slug: string, title: string, file: string,
 
 // ---------------------------------------------------------------- start-next
 
+/**
+ * The thread that took the braid, while T3 still has it. The thread list finds an owner by its title only, and one that took the braid in
+ * a thread of another name would get a second owner beside it.
+ */
+export async function standingOwner(root: string, t3: T3Runner, number: string): Promise<string | undefined> {
+  const thread = ownerOf(root, number);
+  if (thread === null) {
+    return undefined;
+  }
+  const r = await t3(root, ["thread", "show", thread, "--json"]);
+  if (!showAnswered(r)) {
+    throw new UsageError(`T3 doesn't say whether the thread of ${number} is still there: ${r.stderr.trim().split("\n")[0] || r.error?.message || "no answer"}`);
+  }
+  if (r.status !== 0) {
+    return undefined; // T3 has no such thread any more
+  }
+  const shown = JSON.parse(r.stdout) as Record<string, unknown>;
+  return statusOf((shown["thread"] ?? shown) as Record<string, unknown>) === "archived" ? undefined : thread;
+}
+
 /** The real starter: one read of the board's inputs for the slots, and the board's own Start. */
 function boardStarter(root: string, opts: ProgrammeOptions): Starter {
   const t3 = opts.t3 ?? runT3Slow;
   const src = repoSources(root, undefined, t3);
   let coordinators: (number: string) => string | undefined = () => undefined;
+  let unread: string | null = null;
   return {
     async free(slug) {
       const { braids, github, t3: read, sig, start } = await readInputs(src);
+      unread = read.status.state === "ok" ? null : read.status.reason;
       coordinators = (n) => (read.coordinators?.get(n) ?? read.idleCoordinators?.get(n))?.id;
       const card = deriveBoard(src.repo, braids, github, read, sig, start).board.programmes.find((p) => p.slug === slug);
       return card === undefined || card.held !== null || card.paused ? 0 : card.limit === null ? null : Math.max(0, card.limit - card.running);
@@ -455,7 +478,10 @@ function boardStarter(root: string, opts: ProgrammeOptions): Starter {
     },
     takeOver: (number) => startOwner(src, root, t3, number),
     async tell(number, text) {
-      const thread = coordinators(number);
+      if (unread !== null) {
+        throw new UsageError(`T3's threads can't be read: ${unread}`);
+      }
+      const thread = coordinators(number) ?? (await standingOwner(root, t3, number));
       if (thread === undefined) {
         return false;
       }

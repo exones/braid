@@ -53,6 +53,9 @@ test("a four-part number passes only when the text says it is a version; the ref
   for (const text of ["Resolve version 21.2.0.5", "versions 21.2.0.5 and 21.1.2.10", "Version: `21.2.0.5`, 21.1.2.10 or 20.0.0.1", "version number 10.0.26300.1"]) {
     assert.deepEqual(words(text), [], text);
   }
+  for (const text of ["version 192.168.7.20", "## Version\n\n192.168.7.20", "IP version: 10.1.2.3", "versions 21.2.0.5 and 100.101.102.103"]) {
+    assert.equal(words(text).length, 1, `${text}: a home, office or tailnet address is never a version`);
+  }
   for (const text of ["Resolve 21.2.0.5", "the version on 203.0.113.7", "version 3 at 203.0.113.7", "conversion 203.0.113.7", "version 21.2.0.5 runs on 203.0.113.7", "version 21.2.0.5. 203.0.113.7"]) {
     assert.equal(words(text).length, 1, text);
   }
@@ -76,6 +79,11 @@ test("what only looks private is judged once, in a log of any braid here; what i
   say("Public: 21.2.0.5, Resolve's version", "Public: ana@firm.rs, made up for the form's test data");
   check(text);
   assert.deepEqual(Private.publicLines(log).map((p: any) => p.line), ["21.2.0.5, Resolve's version", "ana@firm.rs, made up for the form's test data"]);
+  // A braid that uses a word another one judged: its reviewer is shown that line, and only that.
+  const other = join(root, "braids", "0002-second");
+  mkdirSync(join(other, "run"), { recursive: true });
+  writeFileSync(join(other, "run", "notes.md"), "Tried with 21.2.0.5.\n");
+  assert.deepEqual(Private.publicLinesFor(root, other), ["21.2.0.5, Resolve's version"]);
   // Another number is another question.
   assert.throws(() => check("21.2.0.6"), /21\.2\.0\.6/);
   for (const home of ["10.0.0.12", "192.168.1.20", "172.16.3.4", "100.101.5.6", "169.254.1.1", "fe80::1", "fd7a:115c:a1e0::1"]) {

@@ -18,7 +18,7 @@ const owner = (await load("../../dist/commands/owner.js")) as { takeCommand: Run
 const { dropScratch, scratchFolder } = (await load("../../dist/commands/scratch.js")) as { dropScratch: (root: string, number: string, opts: object) => string[]; scratchFolder: (root: string, checkout: string, t: object, opts: object, reviewer?: boolean) => string };
 const { queueCommand } = (await load("../../dist/commands/queue.js")) as { queueCommand: (root: string, args: string[], opts: object) => unknown };
 const { programmeCommand } = (await load("../../dist/commands/programme.js")) as { programmeCommand: (root: string, args: string[], now: Date) => string };
-const { programmeRunCommand } = (await load("../../dist/commands/programme-run.js")) as { programmeRunCommand: (root: string, args: string[], cwd: string, opts: object) => Promise<Out> };
+const { programmeRunCommand, standingOwner } = (await load("../../dist/commands/programme-run.js")) as { programmeRunCommand: (root: string, args: string[], cwd: string, opts: object) => Promise<Out>; standingOwner: (root: string, t3: unknown, number: string) => Promise<string | undefined> };
 const { loadRequests, openRequest } = (await load("../../dist/braids/requests.js")) as { openRequest: (root: string, r: object) => unknown; loadRequests: (root: string) => { id: string; code: string; kind: string; to?: string; pm?: string; context?: string; head?: string; text: string }[] };
 const { loadLifecycle } = (await load("../../dist/braids/lifecycle.js")) as { loadLifecycle: (root: string) => Map<string, { events: { kind: string; review?: string }[] }> };
 const { wakePm } = (await load("../../dist/commands/owners.js")) as { wakePm: (root: string, args: string[], since: Date, opts: object) => Promise<string | null> };
@@ -332,6 +332,70 @@ test("a pull request is a draft until it is delivered, and again while work on i
   const gh = (root: string, args: readonly string[]) => (args.includes("--draft") ? { status: 1, stdout: "", stderr: "pull request create failed: GraphQL: Draft pull requests are not supported in this repository. (createPullRequest)" } : free.opts.gh(root, args));
   assert.match((await owner.requestReviewCommand(f.dir, [f.id], { ...free.opts, gh })).stdout, /^Pull request made: /);
   assert.deepEqual([free.bodies.length, free.drafts.size], [1, 0]);
+});
+
+test("checks that skip drafts are waited for after the pull request is marked ready; a workflow that wouldn't start then is named", async () => {
+  const p = project("free");
+  const b = await built(p);
+  const flow = (types: string) => write(b.dir, ".github/workflows/ci.yml", `on:\n  pull_request:\n${types}jobs:\n  test:\n    if: \${{ !github.event.pull_request.draft }}\n`);
+  flow("");
+  git(b.dir, "add", "-A");
+  git(b.dir, "commit", "-q", "-m", "ci: skip drafts");
+  await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  answered(p);
+  resetGithubMemory();
+  const summary = join(scratch, "skips.md");
+  writeFileSync(summary, "Done.\n");
+  const merged = () => p.merges.length;
+  const deliver = (opts: object) => owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, { ...p.opts, ...opts });
+  await assert.rejects(deliver({}), /ci\.yml skips drafts and doesn't start when one is marked ready[^]*add ready_for_review/);
+  assert.deepEqual([[...p.drafts], merged()], [[21], 0]);
+
+  flow("    types: [opened, synchronize, reopened, ready_for_review]\n");
+  git(b.dir, "commit", "-q", "-am", "ci: start when ready");
+  resetGithubMemory();
+  await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  answered(p);
+  // What GitHub shows: the draft's skipped run, and some time after the mark a new one, which runs, then ends as `end`.
+  let polls = 0;
+  const seen: string[] = [];
+  const gh = (end: string | null) => (root: string, args: readonly string[]) => {
+    if (args[1] === "ready") {
+      polls = 0;
+    }
+    const r = p.opts.gh(root, args);
+    const fields = args[args.indexOf("--json") + 1] ?? "";
+    if (args[1] !== "view" || !fields.includes("statusCheckRollup")) {
+      return r;
+    }
+    const old = { name: "verify", status: "COMPLETED", conclusion: "SKIPPED", startedAt: "2026-11-21T17:00:00Z" };
+    const now = p.drafts.has(21) || end === null || ++polls < 3 ? old : polls < 5 ? { name: "verify", status: "IN_PROGRESS", conclusion: "", startedAt: "2026-11-21T18:00:00Z" } : { name: "verify", status: "COMPLETED", conclusion: end, startedAt: "2026-11-21T18:00:00Z" };
+    seen.push(now.conclusion);
+    return { ...r, stdout: JSON.stringify({ ...JSON.parse(r.stdout), statusCheckRollup: [now] }) };
+  };
+  const sleep = () => Promise.resolve();
+  resetGithubMemory();
+  const none = await deliver({ gh: gh(null), sleep });
+  assert.deepEqual([none.code, [...p.drafts], merged()], [3, [21], 0], "no run started: nothing is merged, and it is a draft again");
+  resetGithubMemory();
+  const red = await deliver({ gh: gh("FAILURE"), sleep });
+  assert.deepEqual([red.code, [...p.drafts], merged()], [1, [21], 0], "the new run failed");
+  assert.ok(seen.includes("FAILURE"));
+  resetGithubMemory();
+  const green = await deliver({ gh: gh("SUCCESS"), sleep });
+  assert.deepEqual([green.code, [...p.drafts], merged()], [0, [], 1], "the new run passed: ready, and merged once");
+});
+
+test("a braid's owner is the thread that took it, until T3 says it is gone or archived", async () => {
+  const p = project();
+  await built(p);
+  const t3 = (status: number, stdout: string, stderr = "") => () => Promise.resolve({ status, stdout, stderr });
+  const at = (run: unknown) => standingOwner(p.root, run, "0003");
+  assert.equal(await at(t3(0, JSON.stringify({ thread: { threadId: OWNER, status: "idle" } }))), OWNER);
+  assert.equal(await at(t3(0, JSON.stringify({ thread: { threadId: OWNER, status: "idle", archivedAt: "2026-11-21T18:00:00Z" } }))), undefined);
+  assert.equal(await at(t3(1, "", `Thread ${OWNER} was not found`)), undefined);
+  await assert.rejects(at(t3(1, "", "connect ECONNREFUSED")), /doesn't say whether the thread of 0003 is still there: connect ECONNREFUSED/);
+  assert.equal(await standingOwner(p.root, t3(1, "", "never asked"), "0009"), undefined, "nobody took it here");
 });
 
 test("a failed gate or check stops it, and a private detail in the summary is refused before anything is recorded", async () => {
@@ -693,6 +757,9 @@ test("scratch: in BRAID.md moves the agents' own files, and one inside the proje
     say(bad);
     assert.throws(() => scratchFolder(p.root, p.root, t, p.opts), /no folder inside the project/, bad);
   }
+  say("braids");
+  assert.throws(() => scratchFolder(p.root, p.root, t, p.opts), /"braids" holds files of the project/);
+  assert.equal(existsSync(join(p.root, "braids", ".gitignore")), false);
 });
 
 test("the page and the request's text from one summary", () => {

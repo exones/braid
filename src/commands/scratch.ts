@@ -8,6 +8,7 @@ import { braidHome } from "../notify/config.js";
 import { mainCheckout } from "../braids/repo.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { workFolder } from "../braids/worktrees.js";
+import { git } from "./owner-common.js";
 import type { ItemRef, OwnerOptions } from "./owner-common.js";
 import { UsageError } from "./usage-error.js";
 
@@ -52,8 +53,13 @@ export function scratchFolder(root: string, checkout: string, t: Pick<ItemRef, "
   const name = `${workFolder(t.number, t.letter)}${reviewer ? "-review" : ""}`;
   // A reviewer works in a checkout of its own, which isn't known here; inside the owner's it has its own folder.
   const folder = "outside" in at ? join(at.outside, name) : join(checkout, at.inside, ...(reviewer ? ["review"] : []));
+  // A folder with the project's own files would lose every new one of them: Git would ignore it without a word.
+  const ignored = "inside" in at && git(checkout, "check-ignore", "-q", `${at.inside}/x`).status === 0;
+  if ("inside" in at && !ignored && git(checkout, "ls-files", "--", at.inside).stdout.trim() !== "") {
+    throw new UsageError(`BRAID.md scratch: "${at.inside}" holds files of the project; give a folder of its own like temp, ~/scratch or a full path`);
+  }
   mkdirSync(folder, { recursive: true });
-  if ("inside" in at) {
+  if ("inside" in at && !ignored) {
     writeFileSync(join(checkout, at.inside, ".gitignore"), "*\n"); // the folder ignores itself, so nothing in it is committed
   }
   return folder;
