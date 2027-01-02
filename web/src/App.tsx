@@ -1087,6 +1087,11 @@ export function Card({ braid, details, extra = null, working = null }: { braid: 
   // A mark says what an icon of the same need would: with marks, the icons are the flags and the agents' only.
   const icons = cardMarks(braid, details);
   const marked = signs.waits !== null || signs.broke.length > 0;
+  // One bar: its strands', or without strands the steps in its brief.
+  const steps = braid.steps ?? [];
+  const step = steps.find((s) => !s.done);
+  const total = braid.total > 0 ? braid.total : steps.length;
+  const done = braid.total > 0 ? braid.done : steps.filter((s) => s.done).length;
   return (
     <ProjectContext value={braid.project}>
     <div
@@ -1107,7 +1112,7 @@ export function Card({ braid, details, extra = null, working = null }: { braid: 
         <PrLink pr={braid.pr} />
         <Marks marks={marked ? { ...icons, reasons: icons.reasons.filter((r) => r.kind === "ask"), review: null } : icons} />
         <span className="flex-1" />
-        {braid.total > 0 && (
+        {(braid.total > 0 || steps.length > 0) && (
           <button
             type="button"
             className="cursor-pointer text-xs text-slate-500"
@@ -1117,25 +1122,26 @@ export function Card({ braid, details, extra = null, working = null }: { braid: 
               setOpen(!open);
             }}
           >
-            {open ? "▾" : "▸"} strands
+            {open ? "▾" : "▸"} {braid.total > 0 ? "strands" : "steps"}
           </button>
         )}
       </div>
       <div className="my-1 font-semibold">{braid.title}</div>
       {braid.programme !== null && <div className="mb-1"><ProgrammeTag slug={braid.programme} /></div>}
       {braid.branch !== null && <FromBranch branch={braid.branch} />}
-      {braid.total > 0 && (
+      {total > 0 && (
         <div className="flex items-center gap-1.5">
           <div className="h-1.5 flex-1 overflow-hidden rounded bg-slate-200">
-            <div className="h-full bg-green-600" style={{ width: `${(braid.done / braid.total) * 100}%` }} />
+            <div className="h-full bg-green-600" style={{ width: `${(done / total) * 100}%` }} />
           </div>
           <span className="text-xs text-slate-500">
-            {braid.done}/{braid.total}
-            {working?.left != null && <> · <b className="text-slate-800">{working.left}</b></>}
+            {done}/{total}
+            {braid.total > 0 && working?.left != null && <> · <b className="text-slate-800">{working.left}</b></>}
           </span>
         </div>
       )}
-      {braid.total === 0 && working?.left != null && <div className="text-xs font-semibold text-slate-800">{working.left}</div>}
+      {step !== undefined && braid.lane !== "Done" && !open && <div data-step className="mt-1 break-words text-xs text-slate-600">Step {steps.indexOf(step) + 1}: {step.text}</div>}
+      {total === 0 && working?.left != null && <div className="text-xs font-semibold text-slate-800">{working.left}</div>}
       {working?.line != null && <WorkLine line={working.line} />}
       {working?.goesBack === true && <GoesBackMark />}
       {braid.holdFile !== undefined && (
@@ -1163,8 +1169,14 @@ export function Card({ braid, details, extra = null, working = null }: { braid: 
       {braid.expected !== undefined && <ExpectedLine text={braid.expected} />}
       {!open && braid.strands.map((s) => s.expected !== undefined && <ExpectedLine key={s.id} text={s.expected} name={s.id} />)}
       {details && !open && braid.strands.filter((s) => s.waitingOn !== null).map((s) => <ParkedLine key={s.id} strand={s} name />)}
-      {open && (
+      {open && total > 0 && (
         <div className="mt-2 border-t border-dashed border-slate-200 pt-1">
+          {steps.map((s, i) => (
+            <div key={i} data-step-row className={`flex gap-1.5 py-0.5 text-[13px] ${s === step ? "font-semibold" : s.done ? "text-slate-500" : ""}`}>
+              <span aria-label={s.done ? "done" : "open"} className={`w-4 flex-none ${s.done ? "text-green-700" : "text-slate-400"}`}>{s.done ? "✓" : "○"}</span>
+              <span className="min-w-0 flex-1 break-words">{s.text}</span>
+            </div>
+          ))}
           {braid.strands.map((s) => (
             <div
               key={s.id}

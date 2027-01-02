@@ -21,8 +21,8 @@ const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toIS
 const braid = (number: string, status: string, strands: string[] = []): any => ({
   number,
   folder: `braids/${number}-x`,
-  brief: { id: number, title: `Braid ${number}`, status, labels: [], dependencies: [] },
-  strands: strands.map((s, i) => ({ letter: String.fromCharCode(65 + i), folder: `braids/${number}-x/${i}`, brief: { id: `${number}/${String.fromCharCode(65 + i)}`, title: "S", status: s, labels: [], dependencies: [] } })),
+  brief: { id: number, title: `Braid ${number}`, status, labels: [], dependencies: [], body: "" },
+  strands: strands.map((s, i) => ({ letter: String.fromCharCode(65 + i), folder: `braids/${number}-x/${i}`, brief: { id: `${number}/${String.fromCharCode(65 + i)}`, title: "S", status: s, labels: [], dependencies: [], body: "" } })),
 });
 const gh = (prs: [string, object][] = []): any => ({ status: { state: "ok" }, prs: new Map(prs) });
 const t3 = (extra: object = {}): any => ({ status: { state: "ok" }, threads: new Map(), states: new Map(), ...extra });

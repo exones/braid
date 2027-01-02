@@ -339,7 +339,7 @@ test("a Go never queues a finished braid: a held Done or Dropped one has its hol
 });
 
 test("a sprinter's braid with no row in the running plan gets no Back to the queue and no front-of-the-line note; a braid with a row keeps both", () => {
-  const story = (number: string): any => ({ number, folder: `braids/${number}-x`, brief: { id: number, title: `T ${number}`, status: "In Progress", labels: [], dependencies: [] }, strands: [] });
+  const story = (number: string): any => ({ number, folder: `braids/${number}-x`, brief: { id: number, title: `T ${number}`, status: "In Progress", labels: [], dependencies: [], body: "" }, strands: [] });
   const plans = [{ slug: "demo", branch: "pm/demo", error: null, plan: { title: "Demo", goal: "g", state: "running", thread: PM, hold: null, next: null, digest: null, limit: 3, queue: [], rows: [{ row: "P1", braid: "0404", title: "T 0404", state: "running" }] }, sprinters: [{ braid: "0403", thread: "co-0403", pm: PM, at: NOW.toISOString() }] }];
   const t3 = { ...snapshot(), coordinators: new Map(["0403", "0404"].map((n) => [n, co(n)])), idleCoordinators: new Map() };
   const gh = { status: { state: "ok" }, prs: new Map() };

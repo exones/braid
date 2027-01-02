@@ -30,7 +30,7 @@ const t3 = (extra: object = {}, listed: string[] = [PM, ASKER]): any => ({
 const PR = { number: 7, url: "u", state: "open", checks: "passing", base: "main", branch: "braid/0001-a", head: "a".repeat(40) };
 const gh = (pr: object | null = null): any => ({ status: { state: "ok" }, prs: new Map(pr === null ? [] : [["0001", pr]]) });
 const request = (kind: string, minutes: number, extra: object = {}): any => ({ id: "0001", kind, text: `a ${kind} text`, at: ago(minutes), thread: ASKER, ...extra });
-const braid = (status = "In Progress", number = "0001"): any => ({ number, folder: `braids/${number}-a`, brief: { id: number, title: `B${number}`, status, labels: [], dependencies: [] }, strands: [] });
+const braid = (status = "In Progress", number = "0001"): any => ({ number, folder: `braids/${number}-a`, brief: { id: number, title: `B${number}`, status, labels: [], dependencies: [], body: "" }, strands: [] });
 const plan = (): any =>
   planOf("working-product", "pm/working-product", `---\nprogramme: working-product\ntitle: W\ngoal: G\nthread: ${PM}\nstate: running\nrows:\n  - P1 | 0001 | One | running\n---\n`);
 
@@ -147,7 +147,7 @@ test("nothing else pushes: an alarm with an agent, a pending question more than 
   assert.equal(waiting.braids[0].lane, "In Progress");
   assert.deepEqual(pushes(waiting), []);
   // A strand PR to merge (it waits for you) with no request.
-  const strand = { ...braid(), strands: [{ letter: "A", folder: "braids/0001-a/A-s", brief: { id: "0001/A", title: "S", status: "Done", labels: [], dependencies: [] } }] };
+  const strand = { ...braid(), strands: [{ letter: "A", folder: "braids/0001-a/A-s", brief: { id: "0001/A", title: "S", status: "Done", labels: [], dependencies: [], body: "" } }] };
   const strandBoard = model.toBoard("agento", [strand], { status: { state: "ok" }, prs: new Map([["0001/A", PR]]) }, t3(), { now: NOW, requests: new Map(), alarm: () => null });
   assert.equal(strandBoard.braids[0].strands[0].lane, "In Progress");
   assert.deepEqual(pushes(strandBoard), []);
@@ -226,8 +226,8 @@ const named = (id: string, code: string, words: string, kind: string, minutes: n
 const strands = (): any => ({
   ...braid(),
   strands: [
-    { letter: "A", brief: { id: "0001/A", title: "Export presets", status: "In Progress", labels: [], dependencies: [] } },
-    { letter: "B", brief: { id: "0001/B", title: "Share presets", status: "To Do", labels: [], dependencies: ["0001/A"] } },
+    { letter: "A", brief: { id: "0001/A", title: "Export presets", status: "In Progress", labels: [], dependencies: [], body: "" } },
+    { letter: "B", brief: { id: "0001/B", title: "Share presets", status: "To Do", labels: [], dependencies: ["0001/A"], body: "" } },
   ],
 });
 

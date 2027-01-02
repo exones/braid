@@ -28,7 +28,7 @@ const PM = "pm000000-aaaa-4bbb-8ccc-333333333333";
 
 // ---- The board: lanes and slots, on made-up braids ----
 
-const brief = (id: string, status: string): any => ({ id, title: `T ${id}`, status, labels: [], dependencies: [] });
+const brief = (id: string, status: string): any => ({ id, title: `T ${id}`, status, labels: [], dependencies: [], body: "" });
 const story = (number: string, status = "Working"): any => ({ number, folder: `braids/${number}-x`, brief: brief(number, status), strands: [] });
 const goal = (number: string, statuses: string[], status = "Working"): any => ({
   ...story(number, status),

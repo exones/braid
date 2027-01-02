@@ -28,8 +28,8 @@ const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toIS
 const braid = (status = "In Progress", strands: string[] = []): any => ({
   number: "0001",
   folder: "braids/0001-a",
-  brief: { id: "0001", title: "A", status, labels: [], dependencies: [] },
-  strands: strands.map((s, i) => ({ letter: String.fromCharCode(65 + i), folder: `braids/0001-a/${i}`, brief: { id: `0001/${String.fromCharCode(65 + i)}`, title: "S", status: s, labels: [], dependencies: [] } })),
+  brief: { id: "0001", title: "A", status, labels: [], dependencies: [], body: "" },
+  strands: strands.map((s, i) => ({ letter: String.fromCharCode(65 + i), folder: `braids/0001-a/${i}`, brief: { id: `0001/${String.fromCharCode(65 + i)}`, title: "S", status: s, labels: [], dependencies: [], body: "" } })),
 });
 const gh = (prs: [string, object][] = [], planning: [string, object][] = []): any => ({ status: { state: "ok" }, prs: new Map(prs), planning: new Map(planning) });
 const pr = (extra: object = {}): any => ({ number: 7, url: "u", state: "open", checks: "passing", head: "abc", base: "main", ...extra });
