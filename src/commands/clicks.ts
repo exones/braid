@@ -33,7 +33,7 @@ export function answerAsk(root: string, body: unknown): AnswerAsk {
   }
   if (close === null) {
     // Before anything is read or written; the page keeps the typed text in its box and shows why.
-    checkPublicText(root, REQUESTS_BRANCH, [["your answer", b["text"] as string]]);
+    checkPublicText(root, REQUESTS_BRANCH, [["your answer", b["text"] as string]], undefined, undefined, true);
   }
   return { handle: b["handle"], reply: close === null ? { text: b["text"] as string } : { close }, change };
 }

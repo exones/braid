@@ -35,6 +35,12 @@ async function renderMd(text: string): Promise<string> {
   return renderToStaticMarkup(createElement(bundle.Md as never, { text, empty: "none" }));
 }
 
+test("a table renders as one, and nothing else of GitHub's Markdown does", async () => {
+  const html = await renderMd("| Compared | Now |\n|---|---|\n| Match | 82 |\n\nIn ~5 min and ~10 files.\n");
+  assert.match(html, /<table><thead><tr><th>Compared<\/th><th>Now<\/th><\/tr><\/thead><tbody><tr><td>Match<\/td><td>82<\/td><\/tr><\/tbody><\/table>/);
+  assert.match(html, /In ~5 min and ~10 files\./);
+});
+
 test("Markdown renders, but HTML in a brief is not rendered as HTML", async () => {
   const html = await renderMd(
     "## Goal\n\nPlain **bold** text.\n\n<script>alert(1)</script>\n\n<img src=x onerror=alert(2)>\n\nInline <b>tag</b> here.\n",

@@ -54,7 +54,7 @@ function shaped(root: string, name: MoveName, raw: unknown): Record<string, unkn
     if (words.length > WORDS_MAX || waitsFor.length > WORDS_MAX) {
       throw new UsageError(`Hold: the reason and "waits for" are at most ${WORDS_MAX} characters`);
     }
-    checkHoldText(root, { words, waitsFor: waitsFor === "" ? null : waitsFor });
+    checkHoldText(root, { words, waitsFor: waitsFor === "" ? null : waitsFor, who: "user" });
     return { ...target, words, ...(waitsFor === "" ? {} : { waitsFor }) };
   }
   if (name === "go") {

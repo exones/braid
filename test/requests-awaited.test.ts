@@ -90,16 +90,15 @@ test("accept and start keep the coordinator's own question to the user and name 
   const head = f.w.headOf("braid/0001/A-first");
   await assert.rejects(acceptCommand(f.w.root, ["0001/A", "--head", head, "--merge"], f.w.opts), (error: Error) => {
     assert.ok(error.message.includes(`${f.name(mine)} (question, with the user: the coordinator asked it)`), error.message);
-    assert.ok(error.message.includes(`${f.name(look)} (FYI, with the user: the coordinator asked it)`) && !error.message.includes(f.name(toPm)) && !error.message.includes(f.name(review)), error.message);
+    assert.ok(!error.message.includes(f.name(look)) && !error.message.includes(f.name(toPm)) && !error.message.includes(f.name(review)), error.message);
     return true;
   });
   assert.equal(f.w.merges.length, 0);
-  for (const code of [mine, look]) {
-    Cmd.withdrawCommand(f.w.root, [code, "--why", "no longer needed"]);
-  }
+  Cmd.withdrawCommand(f.w.root, [mine, "--why", "no longer needed"]);
   await acceptCommand(f.w.root, ["0001/A", "--head", head, "--merge"], f.w.opts);
   assert.deepEqual([toPm, wait, review].map((c) => f.record(c).state), ["withdrawn", "withdrawn", "met"]);
-  assert.deepEqual([Rec.closing(f.record(mine)).text, Rec.closing(f.record(look)).text], ["no longer needed", "no longer needed"]);
+  assert.equal(Rec.closing(f.record(mine)).text, "no longer needed");
+  assert.equal(f.record(look).state, "open", "an FYI blocks nothing, and stays for the user to see");
 });
 
 test("braid start keeps a forwarded and a PM-asked request open and names them; the coordinator's own to the PM is answered", async () => {

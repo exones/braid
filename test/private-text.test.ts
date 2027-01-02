@@ -4,7 +4,8 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -46,6 +47,64 @@ test("the check gives the kind and every word it found, each once", () => {
   // A name inside a path is named with the path, and what follows the path on its line is still read.
   assert.deepEqual(words("C:\\Users\\robinvale\\x on 10.0.0.12"), ["a local path: C:\\Users\\robinvale\\x", "an IP address: 10.0.0.12"]);
   assert.deepEqual(words("copied from build-box:/home/x"), ["a local path: build-box:/home/x"]);
+});
+
+test("a four-part number passes only when the text says it is a version; the refusal says how", () => {
+  for (const text of ["Resolve version 21.2.0.5", "versions 21.2.0.5 and 21.1.2.10", "Version: `21.2.0.5`, 21.1.2.10 or 20.0.0.1", "version number 10.0.26300.1"]) {
+    assert.deepEqual(words(text), [], text);
+  }
+  for (const text of ["version 192.168.7.20", "## Version\n\n192.168.7.20", "IP version: 10.1.2.3", "versions 21.2.0.5 and 100.101.102.103"]) {
+    assert.equal(words(text).length, 1, `${text}: a home, office or tailnet address is never a version`);
+  }
+  for (const text of ["Resolve 21.2.0.5", "the version on 203.0.113.7", "version 3 at 203.0.113.7", "conversion 203.0.113.7", "version 21.2.0.5 runs on 203.0.113.7", "version 21.2.0.5. 203.0.113.7"]) {
+    assert.equal(words(text).length, 1, text);
+  }
+  assert.throws(() => Private.checkPublicText(".", "b", [["the text", "Resolve 21.2.0.5"]], "nothing was pushed", NAMES), /21\.2\.0\.5 may be harmless.*braid log <braid_id> "Public: 21\.2\.0\.5, <what it is>"/);
+});
+
+test("what only looks private is judged once, in a log of any braid here; what is private stays refused", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "braid-public-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const log = join(root, "braids", "0001-first", "A-part");
+  mkdirSync(log, { recursive: true });
+  const check = (text: string, typed = false) => Private.checkPublicText(root, "b", [["the text", text]], "nothing was pushed", NAMES, typed);
+  const say = (...lines: string[]) => writeFileSync(join(log, "log-2027-01-01-c0001111.md"), `## 2027-01-01 10:00Z\n\n${lines.join("\n\n")}\n`);
+  const text = "Resolve 21.2.0.5, write to ana@firm.rs";
+  assert.throws(() => check(text), /21\.2\.0\.5, ana@firm\.rs may be harmless/);
+  // Without a word on what it is, nothing is judged.
+  say("Public: 21.2.0.5", "Decided: 21.2.0.5 stays, because it is the newest");
+  assert.throws(() => check(text), /an IP address \(21\.2\.0\.5\)/);
+  say("Public: 21.2.0.5, Resolve's version");
+  assert.throws(() => check(text), (e: Error) => /an email address \(ana@firm\.rs\)/.test(e.message) && !e.message.includes("21.2.0.5"));
+  say("Public: 21.2.0.5, Resolve's version", "Public: ana@firm.rs, made up for the form's test data");
+  check(text);
+  assert.deepEqual(Private.publicLines(log).map((p: any) => p.line), ["21.2.0.5, Resolve's version", "ana@firm.rs, made up for the form's test data"]);
+  // A braid that uses a word another one judged: its reviewer is shown that line, and only that.
+  const other = join(root, "braids", "0002-second");
+  mkdirSync(join(other, "run"), { recursive: true });
+  writeFileSync(join(other, "run", "notes.md"), "Tried with 21.2.0.5.\n");
+  assert.deepEqual(Private.publicLinesFor(root, other), ["21.2.0.5, Resolve's version"]);
+  // Another number is another question.
+  assert.throws(() => check("21.2.0.6"), /21\.2\.0\.6/);
+  for (const home of ["10.0.0.12", "192.168.1.20", "172.16.3.4", "100.101.5.6", "169.254.1.1", "fe80::1", "fd7a:115c:a1e0::1"]) {
+    say(`Public: ${home}, only a number`);
+    assert.throws(() => check(`at ${home}`), (e: Error) => e.message.includes(home) && !e.message.includes("braid log"), home);
+  }
+  // On the board the user reads the refusal: no log.
+  assert.throws(() => check("21.2.0.5", true), (e: Error) => e.message.includes('put the word "version" before it') && !e.message.includes("braid log"));
+});
+
+test("an email address that names nobody passes", () => {
+  for (const text of ["git@github.com:someone/tool.git", "noreply@anthropic.com", "no-reply@firm.rs", "ana@example.com", "bo@shop.example", "x@y.test", "12+me@users.noreply.github.com", "icon@2x.png", "actions/checkout@v4.2.1", "@scope/tool@1.2.3", "https://ana@firm.rs/x"]) {
+    assert.deepEqual(words(text), [], text);
+  }
+  assert.deepEqual(words("ask ana.b@firm.co.rs, or <ana@firm.rs>"), ["an email address: ana.b@firm.co.rs | ana@firm.rs"]);
+});
+
+test("a word GitHub has already passes; a new one beside it is refused alone", () => {
+  const was = () => "at 203.0.113.7";
+  Private.checkPublicText(".", "b", [["the text", "still at 203.0.113.7", was]], "nothing was pushed", NAMES);
+  assert.throws(() => Private.checkPublicText(".", "b", [["the text", "at 203.0.113.7 and 203.0.113.8", was]], "nothing was pushed", NAMES), /an IP address \(203\.0\.113\.8\)/);
 });
 
 test("a name next to a hyphen is refused; inside a longer word it passes", () => {

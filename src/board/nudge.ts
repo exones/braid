@@ -27,7 +27,8 @@ const owed = (t: Tell, file: Readonly<Record<string, string>>): boolean => {
 
 const idOf = (t: Tell): string => `${t.thread} ${t.fault.name} ${t.role} ${t.climb.since}`;
 
-export function nudger(t3: T3Runner): Waker {
+/** `working`: whether the thread has a turn running right now. A reminder sent then waits for its end and comes when it is no longer true. */
+export function nudger(t3: T3Runner, working: (root: string, thread: string) => Promise<boolean> = () => Promise.resolve(false)): Waker {
   /** Sends delivered whose mark isn't written yet. */
   const sent = new Set<string>();
   /** Failed sends of one telling. */
@@ -68,6 +69,10 @@ export function nudger(t3: T3Runner): Waker {
       };
       if (group.every((t) => sent.has(idOf(t)))) {
         await record();
+        continue;
+      }
+      // Not marked as told: the next refresh looks again, and a stall that is over by then is never told.
+      if (what === "nudge" && (await working(root, thread))) {
         continue;
       }
       const out = await t3(root, ["thread", "send", thread, "-"], tellMessage(group, at), {

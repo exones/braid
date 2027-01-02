@@ -142,10 +142,10 @@ export function parsePreset(text: string, file: string, expectedName: string): P
   return { name, merge, continue: go, rows };
 }
 
-/** The `security`, `data` and `outward` cases the preset lets the agents decide: anything but "never" under "Decide yourself when". */
+/** The `security`, `data` and `outward` cases the preset never brings to the user: "never" under "Ask me when". */
 export function delegatedGuarded(preset: Preset): string[] {
   return preset.rows
-    .filter((row) => row.decide.trim().toLowerCase().replace(/[.`]/g, "") !== "never")
+    .filter((row) => row.ask.trim().toLowerCase().replace(/[.`]/g, "") === "never")
     .flatMap((row) => row.cases.filter((key) => GUARDED.includes(key)));
 }
 

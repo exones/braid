@@ -23,6 +23,7 @@ import { decidedOf, questionsOf, type Decided, type Question } from "./questions
 import type { LimitsView } from "./limits.js";
 import { LONG_MS, longTurnOf, type LongTurn } from "./long.js";
 import type { BrokeMark, Climb, Fault } from "./climb.js";
+import { CUT_OFF, GO_ON } from "./climb.js";
 import { rowsOf, t3Waits, type AgentRow, type PanelRow } from "./rows.js";
 import { agentsOf, alarmName, escalatedKey, nudgedKey, toldLine, hushed } from "./alarms.js";
 import { runByProgramme } from "./pm.js";
@@ -888,10 +889,11 @@ function stallsOf(o: { readonly id: string; readonly key: string; readonly holds
   const braid = !o.key.includes("/");
   const paused = sig.pauses?.get(number) ?? null;
   const agents = agentsOf(number, sig, awake);
+  const failure = failureFor(o.key, o.id.endsWith(" coordinator"), sig, t3);
   const stallFault: Fault | undefined = agents === undefined ? undefined : {
     name: alarmName(o.key, "stall"), key: `${o.id} stalled`, who: o.key, title: "Stalled", stall: true,
     wrong: "looks idle: no running agent, no open request or wait, no hold",
-    todo: "Go on with the next step, or open a request or wait and end your turn.",
+    todo: failure?.kind === "stopped" ? CUT_OFF : GO_ON,
     agents,
     marks: { coordinator: nudgedKey(o.id), pm: escalatedKey(o.id) },
   };
@@ -911,7 +913,7 @@ function stallsOf(o: { readonly id: string; readonly key: string; readonly holds
   }
   const late: Need | null = paused !== null && lapsed !== null ? { ...plain, kind: "stalled", text: stalledText(paused, sig.now), verb: "for", age: age(lapsed, sig.now), since: lapsed, ...toldLine(sig, lapsedFault) } : null;
   // A failed thread's reason replaces the generic stall sentence.
-  const failed = since === null ? undefined : failureFor(o.key, o.id.endsWith(" coordinator"), sig, t3);
+  const failed = since === null ? undefined : failure;
   const said = failed === undefined ? { text: sig.nudged?.(o.id) === true ? AFTER_NUDGE : o.words } : { text: failed.short, failure: { kind: failed.kind, full: failed.full } };
   const stall: Need | null =
     since !== null
@@ -1019,9 +1021,10 @@ function longsOf(key: string, t3: T3, sig: Signals, out: Alarm[], done: boolean)
       agents: role === "coordinator" ? agents.filter((a) => a.role === "pm") : agents,
     };
     if (fault !== undefined) {
-      raise(turn, "long", true, fault);
+      // One that works is told to nobody; null keeps what was told of it before.
+      raise(turn, "long", long.working === true ? null : true, fault);
     }
-    return { ...long, ...toldLine(sig, fault) };
+    return { ...long, ...(long.working === true ? {} : toldLine(sig, fault)) };
   });
   return pausedBraid(key, sig) ? [] : shown;
 }

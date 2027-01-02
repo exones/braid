@@ -93,7 +93,7 @@ One gap is left: a goal's braid brief, and a story's, are not on `main` before t
 - a preset file under `autonomy/` with an unknown front matter key or value, a name that doesn't match its file, a missing heading or table, wrong columns, an unknown case, or a case that is missing or repeated;
 - `BRAID.md` or a brief naming a preset that doesn't exist.
 
-It warns, without failing, about a preset that lets the agents decide `security`, `data` or `outward`: one whose row for them has anything but "never" under "Decide yourself when". Every row is yours to write, and a low-stakes project may delegate them; the warning makes sure it is meant. Project files are always checked for it; a shipped preset only when `BRAID.md` or a brief names it.
+It warns, without failing, about a preset that lets the agents decide `security`, `data` or `outward`: one whose row for them has "never" under "Ask me when". Every row is yours to write, and a low-stakes project may delegate them; the warning makes sure it is meant. Project files are always checked for it; a shipped preset only when `BRAID.md` or a brief names it.
 
 ## The shipped presets
 
@@ -122,16 +122,35 @@ You look at the result and at the big decisions.
 
 ### free
 
-The agents decide everything but security themselves and log it.
+The agents decide everything themselves and log it, except security and what can't be taken back.
 
 - `merge: all`, `continue: yes`.
 - `security`: always you, before the merge into `main`. For you it includes secrets and tokens, user rights, what a bot may merge, and credentials in logs or on command lines, on top of what the [stop case](../.agents/skills/braid/references/stop-cases.md) means.
 - `quality`: you, after two fix rounds.
-- Every other case: "always, and log it" and "never".
-
-`free` delegates `data` and `outward`, so `braid check` warns when the project or a braid uses it.
+- `data`: by themselves while nothing can be lost and no released version reads or writes it (test data, a format not released yet); changing, moving or deleting real data and changing a format that a released version uses go to you.
+- `outward`: by themselves what stays in the project (branches, pull requests, CI, its own test places); publishing, releasing, deploying and sending messages go to you.
+- `dependency`: by themselves while it costs nothing; what costs money goes to you.
+- `scope`: the way there, and work the goal needs, by themselves; a changed goal goes to you.
+- `process`: added or restructured tests and stricter checks by themselves; loosened, deleted or skipped tests or checks go to you.
+- `architecture`: "always, and log it" and "never".
 
 Print any of them in full with `braid autonomy <number>` on a braid that runs on it.
+
+## What the owner and the PM are told
+
+An owner (`braid take`) and a PM (`braid programme take`) read no table, only a few lines. Most of them are the same under every setting:
+
+- **Always yours:** security, changing or deleting real data, a format that a released version uses, anything outside the project (publishing, sending, settings or programs on your computer), spending money, changing the goal, loosening tests or checks, and the first merge of a new programme.
+- **Always the agent's:** what is cheap to change later. It is decided and logged.
+
+The setting decides the rest:
+
+| | `steady` | `free`, a single braid | `free`, in a programme |
+| --- | --- | --- | --- |
+| Expensive to change later | you | the owner, logged | the owner, logged; the PM when it affects other braids |
+| The merge into `main` | you | the owner | the PM |
+
+It is set once. The braids of a programme follow the programme, and a braid's own `autonomy` only counts when it is stricter: a `steady` braid in a `free` programme. `careful` counts as `steady`. A project's own preset file is printed as it stands, below the first list. `braid autonomy <number>` and `braid accept --preset` work as described above.
 
 ### Impact boxes
 
@@ -143,7 +162,7 @@ A pause for a provider's usage limit is not part of a preset: every preset pause
 
 ## What the CLI enforces
 
-- `braid accept <id> --head <sha> --merge --preset` is a merge the coordinator makes under the braid's preset. `merge: strands` lets it merge a strand's PR, `all` also a story's and a final PR into `main`, `none` nothing; it also refuses when `ci` in `BRAID.md` is `none`, naming the fix (`ci: checks: [<names>]`, or `ci: all`; `ci: []` reads as `all`, the PR's reported checks). The refusal names the preset and its `merge` value. A PR into `main` of a braid that is a row (not dropped) of a programme not stopped or done is refused under any preset, naming `--programme`: under a PM that merge is the programme's (0173/C). Without `--preset`, `--merge` is a merge you asked for.
+- `braid accept <id> --head <sha> --merge --preset` is a merge the coordinator makes under the braid's preset. `merge: strands` lets it merge a strand's PR, `all` also a story's and a final PR into `main`, `none` nothing; it also refuses when `ci` in `BRAID.md` is `none`, naming the fix (`ci: checks: [<names>]`, or `ci: all`; `ci: []` reads as `all`, the PR's reported checks). Where a workflow skips drafts, `--preset` and `--programme` also refuse while a check of the PR was skipped: it never ran, so the user merges. The refusal names the preset and its `merge` value. A PR into `main` of a braid that is a row (not dropped) of a programme not stopped or done is refused under any preset, naming `--programme`: under a PM that merge is the programme's (0173/C). Without `--preset`, `--merge` is a merge you asked for.
 - A programme's autonomy (0173) is `autonomy:` in its plan file, set with `braid programme autonomy <slug> <preset> [--until <time>] [--then <preset>]` or from the programme's card on [the board](board.md#programmes): free until Friday 18:00, then steady. It says what the PM decides itself versus brings to you, and never overrides a braid's own preset. `braid programme autonomy <slug>` and `braid autonomy <number>` of the programme's braid show the preset in force now and when it changes, and `braid programme autonomy <slug>` then prints that preset's text as `origin/main` has it, so the PM reads its table; past the until-time the then-preset runs, else the project default. `braid accept <id> --head <sha> --review <link> --merge --programme` is a merge into `main` (a story's or a final PR) on your recorded, time-bound request: refused unless the braid is a row of a running programme whose preset at that moment, read from `origin/pm/<slug>`, has `merge: all`, with the same evidence as `--preset`; the acceptance records the programme, its preset and its until-time.
 - After merging a strand, the coordinator starts the next item without waiting for the braid branch's CI. It reads that CI in one short `braid ci <number> --timeout 0.25` call (`braid wait` before 0162/B) when it checks the next strand's PR, and before opening the final PR; a red braid branch gets a fix strand first. The final PR's own CI is watched, so nothing reaches `main` on a red braid branch ([decision D91](decisions.md)).
 - A project's `merge-gate:` in `BRAID.md` ([decision D102](decisions.md)) runs before every merge `braid accept --merge` makes, a strand's into its braid branch and any into `main` unless `merge-gate-on` narrows it. It runs under every preset and when you ask for the merge; no preset or flag skips it, and a failing gate (exit code other than 0, or no answer in 9 minutes) refuses the merge, changing nothing. Merges made elsewhere (GitHub's button) are the project's branch protection's to guard.
