@@ -20,6 +20,18 @@
       "event": "opened",
       "at": "2027-01-02T10:55:55.042Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2027-01-02T11:15:32.428Z",
+      "by": "user",
+      "text": "B. Yes, in braid and the everix project"
+    },
+    {
+      "event": "reminded",
+      "at": "2027-01-02T11:15:32.428Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
