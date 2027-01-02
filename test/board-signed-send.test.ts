@@ -25,11 +25,11 @@ const fakes = (fail?: unknown) => {
   return { sent, cli, client, run };
 };
 
-test("signed in, the send of a click is one MCP call, queued as the command line queues it", async () => {
+test("signed in, the send of a click is one MCP call, and a working agent reads it within its turn", async () => {
   const f = fakes();
   const gate = noticeGate(f.run, { clicked: signedSend(() => f.client, f.run), flushAfterMs: 0 });
   assert.equal((await gate.direct("root", ["thread", "send", "t1", "Wake: done"])).status, 0);
-  assert.deepEqual(f.sent, [["t3_thread_send", { threadId: "t1", message: "Wake: done", mode: "queue" }]]);
+  assert.deepEqual(f.sent, [["t3_thread_send", { threadId: "t1", message: "Wake: done", mode: "auto" }]]);
   assert.deepEqual(f.cli, []);
 });
 
