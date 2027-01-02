@@ -452,7 +452,7 @@ function prTitle(root: string, base: string, item: Item): string {
 
 /**
  * Makes the pull request with the owner's report as its text; a later call never rewrites what stands there. It is a draft, so GitHub
- * lets nobody merge it, until `deliver` says it is ready. GitHub has no drafts for private projects of a free account: there it is a plain one.
+ * lets nobody merge it, until `deliver` says it is ready; a plain one where workflows skip drafts. GitHub has no drafts for private projects of a free account: there it is a plain one.
  */
 function makePr(run: GhRunner, root: string, base: string, branch: string, item: Item, text: string): PrRef {
   const folder = mkdtempSync(join(tmpdir(), "braid-pr-"));
@@ -461,7 +461,7 @@ function makePr(run: GhRunner, root: string, base: string, branch: string, item:
     writeFileSync(body, text);
     const create = ["pr", "create", "--base", base, "--head", branch, "--title", prTitle(root, base, item), "--body-file", body];
     try {
-      gh(run, root, [...create, "--draft"], "can't make the pull request");
+      gh(run, root, draftSkippers(root).length > 0 ? create : [...create, "--draft"], "can't make the pull request");
     } catch (error) {
       if (!/draft pull requests are not supported/i.test(error instanceof Error ? error.message : "")) {
         throw error;
@@ -480,39 +480,25 @@ function makePr(run: GhRunner, root: string, base: string, branch: string, item:
 
 /** Work on a delivered pull request goes on: a draft again, where GitHub has drafts. Without them nothing is lost: a merge is for one commit. */
 function backToDraft(run: GhRunner, root: string, pr: PrRef): void {
+  if (draftSkippers(root).length > 0) {
+    // One made by hand: marked ready before the commits that come now, so these are checked. Without new ones `deliver` says what to do.
+    if (pr.isDraft === true && view(run, root, pr.number).headRefOid !== commitOf(root, "HEAD")) {
+      gh(run, root, ["pr", "ready", String(pr.number)], `can't mark pull request #${pr.number} as ready`);
+    }
+    return;
+  }
   if (pr.isDraft !== true) {
     run(root, ["pr", "ready", String(pr.number), "--undo"]);
   }
 }
 
-/** The workflows that skip a draft: what they say about one is no result. `deaf`: those that marking it ready doesn't start. */
-function draftSkippers(root: string): { readonly all: readonly string[]; readonly deaf: readonly string[] } {
+/**
+ * The workflows that skip drafts. There a pull request is never a draft: nothing would be checked until it is marked ready, and a check that
+ * was skipped looks like one that passed.
+ */
+function draftSkippers(root: string): readonly string[] {
   const dir = join(root, ".github", "workflows");
-  const files = existsSync(dir) ? readdirSync(dir).filter((f) => /\.ya?ml$/i.test(f)).map((f) => ({ f, text: readFileSync(join(dir, f), "utf8") })) : [];
-  const skip = files.filter(({ text }) => /\bpull_request\.draft\b/.test(text));
-  return { all: skip.map(({ f }) => f), deaf: skip.filter(({ text }) => !/\bready_for_review\b/.test(text)).map(({ f }) => f) };
-}
-
-/** How often, and how many seconds apart, a pull request just marked ready is asked whether its checks have started. */
-const READY_POLLS = 30;
-const READY_POLL_SECONDS = 10;
-
-/** Marks a draft ready and waits until the checks that skipped it have started anew; false, and a draft again, when none does. */
-async function readyAndStarted(run: GhRunner, root: string, pr: PrRef, sleep: (ms: number) => Promise<void>): Promise<boolean> {
-  const runs = (): readonly string[] => {
-    const out = JSON.parse(gh(run, root, ["pr", "view", String(pr.number), "--json", "statusCheckRollup"], `can't read the checks of pull request #${pr.number}`)) as { statusCheckRollup?: readonly { name?: string; context?: string; startedAt?: string; detailsUrl?: string }[] | null };
-    return (out.statusCheckRollup ?? []).map((c) => [c.name ?? c.context, c.startedAt, c.detailsUrl].join(" "));
-  };
-  const before = new Set(runs());
-  gh(run, root, ["pr", "ready", String(pr.number)], `can't mark pull request #${pr.number} as ready`);
-  for (let i = 0; i < READY_POLLS; i++) {
-    await sleep(READY_POLL_SECONDS * 1000);
-    if (runs().some((r) => !before.has(r))) {
-      return true;
-    }
-  }
-  run(root, ["pr", "ready", String(pr.number), "--undo"]);
-  return false;
+  return existsSync(dir) ? readdirSync(dir).filter((f) => /\.ya?ml$/i.test(f) && /\bpull_request\.draft\b/.test(readFileSync(join(dir, f), "utf8"))) : [];
 }
 
 /** The form as `take` and `request-place` show it, before the report is written, and a refusal for a report without its parts. */
@@ -762,28 +748,20 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
     return answer([`${id} is delivered already: ${handleOf(open)} waits for the merge.`], `${show(page(`Waits for the merge: ${ref.url}`))}, unless you did; end your turn`);
   }
 
-  // Checks that skip drafts have checked nothing yet: they start when it is marked ready, so that comes before the wait.
-  const skippers = ref.isDraft === true ? draftSkippers(at.root) : { all: [], deaf: [] };
-  if (skippers.deaf.length > 0) {
-    fail(`.github/workflows/${skippers.deaf.join(", ")} skips drafts and doesn't start when one is marked ready, so nothing would be checked: add ready_for_review to the types of its pull_request trigger, then ${review}`);
-  }
-  const early = skippers.all.length > 0;
-  if (early && !(await readyAndStarted(run, at.root, ref, opts.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms)))))) {
-    return answer([`${id} not delivered: ${skippers.all.join(", ")} skips drafts, and no check started in ${(READY_POLLS * READY_POLL_SECONDS) / 60} minutes after ${ref.url} was marked ready. It is a draft again.`], "look at the project's checks on GitHub, then run the same braid deliver again", "", 3);
+  const skippers = ref.isDraft === true ? draftSkippers(at.root) : [];
+  if (skippers.length > 0) {
+    fail(`pull request #${ref.number} is a draft, and ${skippers.join(", ")} skips drafts, so nothing was checked: mark it ready (gh pr ready ${ref.number}), and after that push a commit, a log line is enough, so that the checks run; then the same braid deliver again`);
   }
 
   opts.say?.("waiting for the checks on GitHub");
   const wait = ["pr", "wait", String(ref.number), "--item", id, "--head", head, "--timeout", CHECKS_MINUTES];
   const checks = await inner(opts, wait, () => prWaitCommand(at.root, wait.slice(2), { gh: run, ...(opts.sleep === undefined ? {} : { sleep: opts.sleep }) }));
   if (checks.code !== 0) {
-    if (early && checks.code === 1) {
-      run(at.root, ["pr", "ready", String(ref.number), "--undo"]);
-    }
     const next = checks.code === 3 ? "run the same braid deliver again; it goes on waiting" : checks.code === 1 ? `find out why, fix it, then ${review}` : `look at ${ref.url}, then run the same braid deliver again`;
     return answer([checks.stdout], next, "", checks.code);
   }
 
-  if (ref.isDraft === true && !early) {
+  if (ref.isDraft === true) {
     gh(run, at.root, ["pr", "ready", String(ref.number)], `can't mark pull request #${ref.number} as ready`);
   }
 

@@ -40,7 +40,7 @@ function place(root: string, opts: OwnerOptions): { readonly outside: string } |
   if (isAbsolute(value)) {
     return { outside: join(value, project) };
   }
-  const inside = normalize(value).replace(/[\\/]+$/, "");
+  const inside = normalize(value).replaceAll("\\", "/").replace(/\/+$/, "");
   if (inside === "." || inside === "" || /^(?:\.\.|\.git)(?:[\\/]|$)/.test(inside)) {
     throw new UsageError(`BRAID.md scratch: "${value}" is no folder inside the project; give one like temp, ~/scratch or a full path`);
   }
@@ -55,7 +55,7 @@ export function scratchFolder(root: string, checkout: string, t: Pick<ItemRef, "
   const folder = "outside" in at ? join(at.outside, name) : join(checkout, at.inside, ...(reviewer ? ["review"] : []));
   // A folder with the project's own files would lose every new one of them: Git would ignore it without a word.
   const ignored = "inside" in at && git(checkout, "check-ignore", "-q", `${at.inside}/x`).status === 0;
-  if ("inside" in at && !ignored && git(checkout, "ls-files", "--", at.inside).stdout.trim() !== "") {
+  if ("inside" in at && !ignored && git(checkout, "ls-files", "--", `:(icase,literal)${at.inside}`).stdout.trim() !== "") {
     throw new UsageError(`BRAID.md scratch: "${at.inside}" holds files of the project; give a folder of its own like temp, ~/scratch or a full path`);
   }
   mkdirSync(folder, { recursive: true });

@@ -334,56 +334,36 @@ test("a pull request is a draft until it is delivered, and again while work on i
   assert.deepEqual([free.bodies.length, free.drafts.size], [1, 0]);
 });
 
-test("checks that skip drafts are waited for after the pull request is marked ready; a workflow that wouldn't start then is named", async () => {
+test("where a workflow skips drafts the pull request is a plain one, and a draft made by hand is never merged on its skipped checks", async () => {
   const p = project("free");
   const b = await built(p);
-  const flow = (types: string) => write(b.dir, ".github/workflows/ci.yml", `on:\n  pull_request:\n${types}jobs:\n  test:\n    if: \${{ !github.event.pull_request.draft }}\n`);
-  flow("");
+  write(b.dir, ".github/workflows/ci.yml", "on: pull_request\njobs:\n  test:\n    if: ${{ !github.event.pull_request.draft }}\n");
   git(b.dir, "add", "-A");
   git(b.dir, "commit", "-q", "-m", "ci: skip drafts");
   await owner.requestReviewCommand(b.dir, [b.id], p.opts);
-  answered(p);
-  resetGithubMemory();
+  assert.deepEqual([p.bodies.length, p.drafts.size], [1, 0], "made, and no draft");
   const summary = join(scratch, "skips.md");
   writeFileSync(summary, "Done.\n");
-  const merged = () => p.merges.length;
-  const deliver = (opts: object) => owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, { ...p.opts, ...opts });
-  await assert.rejects(deliver({}), /ci\.yml skips drafts and doesn't start when one is marked ready[^]*add ready_for_review/);
-  assert.deepEqual([[...p.drafts], merged()], [[21], 0]);
-
-  flow("    types: [opened, synchronize, reopened, ready_for_review]\n");
-  git(b.dir, "commit", "-q", "-am", "ci: start when ready");
+  const deliver = () => {
+    resetGithubMemory();
+    return owner.deliverCommand(b.dir, [b.id, "--file", summary], b.dir, p.opts);
+  };
+  // Somebody makes it a draft: its checks were skipped, which GitHub shows as passed.
+  p.drafts.add(21);
+  Object.assign(p.prs.at(-1) ?? {}, { checks: "SKIPPED" });
+  answered(p);
+  await assert.rejects(deliver(), /is a draft, and ci\.yml skips drafts, so nothing was checked: mark it ready \(gh pr ready 21\)/);
+  assert.equal(p.merges.length, 0);
+  // New commits: it is ready before they are pushed, and stays no draft.
+  write(b.dir, "pdf.txt", "two\n");
+  git(b.dir, "commit", "-q", "-am", "fix: it");
   resetGithubMemory();
   await owner.requestReviewCommand(b.dir, [b.id], p.opts);
+  assert.equal(p.drafts.size, 0);
+  Object.assign(p.prs.at(-1) ?? {}, { checks: "SUCCESS" });
   answered(p);
-  // What GitHub shows: the draft's skipped run, and some time after the mark a new one, which runs, then ends as `end`.
-  let polls = 0;
-  const seen: string[] = [];
-  const gh = (end: string | null) => (root: string, args: readonly string[]) => {
-    if (args[1] === "ready") {
-      polls = 0;
-    }
-    const r = p.opts.gh(root, args);
-    const fields = args[args.indexOf("--json") + 1] ?? "";
-    if (args[1] !== "view" || !fields.includes("statusCheckRollup")) {
-      return r;
-    }
-    const old = { name: "verify", status: "COMPLETED", conclusion: "SKIPPED", startedAt: "2026-11-21T17:00:00Z" };
-    const now = p.drafts.has(21) || end === null || ++polls < 3 ? old : polls < 5 ? { name: "verify", status: "IN_PROGRESS", conclusion: "", startedAt: "2026-11-21T18:00:00Z" } : { name: "verify", status: "COMPLETED", conclusion: end, startedAt: "2026-11-21T18:00:00Z" };
-    seen.push(now.conclusion);
-    return { ...r, stdout: JSON.stringify({ ...JSON.parse(r.stdout), statusCheckRollup: [now] }) };
-  };
-  const sleep = () => Promise.resolve();
-  resetGithubMemory();
-  const none = await deliver({ gh: gh(null), sleep });
-  assert.deepEqual([none.code, [...p.drafts], merged()], [3, [21], 0], "no run started: nothing is merged, and it is a draft again");
-  resetGithubMemory();
-  const red = await deliver({ gh: gh("FAILURE"), sleep });
-  assert.deepEqual([red.code, [...p.drafts], merged()], [1, [21], 0], "the new run failed");
-  assert.ok(seen.includes("FAILURE"));
-  resetGithubMemory();
-  const green = await deliver({ gh: gh("SUCCESS"), sleep });
-  assert.deepEqual([green.code, [...p.drafts], merged()], [0, [], 1], "the new run passed: ready, and merged once");
+  assert.equal((await deliver()).code, 0);
+  assert.deepEqual([p.merges.length, p.drafts.size], [1, 0]);
 });
 
 test("a braid's owner is the thread that took it, until T3 says it is gone or archived", async () => {
@@ -760,6 +740,8 @@ test("scratch: in BRAID.md moves the agents' own files, and one inside the proje
   say("braids");
   assert.throws(() => scratchFolder(p.root, p.root, t, p.opts), /"braids" holds files of the project/);
   assert.equal(existsSync(join(p.root, "braids", ".gitignore")), false);
+  say("Braids");
+  assert.throws(() => scratchFolder(p.root, p.root, t, p.opts), /"Braids" holds files of the project/, "another case is the same folder on Windows");
 });
 
 test("the page and the request's text from one summary", () => {
