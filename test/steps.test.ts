@@ -13,5 +13,6 @@ test("each box is a step, with the indented lines right below it", () => {
 
 test("a fence, a comment and the form's own place hold no step", () => {
   assert.deepEqual(shown("## Steps", "", "- [ ] <one step of the work, that leaves something working>", "<!-- - [ ] later", "- [ ] much later -->", "```", "- [ ] code", "```", "- [ ] <b>Bold</b> and real"), ["- <b>Bold</b> and real"]);
+  assert.deepEqual(shown("`<!--` opens one.", "", "## Steps", "", "- [ ] Drop `<!--`", "- [ ] Drop `-->`", "", "## Notes", "", "a --> b"), ["- Drop `<!--`", "- Drop `-->`"]);
   assert.deepEqual(shown("## Steps", ""), []);
 });

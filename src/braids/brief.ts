@@ -122,12 +122,12 @@ export interface Step {
 
 /**
  * The boxes under `## Steps`: how the one agent of an item builds it, ticked as it goes. An indented line right below a box goes on with its
- * text. What stands in an HTML comment, and the form's own `<…>`, is no step.
+ * text. What stands in an HTML comment that opens a line (one in a line may be code), and the form's own `<…>`, is no step.
  */
 export function stepsOf(body: string): Step[] {
   const steps: { text: string; readonly done: boolean }[] = [];
   let last: { text: string } | null = null;
-  for (const l of sectionLines(body.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, "")))) {
+  for (const l of sectionLines(body.replace(/^[ \t]*<!--[\s\S]*?-->/gm, (c) => c.replace(/[^\n]/g, "")))) {
     if (l.fenced || l.section?.toLowerCase() !== "steps") {
       last = null;
       continue;
