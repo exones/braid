@@ -65,8 +65,8 @@ const IPV4 = /(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.]*\d)/g;
 const VERSION_BEFORE = /(?<![\p{L}\p{N}_])versions?(?: number)?[\s:=`"'(]*(?:(?:\d{1,3}\.){3}\d{1,3}[`"')]*(?:\s*(?:,|\/)\s*(?:and |or )?|\s+(?:and|or|to)\s+)[`"'(]*)*$/iu;
 /** An IPv6 address: eight groups, or a shortened one with `::` (a `:19` alone is a line number). */
 const IPV6 = /(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:(?:[0-9a-f]{1,4}:)+|:):[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)(?![\w:])/gi;
-/** An address every machine has: loopback, or "any address" to bind to. It names nothing. */
-const EVERYWHERE = /^(?:127(?:\.\d+){3}|0\.0\.0\.0|(?:0*:){2,7}0*1)$/;
+/** An address every machine has: loopback, or "any address" to bind to; or a whole network's (`10.0.0.0`, also a .NET version). It names nothing. */
+const EVERYWHERE = /^(?:127(?:\.\d+){3}|(?:10|0)\.0\.0\.0|(?:0*:){2,7}0*1)$/;
 /** An address of a home, office or Tailscale network, or of one network card. It is never a version number that somebody may wave through. */
 const AT_HOME = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|169\.254\.|f[cd][0-9a-f]{2}:|fe80:)/i;
 /** An email address; the name before the host of a URL (`https://<name>@host`) is a sign-in name. */
@@ -124,7 +124,7 @@ export function privateIn(text: string, root: string, names: readonly string[] =
     ["this machine's user or host name", names.length === 0 ? [] : all(new RegExp(`(?<![\\p{L}\\p{N}_])(?:${whole})(?![\\p{L}\\p{N}_])`, "giu"))],
     ["a Tailscale name", all(TAILSCALE)],
     // A shortened IPv6 address needs a digit: `db::add` and `a::b` are code.
-    ["an IP address", [...[...rest.matchAll(IPV4)].filter((m) => !VERSION_BEFORE.test(rest.slice(Math.max(0, m.index - 200), m.index))).map((m) => m[0]), ...all(IPV6)].filter((a) => !EVERYWHERE.test(a) && !(a.includes("::") && !/\d/.test(a)))],
+    ["an IP address", [...[...rest.matchAll(IPV4)].filter((m) => AT_HOME.test(m[0]) || !VERSION_BEFORE.test(rest.slice(Math.max(0, m.index - 200), m.index))).map((m) => m[0]), ...all(IPV6)].filter((a) => !EVERYWHERE.test(a) && !(a.includes("::") && !/\d/.test(a)))],
     ["an email address", all(EMAIL).filter((a) => !NOBODY.test(a))],
   ];
   return found.flatMap(([kind, words]) => (words.length === 0 ? [] : [{ kind, words: [...new Set(words)] }]));
@@ -150,8 +150,8 @@ export function publicLines(dir: string): { readonly words: readonly string[]; r
   return names.flatMap((f) => readFileSync(join(dir, f), "utf8").split(/\r?\n/)).flatMap((l) => publicLine(l) ?? []);
 }
 
-/** The words the logs of this checkout's braids call public, so each is judged once and not in every braid. */
-function calledPublic(root: string): ReadonlySet<string> {
+/** What the logs of this checkout's braids call public, so each word is judged once and not in every braid. */
+function allPublicLines(root: string): { readonly words: readonly string[]; readonly line: string }[] {
   const folders = (dir: string): string[] => {
     try {
       return readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => join(dir, e.name));
@@ -160,7 +160,13 @@ function calledPublic(root: string): ReadonlySet<string> {
     }
   };
   const braids = folders(join(root, "braids"));
-  return new Set([...braids, ...braids.flatMap(folders)].flatMap(publicLines).flatMap((p) => p.words));
+  return [...braids, ...braids.flatMap(folders)].flatMap(publicLines);
+}
+
+/** The `Public:` lines, of any braid, for a word that stands in a file of this item's folder: what let the word through. */
+export function publicLinesFor(root: string, dir: string): string[] {
+  const texts = readdirSync(dir, { withFileTypes: true, recursive: true }).filter((e) => e.isFile()).map((e) => readFileSync(join(e.parentPath, e.name), "utf8"));
+  return [...new Set(allPublicLines(root).filter((p) => p.words.some((w) => texts.some((t) => t.includes(w)))).map((p) => p.line))];
 }
 
 /** One text of a command: `what` names it in the refusal (`the answer`, `--why`). `already`: what GitHub has of it; a word in there is public, so it passes. */
@@ -177,7 +183,7 @@ export function checkPublicText(root: string, branch: string, fields: readonly P
     const all = text == null ? [] : privateIn(text, root, names);
     const there = all.length === 0 || already === undefined ? [] : privateIn(already(), root, names);
     const found = all.flatMap((f) => {
-      const words = f.words.filter((w) => !there.some((t) => t.kind === f.kind && t.words.includes(w)) && !(unclear(f.kind, w) && (known ??= calledPublic(root)).has(w)));
+      const words = f.words.filter((w) => !there.some((t) => t.kind === f.kind && t.words.includes(w)) && !(unclear(f.kind, w) && (known ??= new Set(allPublicLines(root).flatMap((p) => p.words))).has(w)));
       return words.length === 0 ? [] : [{ kind: f.kind, words }];
     });
     return found.length === 0 ? [] : [{ what, found }];

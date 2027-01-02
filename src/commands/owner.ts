@@ -12,7 +12,7 @@ import { checkBraids } from "../braids/check.js";
 import { reportProblem } from "../braids/evidence.js";
 import { lastMove, loadLifecycle } from "../braids/lifecycle.js";
 import { threadShort } from "../braids/logs.js";
-import { checkPublicText, publicLines } from "../braids/private-text.js";
+import { checkPublicText, publicLinesFor } from "../braids/private-text.js";
 import { mainCheckout, originRepoName } from "../braids/repo.js";
 import { closing, CONTEXT_MAX, loadRecord, loadRequests, REQUESTS_BRANCH, type Request } from "../braids/requests.js";
 import { loadReviews } from "../braids/reviews.js";
@@ -455,7 +455,7 @@ function prTitle(root: string, base: string, item: Item): string {
 
 /**
  * Makes the pull request with the owner's report as its text; a later call never rewrites what stands there. It is a draft, so GitHub
- * lets nobody merge it, until `deliver` says it is ready. GitHub has no drafts for private projects of a free account: there it is a plain one.
+ * lets nobody merge it, until `deliver` says it is ready; a plain one where workflows skip drafts. GitHub has no drafts for private projects of a free account: there it is a plain one.
  */
 function makePr(run: GhRunner, root: string, base: string, branch: string, item: Item, text: string): PrRef {
   const folder = mkdtempSync(join(tmpdir(), "braid-pr-"));
@@ -464,7 +464,7 @@ function makePr(run: GhRunner, root: string, base: string, branch: string, item:
     writeFileSync(body, text);
     const create = ["pr", "create", "--base", base, "--head", branch, "--title", prTitle(root, base, item), "--body-file", body];
     try {
-      gh(run, root, [...create, "--draft"], "can't make the pull request");
+      gh(run, root, draftSkippers(root).length > 0 ? create : [...create, "--draft"], "can't make the pull request");
     } catch (error) {
       if (!/draft pull requests are not supported/i.test(error instanceof Error ? error.message : "")) {
         throw error;
@@ -483,9 +483,25 @@ function makePr(run: GhRunner, root: string, base: string, branch: string, item:
 
 /** Work on a delivered pull request goes on: a draft again, where GitHub has drafts. Without them nothing is lost: a merge is for one commit. */
 function backToDraft(run: GhRunner, root: string, pr: PrRef): void {
+  if (draftSkippers(root).length > 0) {
+    // One made by hand: marked ready before the commits that come now, so these are checked. Without new ones `deliver` says what to do.
+    if (pr.isDraft === true && view(run, root, pr.number).headRefOid !== commitOf(root, "HEAD")) {
+      gh(run, root, ["pr", "ready", String(pr.number)], `can't mark pull request #${pr.number} as ready`);
+    }
+    return;
+  }
   if (pr.isDraft !== true) {
     run(root, ["pr", "ready", String(pr.number), "--undo"]);
   }
+}
+
+/**
+ * The workflows that skip drafts. There a pull request is never a draft: nothing would be checked until it is marked ready, and a check that
+ * was skipped looks like one that passed.
+ */
+function draftSkippers(root: string): readonly string[] {
+  const dir = join(root, ".github", "workflows");
+  return existsSync(dir) ? readdirSync(dir).filter((f) => /\.ya?ml$/i.test(f) && /\bpull_request\.draft\b/.test(readFileSync(join(dir, f), "utf8"))) : [];
 }
 
 /** The form as `take` and `request-place` show it, before the report is written, and a refusal for a report without its parts. */
@@ -586,9 +602,9 @@ export async function requestReviewCommand(root: string, args: readonly string[]
     ...(previous === undefined ? [] : [`only what changed since ${previous.head.slice(0, 8)}, and the points still open in the last review`]),
     ...(letter === null && braid.strands.length > 0 ? ["each strand was reviewed, so look at what they do together"] : []),
   ].join("; ");
-  // What its owner let through as harmless: the reviewer looks at it too.
-  const called = publicLines(join(here, item.folder)).map((p) => p.line);
-  const judged = called.length === 0 ? "" : `\nThe owner says these are no private details, look whether that is true: ${called.join("; ")}.`;
+  // What was let through as harmless, by its owner or in another braid's log: the reviewer looks at it too.
+  const called = publicLinesFor(here, join(here, item.folder));
+  const judged = called.length === 0 ? "" : `\nThe logs say these are no private details, look whether that is true: ${called.join("; ")}.`;
   const argv = ["launch", id, "--role", "review", "--pr", String(pr.number), ...threadFlag(opts), ...(focus === "" ? [] : ["--focus", focus])];
   const out = await launchCommand(here, argv.slice(1), { ...launchOptions(opts), head, scratch: `Scratch folder: ${scratchFolder(root, here, t, opts, true)} (${SCRATCH_RULE}).\nBegin your answer with OK or CHANGES and the commit you checked, like \`OK at ${head.slice(0, 8)}\`: it counts only for that commit.${judged}\nAlways the user's: ${ALWAYS_THE_USERS}. If the change does one of these, and the report says neither that they agreed nor that they will be asked, that is BLOCKING.` });
   const no = refused(root, id, out, `braid request-review ${id}`, opts);
@@ -736,6 +752,11 @@ async function handOn(root: string, t: ItemRef, file: string, opts: OwnerOptions
   const open = openOn(root, id).find((r) => r.kind === "review" && r.head === head);
   if (open !== undefined) {
     return answer([`${id} is delivered already: ${handleOf(open)} waits for the merge.`], `${show(page(`Waits for the merge: ${ref.url}`))}, unless you did; end your turn`);
+  }
+
+  const skippers = ref.isDraft === true ? draftSkippers(at.root) : [];
+  if (skippers.length > 0) {
+    fail(`pull request #${ref.number} is a draft, and ${skippers.join(", ")} skips drafts, so nothing was checked: mark it ready (gh pr ready ${ref.number}), and after that push a commit, a log line is enough, so that the checks run; then the same braid deliver again`);
   }
 
   opts.say?.("waiting for the checks on GitHub");
