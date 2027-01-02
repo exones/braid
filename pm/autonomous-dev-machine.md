@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "The user: a lean start for agents (busy-chair-rewh). Pacing check 3 January 09:00"
+next: "Lean start: result of the test agent, then switch everix on. Pacing check 3 January 09:00"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1784,3 +1784,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2027-01-02 10:30: the two trials judged (decide inside your braid, fewer messages; 25 December to 1 January). Per merged piece against the week before: messages between PM and coordinators 6.8 to 3.1, questions the PM answered 0.50 to 0.16, coordinators' usage -38%, the PM's +95%, together -5%; the first other project without the trials: messages -13%, coordinators -2%. No harm noted; cause not proven (half the work, other work). Both rules stay in this programme's Gos until the new skills replace them; no skill change of their own, as the rewrite goes further. Page of savings shown to the user, one question open: crunchy-cloud-9sul (a lean start for agents).
 - 2027-01-02 11:45: the pace meter went from 3 to 4 places (27% used, forecast 75%, 71 to 80). The fourth was already given to sfil-v5 by hand at 09:00 and 5 of its items are at work, so nothing changes; next look 3 January 09:00.
 - 2027-01-02 12:00: the user answered crunchy-cloud-9sul with a question (is the lean start related to the new light braids?). Explained: a separate change, settings and not skills; each works without the other. Asked again as busy-chair-rewh; nothing starts before the answer.
+- 2027-01-02 12:25: the user's answer on the lean start (busy-chair-rewh): "B. Yes, in braid and the everix project". PM decisions: no braid code; a settings file outside Git in each main folder, and a T3 setup command that copies it into every new checkout. In the main folder of the first other project the connectors stay, as agents there use them (259 calls in 14 days). First message measured: braid 51.2k to 28.7k tokens; the other project 54.0k to 34.6k (31.4k in own checkouts). On in braid; a test agent in its own checkout checks it, then the other project follows. Undo: remove the file and the setup command.
