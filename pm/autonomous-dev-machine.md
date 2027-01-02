@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold:
 
-next: "Pacing check 2 January 09:00, with a look at main's CI for 0228 (A merged PR is found when its branch has another name)"
+next: "2 January 10:00: the two usage-saving trials judged. Pacing check 3 January 09:00"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1780,3 +1780,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-30T1818Z-limit.md` (only that h
 - 2027-01-01 14:10: 0228 (A merged PR is found when its branch has another name) merged by the user's click on the board (#880, 6de0251b), cleaned by its sprinter and installed (first try). Checked with the installed braid on the real case: the strand and its braid read Done, and a dry run of clean keeps the strand's own branch. The waiting coordinator of the first other project is told it can close. main's CI on the merge was still running; looked at at the next wake.
 - 2027-01-01 23:35: the user's decision on the clean-up after P111 (ways to build the same app): "A", stop the page and the app copies, keep the folders and the five private repositories until the new skills are written. The experimenter does it and reports; deleting is asked for again then.
 - 2027-01-01 23:39: the experimenter reports the clean-up after P111 (ways to build the same app) done: page and app copies stopped, nothing deleted. Seven private repositories are kept, not five: two more came from runs 6 and 7. Run 7 (the same app with the new skills) goes on; the skills rewrite's thread ordered it on the user's yes, so it is left alone.
+- 2027-01-02 09:10: daily pacing check: 26% used (even pace 28%), 0.38% an hour over 24 hours, forecast 70% (65 to 75); yesterday's forecast was 4 points too high for today. Method 3 unchanged. By hand: sfil-v5 may have 4 at work from now and through 8 January; xva-mc-performance told that the pace no longer needs its hold until 7 January (one item at most). main's CI for 0228 (A merged PR is found when its branch has another name) is green.
