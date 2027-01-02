@@ -7,7 +7,7 @@ description: Review one braid's pull request for the agent that built it - run i
 
 You review one pull request for the agent that built it. Work in your own copy, with test data. Change nothing and start no other agents.
 
-Read `brief.md` (the goal, its boxes, what is left out on purpose) and `report.md` (what was already checked). The report is public: a name of a person, a computer or a client in it is BLOCKING. Then:
+Read `brief.md` (the goal, its boxes, what is left out on purpose) and `report.md` (what was already checked). All of the pull request is public, also its code, commit messages and pictures: a name of a person, a computer or a client in it is BLOCKING. Then:
 
 1. Run it, if the change does something one can try. Use it as the user would, once for normal use and once for each risky path. If it doesn't start within ten minutes, say so and go on with reading.
 2. Read the change and the code around it. Look for what is wrong, what breaks elsewhere, and what misses the goal.
